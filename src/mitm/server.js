@@ -76,15 +76,59 @@ try {
 const cachedTargetIPs = {};
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
+function getSystemDnsServers() {
+  const servers = [];
+  try {
+    const defaultServers = dns.getServers();
+    for (const s of defaultServers) {
+      if (s && !s.startsWith("127.") && s !== "::1") servers.push(s);
+    }
+  } catch {}
+  if (process.platform === "win32") {
+    try {
+      const { execSync } = require("child_process");
+      const out = execSync('powershell -NoProfile -Command "(Get-DnsClientServerAddress -AddressFamily IPv4).ServerAddresses"', { encoding: "utf8", timeout: 2000 });
+      for (const line of out.split(/\r?\n/)) {
+        const ip = line.trim();
+        if (ip && !ip.startsWith("127.") && !servers.includes(ip)) servers.push(ip);
+      }
+    } catch {}
+  }
+  for (const fallback of ["1.1.1.1", "8.8.8.8"]) {
+    if (!servers.includes(fallback)) servers.push(fallback);
+  }
+  return servers;
+}
+
 async function resolveTargetIP(hostname) {
   const cached = cachedTargetIPs[hostname];
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.ip;
-  const resolver = new dns.Resolver();
-  resolver.setServers(["8.8.8.8"]);
-  const resolve4 = promisify(resolver.resolve4.bind(resolver));
-  const addresses = await resolve4(hostname);
-  cachedTargetIPs[hostname] = { ip: addresses[0], ts: Date.now() };
-  return cachedTargetIPs[hostname].ip;
+
+  const candidateServers = getSystemDnsServers();
+  for (const srv of candidateServers) {
+    try {
+      const resolver = new dns.Resolver();
+      resolver.setServers([srv]);
+      const resolve4 = promisify(resolver.resolve4.bind(resolver));
+      const addresses = await Promise.race([
+        resolve4(hostname),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("DNS timeout")), 2500)),
+      ]);
+      if (addresses && addresses.length > 0) {
+        cachedTargetIPs[hostname] = { ip: addresses[0], ts: Date.now() };
+        return addresses[0];
+      }
+    } catch {}
+  }
+
+  // Fallback for Google Cloud Code / Antigravity endpoints if UDP 53 is blocked
+  if (hostname.includes("googleapis.com")) {
+    const googleFallbackIP = "172.217.114.4";
+    cachedTargetIPs[hostname] = { ip: googleFallbackIP, ts: Date.now() };
+    return googleFallbackIP;
+  }
+
+  throw new Error(`Failed to resolve IP for ${hostname} across all DNS servers`);
 }
 
 function collectBodyRaw(req) {
@@ -134,7 +178,15 @@ async function passthrough(req, res, bodyBuffer, onResponse) {
   const versionOverride = tool === "antigravity"
     ? applyAntigravityIdeVersionOverride(bodyBuffer, req.headers, req.url)
     : { bodyBuffer, headers: req.headers };
-  const bodyForForwarding = versionOverride.bodyBuffer;
+  let bodyForForwarding = versionOverride.bodyBuffer;
+  if (tool === "antigravity" && bodyForForwarding && bodyForForwarding.length > 0) {
+    try {
+      const s = bodyForForwarding.toString();
+      if (s.includes('"MINIMAL"')) {
+        bodyForForwarding = Buffer.from(s.replace(/"MINIMAL"/g, '"LOW"'));
+      }
+    } catch {}
+  }
   const headersForForwarding = { ...versionOverride.headers, host: targetHost };
   if (bodyForForwarding !== bodyBuffer) {
     headersForForwarding["content-length"] = String(bodyForForwarding.length);
