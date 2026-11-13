@@ -12,6 +12,7 @@ export const MITM_TOOLS = {
       "gemini-4-argon-high", "gemini-4-argon-medium", "gemini-4-argon-low", "gemini-4-argon",
       "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low", "gemini-4-hydrogen",
       "gemini-3.8-flash-high", "gemini-3.8-flash-medium", "gemini-3.8-flash-tiered", "gemini-3.8-flash-low", "gemini-3.8-flash",
+      "gemini-3.5-flash-lite", "gemini-3.1-flash-image",
       "claude-opus-5-5-high", "claude-opus-5-5-medium", "claude-opus-5-5-low", "claude-opus-5-5",
       "claude-sonnet-5-5-high", "claude-sonnet-5-5-medium", "claude-sonnet-5-5-low", "claude-sonnet-5-5",
       "claude-opus-4-6-thinking", "claude-opus-4-6", "claude-sonnet-4-6"
@@ -31,6 +32,8 @@ export const MITM_TOOLS = {
       { id: "gemini-3.8-flash-tiered", name: "Gemini 3.8 Flash (Tiered)", alias: "gemini-3.8-flash-tiered" },
       { id: "gemini-3.8-flash-low", name: "Gemini 3.8 Flash (Low)", alias: "gemini-3.8-flash-low" },
       { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", alias: "gemini-3.8-flash" },
+      { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", alias: "gemini-3.5-flash-lite" },
+      { id: "gemini-3.1-flash-image", name: "Gemini 3.1 Flash (Image)", alias: "gemini-3.1-flash-image" },
       { id: "claude-opus-5-5-high", name: "Claude Opus 5.5 (High)", alias: "claude-opus-5-5-high" },
       { id: "claude-opus-5-5-medium", name: "Claude Opus 5.5 (Medium)", alias: "claude-opus-5-5-medium" },
       { id: "claude-opus-5-5-low", name: "Claude Opus 5.5 (Low)", alias: "claude-opus-5-5-low" },
