@@ -47,6 +47,130 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+const TIER_SUFFIX_RE = /-(xhigh|high|medium|low|tiered|thinking)$/;
+const TIER_LABELS = {
+  base: "Default",
+  high: "High",
+  xhigh: "X-High",
+  medium: "Med",
+  low: "Low",
+  tiered: "Tiered",
+  thinking: "Thinking",
+};
+const TIER_ORDER = { base: 0, thinking: 1, low: 2, medium: 3, high: 4, xhigh: 5, tiered: 6 };
+
+function splitModelFamily(model) {
+  const m = model.id.match(TIER_SUFFIX_RE);
+  const tierKey = m ? m[1] : "base";
+  const familyId = m ? model.id.slice(0, -m[0].length) : model.id;
+  const familyName = (model.name || model.id)
+    .replace(/\s*\((High|Medium|Low|X-High|Tiered|Thinking)\)\s*$/i, "")
+    .trim();
+  return { familyId, familyName, tierKey, tierLabel: TIER_LABELS[tierKey] || tierKey };
+}
+
+function buildModelFamilies(models) {
+  const map = new Map();
+  for (const model of models) {
+    const info = splitModelFamily(model);
+    if (!map.has(info.familyId)) {
+      map.set(info.familyId, {
+        familyId: info.familyId,
+        label: info.familyName || info.familyId,
+        variants: [],
+      });
+    }
+    map.get(info.familyId).variants.push({ ...info, model });
+  }
+  return Array.from(map.values()).map((fam) => {
+    fam.variants.sort((a, b) => (TIER_ORDER[a.tierKey] ?? 99) - (TIER_ORDER[b.tierKey] ?? 99));
+    return fam;
+  });
+}
+
+function ModelFamilyCard({
+  family,
+  providerStorageAlias,
+  providerDisplayAlias,
+  providerId,
+  modelAliases,
+  copied,
+  onCopy,
+  onSetAlias,
+  onDeleteAlias,
+  modelTestResults,
+  onTest,
+  testingModelIds,
+  onDisable,
+  getCaps,
+  resolveThinkingSuffix,
+}) {
+  const [selectedId, setSelectedId] = useState(
+    () => (family.variants.find((v) => v.tierKey === "high" || v.tierKey === "medium") || family.variants[0])?.model.id
+  );
+  const activeVariant = family.variants.find((v) => v.model.id === selectedId) || family.variants[0];
+  const activeModel = activeVariant.model;
+  const fullModel = `${providerStorageAlias}/${activeModel.id}`;
+  const oldFormatModel = `${providerId}/${activeModel.id}`;
+  const existingAlias = Object.entries(modelAliases).find(
+    ([, m]) => m === fullModel || m === oldFormatModel
+  )?.[0];
+
+  const row = (
+    <ModelRow
+      key={activeModel.id}
+      model={activeModel}
+      fullModel={`${providerDisplayAlias}/${activeModel.id}`}
+      alias={existingAlias}
+      copied={copied}
+      onCopy={onCopy}
+      onSetAlias={(alias) => onSetAlias(activeModel.id, alias, providerStorageAlias)}
+      onDeleteAlias={() => onDeleteAlias(existingAlias)}
+      testStatus={modelTestResults[activeModel.id]}
+      onTest={onTest ? () => onTest(activeModel.id) : undefined}
+      isTesting={testingModelIds.has(activeModel.id)}
+      isFree={activeModel.isFree}
+      onDisable={() => onDisable(activeModel.id)}
+      caps={getCaps(`${providerId}/${activeModel.id}`)}
+      thinkingSuffix={resolveThinkingSuffix(activeModel.id)}
+    />
+  );
+
+  if (family.variants.length <= 1) return row;
+
+  return (
+    <div className="w-full min-w-0 rounded-lg border border-border/80 bg-surface/30 p-2 flex flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
+        <span className="text-xs font-semibold text-text-main truncate">{family.label}</span>
+        <div className="flex flex-wrap items-center gap-1">
+          {family.variants.map((v) => {
+            const active = v.model.id === activeModel.id;
+            const status = modelTestResults[v.model.id];
+            return (
+              <button
+                key={v.model.id}
+                type="button"
+                onClick={() => setSelectedId(v.model.id)}
+                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium border transition-colors ${
+                  active
+                    ? "bg-primary text-white border-primary"
+                    : "bg-surface border-border text-text-muted hover:text-text-main hover:border-primary/40"
+                }`}
+              >
+                {status && (
+                  <span className={`w-1.5 h-1.5 rounded-full ${status === "ok" ? "bg-emerald-400" : "bg-red-400"}`} />
+                )}
+                {v.tierLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {row}
+    </div>
+  );
+}
+
 export default function ProviderDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -1252,32 +1376,100 @@ export default function ProviderDetailPage() {
           />
         ))}
 
-        {displayModels.map((model) => {
-          const fullModel = `${providerStorageAlias}/${model.id}`;
-          const oldFormatModel = `${providerId}/${model.id}`;
-          const existingAlias = Object.entries(modelAliases).find(
-            ([, m]) => m === fullModel || m === oldFormatModel
-          )?.[0];
-          return (
-            <ModelRow
-              key={model.id}
-              model={model}
-              fullModel={`${providerDisplayAlias}/${model.id}`}
-              alias={existingAlias}
+        {(() => {
+          const families = buildModelFamilies(displayModels);
+          const hasMultiVariant = families.some((f) => f.variants.length > 1);
+          const renderFam = (fam) => (
+            <ModelFamilyCard
+              key={fam.familyId}
+              family={fam}
+              providerStorageAlias={providerStorageAlias}
+              providerDisplayAlias={providerDisplayAlias}
+              providerId={providerId}
+              modelAliases={modelAliases}
               copied={copied}
               onCopy={copy}
-              onSetAlias={(alias) => handleSetAlias(model.id, alias, providerStorageAlias)}
-              onDeleteAlias={() => handleDeleteAlias(existingAlias)}
-              testStatus={modelTestResults[model.id]}
-              onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
-              isTesting={testingModelIds.has(model.id)}
-              isFree={model.isFree}
-              onDisable={() => handleDisableModel(model.id)}
-              caps={getCaps(`${providerId}/${model.id}`)}
-              thinkingSuffix={resolveThinkingSuffix(model.id)}
+              onSetAlias={handleSetAlias}
+              onDeleteAlias={handleDeleteAlias}
+              modelTestResults={modelTestResults}
+              onTest={connections.length > 0 || isFreeNoAuth ? handleTestModel : undefined}
+              testingModelIds={testingModelIds}
+              onDisable={handleDisableModel}
+              getCaps={getCaps}
+              resolveThinkingSuffix={resolveThinkingSuffix}
             />
           );
-        })}
+          if (!hasMultiVariant) {
+            return displayModels.map((model) => {
+              const fullModel = `${providerStorageAlias}/${model.id}`;
+              const oldFormatModel = `${providerId}/${model.id}`;
+              const existingAlias = Object.entries(modelAliases).find(
+                ([, m]) => m === fullModel || m === oldFormatModel
+              )?.[0];
+              return (
+                <ModelRow
+                  key={model.id}
+                  model={model}
+                  fullModel={`${providerDisplayAlias}/${model.id}`}
+                  alias={existingAlias}
+                  copied={copied}
+                  onCopy={copy}
+                  onSetAlias={(alias) => handleSetAlias(model.id, alias, providerStorageAlias)}
+                  onDeleteAlias={() => handleDeleteAlias(existingAlias)}
+                  testStatus={modelTestResults[model.id]}
+                  onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
+                  isTesting={testingModelIds.has(model.id)}
+                  isFree={model.isFree}
+                  onDisable={() => handleDisableModel(model.id)}
+                  caps={getCaps(`${providerId}/${model.id}`)}
+                  thinkingSuffix={resolveThinkingSuffix(model.id)}
+                />
+              );
+            });
+          }
+          if (providerId === "antigravity" || displayModels.length > 10) {
+            const g4 = families.filter((f) => f.familyId.startsWith("gemini-4"));
+            const g3 = families.filter((f) => f.familyId.startsWith("gemini-3"));
+            const cl = families.filter((f) => f.familyId.startsWith("claude"));
+            const rest = families.filter(
+              (f) => !f.familyId.startsWith("gemini-4") && !f.familyId.startsWith("gemini-3") && !f.familyId.startsWith("claude")
+            );
+            const seriesGroups = [
+              { key: "g4", label: "Gemini 4 Series (Argon & Hydrogen)", fams: g4 },
+              { key: "g3", label: "Gemini 3.x (Flash & Lite)", fams: g3 },
+              { key: "cl", label: "Claude Series (Opus & Sonnet)", fams: cl },
+              { key: "other", label: "Other Models", fams: rest },
+            ].filter((g) => g.fams.length > 0);
+            if (seriesGroups.length > 1) {
+              return (
+                <div className="w-full flex flex-col gap-2.5">
+                  {seriesGroups.map((sg) => {
+                    const totalModels = sg.fams.reduce((acc, f) => acc + f.variants.length, 0);
+                    return (
+                      <details key={sg.key} open className="group rounded-lg border border-border bg-surface/20 overflow-hidden">
+                        <summary className="flex items-center justify-between px-3 py-2 cursor-pointer select-none bg-surface/50 hover:bg-surface transition-colors">
+                          <span className="text-xs font-semibold text-text-main">{sg.label}</span>
+                          <div className="flex items-center gap-2">
+                            <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
+                              {sg.fams.length} / {totalModels}
+                            </span>
+                            <span className="material-symbols-outlined text-[16px] text-text-muted transition-transform group-open:rotate-180">
+                              expand_more
+                            </span>
+                          </div>
+                        </summary>
+                        <div className="p-2.5 grid grid-cols-1 lg:grid-cols-2 gap-2.5 border-t border-border/60">
+                          {sg.fams.map(renderFam)}
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              );
+            }
+          }
+          return <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-2.5">{families.map(renderFam)}</div>;
+        })()}
 
         {/* Add model button — inline, same style as model chips */}
         <button
@@ -1352,7 +1544,7 @@ export default function ProviderDetailPage() {
         {/* Disabled models — restorable */}
         {disabledDisplayModels.length > 0 && (
           <div className="w-full mt-2">
-            <p className="text-xs text-text-muted mb-2">Disabled models ({disabledDisplayModels.length}):</p>
+            <p className="text-xs text-text-muted mb-2"><span>Disabled models</span> ({disabledDisplayModels.length}):</p>
             <div className="flex flex-wrap gap-2">
               {disabledDisplayModels.map((m) => (
                 <button

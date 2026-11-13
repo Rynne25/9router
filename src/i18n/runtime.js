@@ -54,6 +54,20 @@ export function onLocaleChange(callback) {
   };
 }
 
+function markUntranslatable(el) {
+  if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+  if (el.getAttribute("translate") !== "no") el.setAttribute("translate", "no");
+  if (el.classList && !el.classList.contains("notranslate")) el.classList.add("notranslate");
+}
+
+function protectUntranslatable(root) {
+  if (!root || root.nodeType !== Node.ELEMENT_NODE) return;
+  if (root.matches?.(".material-symbols-outlined, code, pre, [data-i18n-skip]")) {
+    markUntranslatable(root);
+  }
+  root.querySelectorAll?.(".material-symbols-outlined, code, pre, [data-i18n-skip]").forEach(markUntranslatable);
+}
+
 // Process text node
 function processTextNode(node) {
   const current = node.nodeValue;
@@ -62,6 +76,13 @@ function processTextNode(node) {
   // Skip if parent is script, style, code, or structural elements
   const parent = node.parentElement;
   if (!parent) return;
+
+  if (
+    parent.classList?.contains("material-symbols-outlined") ||
+    parent.closest?.(".material-symbols-outlined, [data-i18n-skip], code, pre")
+  ) {
+    return;
+  }
 
   // Skip if parent or any ancestor has data-i18n-skip attribute
   let element = parent;
@@ -107,7 +128,8 @@ function processTextNode(node) {
 // Process all text nodes in element
 function processElement(element) {
   if (!element) return;
-  
+  protectUntranslatable(element);
+
   const walker = document.createTreeWalker(
     element,
     NodeFilter.SHOW_TEXT,
@@ -132,6 +154,9 @@ export async function initRuntimeI18n() {
   if (typeof window === "undefined") return;
   
   currentLocale = getLocaleFromCookie();
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = currentLocale === "vi" ? "vi" : currentLocale || "en";
+  }
   await loadTranslations(currentLocale);
   
   // Process existing DOM
@@ -167,6 +192,9 @@ export async function initRuntimeI18n() {
 // Reload translations when locale changes
 export async function reloadTranslations() {
   currentLocale = getLocaleFromCookie();
+  if (typeof document !== "undefined" && document.documentElement) {
+    document.documentElement.lang = currentLocale === "vi" ? "vi" : currentLocale || "en";
+  }
   await loadTranslations(currentLocale);
   
   // Notify all registered callbacks
