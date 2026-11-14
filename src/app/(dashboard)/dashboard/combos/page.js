@@ -68,6 +68,28 @@ function getPolicyBadgeLabel(strategy = {}) {
   return "Smart (≥80%)";
 }
 
+async function loadComboPageData() {
+  const [combosRes, providersRes, settingsRes] = await Promise.all([
+    fetch("/api/combos"),
+    fetch("/api/providers"),
+    fetch("/api/settings"),
+  ]);
+  const combosData = await combosRes.json();
+  const providersData = await providersRes.json();
+  const settingsData = settingsRes.ok ? await settingsRes.json() : {};
+  const rawAdapter = settingsData.capacityAdapter || {};
+  const normalized = {};
+  for (const cap of CAPACITY_ADAPTER_CAPS) {
+    normalized[cap.key] = normalizeCapEntry(rawAdapter[cap.key]);
+  }
+  return {
+    combos: combosRes.ok ? (combosData.combos || []).filter((c) => !c.kind || c.kind === "llm") : null,
+    activeProviders: providersRes.ok ? (providersData.connections || []).filter((c) => c.isActive !== false) : null,
+    comboStrategies: settingsData.comboStrategies || {},
+    capacityAdapter: normalized,
+  };
+}
+
 export default function CombosPage() {
   const [combos, setCombos] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -84,44 +106,46 @@ export default function CombosPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const { copied, copy } = useCopyToClipboard();
 
+  const applyPageData = useCallback((data) => {
+    if (data.combos) {
+      const alive = new Set(data.combos.map((c) => c.id));
+      setCombos(data.combos);
+      setSelectedIds((prev) => prev.filter((id) => alive.has(id)));
+    }
+    if (data.activeProviders) {
+      setActiveProviders(data.activeProviders);
+    }
+    setComboStrategies(data.comboStrategies);
+    setCapacityAdapter(data.capacityAdapter);
+  }, []);
+
   const fetchData = useCallback(async () => {
     try {
-      const [combosRes, providersRes, settingsRes] = await Promise.all([
-        fetch("/api/combos"),
-        fetch("/api/providers"),
-        fetch("/api/settings"),
-      ]);
-      const combosData = await combosRes.json();
-      const providersData = await providersRes.json();
-      const settingsData = settingsRes.ok ? await settingsRes.json() : {};
-
-      // Only LLM combos here - webSearch/webFetch combos belong to media-providers/web
-      if (combosRes.ok) {
-        const nextCombos = (combosData.combos || []).filter(c => !c.kind || c.kind === "llm");
-        const alive = new Set(nextCombos.map((c) => c.id));
-        setCombos(nextCombos);
-        setSelectedIds((prev) => prev.filter((id) => alive.has(id)));
-      }
-      if (providersRes.ok) {
-        setActiveProviders((providersData.connections || []).filter((c) => c.isActive !== false));
-      }
-      setComboStrategies(settingsData.comboStrategies || {});
-      const rawAdapter = settingsData.capacityAdapter || {};
-      const normalized = {};
-      for (const cap of CAPACITY_ADAPTER_CAPS) {
-        normalized[cap.key] = normalizeCapEntry(rawAdapter[cap.key]);
-      }
-      setCapacityAdapter(normalized);
+      const data = await loadComboPageData();
+      applyPageData(data);
     } catch (error) {
       console.log("Error fetching data:", error);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyPageData]);
 
   useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+    let cancelled = false;
+    loadComboPageData()
+      .then((data) => {
+        if (!cancelled) applyPageData(data);
+      })
+      .catch((error) => {
+        console.log("Error fetching data:", error);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [applyPageData]);
 
   const selectedCombos = combos.filter((c) => selectedIds.includes(c.id));
   const someSelected = selectedIds.length > 0;
