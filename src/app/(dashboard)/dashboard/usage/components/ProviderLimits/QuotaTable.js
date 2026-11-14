@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { formatResetTime, getRemainingPercentage, groupQuotasByWindow } from "./utils";
 
 const PAGE_SIZE = 10;
@@ -91,7 +91,7 @@ export default function QuotaTable({
   showSortLabel = false,
   onHideQuota = null,
 }) {
-  const [page, setPage] = useState(1);
+  const [pageState, setPageState] = useState({ page: 1, sortMode, quotas });
 
   const normalizedQuotas = useMemo(
     () => quotas.map((quota, index) => ({
@@ -108,14 +108,21 @@ export default function QuotaTable({
   );
 
   const totalPages = Math.max(1, Math.ceil(sortedQuotas.length / PAGE_SIZE));
-
-  useEffect(() => {
-    setPage(1);
-  }, [sortMode, quotas]);
-
-  useEffect(() => {
-    setPage((currentPage) => Math.min(currentPage, totalPages));
-  }, [totalPages]);
+  const rawPage = pageState.sortMode === sortMode && pageState.quotas === quotas ? pageState.page : 1;
+  const page = Math.min(rawPage, totalPages);
+  const setPage = (updater) => {
+    setPageState((prev) => {
+      const prevPage = prev.sortMode === sortMode && prev.quotas === quotas
+        ? Math.min(prev.page, totalPages)
+        : 1;
+      const nextPage = typeof updater === "function" ? updater(prevPage) : updater;
+      return {
+        page: Math.max(1, Math.min(nextPage, totalPages)),
+        sortMode,
+        quotas,
+      };
+    });
+  };
 
   if (!quotas || quotas.length === 0) {
     return null;
