@@ -185,6 +185,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         'gemini-3.8-flash',
         'gemini-3.5-flash-lite',
         'gemini-3.1-flash-image',
+        'gemini-pro-orchestrator-g1-pro',
         'claude-opus-5-5-high',
         'claude-opus-5-5-medium',
         'claude-opus-5-5-low',
@@ -242,7 +243,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
       // until a future reset time, update the 5h session row (not the weekly row).
       const entries = Object.entries(quotas);
       const argonModels = entries.filter(([k]) => k.startsWith("gemini-") && k.includes("argon"));
-      const geminiModels = entries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image") && !k.includes("argon"));
+      const geminiModels = entries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image") && !k.includes("argon") && !k.includes("orchestrator"));
       const claudeModels = entries.filter(([k]) => k.startsWith("claude-"));
 
       if (weeklyQuotas.gemini_argon_session && argonModels.length > 0) {
@@ -296,6 +297,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
       plan: subscriptionInfo?.currentTier?.name || "Unknown",
       quotas,
       subscriptionInfo,
+      availableModels: data.models && typeof data.models === "object" ? Object.keys(data.models) : null,
     };
   } catch (error) {
     console.error("[Antigravity Usage] Error:", error.message, error.cause);

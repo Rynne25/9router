@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { formatResetTime, getRemainingPercentage } from "./utils";
+import { formatResetTime, getRemainingPercentage, groupQuotasByWindow } from "./utils";
 
 const PAGE_SIZE = 10;
 
@@ -125,6 +125,8 @@ export default function QuotaTable({
     (page - 1) * PAGE_SIZE,
     page * PAGE_SIZE,
   );
+  const groupedRows = groupQuotasByWindow(currentPageRows);
+  const showGroupHeaders = groupedRows.length > 1 || (groupedRows.length === 1 && groupedRows[0].id !== "standalone");
   const pageStart = sortedQuotas.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const pageEnd = Math.min(page * PAGE_SIZE, sortedQuotas.length);
 
@@ -148,8 +150,28 @@ export default function QuotaTable({
         )}
       </div>
 
-      <div className="space-y-px">
-        {currentPageRows.map((quota) => {
+      <div className="space-y-2.5">
+        {groupedRows.map((group) => (
+          <div
+            key={group.id}
+            className={showGroupHeaders ? "rounded-lg border border-black/[0.06] bg-black/[0.015] dark:border-white/[0.06] dark:bg-white/[0.02]" : ""}
+          >
+            {showGroupHeaders && (
+              <div className="flex items-center justify-between border-b border-black/[0.05] px-2 py-1 dark:border-white/[0.05]">
+                <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                  <span className="material-symbols-outlined text-[12px] opacity-80">
+                    {group.icon}
+                  </span>
+                  <span>{group.label}</span>
+                </div>
+                <span className="text-[10px] tabular-nums text-text-muted/70">
+                  {group.items.length}
+                </span>
+              </div>
+            )}
+
+            <div className="divide-y divide-black/[0.04] dark:divide-white/[0.04]">
+              {group.items.map((quota) => {
           const isUnlimited = quota.unlimited === true;
           const isCreditBalance = quota.isCreditBalance === true;
           const colors = isCreditBalance
@@ -199,12 +221,16 @@ export default function QuotaTable({
           return (
             <div
               key={`${quota.name}-${quota.index}`}
-              className={`flex items-center gap-2 border-b border-black/5 dark:border-white/5 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors ${cellPad}`}
+              className={`flex items-center gap-2 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors ${cellPad}`}
             >
               {/* Name */}
               <div className="flex w-36 min-w-0 items-center gap-1.5">
-                <span className="text-[10px] shrink-0">{colors.emoji}</span>
-                <span className={`${nameText} font-medium text-text-primary truncate`}>
+                {isCreditBalance ? (
+                  <span className="text-[10px] shrink-0">{colors.emoji}</span>
+                ) : (
+                  <span className={`size-1.5 rounded-full shrink-0 ${colors.bg}`} />
+                )}
+                <span className={`${nameText} font-medium text-text-primary truncate`} title={quota.name}>
                   {quota.name}
                 </span>
               </div>
@@ -224,7 +250,7 @@ export default function QuotaTable({
 
                 <div className={`flex items-center justify-between gap-1 min-w-0 ${compact ? "text-[10px]" : "text-xs"}`}>
                   <span
-                    className="text-text-muted truncate"
+                    className="text-text-muted truncate tabular-nums"
                     title={
                       isUnlimited
                         ? `${quota.used.toLocaleString()} used · Unlimited`
@@ -241,7 +267,7 @@ export default function QuotaTable({
                           quota.unit ? ` ${quota.unit}` : ""
                         }`}
                   </span>
-                  <span className={`font-medium ${isUnlimited ? "text-green-600 dark:text-green-400" : isCreditBalance ? "text-blue-600 dark:text-blue-400" : colors.text} shrink-0`}>
+                  <span className={`font-medium tabular-nums ${isUnlimited ? "text-green-600 dark:text-green-400" : isCreditBalance ? "text-blue-600 dark:text-blue-400" : colors.text} shrink-0`}>
                     {isUnlimited ? "Unlimited" : isCreditBalance ? "" : `${quota.remaining}%`}
                   </span>
                 </div>
@@ -252,7 +278,7 @@ export default function QuotaTable({
                 {countdown !== "-" || resetDisplay ? (
                   compact ? (
                     <div
-                      className={`${resetPrimary} text-text-primary font-medium truncate`}
+                      className={`${resetPrimary} text-text-primary font-medium tabular-nums truncate`}
                       title={resetSecondaryText || ""}
                     >
                       {countdown !== "-" ? countdownLabel : renderResetCell(resetPrimary)}
@@ -260,7 +286,7 @@ export default function QuotaTable({
                   ) : (
                     <div className="min-w-0 space-y-0.5">
                       {countdown !== "-" && (
-                        <div className={`${resetPrimary} text-text-primary font-medium truncate`}>
+                        <div className={`${resetPrimary} text-text-primary font-medium tabular-nums truncate`}>
                           {countdownLabel}
                         </div>
                       )}
@@ -293,6 +319,9 @@ export default function QuotaTable({
             </div>
           );
         })}
+            </div>
+          </div>
+        ))}
       </div>
 
       {totalPages > 1 && (

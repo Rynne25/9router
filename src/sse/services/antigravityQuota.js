@@ -10,6 +10,8 @@ import * as log from "../utils/logger.js";
 
 // In-memory cache: connectionId → { [modelId]: { remainingPercentage, resetAt } }
 const quotaCache = new Map();
+// In-memory cache of supported/available model IDs per connectionId (from fetchAvailableModels)
+const availableModelsCache = new Map();
 // Track last refresh per connection to avoid hammering
 const lastRefreshAt = new Map();
 // In-flight refresh promises — dedup concurrent 409/429 bursts
@@ -61,10 +63,93 @@ export function getAntigravityModelFamily(model) {
   if ((clean.startsWith("gemini-") && clean.includes("argon")) || clean === "gemini_argon") {
     return "gemini_argon";
   }
-  if ((clean.startsWith("gemini-") && !clean.includes("image")) || clean === "gemini") {
+  if ((clean.startsWith("gemini-") && !clean.includes("image") && !clean.includes("orchestrator")) || clean === "gemini") {
     return "gemini";
   }
   return null;
+}
+
+const ANTIGRAVITY_MODEL_ALIASES = {
+  "gemini-4-argon": "gemini-4-argon-high",
+  "claude-sonnet-5-5": "claude-sonnet-5-5-high",
+  "claude-opus-5-5": "claude-opus-5-5-high",
+  "gemini-3.8-flash": "gemini-3.8-flash-medium",
+  "gemini-3.7-flash": "gemini-3.7-flash-medium",
+  "gemini-3.6-flash": "gemini-3.6-flash-medium",
+};
+
+function normalizeAntigravityModelId(model) {
+  if (!model || typeof model !== "string") return "";
+  return (model.includes("/") ? model.slice(model.indexOf("/") + 1) : model)
+    .replace(/\([^()]+\)\s*$/, "")
+    .trim();
+}
+
+/**
+ * Check whether an Antigravity connection supports the given model.
+ * Uses connection-level enabledModels/supportedModels/disabledModels if present,
+ * and falls back to the upstream availableModels snapshot when cached.
+ * Fail-open if no capability list has been fetched yet.
+ */
+export function isAntigravityModelSupported(connectionId, model, connection = null) {
+  if (!model || typeof model !== "string") return true;
+  const cleanModel = normalizeAntigravityModelId(model);
+  const alias = ANTIGRAVITY_MODEL_ALIASES[cleanModel];
+  const psd = connection?.providerSpecificData;
+
+  if (Array.isArray(psd?.disabledModels) && psd.disabledModels.length > 0) {
+    if (psd.disabledModels.includes(model) || psd.disabledModels.includes(cleanModel)) {
+      return false;
+    }
+  }
+
+  const allowList = Array.isArray(psd?.enabledModels) && psd.enabledModels.length > 0
+    ? psd.enabledModels
+    : (Array.isArray(psd?.supportedModels) && psd.supportedModels.length > 0 ? psd.supportedModels : null);
+  if (allowList) {
+    if (!allowList.includes(model) && !allowList.includes(cleanModel) && (!alias || !allowList.includes(alias))) {
+      return false;
+    }
+  }
+
+  const available = availableModelsCache.get(connectionId);
+  if (available && available.size > 0) {
+    if (!available.has(cleanModel) && !available.has(model) && (!alias || !available.has(alias))) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+/**
+ * Check whether an Antigravity connection's cached quota for a specific model is exhausted (0%).
+ * Automatically returns { exhausted: false } once resetAt has passed.
+ */
+export function isAntigravityQuotaExhausted(connectionId, model) {
+  if (!connectionId || !model) return { exhausted: false, resetAt: null };
+  const connQuotas = quotaCache.get(connectionId);
+  if (!connQuotas) return { exhausted: false, resetAt: null };
+
+  const cleanModel = normalizeAntigravityModelId(model);
+  const quota = getAntigravityModelQuota(connQuotas, model) || connQuotas?.[cleanModel] || connQuotas?.[model];
+  if (!quota || typeof quota !== "object") return { exhausted: false, resetAt: null };
+
+  const isZero = typeof quota.remainingPercentage === "number"
+    ? quota.remainingPercentage <= 0
+    : (typeof quota.total === "number" && quota.total > 0 && typeof quota.used === "number" && quota.used >= quota.total);
+
+  if (!isZero) return { exhausted: false, resetAt: null };
+
+  if (quota.resetAt) {
+    const resetMs = new Date(quota.resetAt).getTime();
+    if (Number.isFinite(resetMs) && resetMs <= Date.now()) {
+      return { exhausted: false, resetAt: null };
+    }
+    return { exhausted: true, resetAt: quota.resetAt };
+  }
+
+  return { exhausted: true, resetAt: null };
 }
 
 /**
@@ -198,6 +283,10 @@ export function getAntigravityQuotaCache() {
   return quotaCache;
 }
 
+export function getAntigravityAvailableModelsCache() {
+  return availableModelsCache;
+}
+
 /**
  * Refresh quota for a single antigravity connection from upstream API.
  * Updates in-memory cache only. Cache expiry is the upstream model resetAt.
@@ -246,6 +335,9 @@ async function _doRefresh(connectionId, accessToken, providerSpecificData, now) 
     // Strike blocks are re-asserted after every refresh so an optimistic
     // upstream reading cannot resurrect a pair we just circuit-broke.
     quotaCache.set(connectionId, applyActiveStrikeBlocks(connectionId, usage.quotas));
+    if (Array.isArray(usage.availableModels) && usage.availableModels.length > 0) {
+      availableModelsCache.set(connectionId, new Set(usage.availableModels));
+    }
 
     return usage.quotas;
   } catch (e) {

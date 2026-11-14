@@ -386,11 +386,11 @@ export function parseQuotaData(provider, data) {
           const sessionKeys = new Set(["gemini_session", "claude_gpt_session", "gemini_argon_session"]);
           const summaryKeys = new Set([...weeklyKeys, ...sessionKeys]);
           const argonModels = entries.filter(([k]) => k.startsWith("gemini-") && k.includes("argon"));
-          const geminiModels = entries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image") && !k.includes("argon"));
+          const geminiModels = entries.filter(([k]) => k.startsWith("gemini-") && !k.includes("image") && !k.includes("argon") && !k.includes("orchestrator"));
           const claudeModels = entries.filter(([k]) => k.startsWith("claude-"));
-          const imageModels = entries.filter(([k]) => k.includes("image"));
+          const standaloneModels = entries.filter(([k]) => k.includes("image") || k.includes("orchestrator"));
           const summaryModels = entries.filter(([k]) => summaryKeys.has(k));
-          const otherModels = entries.filter(([k]) => !k.startsWith("gemini-") && !k.startsWith("claude-") && !k.includes("image") && !summaryKeys.has(k));
+          const otherModels = entries.filter(([k]) => !k.startsWith("gemini-") && !k.startsWith("claude-") && !k.includes("image") && !k.includes("orchestrator") && !summaryKeys.has(k));
 
           // Summary keys from retrieveUserQuotaSummary
           const hasGeminiWeekly = Boolean(data.quotas.gemini_weekly);
@@ -538,10 +538,13 @@ export function parseQuotaData(provider, data) {
             });
           }
 
-          // 3. Standalone Image Generation Models (unique usage)
-          imageModels.forEach(([modelKey, quota]) => {
+          // 3. Standalone Models (unique usage: Image Generation, Orchestrator)
+          standaloneModels.forEach(([modelKey, quota]) => {
+            const fallbackName = modelKey === "gemini-pro-orchestrator-g1-pro"
+              ? "Gemini Pro Orchestrator G1 Pro"
+              : modelKey;
             normalizedQuotas.push({
-              name: quota.displayName || modelKey,
+              name: quota.displayName || fallbackName,
               modelKey,
               used: quota.used || 0,
               total: quota.total || 0,
@@ -920,4 +923,59 @@ export function parseQuotaData(provider, data) {
   }
 
   return normalizedQuotas;
+}
+
+export const QUOTA_WINDOW_GROUPS = [
+  { id: "daily_5h", label: "Theo ngày / 5h", icon: "schedule" },
+  { id: "weekly", label: "Theo tuần", icon: "date_range" },
+  { id: "standalone", label: "Riêng biệt", icon: "layers" },
+];
+
+export function getQuotaWindowGroup(quota) {
+  if (!quota || typeof quota !== "object") return "standalone";
+  const key = String(quota.modelKey || quota.quotaType || "").toLowerCase();
+  const name = String(quota.name || "").toLowerCase();
+
+  if (
+    key.includes("image") ||
+    key.includes("orchestrator") ||
+    name.includes("orchestrator") ||
+    name.includes("flash image")
+  ) {
+    return "standalone";
+  }
+
+  if (
+    key.endsWith("_weekly") ||
+    key === "weekly" ||
+    /\bweekly\b|\(7d\)|\b7d\b|theo tuần/i.test(name)
+  ) {
+    return "weekly";
+  }
+
+  if (
+    key.endsWith("_session") ||
+    key === "session" ||
+    key === "five_hour" ||
+    key === "gemini" ||
+    key === "claude" ||
+    key === "gemini_argon" ||
+    /\(5h\)|\b5h\b|session\s*\(5h\)|five.?hour|\bdaily\b|theo ngày|gemini \(flash \/ pro\)|gemini 4 argon|claude \(sonnet \/ opus\)/i.test(name)
+  ) {
+    return "daily_5h";
+  }
+
+  return "standalone";
+}
+
+export function groupQuotasByWindow(quotas = []) {
+  if (!Array.isArray(quotas) || quotas.length === 0) return [];
+  const buckets = new Map(QUOTA_WINDOW_GROUPS.map((g) => [g.id, []]));
+  for (const quota of quotas) {
+    const groupId = getQuotaWindowGroup(quota);
+    buckets.get(groupId).push(quota);
+  }
+  return QUOTA_WINDOW_GROUPS
+    .map((g) => ({ ...g, items: buckets.get(g.id) }))
+    .filter((g) => g.items.length > 0);
 }
