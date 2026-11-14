@@ -341,7 +341,7 @@ export function isZeroContentResponse(data) {
  * @param {Function} options.handleSingleModel - Function to handle single model: (body, modelStr) => Promise<Response>
  * @param {Object} options.log - Logger object
  * @param {string} [options.comboName] - Name of the combo (for round-robin tracking)
- * @param {string} [options.comboStrategy] - Strategy: "fallback", "round-robin", or "smart"
+ * @param {string} [options.comboStrategy] - Strategy: "priority-fallback", "fallback", "round-robin", or "smart"
  * @param {number|string} [options.comboStickyLimit=1] - Requests per combo model before switching
  * @param {boolean} [options.autoSwitch=true] - Capability auto-switching
  * @param {string|null} [options.sessionId=null] - Client session identifier for prompt cache retention
@@ -563,6 +563,20 @@ export async function handleComboChat({
         retryAfter = errorBody?.retryAfter || null;
       } catch {
         // Ignore JSON parse errors
+      }
+      if (!retryAfter) {
+        const retryAfterHeader = result.headers?.get?.("retry-after");
+        if (retryAfterHeader) {
+          const sec = Number(retryAfterHeader);
+          if (Number.isFinite(sec) && sec > 0) {
+            retryAfter = new Date(Date.now() + sec * 1000).toISOString();
+          } else {
+            const parsedDate = Date.parse(retryAfterHeader);
+            if (Number.isFinite(parsedDate) && parsedDate > Date.now()) {
+              retryAfter = new Date(parsedDate).toISOString();
+            }
+          }
+        }
       }
 
       // Track earliest retryAfter across all combo models

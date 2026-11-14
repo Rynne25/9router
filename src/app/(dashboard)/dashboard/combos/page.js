@@ -48,6 +48,7 @@ function normalizeCapEntry(entry) {
 }
 
 const STRATEGY_OPTIONS = [
+  { value: "priority-fallback", label: "Priority Fallback — #1 across accounts" },
   { value: "fallback", label: "Fallback — try in order" },
   { value: "round-robin", label: "Round Robin — rotate" },
   { value: "smart", label: "Smart Router — System One" },
@@ -232,6 +233,17 @@ export default function CombosPage() {
         body: JSON.stringify(data),
       });
       if (res.ok) {
+        const created = await res.json().catch(() => null);
+        const comboName = created?.name || data?.name;
+        if (comboName) {
+          await persistComboStrategies({
+            ...comboStrategies,
+            [comboName]: {
+              ...(comboStrategies[comboName] || {}),
+              fallbackStrategy: "priority-fallback",
+            },
+          });
+        }
         await fetchData();
         setShowCreateModal(false);
       } else {
@@ -393,19 +405,31 @@ export default function CombosPage() {
       {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="text-sm text-text-muted mt-1">
-            Group models under one name, then pick a strategy per combo:
+          <p className="text-sm text-text-muted">
+            Group models under one endpoint name and choose a routing strategy per combo.
           </p>
-          <ul className="text-sm text-text-muted mt-2 flex flex-col gap-1">
-            <li><span className="font-medium text-text-main">Fallback</span> — tries models in order (next on failure)</li>
-            <li><span className="font-medium text-text-main">Round Robin</span> — rotates models across requests to spread load</li>
-            <li><span className="font-medium text-text-main">Smart Router</span> — queries a System One decision model to pick the optimal model before generation; supports Smart Switch (adaptive hysteresis), Strict Lock (1 task = 1 session, +0ms latency), and Per-Turn modes to maximize prompt-cache retention</li>
-            <li><span className="font-medium text-text-main">Fusion</span> — queries all models in parallel, then a judge synthesizes one answer. Best quality, but costs the most: every request bills all panel models + the judge (N+1 calls)</li>
-          </ul>
-          <p className="hidden text-xs text-text-muted mt-3 max-w-2xl">
-            <span className="font-medium text-text-main">Cursor / Claude Default</span> create combos named exactly like those clients&apos; model IDs (e.g. <code className="font-mono">composer-2.5</code>, <code className="font-mono">opus</code>), seeded with the matching <code className="font-mono">cu/…</code> or <code className="font-mono">cc/…</code> route so traffic can hit 9router without the prefix.
-            {" "}Note: Cursor IDE itself often blocks built-in Composer / Grok from Override OpenAI Base URL (&quot;model does not support custom API&quot;); add them via Cursor&apos;s <span className="font-medium text-text-main">Add Custom Model</span> using the combo name, or pick a model Cursor allows through the custom endpoint.
-          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-primary ring-1 ring-primary/20">
+              <span className="font-medium">Priority Fallback</span>
+              <span className="text-text-muted">· exhaust all accounts on #1 first</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] px-2 py-0.5 text-text-muted dark:bg-white/[0.04]">
+              <span className="font-medium text-text-main">Fallback</span>
+              <span>· try in order</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] px-2 py-0.5 text-text-muted dark:bg-white/[0.04]">
+              <span className="font-medium text-text-main">Round Robin</span>
+              <span>· rotate load</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] px-2 py-0.5 text-text-muted dark:bg-white/[0.04]">
+              <span className="font-medium text-text-main">Smart</span>
+              <span>· System One router</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-md bg-black/[0.03] px-2 py-0.5 text-text-muted dark:bg-white/[0.04]">
+              <span className="font-medium text-text-main">Fusion</span>
+              <span>· panel + judge</span>
+            </span>
+          </div>
         </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:items-stretch">
           <div className="relative w-full sm:w-64">
@@ -694,6 +718,15 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
               ) : (
                 combo.models.slice(0, 3).map((model, index) => (
                   <code key={index} className="inline-flex items-center gap-1 rounded bg-black/5 px-1.5 py-0.5 font-mono text-xs text-text-muted dark:bg-white/5">
+                    <span
+                      className={`rounded px-1 text-[10px] font-semibold ${
+                        index === 0
+                          ? "bg-primary/15 text-primary"
+                          : "bg-black/10 text-text-muted dark:bg-white/10"
+                      }`}
+                    >
+                      #{index + 1}
+                    </span>
                     <span>{model}</span>
                     <CapacityBadges caps={
                       comboByName[model]
@@ -1122,8 +1155,17 @@ function ModelItem({ id, index, model, isFirst, isLast, onEdit, onMoveUp, onMove
         </svg>
       </button>
 
-      {/* Index badge */}
-      <span className="text-[10px] font-medium text-text-muted w-3 text-center shrink-0">{index + 1}</span>
+      {/* Priority badge */}
+      <span
+        className={`inline-flex items-center justify-center rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold shrink-0 ${
+          index === 0
+            ? "bg-primary/15 text-primary ring-1 ring-primary/30"
+            : "bg-black/5 text-text-muted dark:bg-white/10"
+        }`}
+        title={`Priority #${index + 1}`}
+      >
+        #{index + 1}
+      </span>
 
       {/* Inline editable model value */}
       {editing ? (

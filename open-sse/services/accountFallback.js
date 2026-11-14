@@ -56,6 +56,13 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     }
   }
 
+  // Catch rate-limit / too-fast / throttling / quota wording not covered by exact text rules above
+  // so 4xx/5xx rate-limit variants still trigger per-(account, model) cooldown and fallback.
+  if (lowerError && /too[-_\s]?fast|rate[-_\s]?limit|throttl|resource[-_\s]?exhausted/.test(lowerError)) {
+    const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
+    return { shouldFallback: true, cooldownMs: getQuotaCooldown(newLevel), newBackoffLevel: newLevel };
+  }
+
   // Request-scoped client errors that matched no rule above: a 400 caused by the
   // request itself (context overflow, malformed body, unsupported parameter) says
   // nothing about the credential, so cooling the account down only removes a
