@@ -92,6 +92,15 @@ function getModelTheme(model) {
       card: "border-sky-500/30 bg-sky-500/[0.03] hover:border-sky-500 hover:bg-sky-500/[0.08]",
     };
   }
+  if (str.includes("orchestrator") || str.includes("g1-pro")) {
+    return {
+      icon: "hub",
+      iconColor: "text-purple-500",
+      badgeText: "Orchestrator",
+      badge: "bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/30",
+      card: "border-purple-500/30 bg-purple-500/[0.04] hover:border-purple-500 hover:bg-purple-500/[0.08]",
+    };
+  }
   if (str.includes("claude") || str.includes("opus") || str.includes("sonnet")) {
     return {
       icon: "psychology",

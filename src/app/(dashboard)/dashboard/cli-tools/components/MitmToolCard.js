@@ -214,6 +214,16 @@ export default function MitmToolCard({
                     badgeColor: "bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30",
                   };
                 }
+                if (alias.includes("orchestrator") || alias.includes("g1-pro")) {
+                  return {
+                    border: "border-purple-500/30 hover:border-purple-500/60",
+                    bg: "bg-purple-500/[0.03] hover:bg-purple-500/[0.06]",
+                    icon: "hub",
+                    iconColor: "text-purple-500",
+                    badgeText: "Orchestrator",
+                    badgeColor: "bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30",
+                  };
+                }
                 if (alias.startsWith("claude")) {
                   return {
                     border: "border-orange-500/30 hover:border-orange-500/60",
