@@ -3,13 +3,50 @@ import { resolveConnectionProxyConfig, pickProxyPoolId } from "@/lib/network/con
 import { formatRetryAfter, checkFallbackError, isModelLockActive, buildModelLockUpdate, getEarliestModelLockUntil } from "open-sse/services/accountFallback.js";
 import { MAX_RATE_LIMIT_COOLDOWN_MS } from "open-sse/config/errorConfig.js";
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
-import { getAntigravityQuotaCache, getAntigravityModelQuota } from "./antigravityQuota.js";
+import {
+  getAntigravityQuotaCache,
+  getAntigravityModelQuota,
+  isAntigravityModelSupported,
+  isAntigravityQuotaExhausted,
+} from "./antigravityQuota.js";
 import * as log from "../utils/logger.js";
 
 // Mutex to prevent race conditions during account selection
 let selectionMutex = Promise.resolve();
 
 const GITHUB_MONTHLY_USAGE_LIMIT = "you've reached your additional usage limit for your plan";
+
+function stripModelPrefix(model) {
+  if (!model || typeof model !== "string") return "";
+  return model.includes("/") ? model.slice(model.indexOf("/") + 1) : model;
+}
+
+/**
+ * Check whether a connection supports the requested model based on its
+ * per-connection capability lists (enabledModels / supportedModels / disabledModels).
+ * Does not mutate or disable the connection itself.
+ */
+export function isConnectionModelSupported(connection, model) {
+  if (!connection || !model) return true;
+  const psd = connection.providerSpecificData;
+  if (!psd || typeof psd !== "object") return true;
+
+  const clean = stripModelPrefix(model);
+  if (Array.isArray(psd.disabledModels) && psd.disabledModels.length > 0) {
+    if (psd.disabledModels.includes(model) || psd.disabledModels.includes(clean)) {
+      return false;
+    }
+  }
+
+  const allowList = Array.isArray(psd.enabledModels) && psd.enabledModels.length > 0
+    ? psd.enabledModels
+    : (Array.isArray(psd.supportedModels) && psd.supportedModels.length > 0 ? psd.supportedModels : null);
+  if (allowList) {
+    return allowList.includes(model) || allowList.includes(clean);
+  }
+
+  return true;
+}
 
 function githubMonthlyResetMs(status, errorText, provider) {
   if (resolveProviderId(provider) !== "github" || Number(status) !== 402) return null;
@@ -79,23 +116,33 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       return null;
     }
 
-    // Antigravity quota cache is lazy: only populated after that account returns 409/429.
+    // Antigravity quota cache is lazy: only populated after that account returns 409/429
+    // or when quota is refreshed.
     const isAntigravity = providerId === "antigravity";
     const antigravityQuotaCache = isAntigravity && model ? getAntigravityQuotaCache() : null;
+    const targetModel = requestedModel || model;
 
-    // Filter out model-locked, excluded, and Antigravity quota-exhausted connections.
+    // Filter out model-locked, excluded, unsupported, and quota-exhausted connections
+    // WITHOUT disabling the account toggle (other models on the same account still work).
     const availableConnections = connections.filter(c => {
       if (excludeSet.has(c.id)) return false;
       if (isModelLockActive(c, model)) return false;
-      const enabled = c.providerSpecificData?.enabledModels;
-      if (providerId === "codex" && Array.isArray(enabled) && enabled.length && requestedModel && !enabled.includes(requestedModel)) return false;
-      // Antigravity: skip if live quota exhausted for this model
-      if (isAntigravity && model && antigravityQuotaCache) {
-        const connQuotas = antigravityQuotaCache.get(c.id);
-        const quota = getAntigravityModelQuota(connQuotas, model) || connQuotas?.[model];
-        if (quota && quota.remainingPercentage <= 0 && quota.resetAt && new Date(quota.resetAt).getTime() > Date.now()) {
+      if (targetModel && !isConnectionModelSupported(c, targetModel)) {
+        const account = c.id?.slice(0, 8) || "unknown";
+        log.debug("AUTH", `${account} | skip ${targetModel} — model not enabled/supported for this account`);
+        return false;
+      }
+      // Antigravity: skip if model is unsupported or live quota is exhausted (0%)
+      if (isAntigravity && model) {
+        if (!isAntigravityModelSupported(c.id, targetModel, c)) {
           const account = c.id?.slice(0, 8) || "unknown";
-          log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream until ${quota.resetAt}`);
+          log.info("AG_QUOTA", `${account} | UNSUPPORTED ${targetModel} — skip account for this model`);
+          return false;
+        }
+        const { exhausted, resetAt } = isAntigravityQuotaExhausted(c.id, model);
+        if (exhausted) {
+          const account = c.id?.slice(0, 8) || "unknown";
+          log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream${resetAt ? ` until ${resetAt}` : " (0% quota)"}`);
           return false;
         }
       }

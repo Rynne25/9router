@@ -84,23 +84,23 @@ export default function QuotaProgressBar({
   const remaining = percentage;
   
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       {/* Label and percentage */}
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-semibold text-text-primary">
-          {label}
-        </span>
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs">{colors.emoji}</span>
-          <span className={cn("font-medium", colors.text)}>
-            {remaining}%
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className={cn("size-1.5 rounded-full shrink-0", colors.bg)} />
+          <span className="font-medium text-text-primary truncate" title={label}>
+            {label}
           </span>
         </div>
+        <span className={cn("font-semibold tabular-nums shrink-0", colors.text)}>
+          {unlimited ? "Unlimited" : `${remaining}%`}
+        </span>
       </div>
 
       {/* Progress bar */}
       {!unlimited && (
-        <div className={cn("h-2 rounded-full overflow-hidden", colors.bgLight)}>
+        <div className={cn("h-1.5 rounded-full overflow-hidden", colors.bgLight)}>
           <div
             className={cn("h-full transition-all duration-300", colors.bg)}
             style={{ width: `${Math.min(remaining, 100)}%` }}
@@ -109,24 +109,19 @@ export default function QuotaProgressBar({
       )}
 
       {/* Usage details and countdown */}
-      <div className="flex items-center justify-between text-xs text-text-muted">
-        <span>
-          {used.toLocaleString()} / {total.toLocaleString()} requests
+      <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
+        <span className="tabular-nums truncate">
+          {used.toLocaleString()} / {total.toLocaleString()}
         </span>
         {countdown !== "-" && (
-          <div className="flex items-center gap-1">
-            <span>•</span>
-            <span className="font-medium">{resetWord} in {countdown}</span>
-          </div>
+          <span
+            className="font-medium tabular-nums shrink-0"
+            title={resetDisplay ? `${resetWord} at ${resetDisplay}` : undefined}
+          >
+            {resetWord} in {countdown}
+          </span>
         )}
       </div>
-
-      {/* Reset time display */}
-      {resetDisplay && (
-        <div className="text-xs text-text-muted/70">
-          {resetWord} at {resetDisplay}
-        </div>
-      )}
     </div>
   );
 }

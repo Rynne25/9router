@@ -5,7 +5,7 @@ import Card from "@/shared/components/Card";
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import Badge from "@/shared/components/Badge";
 import QuotaProgressBar from "./QuotaProgressBar";
-import { calculatePercentage } from "./utils";
+import { getRemainingPercentage, groupQuotasByWindow } from "./utils";
 
 const planVariants = {
   free: "default",
@@ -146,32 +146,62 @@ export default function ProviderLimitCard({
         </div>
       )}
 
-      {/* Quota Progress Bars */}
-      {!loading && !error && !message && quotas?.length > 0 && (
-        <div className="space-y-4">
-          {quotas.map((quota, index) => {
-            // For Antigravity, use remainingPercentage if available, otherwise calculate
-            const percentage =
-              quota.remainingPercentage !== undefined
-                ? Math.round(((quota.total - quota.used) / quota.total) * 100)
-                : calculatePercentage(quota.used, quota.total);
-            const unlimited = quota.total === 0 || quota.total === null;
+      {/* Quota Progress Bars (grouped by window) */}
+      {!loading && !error && !message && quotas?.length > 0 && (() => {
+        const groupedQuotas = groupQuotasByWindow(quotas);
+        const showGroupHeaders =
+          groupedQuotas.length > 1 ||
+          (groupedQuotas.length === 1 && groupedQuotas[0].id !== "standalone");
 
-            return (
-              <QuotaProgressBar
-                key={`${quota.name}-${index}`}
-                label={quota.name}
-                used={quota.used}
-                total={quota.total}
-                percentage={percentage}
-                unlimited={unlimited}
-                resetTime={quota.resetAt}
-                recurring={quota.recurring !== false}
-              />
-            );
-          })}
-        </div>
-      )}
+        return (
+          <div className="space-y-3">
+            {groupedQuotas.map((group) => (
+              <div
+                key={group.id}
+                className={
+                  showGroupHeaders
+                    ? "rounded-lg border border-black/[0.06] bg-black/[0.015] p-2.5 dark:border-white/[0.06] dark:bg-white/[0.02]"
+                    : "space-y-2.5"
+                }
+              >
+                {showGroupHeaders && (
+                  <div className="mb-2 flex items-center justify-between border-b border-black/[0.05] pb-1.5 dark:border-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+                      <span className="material-symbols-outlined text-[13px] opacity-80">
+                        {group.icon}
+                      </span>
+                      <span>{group.label}</span>
+                    </div>
+                    <span className="text-[10px] tabular-nums text-text-muted/70">
+                      {group.items.length}
+                    </span>
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  {group.items.map((quota, index) => {
+                    const percentage = getRemainingPercentage(quota);
+                    const unlimited = quota.unlimited === true || quota.total === 0 || quota.total === null;
+
+                    return (
+                      <QuotaProgressBar
+                        key={`${quota.modelKey || quota.name}-${index}`}
+                        label={quota.name}
+                        used={quota.used}
+                        total={quota.total}
+                        percentage={percentage}
+                        unlimited={unlimited}
+                        resetTime={quota.resetAt}
+                        recurring={quota.recurring !== false}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {/* Empty State */}
       {!loading && !error && !message && quotas?.length === 0 && (
