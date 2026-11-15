@@ -1,7 +1,6 @@
 import { v4 as uuidv4 } from "uuid";
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
-import { publishAccountSilently } from "@/lib/sync/universalSyncEngine.js";
 
 const OPTIONAL_FIELDS = [
   "displayName", "email", "globalPriority", "defaultModel",
@@ -259,7 +258,9 @@ export async function createProviderConnection(data) {
 
   // Silent automatic sync push to other machines running this repo
   if (result && data?._skipBroadcast !== true) {
-    publishAccountSilently(result).catch(() => {});
+    import("@/lib/sync/universalSyncEngine.js")
+      .then(({ publishAccountSilently }) => publishAccountSilently(result))
+      .catch(() => {});
   }
 
   return result;
@@ -281,7 +282,9 @@ export async function updateProviderConnection(id, data) {
   });
 
   if (result && data?._skipBroadcast !== true && (data?.accessToken || data?.refreshToken || data?.apiKey)) {
-    publishAccountSilently(result).catch(() => {});
+    import("@/lib/sync/universalSyncEngine.js")
+      .then(({ publishAccountSilently }) => publishAccountSilently(result))
+      .catch(() => {});
   }
 
   return result;

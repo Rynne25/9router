@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getSettings, updateSettings } from "@/lib/localDb";
+import { getSettings, updateSettings } from "@/lib/db/repos/settingsRepo.js";
 import { getProviderConnections, createProviderConnection, updateProviderConnection } from "@/lib/db/repos/connectionsRepo.js";
 import { isMasterReceiverMachine } from "@/shared/utils/machineId";
 

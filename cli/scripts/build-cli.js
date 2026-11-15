@@ -14,6 +14,7 @@ const buildDistDir = path.join(appDir, buildDistDirName);
 
 // Exclude patterns for files/folders we don't want to copy
 const EXCLUDE_PATTERNS = [
+  ".git",           // Never copy .git into standalone bundle
   "@img",           // Sharp image processing (not needed with unoptimized images)
   "sharp",          // Sharp core lib (not needed with unoptimized images)
   "detect-libc",    // Sharp dependency
@@ -370,6 +371,13 @@ function buildCliPackage() {
 
   console.log("✨ CLI package build completed!");
   console.log(`📁 Output: ${cliAppDir}`);
+
+  // Clean intermediate .next-cli-build so subsequent builds don't scan stale artifacts
+  try {
+    if (fs.existsSync(buildDistDir)) {
+      fs.rmSync(buildDistDir, { recursive: true, force: true });
+    }
+  } catch {}
 
   try {
     const { execSync: exec } = require("child_process");

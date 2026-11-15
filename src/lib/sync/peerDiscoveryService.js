@@ -1,6 +1,6 @@
 import os from "os";
 import { exec } from "child_process";
-import { getSettings, updateSettings } from "@/lib/localDb";
+import { getSettings, updateSettings } from "@/lib/db/repos/settingsRepo.js";
 import { getOrCreateSyncToken, executePullSync } from "./syncService.js";
 import { getConsistentMachineId, isMasterReceiverMachine } from "@/shared/utils/machineId";
 
