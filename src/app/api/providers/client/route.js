@@ -9,7 +9,7 @@ const SAFE_FIELDS = [
   "priority", "globalPriority", "isActive", "defaultModel",
   "testStatus", "lastError", "lastErrorAt", "errorCode",
   "expiresAt", "lastUsedAt", "consecutiveUseCount",
-  "createdAt", "updatedAt",
+  "createdAt", "updatedAt", "subscriptionTier",
 ];
 
 const SAFE_PSD_FIELDS = [
@@ -18,7 +18,7 @@ const SAFE_PSD_FIELDS = [
   "connectionProxyEnabled", "connectionProxyUrl", "connectionNoProxy",
   "githubLogin", "githubName", "githubEmail", "githubUserId",
   "username", "firstName", "lastName", "authMethod", "authKind",
-  "profileArn",
+  "profileArn", "subscriptionTier", "tier", "quotas",
 ];
 
 const DEFAULT_PAGE_SIZE = 20;

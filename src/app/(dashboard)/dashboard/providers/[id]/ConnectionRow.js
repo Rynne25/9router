@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, memo } from "react";
 import { createPortal } from "react-dom";
 import { getStatusVariant as getConnectionStatusVariant } from "@/shared/utils/connectionStatus";
+import { getAntigravityEffectiveTier, getTierBadgeLabel } from "@/shared/utils/antigravityTier";
 import PropTypes from "prop-types";
 import { Badge, Toggle, Tooltip, Modal, Button } from "@/shared/components";
 import { cn } from "@/shared/utils/cn";
 import CooldownTimer from "./CooldownTimer";
 
-export default function ConnectionRow({
+function ConnectionRow({
   connection,
   proxyPools,
   isOAuth,
@@ -134,12 +135,10 @@ export default function ConnectionRow({
 
   // Antigravity specific state & data
   const isAntigravity = providerId === "antigravity" || connection.provider === "antigravity";
-  const rawTier =
-    connection.providerSpecificData?.subscriptionTier ||
-    connection.providerSpecificData?.tier ||
-    connection.subscriptionTier ||
-    "free";
-  const tier = String(rawTier).toUpperCase();
+  const effectiveTier = isAntigravity
+    ? getAntigravityEffectiveTier(connection)
+    : (connection.subscriptionTier || connection.providerSpecificData?.tier || "free").toLowerCase();
+  const tier = getTierBadgeLabel(effectiveTier);
 
   const isValidationBlocked = Boolean(
     connection.validationBlocked ||
@@ -337,10 +336,11 @@ export default function ConnectionRow({
               <span
                 className={cn(
                   "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase",
-                  tier === "PRO" && "bg-gradient-to-r from-blue-500/15 to-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30",
-                  tier === "ULTRA" && "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
-                  tier === "ENTERPRISE" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
-                  (tier === "FREE" || !["PRO", "ULTRA", "ENTERPRISE"].includes(tier)) && "bg-gray-500/15 text-gray-600 dark:text-gray-400 border border-gray-500/20"
+                  effectiveTier === "pro" && "bg-gradient-to-r from-purple-500/15 to-pink-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30",
+                  effectiveTier === "pro_jiro" && "bg-gradient-to-r from-cyan-500/15 to-indigo-500/15 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30",
+                  effectiveTier === "ultra" && "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
+                  effectiveTier === "enterprise" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
+                  effectiveTier === "free" && "bg-gray-500/15 text-gray-600 dark:text-gray-400 border border-gray-500/20"
                 )}
               >
                 {tier}
@@ -412,64 +412,52 @@ export default function ConnectionRow({
       </div>
       <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
         {isAntigravity && (
-          <div className="flex items-center gap-1 border-r border-black/10 dark:border-white/10 pr-1.5 mr-1">
-            <Tooltip text="Chuyển sang Antigravity IDE (state.vscdb)">
-              <button
-                type="button"
-                onClick={() => handleSwitch("ide")}
-                disabled={switchingTarget !== null}
-                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
-                title="Chuyển sang IDE (state.vscdb)"
-              >
-                <span className="text-[13px] font-bold leading-tight">
-                  {switchingTarget === "ide" ? "..." : "⇆"}
-                </span>
-                <span className="text-[9px] font-medium leading-tight">IDE</span>
-              </button>
-            </Tooltip>
+          <div className="flex items-center gap-1.5 border-r border-black/10 dark:border-white/10 pr-2 mr-1">
+            <div className="inline-flex items-center rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] p-0.5 shadow-sm gap-0.5">
+              <Tooltip text="Chuyển sang Antigravity IDE (state.vscdb)">
+                <button
+                  type="button"
+                  onClick={() => handleSwitch("ide")}
+                  disabled={switchingTarget !== null}
+                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
+                >
+                  {switchingTarget === "ide" ? "..." : "IDE"}
+                </button>
+              </Tooltip>
 
-            <Tooltip text="Chuyển sang Antigravity CLI (agy)">
-              <button
-                type="button"
-                onClick={() => handleSwitch("agy")}
-                disabled={switchingTarget !== null}
-                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
-                title="Chuyển sang CLI agy"
-              >
-                <span className="text-[12px] font-mono font-bold leading-tight">
-                  {switchingTarget === "agy" ? "..." : ">_"}
-                </span>
-                <span className="text-[9px] font-medium leading-tight">CLI</span>
-              </button>
-            </Tooltip>
+              <Tooltip text="Chuyển sang Antigravity CLI (agy)">
+                <button
+                  type="button"
+                  onClick={() => handleSwitch("agy")}
+                  disabled={switchingTarget !== null}
+                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
+                >
+                  {switchingTarget === "agy" ? "..." : "CLI"}
+                </button>
+              </Tooltip>
 
-            <Tooltip text="Chuyển sang Classic JetSki 2.0">
-              <button
-                type="button"
-                onClick={() => handleSwitch("classic")}
-                disabled={switchingTarget !== null}
-                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
-                title="Chuyển sang Classic JetSki 2.0"
-              >
-                <span className="text-[13px] font-bold leading-tight">
-                  {switchingTarget === "classic" ? "..." : "⇄"}
-                </span>
-                <span className="text-[9px] font-medium leading-tight">Classic</span>
-              </button>
-            </Tooltip>
+              <Tooltip text="Chuyển sang Classic JetSki 2.0">
+                <button
+                  type="button"
+                  onClick={() => handleSwitch("classic")}
+                  disabled={switchingTarget !== null}
+                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
+                >
+                  {switchingTarget === "classic" ? "..." : "Classic"}
+                </button>
+              </Tooltip>
+            </div>
 
             <Tooltip text="Làm nóng (Warmup) kích hoạt hạn mức tuần">
               <button
                 type="button"
                 onClick={handleWarmup}
                 disabled={warmingUp}
-                className="flex flex-col items-center rounded px-1.5 py-1 text-amber-500 hover:bg-amber-500/10 hover:text-amber-600 transition-colors disabled:opacity-50"
-                title="Làm nóng tài khoản (kích hoạt Weekly Quota)"
+                className="flex items-center justify-center w-7 h-7 rounded-lg text-amber-500 hover:bg-amber-500/10 hover:text-amber-600 transition-colors disabled:opacity-50"
               >
-                <span className={cn("text-[13px] leading-tight", warmingUp && "animate-spin")}>
-                  {warmingUp ? "⏳" : "✨"}
+                <span className={cn("material-symbols-outlined text-[16px]", warmingUp && "animate-spin")}>
+                  {warmingUp ? "progress_activity" : "local_fire_department"}
                 </span>
-                <span className="text-[9px] font-medium leading-tight">Warmup</span>
               </button>
             </Tooltip>
           </div>
@@ -656,3 +644,19 @@ ConnectionRow.propTypes = {
   providerId: PropTypes.string,
   onRefresh: PropTypes.func,
 };
+
+function areConnectionRowPropsEqual(prev, next) {
+  return (
+    prev.connection === next.connection &&
+    prev.isFirst === next.isFirst &&
+    prev.isLast === next.isLast &&
+    prev.isOAuth === next.isOAuth &&
+    prev.proxyPools === next.proxyPools &&
+    prev.providerId === next.providerId &&
+    prev.oneByOneStatus === next.oneByOneStatus &&
+    prev.autoPing?.isActive === next.autoPing?.isActive &&
+    prev.autoPing?.scheduleSummary === next.autoPing?.scheduleSummary
+  );
+}
+
+export default memo(ConnectionRow, areConnectionRowPropsEqual);

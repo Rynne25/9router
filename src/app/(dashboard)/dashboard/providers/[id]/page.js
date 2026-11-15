@@ -29,6 +29,7 @@ import AutoPingScheduleModal from "./AutoPingScheduleModal";
 import WebLoginButton, { WEB_LOGIN_PROVIDERS } from "../components/WebLoginButton.js";
 import MinimaxLeaseButton from "../components/MinimaxLeaseButton.js";
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
+import { getAntigravityEffectiveTier } from "@/shared/utils/antigravityTier";
 import { cn } from "@/shared/utils/cn";
 
 const ONE_BY_ONE_DELAY_MS = 1000;
@@ -1110,7 +1111,9 @@ export default function ProviderDetailPage() {
   };
 
   const selectedConnections = connections.filter((conn) => selectedConnectionIds.includes(conn.id));
-  const allSelected = connections.length > 0 && selectedConnectionIds.length === connections.length;
+  const allFilteredSelected =
+    filteredConnections.length > 0 &&
+    filteredConnections.every((conn) => selectedConnectionIds.includes(conn.id));
 
   const toggleSelectConnection = (connectionId) => {
     setSelectedConnectionIds((prev) => (
@@ -1121,11 +1124,13 @@ export default function ProviderDetailPage() {
   };
 
   const toggleSelectAllConnections = () => {
-    if (allSelected) {
-      setSelectedConnectionIds([]);
+    if (allFilteredSelected) {
+      const filteredIdSet = new Set(filteredConnections.map((c) => c.id));
+      setSelectedConnectionIds((prev) => prev.filter((id) => !filteredIdSet.has(id)));
       return;
     }
-    setSelectedConnectionIds(connections.map((conn) => conn.id));
+    const next = new Set([...selectedConnectionIds, ...filteredConnections.map((c) => c.id)]);
+    setSelectedConnectionIds([...next]);
   };
 
   const clearSelection = () => {
@@ -1134,15 +1139,11 @@ export default function ProviderDetailPage() {
   };
 
   const tierCounts = useMemo(() => {
-    const counts = { all: connections.length, pro: 0, ultra: 0, enterprise: 0, free: 0 };
+    const counts = { all: connections.length, pro: 0, pro_jiro: 0, ultra: 0, enterprise: 0, free: 0 };
     for (const c of connections) {
-      const t = (
-        c.providerSpecificData?.subscriptionTier ||
-        c.providerSpecificData?.tier ||
-        c.subscriptionTier ||
-        "free"
-      ).toLowerCase();
+      const t = getAntigravityEffectiveTier(c);
       if (t === "pro") counts.pro += 1;
+      else if (t === "pro_jiro") counts.pro_jiro += 1;
       else if (t === "ultra") counts.ultra += 1;
       else if (t === "enterprise") counts.enterprise += 1;
       else counts.free += 1;
@@ -1155,12 +1156,7 @@ export default function ProviderDetailPage() {
       return connections;
     }
     return connections.filter((c) => {
-      const t = (
-        c.providerSpecificData?.subscriptionTier ||
-        c.providerSpecificData?.tier ||
-        c.subscriptionTier ||
-        "free"
-      ).toLowerCase();
+      const t = getAntigravityEffectiveTier(c);
       return t === antigravityTierFilter;
     });
   }, [connections, providerId, antigravityTierFilter]);
@@ -1345,14 +1341,14 @@ export default function ProviderDetailPage() {
 
   const isSelected = (connectionId) => selectedConnectionIds.includes(connectionId);
 
-  const connectionsList = (
-    <div className="flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
+  const connectionsList = useMemo(() => (
+    <div className="flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto overscroll-contain touch-pan-y custom-scrollbar pr-1">
       {filteredConnections.length === 0 ? (
         <div className="py-8 text-center text-xs text-text-muted">
           Không có kết nối nào phù hợp với bộ lọc gói.
         </div>
       ) : (
-        filteredConnections.map((conn, index) => {
+        filteredConnections.map((conn) => {
           const origIndex = connections.findIndex((c) => c.id === conn.id);
           return (
             <div key={conn.id} className="flex min-w-0 items-stretch">
@@ -1369,8 +1365,8 @@ export default function ProviderDetailPage() {
                   connection={conn}
                   proxyPools={proxyPools}
                   isOAuth={isOAuth}
-                  isFirst={origIndex <= 0}
-                  isLast={origIndex >= connections.length - 1}
+                  isFirst={origIndex <= 0 || (providerId === "antigravity" && antigravityTierFilter !== "all")}
+                  isLast={origIndex >= connections.length - 1 || (providerId === "antigravity" && antigravityTierFilter !== "all")}
                   onMoveUp={() => origIndex > 0 && handleSwapPriority(origIndex, origIndex - 1)}
                   onMoveDown={() => origIndex < connections.length - 1 && handleSwapPriority(origIndex, origIndex + 1)}
                   onToggleActive={(isActive) => handleUpdateConnectionStatus(conn.id, isActive)}
@@ -1415,7 +1411,17 @@ export default function ProviderDetailPage() {
         })
       )}
     </div>
-  );
+  ), [
+    filteredConnections,
+    connections,
+    selectedConnectionIds,
+    proxyPools,
+    isOAuth,
+    providerId,
+    oneByOneResults,
+    autoPing,
+    fetchConnections,
+  ]);
 
   const activePools = proxyPools.filter((p) => p.isActive === true);
 
@@ -2143,6 +2149,7 @@ export default function ProviderDetailPage() {
                   {[
                     { key: "all", label: `Tất cả (${tierCounts.all})` },
                     { key: "pro", label: `PRO (${tierCounts.pro})` },
+                    { key: "pro_jiro", label: `PRO JIRO (${tierCounts.pro_jiro})` },
                     { key: "ultra", label: `ULTRA (${tierCounts.ultra})` },
                     { key: "enterprise", label: `ENTERPRISE (${tierCounts.enterprise})` },
                     { key: "free", label: `MIỄN PHÍ (${tierCounts.free})` },
@@ -2168,7 +2175,7 @@ export default function ProviderDetailPage() {
                   <label className="flex cursor-pointer items-center gap-1.5 text-xs text-text-muted hover:text-primary">
                     <input
                       type="checkbox"
-                      checked={allSelected}
+                      checked={allFilteredSelected}
                       onChange={toggleSelectAllConnections}
                       className="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
                     />
@@ -2220,49 +2227,6 @@ export default function ProviderDetailPage() {
                     >
                       {translate("Bulk Add")}
                     </Button>
-                  )}
-                  {providerId === "antigravity" && (
-                    <>
-                      <Button
-                        size="sm"
-                        icon="playlist_add"
-                        variant="secondary"
-                        onClick={() => setShowBulkImportAntigravity(true)}
-                        className="w-full sm:w-auto"
-                      >
-                        {translate("Bulk Add")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        icon="file_download"
-                        variant="secondary"
-                        onClick={handleExportAntigravity}
-                        disabled={antigravityExporting}
-                        className="w-full sm:w-auto"
-                      >
-                        {antigravityExporting ? "Đang xuất..." : "Xuất Token (JSON)"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        icon="refresh"
-                        variant="secondary"
-                        onClick={handleRefreshAllAntigravity}
-                        disabled={antigravityRefreshingAll}
-                        className="w-full sm:w-auto"
-                      >
-                        {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới Tất cả"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        icon="local_fire_department"
-                        variant="secondary"
-                        onClick={() => setShowAntigravityWarmupConfirm(true)}
-                        disabled={antigravityWarmingUpAll}
-                        className="w-full sm:w-auto"
-                      >
-                        {antigravityWarmingUpAll ? "Đang làm nóng..." : "Làm nóng (Warmup) Tất cả"}
-                      </Button>
-                    </>
                   )}
                   {hasDualAuthModes ? (
                     <>

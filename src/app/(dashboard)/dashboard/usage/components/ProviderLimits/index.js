@@ -38,6 +38,7 @@ import {
   ACCOUNT_PAGE_SIZE_MAX,
   ACCOUNT_FILTER_OPTIONS,
   QUOTA_SORT_OPTIONS,
+  getRemainingPercentage,
 } from "./utils";
 import Card from "@/shared/components/Card";
 import { ConfirmModal, EditConnectionModal } from "@/shared/components";
@@ -45,6 +46,8 @@ import AutoPingScheduleModal from "@/app/(dashboard)/dashboard/providers/[id]/Au
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 import { USAGE_SUPPORTED_PROVIDERS, AI_PROVIDERS } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { getAntigravityEffectiveTier, getTierBadgeLabel } from "@/shared/utils/antigravityTier";
+import { cn } from "@/shared/utils/cn";
 
 // Maps the stored providerSpecificData.authMethod to a human label for Kiro.
 // Values come from the Kiro connect flows: builder-id/idc (device code),
@@ -569,14 +572,21 @@ export default function ProviderLimits() {
       const visibleConnections = await fetchConnections(page);
       setConnectionsLoading(false);
 
-      // Always fetch fresh quota on mount, no cache display
-      setLoading(buildLoadingState(visibleConnections));
-      setErrors((prev) =>
-        filterQuotaStateByConnections(prev, visibleConnections),
-      );
-      setQuotaData((prev) =>
-        filterQuotaStateByConnections(prev, visibleConnections),
-      );
+      // Stale-While-Revalidate: load cached quotas immediately to eliminate stutter/lag
+      const initialCache = getQuotaCache();
+      const cachedQuotaData = {};
+      const needsLoading = {};
+      for (const conn of visibleConnections) {
+        if (initialCache[conn.id]) {
+          cachedQuotaData[conn.id] = initialCache[conn.id];
+        } else {
+          needsLoading[conn.id] = true;
+        }
+      }
+      if (Object.keys(cachedQuotaData).length > 0) {
+        setQuotaData((prev) => ({ ...prev, ...cachedQuotaData }));
+      }
+      setLoading(needsLoading);
 
       await Promise.all(
         visibleConnections.map((conn) => fetchQuota(conn.id, conn.provider)),
@@ -791,14 +801,25 @@ export default function ProviderLimits() {
     [connections, quotaData, expiringFirst, providerFilter, quotaSortMode],
   );
 
-  // Connection is depleted when any quota entry hit the threshold
-  const isConnectionDepleted = (conn) => {
+  // Connection is fully depleted only when ALL valid models hit the threshold
+  const isConnectionFullyDepleted = (conn) => {
     const quotas = quotaData[conn.id]?.quotas;
     if (!quotas?.length) return false;
-    return quotas.some((q) => {
-      if (!q.total || q.total <= 0) return false;
-      return calculatePercentage(q.used, q.total) <= DEPLETED_QUOTA_THRESHOLD;
-    });
+    const validQuotas = quotas.filter((q) => q.total && q.total > 0);
+    if (!validQuotas.length) return false;
+    return validQuotas.every((q) => getRemainingPercentage(q) <= DEPLETED_QUOTA_THRESHOLD);
+  };
+
+  // Connection is available when AT LEAST ONE valid model still has capacity
+  const hasAvailableQuota = (conn) => {
+    if (errors[conn.id] || conn.testStatus === "error" || conn.testStatus === "expired" || conn.validationBlocked) {
+      return false;
+    }
+    const quotas = quotaData[conn.id]?.quotas;
+    if (!quotas?.length) return true;
+    const validQuotas = quotas.filter((q) => q.total && q.total > 0);
+    if (!validQuotas.length) return true;
+    return validQuotas.some((q) => getRemainingPercentage(q) > DEPLETED_QUOTA_THRESHOLD);
   };
 
   const bulkSetActive = useCallback(
@@ -827,14 +848,14 @@ export default function ProviderLimits() {
 
   const handleDisableDepleted = () => {
     const ids = sortedConnections
-      .filter((c) => (c.isActive ?? true) && isConnectionDepleted(c))
+      .filter((c) => (c.isActive ?? true) && isConnectionFullyDepleted(c))
       .map((c) => c.id);
     bulkSetActive(ids, false);
   };
 
   const handleEnableAvailable = () => {
     const ids = sortedConnections
-      .filter((c) => !(c.isActive ?? true) && !isConnectionDepleted(c))
+      .filter((c) => !(c.isActive ?? true) && hasAvailableQuota(c))
       .map((c) => c.id);
     bulkSetActive(ids, true);
   };
@@ -1169,11 +1190,24 @@ export default function ProviderLimits() {
                           ({providerLabel(conn.provider)})
                         </span>
                       )}
-                      {rawQuotas.some((q) => q.modelKey === "gemini-pro-orchestrator-g1-pro" || q.modelKey?.startsWith("g1pro_argon") || q.name?.includes("G1 Pro")) && (
-                        <span className="shrink-0 rounded-full bg-purple-500/15 border border-purple-500/30 px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider text-purple-600 dark:text-purple-300 leading-none">
-                          G1 Pro
-                        </span>
-                      )}
+                      {conn.provider === "antigravity" && (() => {
+                        const effectiveTier = getAntigravityEffectiveTier(conn, quota);
+                        const tierLabel = getTierBadgeLabel(effectiveTier);
+                        return (
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-1.5 py-0.5 text-[8.5px] font-bold uppercase tracking-wider leading-none border",
+                              effectiveTier === "pro" && "bg-gradient-to-r from-purple-500/15 to-pink-500/15 text-purple-600 dark:text-purple-300 border-purple-500/30",
+                              effectiveTier === "pro_jiro" && "bg-gradient-to-r from-cyan-500/15 to-indigo-500/15 text-cyan-600 dark:text-cyan-300 border-cyan-500/30",
+                              effectiveTier === "ultra" && "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
+                              effectiveTier === "enterprise" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30",
+                              effectiveTier === "free" && "bg-gray-500/15 text-gray-500 dark:text-gray-400 border-gray-500/20"
+                            )}
+                          >
+                            {tierLabel}
+                          </span>
+                        );
+                      })()}
                       {getConnectionSecondaryLabel(conn) ? (
                         <span className="text-[10px] text-text-muted/70 truncate">
                           • {getConnectionSecondaryLabel(conn)}
@@ -1368,7 +1402,7 @@ export default function ProviderLimits() {
               </div>
 
               <div className="px-2 py-1.5">
-                {isLoading ? (
+                {!quota && isLoading ? (
                   <div className="text-center py-5 text-text-muted">
                     <span className="material-symbols-outlined text-[28px] animate-spin">
                       progress_activity

@@ -231,6 +231,9 @@ select {
 }
 
 /* Base */
+html, body {
+  overscroll-behavior: none;
+}
 body {
   background-color: var(--color-bg);
   color: var(--color-text-main);
@@ -255,6 +258,11 @@ input, textarea {
 }
 
 /* Scrollbar (custom-scrollbar utility kept for compat) */
+.custom-scrollbar {
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
 .custom-scrollbar::-webkit-scrollbar {
   width: 6px;
 }
