@@ -129,6 +129,11 @@ async function runHeavyStartup() {
   import("@/lib/sync/peerDiscoveryService.js")
     .then(({ startLanDiscoveryWorker }) => startLanDiscoveryWorker())
     .catch((e) => console.log("[PeerDiscovery] Failed to start LAN discovery worker:", e.message));
+
+  // Universal Zero-Touch Internet & Cloud Buffer Sync (E2EE)
+  import("@/lib/sync/universalSyncEngine.js")
+    .then(({ startRealtimeCloudListener }) => startRealtimeCloudListener())
+    .catch((e) => console.log("[UniversalSync] Start failed:", e.message));
 }
 
 // Cheap local check: keeps the scheduler module (and its provider graph) unloaded

@@ -151,7 +151,7 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
       }
 
       if (needsTokenUpdate) {
-        await updateProviderConnection(existing.id, patch);
+        await updateProviderConnection(existing.id, { ...patch, _skipBroadcast: true });
         updated.push({ provider, email: remoteEmail, name: existing.name });
       } else {
         skipped.push({ provider, email: remoteEmail, name: remote.name });
@@ -167,6 +167,7 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
         allowOverwrite: false,
         testStatus: "active",
         isActive: true,
+        _skipBroadcast: true,
       });
 
       added.push({

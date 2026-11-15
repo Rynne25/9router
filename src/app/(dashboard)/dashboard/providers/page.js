@@ -195,6 +195,37 @@ export default function ProvidersPage() {
       .catch(() => {});
   }, [notify]);
 
+  // Real-time Cloud Buffer & Universal Sync events polling
+  useEffect(() => {
+    const checkSyncEvents = async () => {
+      try {
+        const res = await fetch("/api/sync/events?check=true");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.notifications) && data.notifications.length > 0) {
+          for (const notif of data.notifications) {
+            notify.addNotification({
+              type: "success",
+              title: "Tự động nhận tài khoản 🎉",
+              message: `Đã tự động nhận tài khoản ${notif.accountIdentifier} (${notif.provider}) từ máy từ xa!`,
+            });
+          }
+          fetch("/api/providers")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d?.connections) setConnections(d.connections);
+            });
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+
+    checkSyncEvents();
+    const interval = setInterval(checkSyncEvents, 8000);
+    return () => clearInterval(interval);
+  }, [notify]);
+
   const getProviderStats = (providerId, authType) => {
     const authTypes = Array.isArray(authType) ? authType : [authType];
     const providerConnections = connections.filter(
