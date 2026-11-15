@@ -25,6 +25,7 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const [config, setConfig] = useState({
+    syncRole: "receiver",
     syncToken: "",
     syncEnabled: true,
     syncAutoDiscoveryEnabled: true,
@@ -76,6 +77,27 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
       cancelled = true;
     };
   }, [isOpen, scanPeers]);
+
+  const handleUpdateRole = async (newRole) => {
+    setConfig((prev) => ({ ...prev, syncRole: newRole }));
+    try {
+      await fetch("/api/sync/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syncRole: newRole }),
+      });
+      addNotification({
+        type: "success",
+        title: "Đã cập nhật vai trò",
+        message:
+          newRole === "sender"
+            ? "Máy tính này đã chuyển thành Máy Nguồn (sẽ gửi tài khoản mới sang máy khác)."
+            : "Máy tính này đã chuyển thành Máy Nhận (1 Chiều, cấm gửi bất kỳ dữ liệu nào ra ngoài).",
+      });
+    } catch {
+      /* ignore */
+    }
+  };
 
   const handleCheckCloudNow = async () => {
     setCloudChecking(true);
@@ -247,6 +269,46 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
             <span>
               Mọi máy chạy repository <strong>Rynne3825/9router</strong> đều được kết nối tự động xuyên Internet. Khi bạn mua hay thêm tài khoản mới ở bất kỳ máy nào, tài khoản sẽ <strong>tự động truyền về máy này</strong> mà không cần cài đặt hay nhập mật khẩu gì cả.
             </span>
+          </div>
+        </div>
+
+        {/* Role Selector Card */}
+        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-black/[0.015] dark:bg-white/[0.015]">
+          <div className="flex items-center gap-2.5">
+            <span className="material-symbols-outlined text-[20px] text-primary">badge</span>
+            <div className="flex flex-col">
+              <span className="text-xs font-bold text-text-main">Vai trò của máy tính này:</span>
+              <span className="text-[11px] text-text-muted">
+                {config.syncRole === "sender"
+                  ? "Máy Nguồn: Tự động gửi tài khoản mới sang các máy khác"
+                  : "Máy Nhận (1 Chiều): Chỉ nhận về, TUYỆT ĐỐI KHÔNG gửi bất kỳ dữ liệu nào ra ngoài"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => handleUpdateRole("receiver")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                config.syncRole !== "sender"
+                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold shadow-sm"
+                  : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
+              }`}
+            >
+              📥 Máy Nhận (1 Chiều)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleUpdateRole("sender")}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                config.syncRole === "sender"
+                  ? "border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold shadow-sm"
+                  : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
+              }`}
+            >
+              📤 Máy Nguồn (Gửi đi)
+            </button>
           </div>
         </div>
 

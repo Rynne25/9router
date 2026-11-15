@@ -68,6 +68,7 @@ const DEFAULT_SETTINGS = {
   // Per-provider user header overrides applied at dispatch: { [providerId]: { headers: {..} } }
   providerOverrides: {},
   // Remote Account Sync Settings
+  syncRole: "receiver", // "receiver" (chỉ nhận, cấm gửi) | "sender" (máy nguồn gửi đi)
   syncToken: "",
   syncEnabled: true,
   syncAutoDiscoveryEnabled: true,

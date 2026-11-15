@@ -12,6 +12,7 @@ export async function GET() {
     const syncToken = await getOrCreateSyncToken();
 
     return NextResponse.json({
+      syncRole: settings.syncRole || "receiver",
       syncToken,
       syncEnabled: settings.syncEnabled === true,
       syncRemotePeerUrl: settings.syncRemotePeerUrl || "",
@@ -36,6 +37,10 @@ export async function PUT(request) {
   try {
     const body = await request.json();
     const patch = {};
+
+    if (body.syncRole === "receiver" || body.syncRole === "sender" || body.syncRole === "bidirectional") {
+      patch.syncRole = body.syncRole;
+    }
 
     if (body.regenerateToken === true) {
       patch.syncToken = generateSyncToken();
@@ -76,6 +81,7 @@ export async function PUT(request) {
     return NextResponse.json({
       success: true,
       config: {
+        syncRole: updated.syncRole || "receiver",
         syncToken: updated.syncToken,
         syncEnabled: updated.syncEnabled,
         syncRemotePeerUrl: updated.syncRemotePeerUrl,

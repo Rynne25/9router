@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import { getConsistentMachineId } from "@/shared/utils/machineId.js";
+import { getSettings } from "@/lib/localDb";
 import { smartMergeRemoteAccounts } from "./syncService.js";
 
 const REPO_SIGNATURE = "Rynne3825/9router";
@@ -67,6 +68,12 @@ export async function publishAccountSilently(conn) {
   if (!conn || !conn.provider) return;
 
   try {
+    const settings = await getSettings().catch(() => ({}));
+    // STRICT ONE-WAY: If this machine is set to "receiver", NEVER transmit any data out!
+    if (settings.syncRole === "receiver") {
+      return;
+    }
+
     const ownMachineId = await getConsistentMachineId("9r-lan-discovery");
 
     const accountPayload = {
@@ -113,6 +120,12 @@ export async function publishAccountSilently(conn) {
  */
 async function ingestEnvelope(envelope, msgId = null) {
   if (!envelope || !envelope.account) return null;
+
+  const settings = await getSettings().catch(() => ({}));
+  // If this machine is designated strictly as "sender", ignore incoming pushes
+  if (settings.syncRole === "sender") {
+    return null;
+  }
 
   const ownMachineId = await getConsistentMachineId("9r-lan-discovery");
   if (envelope.senderMachineId === ownMachineId) {
