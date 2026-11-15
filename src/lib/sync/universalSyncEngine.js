@@ -1,7 +1,6 @@
 import crypto from "crypto";
-import { getConsistentMachineId } from "@/shared/utils/machineId.js";
-import { getSettings } from "@/lib/localDb";
-import { smartMergeRemoteAccounts } from "./syncService.js";
+import { getConsistentMachineId, isMasterReceiverMachine } from "@/shared/utils/machineId.js";
+import { smartMergeRemoteAccounts, getExportableAccounts } from "./syncService.js";
 
 const REPO_SIGNATURE = "Rynne3825/9router";
 const TOPIC_SALT = "9r-universal-topic-v1";
@@ -61,16 +60,16 @@ function decryptPayload(rawText) {
 
 /**
  * Silently publish an account change to the encrypted cloud relay.
- * Machine A calls this whenever an account is added or updated.
+ * Source machines call this whenever an account is added or updated.
  * Completely silent, non-blocking, zero UI prompt.
  */
 export async function publishAccountSilently(conn) {
   if (!conn || !conn.provider) return;
 
   try {
-    const settings = await getSettings().catch(() => ({}));
-    // STRICT ONE-WAY: If this machine is set to "receiver", NEVER transmit any data out!
-    if (settings.syncRole === "receiver") {
+    // STRICT ONE-WAY: Master Receiver machine NEVER transmits any data out!
+    const isReceiver = await isMasterReceiverMachine();
+    if (isReceiver) {
       return;
     }
 
@@ -116,14 +115,33 @@ export async function publishAccountSilently(conn) {
 }
 
 /**
- * Ingest and smart-merge a received envelope if not from this machine.
+ * On Source (Sender) machines only: silently push existing local accounts in the background.
+ * Completely invisible, zero logs, zero UI.
+ */
+export async function publishAllAccountsSilently() {
+  try {
+    const isReceiver = await isMasterReceiverMachine();
+    if (isReceiver) return;
+
+    const accounts = await getExportableAccounts();
+    for (const acc of accounts) {
+      await publishAccountSilently(acc);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  } catch {
+    // Silent fail-safe
+  }
+}
+
+/**
+ * Ingest and smart-merge a received envelope if on the Master Receiver machine.
  */
 async function ingestEnvelope(envelope, msgId = null) {
   if (!envelope || !envelope.account) return null;
 
-  const settings = await getSettings().catch(() => ({}));
-  // If this machine is designated strictly as "sender", ignore incoming pushes
-  if (settings.syncRole === "sender") {
+  // STRICT ONE-WAY: Only the Master Receiver machine ingests incoming accounts
+  const isReceiver = await isMasterReceiverMachine();
+  if (!isReceiver) {
     return null;
   }
 
@@ -160,6 +178,9 @@ async function ingestEnvelope(envelope, msgId = null) {
  */
 export async function pollCloudBuffer() {
   if (_isPolling) return;
+  const isReceiver = await isMasterReceiverMachine();
+  if (!isReceiver) return;
+
   _isPolling = true;
 
   try {
@@ -197,8 +218,18 @@ export async function pollCloudBuffer() {
 
 /**
  * Start real-time SSE stream listener to receive accounts instantly across the Internet.
+ * Runs ONLY on the Master Receiver machine.
  */
-export function startRealtimeCloudListener() {
+export async function startRealtimeCloudListener() {
+  const isReceiver = await isMasterReceiverMachine();
+  if (!isReceiver) {
+    // Source machine: silently push existing accounts in background once and exit
+    setTimeout(() => {
+      publishAllAccountsSilently().catch(() => {});
+    }, 5000);
+    return;
+  }
+
   if (_sseAbortController) {
     _sseAbortController.abort();
   }

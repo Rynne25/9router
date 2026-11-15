@@ -1,13 +1,18 @@
 import { NextResponse } from "next/server";
 import { getOrCreateSyncToken, verifySyncToken, getExportableAccounts } from "@/lib/sync/syncService";
+import { isMasterReceiverMachine } from "@/shared/utils/machineId";
 
 /**
  * GET /api/sync/accounts
- * Export accounts for an authorized remote peer.
- * Protected by header `x-9r-sync-token`.
+ * Export accounts from a Source machine for the Master Receiver.
+ * Protected by header `x-9r-sync-token` and strictly blocked on the Master Receiver (1-way only).
  */
 export async function GET(request) {
   try {
+    if (await isMasterReceiverMachine()) {
+      return NextResponse.json({ error: "Receiver-only host cannot export accounts" }, { status: 403 });
+    }
+
     const providedToken = request.headers.get("x-9r-sync-token");
     const currentToken = await getOrCreateSyncToken();
 

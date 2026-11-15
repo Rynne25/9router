@@ -102,6 +102,7 @@ export default function ProvidersPage() {
   const [providerNodes, setProviderNodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAllApikey, setShowAllApikey] = useState(false);
+  const [isSyncReceiver, setIsSyncReceiver] = useState(false);
   const [showRemoteSyncModal, setShowRemoteSyncModal] = useState(false);
   const [showAddCompatibleModal, setShowAddCompatibleModal] = useState(false);
   const [showAddAnthropicCompatibleModal, setShowAddAnthropicCompatibleModal] =
@@ -172,31 +173,49 @@ export default function ProvidersPage() {
     fetchData();
   }, []);
 
-  // Autonomous LAN & Remote Account Auto-Sync on page load (Zero-Touch)
+  // Check if this machine is the designated 1-way Master Receiver
+  // Source machines get isReceiver=false and never see any sync UI or notifications
   useEffect(() => {
-    fetch("/api/sync/peers", { method: "POST" })
+    let active = true;
+    fetch("/api/sync/config")
       .then((r) => (r.ok ? r.json() : null))
-      .then((res) => {
-        const addedCount = res?.result?.syncResult?.addedCount;
-        const peerName = res?.result?.peer?.hostname || "máy từ xa";
-        if (addedCount > 0) {
-          notify.addNotification({
-            type: "success",
-            title: "Tự động nhận tài khoản 🎉",
-            message: `Đã tự động thêm ${addedCount} tài khoản mới từ "${peerName}"!`,
-          });
-          fetch("/api/providers")
+      .then((cfg) => {
+        if (!active || !cfg?.isReceiver) return;
+        setIsSyncReceiver(true);
+
+        if (cfg.syncOnPageLoad !== false) {
+          fetch("/api/sync/peers", { method: "POST" })
             .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d?.connections) setConnections(d.connections);
-            });
+            .then((res) => {
+              if (!active) return;
+              const addedCount = res?.result?.syncResult?.addedCount;
+              const peerName = res?.result?.peer?.hostname || "máy nguồn";
+              if (addedCount > 0) {
+                notify.addNotification({
+                  type: "success",
+                  title: "Đã nhận tài khoản mới",
+                  message: `Tự động thêm ${addedCount} tài khoản từ "${peerName}"`,
+                });
+                fetch("/api/providers")
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => {
+                    if (d?.connections) setConnections(d.connections);
+                  });
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [notify]);
 
-  // Real-time Cloud Buffer & Universal Sync events polling
+  // Real-time Cloud Buffer & Universal Sync events polling (Master Receiver only)
   useEffect(() => {
+    if (!isSyncReceiver) return;
+
     const checkSyncEvents = async () => {
       try {
         const res = await fetch("/api/sync/events?check=true");
@@ -206,8 +225,8 @@ export default function ProvidersPage() {
           for (const notif of data.notifications) {
             notify.addNotification({
               type: "success",
-              title: "Tự động nhận tài khoản 🎉",
-              message: `Đã tự động nhận tài khoản ${notif.accountIdentifier} (${notif.provider}) từ máy từ xa!`,
+              title: "Đã nhận tài khoản mới",
+              message: `Tự động nạp ${notif.accountIdentifier} (${notif.provider})`,
             });
           }
           fetch("/api/providers")
@@ -224,7 +243,7 @@ export default function ProvidersPage() {
     checkSyncEvents();
     const interval = setInterval(checkSyncEvents, 8000);
     return () => clearInterval(interval);
-  }, [notify]);
+  }, [isSyncReceiver, notify]);
 
   const getProviderStats = (providerId, authType) => {
     const authTypes = Array.isArray(authType) ? authType : [authType];
@@ -460,16 +479,25 @@ export default function ProvidersPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setShowRemoteSyncModal(true)}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 text-xs font-semibold text-sky-600 dark:text-sky-400 transition-all cursor-pointer"
-          title="Tự động đồng bộ tài khoản giữa các máy tính từ xa"
-        >
-          <span className="material-symbols-outlined text-[16px]">cell_tower</span>
-          <span>Đồng bộ từ xa (Remote Sync)</span>
-        </button>
+      <div
+        className={`flex flex-wrap items-center gap-2 ${
+          isSyncReceiver ? "justify-between" : "justify-end"
+        }`}
+      >
+        {isSyncReceiver && (
+          <button
+            type="button"
+            onClick={() => setShowRemoteSyncModal(true)}
+            className="inline-flex h-8 items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.08] hover:bg-emerald-500/[0.14] px-3 text-xs font-medium text-emerald-600 dark:text-emerald-400 transition-all cursor-pointer"
+            title="Cấu hình nhận tài khoản 1 chiều từ các máy nguồn"
+          >
+            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="material-symbols-outlined text-[15px]">
+              cloud_download
+            </span>
+            <span>Đồng bộ 1 chiều</span>
+          </button>
+        )}
 
         <select
           value={statusFilter}
@@ -735,18 +763,20 @@ export default function ProvidersPage() {
         }}
       />
 
-      {/* Remote Account Auto-Sync Modal */}
-      <RemoteSyncModal
-        isOpen={showRemoteSyncModal}
-        onClose={() => setShowRemoteSyncModal(false)}
-        onSyncComplete={() => {
-          fetch("/api/providers")
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d?.connections) setConnections(d.connections);
-            });
-        }}
-      />
+      {/* Remote Account Auto-Sync Modal (Master Receiver only) */}
+      {isSyncReceiver && (
+        <RemoteSyncModal
+          isOpen={showRemoteSyncModal}
+          onClose={() => setShowRemoteSyncModal(false)}
+          onSyncComplete={() => {
+            fetch("/api/providers")
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => {
+                if (d?.connections) setConnections(d.connections);
+              });
+          }}
+        />
+      )}
 
       {/* Test Results Modal */}
       {testResults && (

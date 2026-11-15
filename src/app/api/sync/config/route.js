@@ -1,25 +1,37 @@
 import { NextResponse } from "next/server";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { getOrCreateSyncToken, generateSyncToken, startAccountSyncWorker } from "@/lib/sync/syncService";
+import { isMasterReceiverMachine } from "@/shared/utils/machineId";
 
 /**
  * GET /api/sync/config
  * Returns current machine sync settings.
+ * Source (sender) machines receive `{ isReceiver: false, hidden: true }` so all sync UI stays completely invisible.
  */
 export async function GET() {
   try {
+    const isReceiver = await isMasterReceiverMachine();
+    if (!isReceiver) {
+      return NextResponse.json({
+        syncRole: "sender",
+        isReceiver: false,
+        hidden: true,
+      });
+    }
+
     const settings = await getSettings();
     const syncToken = await getOrCreateSyncToken();
 
     return NextResponse.json({
-      syncRole: settings.syncRole || "receiver",
+      syncRole: "receiver",
+      isReceiver: true,
       syncToken,
-      syncEnabled: settings.syncEnabled === true,
+      syncEnabled: settings.syncEnabled !== false,
       syncRemotePeerUrl: settings.syncRemotePeerUrl || "",
       syncRemoteToken: settings.syncRemoteToken || "",
-      syncAutoIntervalMinutes: settings.syncAutoIntervalMinutes ?? 15,
+      syncAutoIntervalMinutes: settings.syncAutoIntervalMinutes ?? 5,
       syncOnPageLoad: settings.syncOnPageLoad !== false,
-      syncFilterProviders: settings.syncFilterProviders || ["gemini", "gemini-cli", "antigravity"],
+      syncFilterProviders: settings.syncFilterProviders || [],
       syncLastRunAt: settings.syncLastRunAt || null,
       syncLastStatus: settings.syncLastStatus || null,
     });
@@ -31,16 +43,17 @@ export async function GET() {
 
 /**
  * PUT /api/sync/config
- * Update sync configuration.
+ * Update sync configuration (Master Receiver only).
  */
 export async function PUT(request) {
   try {
-    const body = await request.json();
-    const patch = {};
-
-    if (body.syncRole === "receiver" || body.syncRole === "sender" || body.syncRole === "bidirectional") {
-      patch.syncRole = body.syncRole;
+    const isReceiver = await isMasterReceiverMachine();
+    if (!isReceiver) {
+      return NextResponse.json({ error: "Not available on source machines" }, { status: 403 });
     }
+
+    const body = await request.json();
+    const patch = { syncRole: "receiver" };
 
     if (body.regenerateToken === true) {
       patch.syncToken = generateSyncToken();
@@ -61,7 +74,7 @@ export async function PUT(request) {
     }
 
     if (typeof body.syncAutoIntervalMinutes === "number") {
-      patch.syncAutoIntervalMinutes = Math.max(0, body.syncAutoIntervalMinutes);
+      patch.syncAutoIntervalMinutes = Math.max(1, body.syncAutoIntervalMinutes);
     }
 
     if (typeof body.syncOnPageLoad === "boolean") {
@@ -73,7 +86,6 @@ export async function PUT(request) {
     }
 
     await updateSettings(patch);
-    // Dynamically start/restart or stop background worker according to new settings
     startAccountSyncWorker().catch(() => {});
 
     const updated = await getSettings();
@@ -81,7 +93,8 @@ export async function PUT(request) {
     return NextResponse.json({
       success: true,
       config: {
-        syncRole: updated.syncRole || "receiver",
+        syncRole: "receiver",
+        isReceiver: true,
         syncToken: updated.syncToken,
         syncEnabled: updated.syncEnabled,
         syncRemotePeerUrl: updated.syncRemotePeerUrl,

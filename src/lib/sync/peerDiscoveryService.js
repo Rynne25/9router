@@ -2,7 +2,7 @@ import os from "os";
 import { exec } from "child_process";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { getOrCreateSyncToken, executePullSync } from "./syncService.js";
-import { getConsistentMachineId } from "@/shared/utils/machineId";
+import { getConsistentMachineId, isMasterReceiverMachine } from "@/shared/utils/machineId";
 
 let _discoveryInterval = null;
 let _cachedPeers = [];
@@ -177,6 +177,11 @@ export async function discoverLanPeers(port = 20128) {
  */
 export async function autoSyncFromDiscoveredPeers() {
   try {
+    const isReceiver = await isMasterReceiverMachine();
+    if (!isReceiver) {
+      return null;
+    }
+
     const settings = await getSettings();
     if (settings.syncAutoDiscoveryEnabled === false) {
       return null;
@@ -229,10 +234,15 @@ export async function autoSyncFromDiscoveredPeers() {
 /**
  * Start the autonomous LAN discovery daemon worker.
  */
-export function startLanDiscoveryWorker() {
+export async function startLanDiscoveryWorker() {
   if (_discoveryInterval) {
     clearInterval(_discoveryInterval);
     _discoveryInterval = null;
+  }
+
+  const isReceiver = await isMasterReceiverMachine();
+  if (!isReceiver) {
+    return;
   }
 
   // Run initial discovery 3 seconds after boot

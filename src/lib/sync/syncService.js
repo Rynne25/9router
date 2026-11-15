@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { getProviderConnections, createProviderConnection, updateProviderConnection } from "@/lib/db/repos/connectionsRepo.js";
+import { isMasterReceiverMachine } from "@/shared/utils/machineId";
 
 let _isSyncingInProgress = false;
 
@@ -342,6 +343,11 @@ export async function startAccountSyncWorker() {
   }
 
   try {
+    const isReceiver = await isMasterReceiverMachine();
+    if (!isReceiver) {
+      return false;
+    }
+
     const settings = await getSettings();
     if (!settings.syncEnabled || !settings.syncRemotePeerUrl || !settings.syncRemoteToken) {
       return false;
