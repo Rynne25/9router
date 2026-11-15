@@ -400,11 +400,11 @@ export function parseQuotaData(provider, data) {
           const hasClaudeWeekly = Boolean(data.quotas.claude_gpt_weekly);
           const hasClaudeSession = Boolean(data.quotas.claude_gpt_session);
 
-          // 1. Gemini Family (Flash / Pro):
+          // 1. Gemini Family:
           if (hasGeminiSession) {
             summaryModels.filter(([k]) => k === "gemini_session").forEach(([modelKey, quota]) => {
               normalizedQuotas.push({
-                name: quota.displayName || modelKey,
+                name: "Gemini",
                 modelKey,
                 used: quota.used || 0,
                 total: quota.total || 0,
@@ -422,7 +422,7 @@ export function parseQuotaData(provider, data) {
 
             if (!isDuplicateOfWeekly) {
               normalizedQuotas.push({
-                name: "Gemini (Flash / Pro)",
+                name: "Gemini",
                 modelKey: "gemini",
                 used: rep.used || 0,
                 total: rep.total || 0,
@@ -436,7 +436,7 @@ export function parseQuotaData(provider, data) {
           if (hasGeminiWeekly) {
             summaryModels.filter(([k]) => k === "gemini_weekly").forEach(([modelKey, quota]) => {
               normalizedQuotas.push({
-                name: quota.displayName || modelKey,
+                name: "Gemini",
                 modelKey,
                 used: quota.used || 0,
                 total: quota.total || 0,
@@ -446,19 +446,35 @@ export function parseQuotaData(provider, data) {
             });
           }
 
-          // 1b. Gemini 4 Argon Family (separate quota bucket on Pro plans):
+          // 1b. G1 Pro / Argon Family (Gemini 4 Argon & Gemini Pro Orchestrator share the same quota pool):
+          let hasG1ProArgon = false;
           if (hasArgonSession) {
             summaryModels.filter(([k]) => k === "gemini_argon_session").forEach(([modelKey, quota]) => {
               normalizedQuotas.push({
-                name: quota.displayName || modelKey,
-                modelKey,
+                name: "G1 Pro / Argon",
+                modelKey: "g1pro_argon_session",
                 used: quota.used || 0,
                 total: quota.total || 0,
                 resetAt: quota.resetAt || null,
                 remainingPercentage: quota.remainingPercentage,
               });
+              hasG1ProArgon = true;
             });
-          } else if (!hasArgonWeekly && argonModels.length > 0) {
+          }
+
+          if (hasArgonWeekly) {
+            summaryModels.filter(([k]) => k === "gemini_argon_weekly").forEach(([modelKey, quota]) => {
+              normalizedQuotas.push({
+                name: "G1 Pro / Argon",
+                modelKey: "g1pro_argon_weekly",
+                used: quota.used || 0,
+                total: quota.total || 0,
+                resetAt: quota.resetAt || null,
+                remainingPercentage: quota.remainingPercentage,
+              });
+              hasG1ProArgon = true;
+            });
+          } else if (argonModels.length > 0) {
             const rep = argonModels.reduce((min, cur) =>
               (cur[1].remainingPercentage ?? 100) < (min[1].remainingPercentage ?? 100) ? cur : min
             )[1];
@@ -470,34 +486,22 @@ export function parseQuotaData(provider, data) {
 
             if (!sharesMainGeminiPool) {
               normalizedQuotas.push({
-                name: "Gemini 4 Argon",
-                modelKey: "gemini_argon",
+                name: "G1 Pro / Argon",
+                modelKey: "g1pro_argon",
                 used: rep.used || 0,
                 total: rep.total || 0,
                 resetAt: rep.resetAt || null,
                 remainingPercentage: rep.remainingPercentage,
               });
+              hasG1ProArgon = true;
             }
           }
 
-          if (hasArgonWeekly) {
-            summaryModels.filter(([k]) => k === "gemini_argon_weekly").forEach(([modelKey, quota]) => {
-              normalizedQuotas.push({
-                name: quota.displayName || modelKey,
-                modelKey,
-                used: quota.used || 0,
-                total: quota.total || 0,
-                resetAt: quota.resetAt || null,
-                remainingPercentage: quota.remainingPercentage,
-              });
-            });
-          }
-
-          // 2. Claude & GPT Family:
+          // 2. Claude Family:
           if (hasClaudeSession) {
             summaryModels.filter(([k]) => k === "claude_gpt_session").forEach(([modelKey, quota]) => {
               normalizedQuotas.push({
-                name: quota.displayName || modelKey,
+                name: "Claude",
                 modelKey,
                 used: quota.used || 0,
                 total: quota.total || 0,
@@ -514,7 +518,7 @@ export function parseQuotaData(provider, data) {
 
             if (!isDuplicateOfWeekly) {
               normalizedQuotas.push({
-                name: "Claude (Sonnet / Opus)",
+                name: "Claude",
                 modelKey: "claude",
                 used: rep.used || 0,
                 total: rep.total || 0,
@@ -524,11 +528,11 @@ export function parseQuotaData(provider, data) {
             }
           }
 
-          // Show Claude & GPT weekly row if present
+          // Show Claude weekly row if present
           if (hasClaudeWeekly) {
             summaryModels.filter(([k]) => k === "claude_gpt_weekly").forEach(([modelKey, quota]) => {
               normalizedQuotas.push({
-                name: quota.displayName || modelKey,
+                name: "Claude",
                 modelKey,
                 used: quota.used || 0,
                 total: quota.total || 0,
@@ -538,13 +542,31 @@ export function parseQuotaData(provider, data) {
             });
           }
 
-          // 3. Standalone Models (unique usage: Image Generation, Orchestrator)
-          standaloneModels.forEach(([modelKey, quota]) => {
-            const fallbackName = modelKey === "gemini-pro-orchestrator-g1-pro"
-              ? "Gemini Pro Orchestrator G1 Pro"
-              : modelKey;
+          // 3. Standalone Models (unique usage: Image Generation)
+          // Note: Orchestrator G1 Pro shares the Argon quota; merge into G1 Pro / Argon if missing
+          if (!hasG1ProArgon) {
+            const g1ProSource =
+              data.quotas["gemini-4-argon-high"] ||
+              data.quotas.gemini_argon_session ||
+              data.quotas.gemini_argon_weekly ||
+              data.quotas["gemini-4-hydrogen-high"];
+            if (g1ProSource) {
+              normalizedQuotas.push({
+                name: "G1 Pro / Argon",
+                modelKey: "g1pro_argon",
+                used: g1ProSource.used || 0,
+                total: g1ProSource.total || 1000,
+                resetAt: g1ProSource.resetAt || null,
+                remainingPercentage: g1ProSource.remainingPercentage ?? 100,
+              });
+              hasG1ProArgon = true;
+            }
+          }
+
+          const cleanStandaloneModels = standaloneModels.filter(([k]) => !k.includes("orchestrator"));
+          cleanStandaloneModels.forEach(([modelKey, quota]) => {
             normalizedQuotas.push({
-              name: quota.displayName || fallbackName,
+              name: quota.displayName || modelKey,
               modelKey,
               used: quota.used || 0,
               total: quota.total || 0,
@@ -978,4 +1000,146 @@ export function groupQuotasByWindow(quotas = []) {
   return QUOTA_WINDOW_GROUPS
     .map((g) => ({ ...g, items: buckets.get(g.id) }))
     .filter((g) => g.items.length > 0);
+}
+
+/**
+ * Extract family identity and cycle type for smart Dual-Bar pairing.
+ */
+export function getQuotaFamilyInfo(quota) {
+  if (!quota || typeof quota !== "object") {
+    return { familyKey: "other", title: "", cycle: "standalone", badge: "Riêng" };
+  }
+  const key = String(quota.modelKey || quota.quotaType || "").toLowerCase();
+  const rawName = String(quota.name || "").trim();
+  const lowerName = rawName.toLowerCase();
+
+  // 1. G1 Pro / Argon merger:
+  if (
+    key.includes("orchestrator") ||
+    lowerName.includes("orchestrator") ||
+    key === "gemini_argon" ||
+    key.startsWith("gemini_argon_") ||
+    key.startsWith("g1pro_argon") ||
+    lowerName.includes("argon") ||
+    lowerName.includes("g1 pro") ||
+    lowerName.includes("g1-pro")
+  ) {
+    const windowGroup = getQuotaWindowGroup(quota);
+    const cycle = windowGroup === "weekly" ? "weekly" : windowGroup === "daily_5h" ? "daily_5h" : "weekly";
+    const badge = cycle === "weekly" ? "Tuần" : "5h";
+    return {
+      familyKey: "g1pro_argon",
+      title: "G1 Pro / Argon",
+      cycle,
+      badge,
+    };
+  }
+
+  if (key.includes("image") || lowerName.includes("flash image")) {
+    return {
+      familyKey: `standalone_${key || lowerName}`,
+      title: rawName.replace(/\s*\((5h|weekly|7d|daily)\)\s*/i, "").trim() || "Gemini 3.1 Flash Image",
+      cycle: "standalone",
+      badge: "5h",
+    };
+  }
+
+  const windowGroup = getQuotaWindowGroup(quota);
+  const cycle = windowGroup === "weekly" ? "weekly" : windowGroup === "daily_5h" ? "daily_5h" : "standalone";
+  const badge = cycle === "weekly" ? "Tuần" : cycle === "daily_5h" ? "5h" : "Riêng";
+
+  if (key === "gemini" || key === "gemini_session" || key === "gemini_weekly" || /^gemini\s*\((5h|weekly|flash\s*\/\s*pro)\)$/i.test(rawName) || lowerName === "gemini") {
+    return { familyKey: "gemini", title: "Gemini", cycle, badge };
+  }
+  if (key === "claude" || key.startsWith("claude_gpt_") || /^claude\s*(&\s*gpt|\(sonnet\s*\/\s*opus\))/i.test(rawName) || lowerName === "claude") {
+    return { familyKey: "claude_gpt", title: "Claude", cycle, badge };
+  }
+  if (lowerName === "session (5h)" || lowerName === "weekly (7d)") {
+    return { familyKey: "claude_session_weekly", title: "Claude", cycle, badge };
+  }
+
+  const strippedTitle = rawName.replace(/\s*\((5h|weekly|7d|daily)\)\s*$/i, "").trim();
+  if (strippedTitle && strippedTitle.toLowerCase() !== lowerName && (cycle === "daily_5h" || cycle === "weekly")) {
+    return {
+      familyKey: `pair_${strippedTitle.toLowerCase()}`,
+      title: strippedTitle,
+      cycle,
+      badge,
+    };
+  }
+
+  return {
+    familyKey: `single_${key || lowerName}`,
+    title: strippedTitle || rawName,
+    cycle,
+    badge,
+  };
+}
+
+/**
+ * Smartly pairs quotas that share the same model family across Daily/5h and Weekly windows
+ * into a single Dual-Bar item, while keeping single-cycle/standalone models separate.
+ */
+export function pairQuotasByFamily(quotas = []) {
+  if (!Array.isArray(quotas) || quotas.length === 0) {
+    return { paired: [], singles: [] };
+  }
+
+  const familyMap = new Map();
+  const orderKeys = [];
+
+  for (const quota of quotas) {
+    const info = getQuotaFamilyInfo(quota);
+    if (!familyMap.has(info.familyKey)) {
+      familyMap.set(info.familyKey, {
+        familyKey: info.familyKey,
+        title: info.title,
+        daily: null,
+        weekly: null,
+        standalone: [],
+      });
+      orderKeys.push(info.familyKey);
+    }
+    const entry = familyMap.get(info.familyKey);
+    if (info.cycle === "daily_5h" && !entry.daily) {
+      entry.daily = { ...quota, cleanTitle: info.title, cycleBadge: "5h" };
+    } else if (info.cycle === "weekly" && !entry.weekly) {
+      entry.weekly = { ...quota, cleanTitle: info.title, cycleBadge: "Tuần" };
+    } else {
+      // If it's a duplicate of g1pro_argon (e.g. weekly argon + weekly orchestrator), keep one
+      if (info.familyKey === "g1pro_argon") {
+        if (!entry.weekly) {
+          entry.weekly = { ...quota, cleanTitle: info.title, cycleBadge: "Tuần" };
+        }
+      } else {
+        entry.standalone.push({ ...quota, cleanTitle: info.title, cycleBadge: info.badge });
+      }
+    }
+  }
+
+  const paired = [];
+  const singles = [];
+
+  for (const key of orderKeys) {
+    const entry = familyMap.get(key);
+    if (entry.daily && entry.weekly) {
+      paired.push({
+        familyKey: entry.familyKey,
+        title: entry.title,
+        daily: entry.daily,
+        weekly: entry.weekly,
+      });
+      for (const extra of entry.standalone) {
+        singles.push(extra);
+      }
+    } else {
+      if (entry.daily) singles.push(entry.daily);
+      if (entry.weekly) singles.push(entry.weekly);
+      for (const item of entry.standalone) {
+        singles.push(item);
+      }
+    }
+  }
+
+  return { paired, singles };
 }

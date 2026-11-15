@@ -768,6 +768,7 @@ function startServer(updatePromise) {
 
   // Tray-only mode: no TUI, just tray icon
   if (trayMode) {
+    attachServerEvents();
     // Ignore SIGHUP so macOS terminal close doesn't kill the background tray process
     process.removeAllListeners("SIGHUP");
     process.on("SIGHUP", () => {});

@@ -71,6 +71,8 @@ export function getAntigravityModelFamily(model) {
 
 const ANTIGRAVITY_MODEL_ALIASES = {
   "gemini-4-argon": "gemini-4-argon-high",
+  "gemini-4-hydrogen": "gemini-4-hydrogen-high",
+  "gemini-pro-orchestrator-g1-pro": "gemini-4-argon-high",
   "claude-sonnet-5-5": "claude-sonnet-5-5-high",
   "claude-opus-5-5": "claude-opus-5-5-high",
   "gemini-3.8-flash": "gemini-3.8-flash-medium",
@@ -173,8 +175,11 @@ export function getAntigravityModelQuota(quotas, model) {
   }
 
   // 2. Direct tier aliases if base model was passed
-  if (cleanModel === "gemini-4-argon" && quotas["gemini-4-argon-high"]) {
+  if ((cleanModel === "gemini-4-argon" || cleanModel === "gemini-pro-orchestrator-g1-pro") && quotas["gemini-4-argon-high"]) {
     candidates.push(quotas["gemini-4-argon-high"]);
+  }
+  if (cleanModel === "gemini-4-hydrogen" && quotas["gemini-4-hydrogen-high"]) {
+    candidates.push(quotas["gemini-4-hydrogen-high"]);
   }
   if (cleanModel === "claude-sonnet-5-5" && quotas["claude-sonnet-5-5-high"]) {
     candidates.push(quotas["claude-sonnet-5-5-high"]);

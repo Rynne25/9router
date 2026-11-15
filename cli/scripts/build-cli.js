@@ -199,8 +199,15 @@ function buildCliPackage() {
     console.log(`✅ Version already synced: ${cliPkg.version}\n`);
   }
 
-  // Step 1: Build app with Next.js (workspace tracing root → traced node_modules in standalone).
-  console.log("1️⃣  Building Next.js app...");
+  // Step 1a: Clean old app/cli/app BEFORE Next.js build so Tailwind/Webpack never scans stale bundle files.
+  console.log("1️⃣ a Cleaning old app/cli/app before build...");
+  if (fs.existsSync(cliAppDir)) {
+    fs.rmSync(cliAppDir, { recursive: true, force: true });
+  }
+  console.log("✅ Cleaned\n");
+
+  // Step 1b: Build app with Next.js (workspace tracing root → traced node_modules in standalone).
+  console.log("1️⃣ b Building Next.js app...");
   try {
     execSync("npm run build", {
       stdio: "inherit",
@@ -220,13 +227,6 @@ function buildCliPackage() {
     console.error("❌ Next.js build failed");
     process.exit(1);
   }
-
-  // Step 2: Clean old app/cli/app if exists
-  console.log("2️⃣  Cleaning old app/cli/app...");
-  if (fs.existsSync(cliAppDir)) {
-    fs.rmSync(cliAppDir, { recursive: true, force: true });
-  }
-  console.log("✅ Cleaned\n");
 
   // Step 3: Copy Next.js standalone build to app/cli/app.
   // Newer Next.js standalone output writes server.js/package.json plus .next/, src/, and

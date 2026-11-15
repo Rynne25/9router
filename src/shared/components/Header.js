@@ -1,13 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import Link from "next/link";
 import PropTypes from "prop-types";
-import ProviderIcon from "@/shared/components/ProviderIcon";
-import HeaderMenu from "@/shared/components/HeaderMenu";
-import HeaderLanguage from "@/shared/components/HeaderLanguage";
-import ThemeToggle from "@/shared/components/ThemeToggle";
 import { useHeaderSearchStore } from "@/store/headerSearchStore";
 import { OAUTH_PROVIDERS, APIKEY_PROVIDERS } from "@/shared/constants/config";
 import { MEDIA_PROVIDER_KINDS, AI_PROVIDERS } from "@/shared/constants/providers";
@@ -180,142 +175,52 @@ const getPageInfo = (pathname) => {
 
 export default function Header({ onMenuClick, showMenuButton = true }) {
   const pathname = usePathname();
-  const [displayName, setDisplayName] = useState("");
-  const [loginMethod, setLoginMethod] = useState("");
+  const searchVisible = useHeaderSearchStore((s) => s.visible);
 
   // Memoize page info to prevent unnecessary recalculations
   const pageInfo = useMemo(() => getPageInfo(pathname), [pathname]);
-  const { title, icon, breadcrumbs } = pageInfo;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadAuthStatus() {
-      try {
-        const res = await fetch("/api/auth/status", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!cancelled) {
-          setDisplayName(data?.displayName || data?.samlName || data?.samlEmail || data?.oidcName || data?.oidcEmail || "");
-          setLoginMethod(data?.loginMethod || "");
-        }
-      } catch {
-        if (!cancelled) {
-          setDisplayName("");
-          setLoginMethod("");
-        }
-      }
-    }
-
-    loadAuthStatus();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const handleLogout = async () => {
-    try {
-      const res = await fetch("/api/auth/logout", { method: "POST" });
-      if (res.ok) {
-        window.location.assign("/login");
-      }
-    } catch (err) {
-      console.error("Failed to logout:", err);
-    }
-  };
+  const { title, icon } = pageInfo;
 
   return (
-    <header className="shrink-0 h-14 flex items-center justify-between gap-3 px-4 lg:px-8 border-b border-border-subtle bg-bg/80 backdrop-blur-md z-20">
-      {/* Mobile menu button */}
-      <div className="flex items-center gap-2 lg:hidden shrink-0">
-        {showMenuButton && (
-          <button
-            type="button"
-            onClick={onMenuClick}
-            aria-label="Open navigation"
-            className="flex items-center justify-center size-8 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px]">menu</span>
-          </button>
-        )}
-      </div>
+    <>
+      {/* Mobile-only top bar (< lg) — completely hidden on desktop to eliminate the dark top strip */}
+      <header className="lg:hidden shrink-0 h-11 flex items-center justify-between gap-2 px-3 border-b border-border-subtle bg-sidebar/80 backdrop-blur-md z-20">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          {showMenuButton && (
+            <button
+              type="button"
+              onClick={onMenuClick}
+              aria-label="Open navigation"
+              className="flex items-center justify-center size-7 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors shrink-0"
+            >
+              <span className="material-symbols-outlined text-[18px]">menu</span>
+            </button>
+          )}
+          {title && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              {icon && (
+                <span className="material-symbols-outlined text-text-muted text-[16px] shrink-0">
+                  {icon}
+                </span>
+              )}
+              <h1 className="text-xs font-bold text-text-main tracking-tight truncate">
+                {translate(title)}
+              </h1>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1 shrink-0">
+          <HeaderSearch />
+        </div>
+      </header>
 
-      {/* Page title / breadcrumbs */}
-      <div className="flex items-center min-w-0 flex-1">
-        {breadcrumbs.length > 0 ? (
-          <div className="flex items-center gap-1.5 min-w-0">
-            {breadcrumbs.map((crumb, index) => (
-              <div
-                key={`${crumb.label}-${crumb.href || "current"}`}
-                className={`items-center gap-1.5 min-w-0 ${
-                  index < breadcrumbs.length - 1 ? "hidden sm:flex shrink-0" : "flex flex-1"
-                }`}
-              >
-                {index > 0 && (
-                  <span className="material-symbols-outlined text-text-subtle text-[16px] hidden sm:inline">
-                    chevron_right
-                  </span>
-                )}
-                {crumb.href ? (
-                  <Link
-                    href={crumb.href}
-                    className="text-sm text-text-muted hover:text-text-main transition-colors truncate"
-                  >
-                    {crumb.label}
-                  </Link>
-                ) : (
-                  <div className="flex items-center gap-2 min-w-0">
-                    {crumb.image && (
-                      <ProviderIcon
-                        src={crumb.image}
-                        alt={crumb.label}
-                        size={22}
-                        className="object-contain rounded max-w-[22px] max-h-[22px] shrink-0"
-                        fallbackText={crumb.label.slice(0, 2).toUpperCase()}
-                      />
-                    )}
-                    <h1 className="text-sm lg:text-base font-semibold text-text-main tracking-tight truncate">
-                      {translate(crumb.label)}
-                    </h1>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : title ? (
-          <div className="flex items-center gap-2 min-w-0">
-            {icon && (
-              <span className="material-symbols-outlined text-text-muted text-[18px] shrink-0">
-                {icon}
-              </span>
-            )}
-            <h1 className="text-sm lg:text-base font-semibold text-text-main tracking-tight truncate">
-              {translate(title)}
-            </h1>
-          </div>
-        ) : null}
-      </div>
-
-      {/* Right actions */}
-      <div className="flex items-center gap-1.5 shrink-0">
-        {displayName && (loginMethod === "OIDC" || loginMethod === "SAML") && (
-          <div
-            className="hidden sm:flex items-center max-w-[200px] px-2.5 py-1 rounded-full border border-border bg-surface text-xs text-text-muted truncate"
-            title={displayName}
-          >
-            <span className="material-symbols-outlined text-[14px] mr-1.5 text-primary">person</span>
-            <span className="truncate">{displayName}</span>
-            <span className="ml-1.5 shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
-              {loginMethod}
-            </span>
-          </div>
-        )}
-        <HeaderSearch />
-        <ThemeToggle className="size-8 rounded-lg" />
-        <HeaderLanguage />
-        <HeaderMenu onLogout={handleLogout} />
-      </div>
-    </header>
+      {/* Desktop floating search pill ONLY on pages that activate HeaderSearch */}
+      {searchVisible && (
+        <div className="hidden lg:flex items-center justify-end px-5 pt-3 pb-0 z-20">
+          <HeaderSearch />
+        </div>
+      )}
+    </>
   );
 }
 

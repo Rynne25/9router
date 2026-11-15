@@ -10,56 +10,53 @@ export default function MitmPageClient() {
   const [connections, setConnections] = useState([]);
   const [apiKeys, setApiKeys] = useState([]);
   const [modelAliases, setModelAliases] = useState({});
+  const [combos, setCombos] = useState([]);
   const [cloudEnabled, setCloudEnabled] = useState(false);
-  const [expandedTool, setExpandedTool] = useState(null);
+  const [expandedTool, setExpandedTool] = useState("antigravity");
   const [mitmStatus, setMitmStatus] = useState({ running: false, certExists: false, dnsStatus: {}, hasCachedPassword: false });
 
   useEffect(() => {
-    fetchConnections();
-    fetchApiKeys();
-    fetchAliases();
-    fetchCloudSettings();
+    let cancelled = false;
+
+    fetch("/api/providers")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setConnections(data.connections || []);
+      })
+      .catch(() => {});
+
+    fetch("/api/keys")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setApiKeys(data.keys || []);
+      })
+      .catch(() => {});
+
+    fetch("/api/models/alias")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setModelAliases(data.aliases || {});
+      })
+      .catch(() => {});
+
+    fetch("/api/combos")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setCombos(data.combos || []);
+      })
+      .catch(() => {});
+
+    fetch("/api/settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setCloudEnabled(data.cloudEnabled || false);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const fetchConnections = async () => {
-    try {
-      const res = await fetch("/api/providers");
-      if (res.ok) {
-        const data = await res.json();
-        setConnections(data.connections || []);
-      }
-    } catch { /* ignore */ }
-  };
-
-  const fetchApiKeys = async () => {
-    try {
-      const res = await fetch("/api/keys");
-      if (res.ok) {
-        const data = await res.json();
-        setApiKeys(data.keys || []);
-      }
-    } catch { /* ignore */ }
-  };
-
-  const fetchAliases = async () => {
-    try {
-      const res = await fetch("/api/models/alias");
-      if (res.ok) {
-        const data = await res.json();
-        setModelAliases(data.aliases || {});
-      }
-    } catch { /* ignore */ }
-  };
-
-  const fetchCloudSettings = async () => {
-    try {
-      const res = await fetch("/api/settings");
-      if (res.ok) {
-        const data = await res.json();
-        setCloudEnabled(data.cloudEnabled || false);
-      }
-    } catch { /* ignore */ }
-  };
 
   const getActiveProviders = () => connections.filter(c => c.isActive !== false);
 
@@ -69,29 +66,22 @@ export default function MitmPageClient() {
       getModelsByProviderId(conn.provider).length > 0 ||
       isOpenAICompatibleProvider(conn.provider) ||
       isAnthropicCompatibleProvider(conn.provider)
-    );
+    ) || combos.length > 0;
   };
 
   const mitmTools = Object.entries(MITM_TOOLS);
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-yellow-500/10 border border-yellow-500/30">
-        <span className="material-symbols-outlined text-[16px] text-yellow-500 mt-0.5 shrink-0">warning</span>
-        <p className="text-xs text-red-600 dark:text-yellow-400 leading-relaxed">
-          ⚠️ MITM intercepts HTTPS traffic of IDE tools (Antigravity, GitHub Copilot, Kiro) via local CA to redirect requests to your providers. May violate ToS → account ban. Use at your own risk.
-        </p>
-      </div>
-
-      {/* MITM Server Card */}
+    <div className="flex w-full flex-col gap-3">
+      {/* MITM Server Control Center */}
       <MitmServerCard
         apiKeys={apiKeys}
         cloudEnabled={cloudEnabled}
         onStatusChange={setMitmStatus}
       />
 
-      {/* Tool Cards */}
-      <div className="grid gap-3 sm:gap-4">
+      {/* IDE Tool Cards */}
+      <div className="flex flex-col gap-3">
         {mitmTools.map(([toolId, tool]) => (
           <MitmToolCard
             key={toolId}
@@ -107,6 +97,7 @@ export default function MitmPageClient() {
             activeProviders={getActiveProviders()}
             hasActiveProviders={hasActiveProviders()}
             modelAliases={modelAliases}
+            combos={combos}
             cloudEnabled={cloudEnabled}
             onDnsChange={(data) => setMitmStatus(prev => ({ ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus }))}
           />

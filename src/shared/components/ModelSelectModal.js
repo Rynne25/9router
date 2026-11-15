@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
 import { applyQoderModelNames } from "@/shared/utils/providerCustomModels";
@@ -77,63 +78,63 @@ function getModelTheme(model) {
   if (str.includes("gemini-4")) {
     return {
       icon: "auto_awesome",
-      iconColor: "text-cyan-500",
+      iconColor: "text-cyan-400",
       badgeText: "Gemini 4",
-      badge: "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30",
-      card: "border-cyan-500/30 bg-cyan-500/[0.03] hover:border-cyan-500 hover:bg-cyan-500/[0.08]",
+      badge: "bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 font-bold",
+      card: "border-cyan-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-cyan-400 hover:bg-cyan-500/10 shadow-xs ring-1 ring-cyan-500/15",
     };
   }
   if (str.includes("gemini-3") || str.includes("flash")) {
     return {
       icon: "bolt",
-      iconColor: "text-sky-500",
+      iconColor: "text-sky-400",
       badgeText: str.includes("lite") ? "Lite" : str.includes("image") ? "Image" : "Flash",
-      badge: "bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30",
-      card: "border-sky-500/30 bg-sky-500/[0.03] hover:border-sky-500 hover:bg-sky-500/[0.08]",
+      badge: "bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-sky-500/40 font-bold",
+      card: "border-sky-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-sky-400 hover:bg-sky-500/10 shadow-xs ring-1 ring-sky-500/15",
     };
   }
   if (str.includes("orchestrator") || str.includes("g1-pro")) {
     return {
       icon: "hub",
-      iconColor: "text-purple-500",
+      iconColor: "text-purple-400",
       badgeText: "Orchestrator",
-      badge: "bg-purple-500/15 text-purple-600 dark:text-purple-300 border border-purple-500/30",
-      card: "border-purple-500/30 bg-purple-500/[0.04] hover:border-purple-500 hover:bg-purple-500/[0.08]",
+      badge: "bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/40 font-bold",
+      card: "border-purple-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-purple-400 hover:bg-purple-500/10 shadow-xs ring-1 ring-purple-500/15",
     };
   }
   if (str.includes("claude") || str.includes("opus") || str.includes("sonnet")) {
     return {
       icon: "psychology",
-      iconColor: "text-orange-500",
+      iconColor: "text-orange-400",
       badgeText: str.includes("opus") ? "Opus" : str.includes("sonnet") ? "Sonnet" : "Claude",
-      badge: "bg-orange-500/15 text-orange-600 dark:text-orange-300 border border-orange-500/30",
-      card: "border-orange-500/30 bg-orange-500/[0.03] hover:border-orange-500 hover:bg-orange-500/[0.08]",
+      badge: "bg-orange-500/20 text-orange-600 dark:text-orange-300 border border-orange-500/40 font-bold",
+      card: "border-orange-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-orange-400 hover:bg-orange-500/10 shadow-xs ring-1 ring-orange-500/15",
     };
   }
   if (str.includes("gpt") || str.includes("openai") || str.includes("o1") || str.includes("o3")) {
     return {
       icon: "smart_toy",
-      iconColor: "text-emerald-500",
+      iconColor: "text-emerald-400",
       badgeText: "OpenAI",
-      badge: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30",
-      card: "border-emerald-500/30 bg-emerald-500/[0.03] hover:border-emerald-500 hover:bg-emerald-500/[0.08]",
+      badge: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/40 font-bold",
+      card: "border-emerald-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-emerald-400 hover:bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500/15",
     };
   }
   if (str.includes("deepseek")) {
     return {
       icon: "neurology",
-      iconColor: "text-blue-500",
+      iconColor: "text-blue-400",
       badgeText: "DeepSeek",
-      badge: "bg-blue-500/15 text-blue-600 dark:text-blue-300 border border-blue-500/30",
-      card: "border-blue-500/30 bg-blue-500/[0.03] hover:border-blue-500 hover:bg-blue-500/[0.08]",
+      badge: "bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/40 font-bold",
+      card: "border-blue-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-blue-400 hover:bg-blue-500/10 shadow-xs ring-1 ring-blue-500/15",
     };
   }
   return {
     icon: "token",
     iconColor: "text-primary",
     badgeText: "LLM",
-    badge: "bg-surface-2 text-text-muted border border-border/50",
-    card: "border-border/80 bg-surface/60 hover:border-primary/50 hover:bg-primary/[0.03]",
+    badge: "bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 font-bold",
+    card: "border-black/15 dark:border-white/15 bg-white/85 dark:bg-zinc-900/90 hover:border-primary/60 hover:bg-primary/10 shadow-xs ring-1 ring-black/5 dark:ring-white/5",
   };
 }
 
@@ -578,11 +579,14 @@ export default function ModelSelectModal({
   }, [combos, parsedQuery, kindFilter, capFilter]);
 
   // Sort models alphabetically, with added models floated to top
-  const sortModels = (models) => {
-    const added = models.filter(m => addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
-    const rest = models.filter(m => !addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
-    return [...added, ...rest];
-  };
+  const sortModels = useCallback(
+    (models) => {
+      const added = models.filter((m) => addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
+      const rest = models.filter((m) => !addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
+      return [...added, ...rest];
+    },
+    [addedModelValues]
+  );
 
   // Filter models by search query (supports substring, regex, and negation !token / -token)
   const filteredGroups = useMemo(() => {
@@ -623,7 +627,7 @@ export default function ModelSelectModal({
     });
 
     return filtered;
-  }, [groupedModels, parsedQuery, addedModelValues, allowProviderWildcard]);
+  }, [groupedModels, parsedQuery, allowProviderWildcard, capFilter, getCaps, sortModels]);
 
   // Visible models available for batch actions (excluding placeholders)
   const visibleModels = useMemo(() => {
@@ -689,11 +693,11 @@ export default function ModelSelectModal({
       }}
       title={title}
       size={size}
-      className="p-4!"
+      className="p-4! bg-white dark:bg-[#0f1118] border-black/15 dark:border-white/15 shadow-2xl"
       footer={null}
     >
       {/* Info bar */}
-      <div className="flex items-center gap-2 mb-3 px-2.5 py-2 bg-primary/8 border border-primary/20 rounded-lg text-xs text-text-muted">
+      <div className="flex items-center gap-2 mb-3 px-2.5 py-2 bg-primary/10 border border-primary/25 rounded-lg text-xs text-zinc-700 dark:text-zinc-300 font-medium">
         <span className="material-symbols-outlined text-primary shrink-0" style={{ fontSize: "14px" }}>info</span>
         <span>
           {allowProviderWildcard
@@ -717,7 +721,7 @@ export default function ModelSelectModal({
             }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-20 py-1.5 bg-surface border border-border rounded text-xs focus:outline-none focus:ring-1 focus:ring-primary/50"
+            className="w-full pl-8 pr-20 py-2 bg-white/90 dark:bg-zinc-900/95 border border-black/20 dark:border-white/20 rounded-lg text-xs font-semibold text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/50 shadow-xs"
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             {parsedQuery.isRegex && (
@@ -781,11 +785,11 @@ export default function ModelSelectModal({
       <div className="max-h-[68vh] overflow-y-auto space-y-4 pr-1">
         {/* Combos section - always first */}
         {filteredCombos.length > 0 && (
-          <div className="rounded-xl border border-purple-500/30 bg-purple-500/[0.03] p-3">
-            <div className="flex items-center gap-2 mb-2 sticky top-0 bg-surface/90 backdrop-blur-xs py-1 z-10">
+          <div className="rounded-xl border border-purple-500/40 bg-purple-500/[0.06] dark:bg-purple-950/20 p-3 shadow-xs">
+            <div className="flex items-center gap-2 mb-2 sticky top-0 bg-white/95 dark:bg-[#11131a]/95 backdrop-blur-md py-1 z-10">
               <span className="material-symbols-outlined text-purple-500 text-[18px]">layers</span>
-              <span className="text-xs sm:text-sm font-bold text-purple-600 dark:text-purple-400">Combos</span>
-              <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-purple-500/15 text-purple-600 font-semibold">({filteredCombos.length})</span>
+              <span className="text-xs sm:text-sm font-extrabold text-purple-600 dark:text-purple-300">Combos</span>
+              <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-300 font-bold">({filteredCombos.length})</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {filteredCombos.map((combo) => {
@@ -796,17 +800,17 @@ export default function ModelSelectModal({
                     key={combo.id}
                     type="button"
                     onClick={() => handleSelect({ id: combo.name, name: combo.name, value: combo.name })}
-                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
                       isSelected
-                        ? "bg-purple-500/20 border-purple-500 text-purple-700 dark:text-purple-200 ring-2 ring-purple-500/40 shadow-xs"
+                        ? "bg-purple-500/25 border-purple-500 text-purple-900 dark:text-purple-100 ring-2 ring-purple-500/60 shadow-md"
                         : isAdded
-                        ? "bg-purple-500/10 border-purple-500/50 text-purple-700 dark:text-purple-300"
-                        : "bg-surface/80 border-purple-500/25 text-text-main hover:border-purple-500/60 hover:bg-purple-500/[0.06]"
+                        ? "bg-purple-500/15 border-purple-500/50 text-purple-900 dark:text-purple-200"
+                        : "bg-white/90 dark:bg-zinc-900/90 border-purple-500/35 text-zinc-900 dark:text-zinc-100 hover:border-purple-400 hover:bg-purple-500/10"
                     }`}
                   >
                     <div className="flex items-center gap-1.5 min-w-0">
                       <span className="material-symbols-outlined text-purple-500 text-[16px]">shuffle</span>
-                      <span className="text-xs font-semibold truncate">{combo.name}</span>
+                      <span className="text-xs font-bold truncate">{combo.name}</span>
                     </div>
                     {(isSelected || isAdded) && (
                       <span className="material-symbols-outlined text-purple-500 text-[16px]">check_circle</span>
@@ -835,13 +839,13 @@ export default function ModelSelectModal({
                 type="button"
                 onClick={() => handleSelect(model)}
                 title={isPlaceholder ? "Select to pre-fill, then edit model ID in the input" : model.value}
-                className={`group relative flex flex-col items-start justify-between gap-1.5 p-2.5 rounded-xl border text-left transition-all hover:shadow-xs cursor-pointer ${
+                className={`group relative flex flex-col items-start justify-between gap-1.5 p-2.5 rounded-xl border text-left transition-all hover:shadow-md cursor-pointer ${
                   isPlaceholder
                     ? "border-dashed border-border text-text-muted hover:border-primary/50 hover:text-primary bg-surface italic"
                     : isSelected
-                    ? "bg-primary/15 border-primary text-text-main shadow-xs ring-2 ring-primary/40"
+                    ? "bg-primary/25 border-primary text-text-main shadow-md ring-2 ring-primary/60"
                     : isAdded
-                    ? "bg-primary/10 border-primary/50 text-text-main"
+                    ? "bg-primary/15 border-primary/60 text-text-main"
                     : `${theme.card}`
                 }`}
               >
@@ -850,17 +854,17 @@ export default function ModelSelectModal({
                     <span className={`material-symbols-outlined text-[16px] shrink-0 ${theme.iconColor}`}>
                       {isPlaceholder ? "edit" : theme.icon}
                     </span>
-                    <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
+                    <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-50 truncate">
                       {model.name}
                     </span>
                   </span>
-                  <span className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-medium shrink-0 ${theme.badge}`}>
+                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${theme.badge}`}>
                     {theme.badgeText}
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 w-full mt-0.5 pt-1 border-t border-border/40">
-                  <code className="text-[10px] font-mono text-text-muted/80 truncate max-w-[190px]" translate="no">
+                <div className="flex items-center justify-between gap-2 w-full mt-0.5 pt-1.5 border-t border-black/10 dark:border-white/10">
+                  <code className="text-[10.5px] font-mono font-medium text-zinc-600 dark:text-zinc-300 truncate max-w-[200px]" translate="no">
                     {model.value}
                   </code>
                   <div className="flex items-center gap-1 shrink-0">
@@ -880,6 +884,18 @@ export default function ModelSelectModal({
           const isAntigravity = providerId === "antigravity";
           const subGroups = isAntigravity
             ? [
+                {
+                  key: "g1pro",
+                  label: "Gemini Pro & Orchestrator (G1 Pro)",
+                  dotColor: "bg-purple-500",
+                  models: group.models.filter(
+                    (m) =>
+                      (m.id || "").includes("orchestrator") ||
+                      (m.id || "").includes("g1-pro") ||
+                      (m.value || "").includes("orchestrator") ||
+                      (m.value || "").includes("g1-pro")
+                  ),
+                },
                 {
                   key: "g4",
                   label: "Gemini 4 Series (Argon & Hydrogen)",
@@ -904,6 +920,10 @@ export default function ModelSelectModal({
                   dotColor: "bg-primary",
                   models: group.models.filter(
                     (m) =>
+                      !(m.id || "").includes("orchestrator") &&
+                      !(m.id || "").includes("g1-pro") &&
+                      !(m.value || "").includes("orchestrator") &&
+                      !(m.value || "").includes("g1-pro") &&
                       !(m.id || "").startsWith("gemini-4") &&
                       !(m.value || "").includes("gemini-4") &&
                       !(m.id || "").startsWith("gemini-3") &&
@@ -918,7 +938,7 @@ export default function ModelSelectModal({
           return (
             <div key={providerId} className="space-y-2">
               {/* Provider header */}
-              <div className="flex items-center gap-2 sticky top-0 bg-surface/90 backdrop-blur-xs py-1 z-10 border-b border-border/40 pb-1.5">
+              <div className="flex items-center gap-2 sticky top-0 bg-white/95 dark:bg-[#11131a]/95 backdrop-blur-md py-1 z-10 border-b border-black/10 dark:border-white/10 pb-1.5">
                 <ProviderIcon
                   src={`/providers/${providerId}.png`}
                   alt={group.name}
@@ -931,7 +951,7 @@ export default function ModelSelectModal({
                     type="button"
                     onClick={() => handleSelect({ value: wildcardValue, name: wildcardValue })}
                     title={isWildcardAdded ? `Click to remove wildcard ${wildcardValue}` : `Click to allow all models from ${group.name} (${wildcardValue})`}
-                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold transition-all cursor-pointer border ${
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer border ${
                       isWildcardAdded
                         ? "bg-primary text-white border-primary shadow-2xs hover:bg-primary-hover"
                         : "text-primary border-transparent hover:bg-primary/10 hover:border-primary/20"
@@ -941,16 +961,16 @@ export default function ModelSelectModal({
                       <span className="material-symbols-outlined leading-none text-[12px]">check</span>
                     )}
                     <span>{group.name}</span>
-                    <span className={`text-[10px] font-mono px-1 py-0.2 rounded ${isWildcardAdded ? "bg-white/20 text-white" : "text-text-muted bg-sidebar border border-border/50"}`}>
+                    <span className={`text-[10px] font-mono px-1 py-0.2 rounded font-bold ${isWildcardAdded ? "bg-white/20 text-white" : "text-zinc-600 dark:text-zinc-300 bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/10"}`}>
                       {wildcardValue}
                     </span>
                   </button>
                 ) : (
-                  <span className="text-sm font-bold text-text-main">
+                  <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
                     {group.name}
                   </span>
                 )}
-                <span className="text-xs px-2 py-0.2 rounded-full bg-surface-2 text-text-muted font-medium">
+                <span className="text-xs px-2 py-0.2 rounded-full bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-300 font-bold">
                   {group.models.length}
                 </span>
               </div>
@@ -960,11 +980,11 @@ export default function ModelSelectModal({
                   {subGroups.map((sg) => (
                     <div key={sg.key} className="space-y-1.5">
                       <div className="flex items-center gap-1.5 px-0.5">
-                        <span className={`w-2 h-2 rounded-full ${sg.dotColor}`} />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-text-muted">
+                        <span className={`w-2 h-2 rounded-full ${sg.dotColor} shadow-xs`} />
+                        <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
                           {sg.label}
                         </span>
-                        <span className="text-[10px] text-text-muted font-medium">
+                        <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold">
                           ({sg.models.length})
                         </span>
                       </div>

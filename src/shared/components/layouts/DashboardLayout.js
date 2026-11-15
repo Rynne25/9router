@@ -56,14 +56,30 @@ export default function DashboardLayout({ children }) {
   }, []);
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-bg">
+    <div className="flex h-screen w-full overflow-hidden liquid-aurora-canvas relative">
+      {/* Ambient Liquid Glass Light Orbs */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute -top-28 -left-24 h-[420px] w-[420px] rounded-full bg-sky-500/15 dark:bg-sky-500/18 blur-[110px]"
+          style={{ animation: "auroraFloatSlow 18s ease-in-out infinite" }}
+        />
+        <div
+          className="absolute top-1/4 -right-28 h-[460px] w-[460px] rounded-full bg-violet-500/14 dark:bg-indigo-500/18 blur-[125px]"
+          style={{ animation: "auroraFloatSlow 22s ease-in-out infinite reverse" }}
+        />
+        <div
+          className="absolute -bottom-32 left-1/3 h-[400px] w-[480px] rounded-full bg-brand-500/12 dark:bg-brand-500/15 blur-[120px]"
+          style={{ animation: "auroraFloatSlow 20s ease-in-out infinite" }}
+        />
+      </div>
+
       <div className="fixed top-4 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
         {notifications.map((n) => {
           const style = getToastStyle(n.type);
           return (
             <div
               key={n.id}
-              className={`rounded-lg border px-3 py-2 shadow-lg backdrop-blur-sm ${style.wrapper}`}
+              className={`rounded-xl border px-3.5 py-2.5 shadow-xl backdrop-blur-xl ${style.wrapper}`}
             >
               <div className="flex items-start gap-2">
                 <span className="material-symbols-outlined text-[18px] leading-5">{style.icon}</span>
@@ -89,13 +105,13 @@ export default function DashboardLayout({ children }) {
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 backdrop-blur-[2px] lg:hidden"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar - Desktop */}
-      <div className="hidden lg:flex shrink-0">
+      <div className="hidden lg:flex shrink-0 relative z-20">
         <Sidebar />
       </div>
 
@@ -109,10 +125,10 @@ export default function DashboardLayout({ children }) {
       </div>
 
       {/* Main content */}
-      <main className="flex flex-col flex-1 h-full min-w-0 relative bg-bg transition-colors duration-200 isolate">
+      <main className="flex flex-col flex-1 h-full min-w-0 relative z-10 bg-transparent transition-colors duration-200 isolate">
         <Header key={pathname} onMenuClick={() => setSidebarOpen(true)} />
-        <div className={`flex-1 overflow-y-auto custom-scrollbar ${pathname === "/dashboard/basic-chat" ? "" : "p-4 sm:p-6 lg:p-8"} ${pathname === "/dashboard/basic-chat" ? "flex flex-col overflow-hidden" : ""}`}>
-          <div className={`${pathname === "/dashboard/basic-chat" ? "flex-1 w-full h-full flex flex-col" : "max-w-7xl mx-auto"}`}>{children}</div>
+        <div className={`flex-1 overflow-y-auto custom-scrollbar ${pathname === "/dashboard/basic-chat" ? "" : "p-3 sm:p-4 lg:p-5"} ${pathname === "/dashboard/basic-chat" ? "flex flex-col overflow-hidden" : ""}`}>
+          <div className={`${pathname === "/dashboard/basic-chat" ? "flex-1 w-full h-full flex flex-col" : "max-w-[1440px] mx-auto"}`}>{children}</div>
         </div>
       </main>
     </div>

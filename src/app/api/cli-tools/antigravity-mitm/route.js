@@ -45,16 +45,20 @@ function requiresSudoPassword(pwd) {
   return !isWin && !pwd && isSudoPasswordRequired();
 }
 
+let _cachedIsAdmin = null;
 function checkIsAdmin() {
+  if (_cachedIsAdmin !== null) return _cachedIsAdmin;
   if (isWin) {
     try {
       require("child_process").execSync("net session >nul 2>&1", { windowsHide: true });
-      return true;
+      _cachedIsAdmin = true;
     } catch {
-      return false;
+      _cachedIsAdmin = false;
     }
+    return _cachedIsAdmin;
   }
-  return typeof process.getuid === "function" && process.getuid() === 0;
+  _cachedIsAdmin = typeof process.getuid === "function" && process.getuid() === 0;
+  return _cachedIsAdmin;
 }
 
 function checkPrivilege(pwd) {

@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect, useSyncExternalStore } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import PropTypes from "prop-types";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG, UPDATER_CONFIG } from "@/shared/constants/config";
 import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
@@ -11,6 +11,9 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import { ConfirmModal } from "./Modal";
+import ThemeToggle from "./ThemeToggle";
+import HeaderLanguage from "./HeaderLanguage";
+import HeaderMenu from "./HeaderMenu";
 
 const VISIBLE_MEDIA_KINDS = ["embedding", "image", "video", "tts", "stt", "systemone"];
 const COMBINED_WEB_ITEM = {
@@ -25,6 +28,8 @@ const CORE_NAV_ITEMS = [
   { href: "/dashboard/providers", label: "Providers", icon: "dns" },
   { href: "/dashboard/combos", label: "Combos", icon: "layers" },
   { href: "/dashboard/quota", label: "Quota Tracker", icon: "data_usage" },
+  { href: "/dashboard/mitm", label: "Proxy MITM", icon: "security" },
+  { href: "/dashboard/console-log", label: "Console Log", icon: "monitor" },
   { href: "/dashboard/usage", label: "Usage", icon: "bar_chart" },
   { href: "/dashboard/cli-tools", label: "CLI Tools", icon: "terminal" },
 ];
@@ -33,7 +38,6 @@ const ADVANCED_NAV_ITEMS = [
   { href: "/dashboard/token-saver", label: "Token Saver", icon: "savings" },
   { href: "/dashboard/proxy-pools", label: "Proxy Pools", icon: "lan" },
   { href: "/dashboard/skills", label: "Skills", icon: "extension" },
-  { href: "/dashboard/console-log", label: "Console Log", icon: "monitor" },
   { href: "/dashboard/translator", label: "Translator", icon: "translate", requiresTranslator: true },
 ];
 
@@ -64,6 +68,7 @@ function getCollapsedServerSnapshot() {
 
 export default function Sidebar({ onClose }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isMobileDrawer = Boolean(onClose);
 
   const storedCollapsed = useSyncExternalStore(
@@ -80,6 +85,16 @@ export default function Sidebar({ onClose }) {
   const [shutdownCountdown, setShutdownCountdown] = useState(0);
   const [enableTranslator, setEnableTranslator] = useState(false);
   const { copied, copy } = useCopyToClipboard(2000);
+  const shutdownTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (shutdownTimerRef.current) {
+        clearInterval(shutdownTimerRef.current);
+        shutdownTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const INSTALL_CMD = UPDATER_CONFIG.installCmdLatest;
   const isCollapsed = !isMobileDrawer && storedCollapsed;
@@ -136,13 +151,19 @@ export default function Sidebar({ onClose }) {
       /* clipboard blocked */
     }
     copy(INSTALL_CMD);
+    if (shutdownTimerRef.current) {
+      clearInterval(shutdownTimerRef.current);
+    }
     let remaining = UPDATER_CONFIG.shutdownCountdownSec;
     setShutdownCountdown(remaining);
-    const timer = setInterval(() => {
+    shutdownTimerRef.current = setInterval(() => {
       remaining -= 1;
       setShutdownCountdown(remaining);
       if (remaining <= 0) {
-        clearInterval(timer);
+        if (shutdownTimerRef.current) {
+          clearInterval(shutdownTimerRef.current);
+          shutdownTimerRef.current = null;
+        }
         fetch("/api/version/shutdown", { method: "POST" }).catch(() => {});
         setIsDisconnected(true);
       }
@@ -150,8 +171,24 @@ export default function Sidebar({ onClose }) {
   };
 
   const handleCancelUpdate = () => {
+    if (shutdownTimerRef.current) {
+      clearInterval(shutdownTimerRef.current);
+      shutdownTimerRef.current = null;
+    }
     setIsUpdating(false);
     setShutdownCountdown(0);
+  };
+
+  const handleLogout = async () => {
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (res.ok) {
+        router.push("/login");
+        router.refresh();
+      }
+    } catch (err) {
+      console.error("Failed to logout:", err);
+    }
   };
 
   const visibleAdvancedItems = ADVANCED_NAV_ITEMS.filter(
@@ -163,31 +200,31 @@ export default function Sidebar({ onClose }) {
       <aside
         className={cn(
           "flex flex-col border-r border-border bg-sidebar backdrop-blur-xl transition-all duration-200 ease-out min-h-full select-none",
-          isCollapsed ? "w-[64px]" : "w-60"
+          isCollapsed ? "w-[58px]" : "w-52"
         )}
       >
         {/* Brand header */}
         <div
           className={cn(
-            "h-14 flex items-center border-b border-border-subtle shrink-0",
-            isCollapsed ? "justify-center px-2" : "justify-between px-4"
+            "h-11 flex items-center border-b border-border-subtle shrink-0",
+            isCollapsed ? "justify-center px-1.5" : "justify-between px-3"
           )}
         >
           <Link
             href="/dashboard"
             onClick={onClose}
             title={isCollapsed ? `${APP_CONFIG.name} v${APP_CONFIG.version}` : undefined}
-            className={cn("flex items-center gap-2.5 min-w-0", isCollapsed && "justify-center")}
+            className={cn("flex items-center gap-2 min-w-0", isCollapsed && "justify-center")}
           >
-            <div className="flex items-center justify-center size-8 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 shadow-[var(--shadow-warm)]">
-              <span className="material-symbols-outlined text-white text-[18px]">hub</span>
+            <div className="flex items-center justify-center size-7 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 shadow-[var(--shadow-warm)]">
+              <span className="material-symbols-outlined text-white text-[16px]">hub</span>
             </div>
             {!isCollapsed && (
               <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="text-sm font-semibold tracking-tight text-text-main truncate">
+                <span className="text-xs font-bold tracking-tight text-text-main truncate">
                   {APP_CONFIG.name}
                 </span>
-                <span className="text-[11px] font-mono text-text-subtle shrink-0">
+                <span className="text-[10px] font-mono text-text-subtle shrink-0">
                   v{APP_CONFIG.version}
                 </span>
               </div>
@@ -260,7 +297,7 @@ export default function Sidebar({ onClose }) {
         )}
 
         {/* Navigation */}
-        <nav className={cn("flex-1 py-3 space-y-1 overflow-y-auto custom-scrollbar", isCollapsed ? "px-2" : "px-3")}>
+        <nav className={cn("flex-1 py-2 space-y-1 overflow-y-auto custom-scrollbar", isCollapsed ? "px-1.5" : "px-2.5")}>
           {/* Core items */}
           <div className="space-y-0.5">
             {CORE_NAV_ITEMS.map((item) => {
@@ -273,22 +310,22 @@ export default function Sidebar({ onClose }) {
                   title={isCollapsed ? item.label : undefined}
                   className={cn(
                     "flex items-center rounded-lg transition-colors duration-150 group",
-                    isCollapsed ? "justify-center h-9 w-full px-0" : "gap-2.5 h-8 px-2.5",
+                    isCollapsed ? "justify-center h-8 w-full px-0" : "gap-2 h-7.5 px-2",
                     active
-                      ? "bg-primary/10 text-primary font-medium"
+                      ? "bg-primary/10 text-primary font-semibold"
                       : "text-text-muted hover:bg-surface-2 hover:text-text-main"
                   )}
                 >
                   <span
                     className={cn(
-                      "material-symbols-outlined text-[18px] shrink-0",
+                      "material-symbols-outlined text-[16px] shrink-0",
                       active ? "fill-1 text-primary" : "text-text-muted group-hover:text-text-main"
                     )}
                   >
                     {item.icon}
                   </span>
                   {!isCollapsed && (
-                    <span className="text-[13px] truncate">{item.label}</span>
+                    <span className="text-xs truncate">{item.label}</span>
                   )}
                 </Link>
               );
@@ -432,30 +469,54 @@ export default function Sidebar({ onClose }) {
           </div>
         </nav>
 
-        {/* Footer: Settings */}
-        <div className={cn("border-t border-border-subtle py-2.5 shrink-0", isCollapsed ? "px-2" : "px-3")}>
+        {/* Footer: Settings (Full Width) + Bottom Utility Bar */}
+        <div
+          className={cn(
+            "border-t border-border-subtle shrink-0 flex flex-col gap-1.5",
+            isCollapsed ? "py-2 px-1.5 items-center" : "py-2 px-2.5"
+          )}
+        >
           <Link
             href="/dashboard/profile"
             onClick={onClose}
             title={isCollapsed ? "Settings" : undefined}
             className={cn(
               "flex items-center rounded-lg transition-colors duration-150 group",
-              isCollapsed ? "justify-center h-9 w-full px-0" : "gap-2.5 h-8 px-2.5",
+              isCollapsed ? "justify-center size-8 px-0" : "gap-2 h-7.5 px-2 w-full",
               isActive("/dashboard/profile")
-                ? "bg-primary/10 text-primary font-medium"
+                ? "bg-primary/10 text-primary font-semibold"
                 : "text-text-muted hover:bg-surface-2 hover:text-text-main"
             )}
           >
             <span
               className={cn(
-                "material-symbols-outlined text-[18px] shrink-0",
+                "material-symbols-outlined text-[16px] shrink-0",
                 isActive("/dashboard/profile") ? "fill-1 text-primary" : "text-text-muted group-hover:text-text-main"
               )}
             >
               settings
             </span>
-            {!isCollapsed && <span className="text-[13px] truncate">Settings</span>}
+            {!isCollapsed && <span className="text-xs font-medium truncate">Settings</span>}
           </Link>
+
+          {/* Quick utility controls */}
+          <div
+            className={cn(
+              "flex items-center pt-1 border-t border-border-subtle/40",
+              isCollapsed ? "flex-col gap-1 w-full" : "justify-between w-full"
+            )}
+          >
+            {!isCollapsed && (
+              <span className="text-[10px] font-mono text-text-subtle/80 pl-1 select-none">
+                v{APP_CONFIG.version}
+              </span>
+            )}
+            <div className={cn("flex items-center", isCollapsed ? "flex-col gap-1" : "gap-1")}>
+              <ThemeToggle className="size-7 rounded-lg p-1 text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors" />
+              <HeaderLanguage />
+              <HeaderMenu onLogout={handleLogout} direction="up" />
+            </div>
+          </div>
         </div>
       </aside>
 
