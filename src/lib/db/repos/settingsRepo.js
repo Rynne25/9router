@@ -69,14 +69,17 @@ const DEFAULT_SETTINGS = {
   providerOverrides: {},
   // Remote Account Sync Settings
   syncToken: "",
-  syncEnabled: false,
+  syncEnabled: true,
+  syncAutoDiscoveryEnabled: true,
+  syncAllowLanDiscovery: true,
   syncRemotePeerUrl: "",
   syncRemoteToken: "",
-  syncAutoIntervalMinutes: 15,
+  syncAutoIntervalMinutes: 5,
   syncOnPageLoad: true,
-  syncFilterProviders: ["gemini", "gemini-cli", "antigravity"],
+  syncFilterProviders: [],
   syncLastRunAt: null,
   syncLastStatus: null,
+  syncDiscoveredPeer: null,
 };
 
 async function readRaw() {

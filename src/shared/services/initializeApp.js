@@ -124,6 +124,11 @@ async function runHeavyStartup() {
   import("@/lib/sync/syncService.js")
     .then(({ startAccountSyncWorker }) => startAccountSyncWorker())
     .catch((e) => console.log("[AutoSync] Failed to start account sync worker:", e.message));
+
+  // Autonomous LAN Peer Discovery & Auto-Sync (100% Zero-Touch)
+  import("@/lib/sync/peerDiscoveryService.js")
+    .then(({ startLanDiscoveryWorker }) => startLanDiscoveryWorker())
+    .catch((e) => console.log("[PeerDiscovery] Failed to start LAN discovery worker:", e.message));
 }
 
 // Cheap local check: keeps the scheduler module (and its provider graph) unloaded

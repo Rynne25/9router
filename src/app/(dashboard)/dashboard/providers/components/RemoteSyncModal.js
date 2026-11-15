@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import PropTypes from "prop-types";
 import { Modal, Button, Input } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
@@ -14,16 +14,19 @@ const POPULAR_PROVIDERS = [
 ];
 
 export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
-  const [activeTab, setActiveTab] = useState("receive"); // "receive" | "share"
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [peers, setPeers] = useState([]);
+  const [showManual, setShowManual] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
   const [showToken, setShowToken] = useState(false);
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const [config, setConfig] = useState({
     syncToken: "",
-    syncEnabled: false,
+    syncEnabled: true,
+    syncAutoDiscoveryEnabled: true,
     syncRemotePeerUrl: "",
     syncRemoteToken: "",
     syncAutoIntervalMinutes: 5,
@@ -31,64 +34,53 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
     syncFilterProviders: [],
     syncLastRunAt: null,
     syncLastStatus: null,
+    syncDiscoveredPeer: null,
   });
 
-  const fetchConfig = async () => {
-    setLoading(true);
+  const scanPeers = useCallback(async () => {
+    setScanning(true);
     try {
-      const res = await fetch("/api/sync/config");
+      const res = await fetch("/api/sync/peers?scan=true");
       if (res.ok) {
         const data = await res.json();
-        setConfig(data);
+        setPeers(data.peers || []);
       }
-    } catch { /* ignore */ } finally {
-      setLoading(false);
+    } catch {
+      /* ignore */
+    } finally {
+      setScanning(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
+
     fetch("/api/sync/config")
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data) {
-          setConfig(data);
+          setConfig((prev) => ({
+            ...prev,
+            ...data,
+            syncEnabled: data.syncEnabled ?? true,
+          }));
         }
       })
       .catch(() => {});
+
+    scanPeers();
+
     return () => {
       cancelled = true;
     };
-  }, [isOpen]);
+  }, [isOpen, scanPeers]);
 
   const handleCopyToken = () => {
     if (!config.syncToken) return;
     navigator.clipboard?.writeText(config.syncToken);
     setCopiedToken(true);
     setTimeout(() => setCopiedToken(false), 2000);
-  };
-
-  const handleRegenerateToken = async () => {
-    if (!confirm("Tạo lại Token mới sẽ hủy quyền kết nối của các máy đang lưu Token cũ. Bạn có chắc không?")) return;
-    try {
-      const res = await fetch("/api/sync/config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ regenerateToken: true }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setConfig(data.config);
-        addNotification({
-          type: "success",
-          title: "Đã tạo Sync Token mới",
-          message: "Hãy cập nhật lại Token này trên các máy từ xa của bạn.",
-        });
-      }
-    } catch (err) {
-      addNotification({ type: "error", title: "Lỗi", message: err.message });
-    }
   };
 
   const handleToggleProvider = (keys) => {
@@ -103,10 +95,79 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
   };
 
   const handleSelectAllProviders = () => {
-    setConfig({ ...config, syncFilterProviders: [] }); // empty = all
+    setConfig({ ...config, syncFilterProviders: [] });
   };
 
-  const isAllProvidersSelected = !config.syncFilterProviders || config.syncFilterProviders.length === 0;
+  const isAllProvidersSelected =
+    !config.syncFilterProviders || config.syncFilterProviders.length === 0;
+
+  const handleAutoSyncFromPeer = async (peer) => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/sync/pull", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          remoteUrl: peer.url,
+          remoteSyncToken: peer.autoSyncToken,
+          providers: config.syncFilterProviders,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Đồng bộ thất bại");
+      }
+
+      // Update settings with this active peer
+      await fetch("/api/sync/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          syncEnabled: true,
+          syncRemotePeerUrl: peer.url,
+          syncRemoteToken: peer.autoSyncToken,
+          syncAutoIntervalMinutes: config.syncAutoIntervalMinutes || 5,
+        }),
+      });
+
+      setConfig((prev) => ({
+        ...prev,
+        syncEnabled: true,
+        syncRemotePeerUrl: peer.url,
+        syncRemoteToken: peer.autoSyncToken,
+        syncDiscoveredPeer: {
+          hostname: peer.hostname,
+          url: peer.url,
+          lastSeen: new Date().toISOString(),
+        },
+      }));
+
+      if (data.addedCount > 0) {
+        addNotification({
+          type: "success",
+          title: "Đồng bộ tự động thành công! 🎉",
+          message: `Đã nạp ${data.addedCount} tài khoản mới từ máy "${peer.hostname}" (${peer.ip})!`,
+        });
+      } else {
+        addNotification({
+          type: "info",
+          title: "Đã đồng nhất dữ liệu",
+          message: `Máy hiện tại đã có đầy đủ tài khoản từ "${peer.hostname}".`,
+        });
+      }
+
+      onSyncComplete?.(data);
+    } catch (err) {
+      addNotification({
+        type: "error",
+        title: "Lỗi đồng bộ",
+        message: err.message,
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const handleSaveConfig = async () => {
     setLoading(true);
@@ -124,14 +185,10 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
         }),
       });
       if (res.ok) {
-        const data = await res.json();
-        setConfig(data.config);
         addNotification({
           type: "success",
-          title: "Đã lưu cài đặt tự động! ⚡",
-          message: config.syncEnabled
-            ? `Hệ thống đang tự động quét ngầm mỗi ${config.syncAutoIntervalMinutes || 5} phút để kéo tài khoản mới về.`
-            : "Đã lưu cấu hình thành công.",
+          title: "Đã lưu cài đặt tự động ⚡",
+          message: "9Router sẽ tự động quét ngầm và nạp tài khoản mới về.",
         });
       }
     } catch (err) {
@@ -141,360 +198,327 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
     }
   };
 
-  const handleTriggerSyncNow = async () => {
-    if (!config.syncRemotePeerUrl.trim() || !config.syncRemoteToken.trim()) {
-      addNotification({
-        type: "warning",
-        title: "Thiếu thông tin kết nối",
-        message: "Vui lòng nhập URL và Sync Token của máy từ xa trước khi đồng bộ.",
-      });
-      return;
-    }
-
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/sync/pull", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          remoteUrl: config.syncRemotePeerUrl,
-          remoteSyncToken: config.syncRemoteToken,
-          providers: config.syncFilterProviders,
-        }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Đồng bộ thất bại");
-      }
-
-      if (data.addedCount > 0) {
-        addNotification({
-          type: "success",
-          title: "Đồng bộ thành công! 🎉",
-          message: `Đã tự động nạp ${data.addedCount} tài khoản mới vào máy hiện tại!`,
-        });
-      } else {
-        addNotification({
-          type: "info",
-          title: "Đã đồng nhất",
-          message: "Tất cả tài khoản từ máy từ xa đã có đầy đủ trên máy hiện tại.",
-        });
-      }
-
-      onSyncComplete?.(data);
-      fetchConfig();
-    } catch (err) {
-      addNotification({
-        type: "error",
-        title: "Lỗi kết nối từ xa",
-        message: err.message,
-      });
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Đồng bộ tài khoản từ xa (Nhận 1 Chiều)"
+      title="Tự động đồng bộ tài khoản 1 Chiều (Zero-Touch Sync)"
       maxWidth="lg"
     >
       <div className="flex flex-col gap-4 py-1">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-black/[0.08] dark:border-white/[0.08] pb-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab("receive")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "receive"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-text-muted hover:text-text-main hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]">cloud_download</span>
-            <span>Máy hiện tại nhận tài khoản (1 Chiều)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("share")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-              activeTab === "share"
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-text-muted hover:text-text-main hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[16px]">key</span>
-            <span>Mã chia sẻ của máy này</span>
-          </button>
+        {/* Banner Explaining 100% Autonomous Mechanism */}
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3.5 flex items-start gap-3">
+          <span className="material-symbols-outlined text-emerald-500 text-[22px] shrink-0 mt-0.5">
+            all_inclusive
+          </span>
+          <div className="flex flex-col gap-1 text-[12px] text-text-main leading-relaxed">
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              Tự động hóa 100% — Bên máy từ xa không cần làm gì:
+            </span>
+            <span>
+              Khi máy hiện tại mở 9Router, nó sẽ <strong>tự động dò tìm</strong> máy tính từ xa trong mạng (cùng WiFi/LAN hoặc Tailscale). Khi thấy bên kia đang chạy, máy này sẽ <strong>tự động kéo các tài khoản Gemini, Codex mới về luôn</strong> mà không bắt bạn phải copy mã hay bấm nút thủ công.
+            </span>
+          </div>
         </div>
 
-        {activeTab === "receive" && (
-          <div className="flex flex-col gap-3">
-            {/* Explanatory Banner */}
-            <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.06] p-3 flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-sky-500 text-[20px] shrink-0 mt-0.5">
-                auto_mode
+        {/* Section 1: Live Peer Discovery (Radar) */}
+        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-3">
+          <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.06] pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className={`material-symbols-outlined text-[18px] text-sky-500 ${scanning ? "animate-spin" : ""}`}>
+                cell_tower
               </span>
-              <div className="text-[12px] text-text-main leading-relaxed">
-                <span className="font-bold text-sky-600 dark:text-sky-400">
-                  Cơ chế 1 chiều hoàn toàn tự động:
-                </span>{" "}
-                Máy này chỉ đóng vai trò <strong>nhận về</strong> (kéo tài khoản mới như Gemini, Codex... từ máy từ xa). Quá trình diễn ra tự động ngầm theo chu kỳ, <strong>bạn không cần phải bấm nút đồng bộ thủ công mỗi khi có tài khoản mới</strong>.
-              </div>
+              <span className="text-xs font-bold text-text-main">
+                Máy 9Router phát hiện trong mạng (Auto-Discovery)
+              </span>
             </div>
 
-            {/* Config Card */}
-            <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] p-3.5 flex flex-col gap-3.5">
-              <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.06] pb-2.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[18px] text-primary">cell_tower</span>
-                  <span className="text-xs font-bold text-text-main">
-                    Cấu hình máy từ xa (Nơi bạn nhập tài khoản)
-                  </span>
-                </div>
-                <label className="flex items-center gap-2 cursor-pointer bg-primary/[0.08] dark:bg-primary/[0.15] px-2.5 py-1 rounded-full border border-primary/20">
-                  <span className="text-xs font-bold text-primary">Tự động kéo ngầm:</span>
-                  <input
-                    type="checkbox"
-                    checked={config.syncEnabled}
-                    onChange={(e) => setConfig({ ...config, syncEnabled: e.target.checked })}
-                    className="size-4 rounded accent-primary cursor-pointer"
-                  />
-                </label>
-              </div>
+            <button
+              type="button"
+              onClick={scanPeers}
+              disabled={scanning}
+              className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <span className={`material-symbols-outlined text-[14px] ${scanning ? "animate-spin" : ""}`}>
+                refresh
+              </span>
+              <span>{scanning ? "Đang dò tìm..." : "Quét lại mạng"}</span>
+            </button>
+          </div>
 
+          {/* Peer List */}
+          {peers.length > 0 ? (
+            <div className="flex flex-col gap-2">
+              {peers.map((peer) => (
+                <div
+                  key={peer.ip}
+                  className="rounded-lg border border-emerald-500/30 bg-emerald-500/[0.04] p-3 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="size-8 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined text-emerald-500 text-[18px]">
+                        desktop_windows
+                      </span>
+                    </div>
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold text-text-main">
+                          {peer.hostname || "Máy từ xa"}
+                        </span>
+                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/5 text-text-muted">
+                          {peer.ip}:{peer.port}
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Đang hoạt động ({peer.accountsCount} tài khoản sẵn sàng đồng bộ)
+                      </span>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={syncing}
+                    onClick={() => handleAutoSyncFromPeer(peer)}
+                    className="shrink-0 gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">
+                      cloud_download
+                    </span>
+                    <span>Tự động đồng bộ ngay</span>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-black/10 dark:border-white/10 p-4 flex flex-col items-center justify-center gap-1.5 text-center">
+              <span className={`material-symbols-outlined text-[24px] text-text-muted ${scanning ? "animate-spin" : ""}`}>
+                {scanning ? "radar" : "wifi_find"}
+              </span>
+              <span className="text-xs font-semibold text-text-main">
+                {scanning
+                  ? "Đang tự động quét mạng LAN & Tailscale để tìm 9Router..."
+                  : "Chưa thấy máy 9Router nào khác cùng mạng WiFi đang bật."}
+              </span>
+              <span className="text-[11px] text-text-muted max-w-md">
+                Chỉ cần máy từ xa bật 9Router lên, máy này sẽ tự động nhìn thấy và hút tài khoản về mà bạn không cần phải làm gì.
+              </span>
+            </div>
+          )}
+
+          {/* Provider Filter Chips */}
+          <div className="flex flex-col gap-1.5 pt-2 border-t border-black/[0.05] dark:border-white/[0.05]">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-text-main">
+                Loại tài khoản muốn tự động nhận:
+              </span>
+              <button
+                type="button"
+                onClick={handleSelectAllProviders}
+                className={`text-[11px] font-medium transition-colors cursor-pointer ${
+                  isAllProvidersSelected
+                    ? "text-primary font-bold"
+                    : "text-text-muted hover:text-text-main"
+                }`}
+              >
+                {isAllProvidersSelected ? "✓ Đang nhận tất cả" : "Nhận tất cả"}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={handleSelectAllProviders}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-all cursor-pointer ${
+                  isAllProvidersSelected
+                    ? "border-primary bg-primary/10 text-primary font-bold"
+                    : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
+                }`}
+              >
+                Tất cả (Mặc định)
+              </button>
+
+              {POPULAR_PROVIDERS.map((p) => {
+                const isSelected = p.keys.some((k) =>
+                  (config.syncFilterProviders || []).includes(k)
+                );
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => handleToggleProvider(p.keys)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-all cursor-pointer ${
+                      isSelected && !isAllProvidersSelected
+                        ? "border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold"
+                        : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
+                    }`}
+                  >
+                    {isSelected && !isAllProvidersSelected ? "✓ " : ""}
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Sync Frequency Preferences — Fixed No Text-Wrap Bug */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-black/[0.05] dark:border-white/[0.05]">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                id="syncOnPageLoad"
+                checked={config.syncOnPageLoad}
+                onChange={(e) =>
+                  setConfig({ ...config, syncOnPageLoad: e.target.checked })
+                }
+                className="size-4 rounded accent-primary cursor-pointer"
+              />
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Tự động kiểm tra khi mở trang Nhà cung cấp
+              </span>
+            </label>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="text-xs text-text-muted whitespace-nowrap">
+                Chu kỳ quét ngầm:
+              </span>
+              <select
+                value={config.syncAutoIntervalMinutes}
+                onChange={(e) =>
+                  setConfig({
+                    ...config,
+                    syncAutoIntervalMinutes: Number(e.target.value),
+                  })
+                }
+                className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-text-main cursor-pointer"
+              >
+                <option value={3}>Mỗi 3 phút (Nhanh nhất)</option>
+                <option value={5}>Mỗi 5 phút (Khuyên dùng)</option>
+                <option value={15}>Mỗi 15 phút</option>
+                <option value={30}>Mỗi 30 phút</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 2: Collapsible Manual / WAN Settings */}
+        <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowManual(!showManual)}
+            className="w-full p-3 flex items-center justify-between bg-black/[0.015] dark:bg-white/[0.015] hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors cursor-pointer"
+          >
+            <span className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-[16px]">tune</span>
+              Cấu hình thủ công nâng cao (Khi 2 máy khác mạng WiFi / qua Internet)
+            </span>
+            <span className="material-symbols-outlined text-[16px] text-text-muted">
+              {showManual ? "expand_less" : "expand_more"}
+            </span>
+          </button>
+
+          {showManual && (
+            <div className="p-3.5 flex flex-col gap-3 border-t border-black/[0.06] dark:border-white/[0.06]">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-bold text-text-main">
                     Địa chỉ máy từ xa (Remote URL)
                   </label>
                   <Input
-                    placeholder="http://192.168.1.50:20128 hoặc Cloudflare Tunnel URL"
+                    placeholder="http://192.168.1.50:20128 hoặc Cloudflare Tunnel"
                     value={config.syncRemotePeerUrl}
-                    onChange={(e) => setConfig({ ...config, syncRemotePeerUrl: e.target.value })}
+                    onChange={(e) =>
+                      setConfig({ ...config, syncRemotePeerUrl: e.target.value })
+                    }
                     className="text-xs"
                   />
-                  <span className="text-[10px] text-text-muted">
-                    Hỗ trợ IP mạng LAN, hoặc link Cloudflare Tunnel / Tailscale nếu ở xa.
-                  </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-bold text-text-main">
-                    Sync Token của máy từ xa
+                    Sync Token máy từ xa (Nếu máy kia không bật LAN discovery)
                   </label>
                   <Input
                     type="password"
-                    placeholder="Dán mã Sync Token của máy từ xa vào đây"
+                    placeholder="Mã Token máy từ xa"
                     value={config.syncRemoteToken}
-                    onChange={(e) => setConfig({ ...config, syncRemoteToken: e.target.value })}
+                    onChange={(e) =>
+                      setConfig({ ...config, syncRemoteToken: e.target.value })
+                    }
                     className="font-mono text-xs"
                   />
-                  <span className="text-[10px] text-text-muted">
-                    Lấy tại tab &ldquo;Mã chia sẻ của máy này&rdquo; trên máy từ xa.
-                  </span>
                 </div>
               </div>
 
-              {/* Provider Selection */}
-              <div className="flex flex-col gap-1.5 pt-1 border-t border-black/[0.05] dark:border-white/[0.05]">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-text-main">
-                    Chọn loại tài khoản cần tự động nhận:
-                  </label>
+              {/* Show Local Token */}
+              <div className="flex items-center justify-between pt-2 border-t border-black/[0.05] dark:border-white/[0.05]">
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-medium text-text-muted">
+                    Sync Token của máy này:
+                  </span>
+                  <span className="font-mono text-[11px] text-text-main">
+                    {showToken
+                      ? config.syncToken
+                      : (config.syncToken || "").slice(0, 12) + "..."}
+                  </span>
                   <button
                     type="button"
-                    onClick={handleSelectAllProviders}
-                    className={`text-[11px] font-medium transition-colors cursor-pointer ${
-                      isAllProvidersSelected ? "text-primary font-bold" : "text-text-muted hover:text-text-main"
-                    }`}
+                    onClick={() => setShowToken(!showToken)}
+                    className="text-text-muted hover:text-text-main cursor-pointer"
                   >
-                    {isAllProvidersSelected ? "✓ Đang nhận tất cả" : "Nhận tất cả nhà cung cấp"}
-                  </button>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleSelectAllProviders}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-all cursor-pointer ${
-                      isAllProvidersSelected
-                        ? "border-primary bg-primary/10 text-primary font-bold"
-                        : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
-                    }`}
-                  >
-                    Tất cả (Mặc định)
-                  </button>
-
-                  {POPULAR_PROVIDERS.map((p) => {
-                    const isSelected = p.keys.some((k) =>
-                      (config.syncFilterProviders || []).includes(k)
-                    );
-                    return (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() => handleToggleProvider(p.keys)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-all cursor-pointer ${
-                          isSelected && !isAllProvidersSelected
-                            ? "border-sky-500 bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold"
-                            : "border-black/[0.08] dark:border-white/[0.08] text-text-muted hover:border-text-muted"
-                        }`}
-                      >
-                        {isSelected && !isAllProvidersSelected ? "✓ " : ""}{p.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Preferences */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-black/[0.05] dark:border-white/[0.05]">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="syncOnPageLoad"
-                    checked={config.syncOnPageLoad}
-                    onChange={(e) => setConfig({ ...config, syncOnPageLoad: e.target.checked })}
-                    className="size-3.5 rounded accent-primary cursor-pointer"
-                  />
-                  <label htmlFor="syncOnPageLoad" className="text-xs text-text-muted cursor-pointer select-none">
-                    Tự động kéo khi mở trang Nhà cung cấp
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-2 justify-start sm:justify-end">
-                  <span className="text-xs text-text-muted">Chu kỳ tự động quét ngầm:</span>
-                  <select
-                    value={config.syncAutoIntervalMinutes}
-                    onChange={(e) => setConfig({ ...config, syncAutoIntervalMinutes: Number(e.target.value) })}
-                    className="rounded-lg border border-border bg-surface px-2 py-1 text-xs text-text-main cursor-pointer"
-                  >
-                    <option value={3}>Mỗi 3 phút (Nhanh nhất)</option>
-                    <option value={5}>Mỗi 5 phút (Khuyên dùng)</option>
-                    <option value={15}>Mỗi 15 phút</option>
-                    <option value={30}>Mỗi 30 phút</option>
-                    <option value={60}>Mỗi 1 giờ</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Last Status */}
-            {config.syncLastRunAt && (
-              <div className="rounded-xl border border-black/[0.06] dark:border-white/[0.06] bg-black/[0.015] dark:bg-white/[0.015] p-3 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className={`material-symbols-outlined text-[16px] ${
-                    config.syncLastStatus?.success ? "text-emerald-500" : "text-red-500"
-                  }`}>
-                    {config.syncLastStatus?.success ? "check_circle" : "error"}
-                  </span>
-                  <div>
-                    <span className="text-text-muted">Lần tự động kéo gần nhất: </span>
-                    <span className="font-semibold text-text-main">
-                      {new Date(config.syncLastRunAt).toLocaleString("vi-VN")}
+                    <span className="material-symbols-outlined text-[14px]">
+                      {showToken ? "visibility_off" : "visibility"}
                     </span>
-                    {config.syncLastStatus?.addedCount !== undefined && (
-                      <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-bold">
-                        (+{config.syncLastStatus.addedCount} tài khoản mới)
-                      </span>
-                    )}
-                  </div>
+                  </button>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
 
-        {activeTab === "share" && (
-          <div className="rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-black/[0.02] dark:bg-white/[0.02] p-3.5 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-text-main flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px] text-primary">key</span>
-                Sync Token của máy tính này
-              </span>
-              <button
-                type="button"
-                onClick={handleRegenerateToken}
-                className="text-[11px] font-semibold text-text-muted hover:text-text-main transition-colors cursor-pointer"
-              >
-                Tạo lại mã mới
-              </button>
-            </div>
-            <p className="text-[11px] text-text-muted leading-relaxed">
-              Chỉ dùng mục này khi máy tính này là <strong>Máy Nguồn</strong> (nơi bạn mua hoặc thêm tài khoản) và muốn một máy khác kết nối tới để kéo tài khoản đi.
-            </p>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Input
-                  type={showToken ? "text" : "password"}
-                  value={config.syncToken || "Đang tạo mã..."}
-                  readOnly
-                  className="font-mono text-xs pr-8"
-                />
                 <button
                   type="button"
-                  onClick={() => setShowToken(!showToken)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
+                  onClick={handleCopyToken}
+                  className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-[15px]">
-                    {showToken ? "visibility_off" : "visibility"}
-                  </span>
+                  {copiedToken ? "✓ Đã copy mã" : "Copy mã máy này"}
                 </button>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleCopyToken}
-                className="shrink-0 gap-1"
-              >
-                <span className="material-symbols-outlined text-[15px]">
-                  {copiedToken ? "check" : "content_copy"}
-                </span>
-                <span>{copiedToken ? "Đã copy" : "Copy mã"}</span>
-              </Button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Footer Actions */}
         <div className="flex items-center justify-between pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
-          {activeTab === "receive" ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleTriggerSyncNow}
-              loading={syncing}
-              className="gap-1.5 text-xs"
-            >
-              <span className={`material-symbols-outlined text-[15px] ${syncing ? "animate-spin" : ""}`}>
-                sync
+          <div className="text-[11px] text-text-muted">
+            {config.syncLastRunAt ? (
+              <span>
+                Lần đồng bộ gần nhất:{" "}
+                <strong className="text-text-main">
+                  {new Date(config.syncLastRunAt).toLocaleTimeString("vi-VN")}
+                </strong>
+                {config.syncLastStatus?.addedCount !== undefined && (
+                  <span className="ml-1 text-emerald-600 dark:text-emerald-400 font-bold">
+                    (+{config.syncLastStatus.addedCount} tk)
+                  </span>
+                )}
               </span>
-              <span>Kiểm tra & kéo ngay (Tùy chọn)</span>
-            </Button>
-          ) : <div />}
+            ) : (
+              <span>Tự động quét nền đang hoạt động</span>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={onClose} disabled={syncing}>
+            <Button variant="ghost" size="sm" onClick={onClose}>
               Đóng
             </Button>
-            {activeTab === "receive" && (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSaveConfig}
-                loading={loading}
-                disabled={syncing}
-                className="gap-1"
-              >
-                <span className="material-symbols-outlined text-[16px]">save</span>
-                <span>Lưu & Kích hoạt tự động</span>
-              </Button>
-            )}
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handleSaveConfig}
+              loading={loading}
+              className="gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+            >
+              <span className="material-symbols-outlined text-[16px]">check</span>
+              <span>Lưu cấu hình</span>
+            </Button>
           </div>
         </div>
       </div>

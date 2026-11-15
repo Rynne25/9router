@@ -172,29 +172,24 @@ export default function ProvidersPage() {
     fetchData();
   }, []);
 
-  // Background Remote Account Auto-Sync on page load
+  // Autonomous LAN & Remote Account Auto-Sync on page load (Zero-Touch)
   useEffect(() => {
-    fetch("/api/sync/config")
+    fetch("/api/sync/peers", { method: "POST" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((cfg) => {
-        if (cfg?.syncEnabled && cfg?.syncOnPageLoad && cfg?.syncRemotePeerUrl && cfg?.syncRemoteToken) {
-          fetch("/api/sync/pull", { method: "POST" })
+      .then((res) => {
+        const addedCount = res?.result?.syncResult?.addedCount;
+        const peerName = res?.result?.peer?.hostname || "máy từ xa";
+        if (addedCount > 0) {
+          notify.addNotification({
+            type: "success",
+            title: "Tự động nhận tài khoản 🎉",
+            message: `Đã tự động thêm ${addedCount} tài khoản mới từ "${peerName}"!`,
+          });
+          fetch("/api/providers")
             .then((r) => (r.ok ? r.json() : null))
-            .then((res) => {
-              if (res?.addedCount > 0) {
-                notify.addNotification({
-                  type: "success",
-                  title: "Đồng bộ từ xa 🎉",
-                  message: `Đã tự động thêm ${res.addedCount} tài khoản mới từ máy từ xa!`,
-                });
-                fetch("/api/providers")
-                  .then((r) => (r.ok ? r.json() : null))
-                  .then((d) => {
-                    if (d?.connections) setConnections(d.connections);
-                  });
-              }
-            })
-            .catch(() => {});
+            .then((d) => {
+              if (d?.connections) setConnections(d.connections);
+            });
         }
       })
       .catch(() => {});
