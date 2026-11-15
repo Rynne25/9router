@@ -632,6 +632,17 @@ export async function switchAccount(connection, target = "ide") {
     }, null, 2);
 
     writeFileSync(classicTokenPath, content, "utf8");
+    if (safeTarget === "all") {
+      return {
+        success: true,
+        target: "all",
+        paths: {
+          ide: targetDbPath,
+          cli: cliTokenPath,
+          classic: classicTokenPath,
+        },
+      };
+    }
     return { success: true, target: "classic", path: classicTokenPath };
   }
 

@@ -183,14 +183,14 @@ export function decodeOauthToken(rawVal) {
 
   // Regex fallback in case of schema drift
   if (!refreshToken) {
-    const match = rawVal.match(/1\/\/[a-zA-Z0-9_\-]+/);
+    const match = rawVal.match(/1\/\/[a-zA-Z0-9_\-\.]+/);
     if (match) refreshToken = match[0];
   }
 
   if (!refreshToken) {
     try {
       const decodedUtf8 = Buffer.from(rawVal, "base64").toString("utf8");
-      const match = decodedUtf8.match(/1\/\/[a-zA-Z0-9_\-]+/);
+      const match = decodedUtf8.match(/1\/\/[a-zA-Z0-9_\-\.]+/);
       if (match) refreshToken = match[0];
       if (!accessToken) {
         const atMatch = decodedUtf8.match(/ya29\.[a-zA-Z0-9_\-]+/);
@@ -353,20 +353,26 @@ function readDbRows(dbPath) {
   } catch {
     // Strategy 3: sql.js in-memory database
     try {
-      const initSqlJs = nodeRequire("sql.js");
+      const initSqlJsMod = nodeRequire("sql.js");
+      const initSqlJs = initSqlJsMod?.default || initSqlJsMod;
       const fileBuffer = readFileSync(dbPath);
-      // Synchronous sql.js initialization if possible or handled in caller
-      const SQL = initSqlJs();
-      const db = new SQL.Database(fileBuffer);
-      const res = db.exec("SELECT key, value FROM itemTable");
-      if (res && res[0] && res[0].values) {
-        for (const [key, value] of res[0].values) {
-          if (typeof key === "string" && typeof value === "string") {
-            result[key] = value;
+      // Synchronous sql.js initialization if pre-initialized or if function is callable
+      let SQL = null;
+      if (typeof initSqlJs === "function") {
+        try { SQL = initSqlJs(); } catch {}
+      }
+      if (SQL && typeof SQL.Database === "function") {
+        const db = new SQL.Database(fileBuffer);
+        const res = db.exec("SELECT key, value FROM itemTable");
+        if (res && res[0] && res[0].values) {
+          for (const [key, value] of res[0].values) {
+            if (typeof key === "string" && typeof value === "string") {
+              result[key] = value;
+            }
           }
         }
+        db.close();
       }
-      db.close();
     } catch {
       // Ignore
     }

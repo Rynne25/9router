@@ -23,6 +23,23 @@ async function handleRefreshAll() {
   let refreshedCount = 0;
 
   for (const conn of connections) {
+    if (conn.providerSpecificData?.validationBlocked || conn.validationBlocked) {
+      results.push({
+        id: conn.id,
+        email: conn.email,
+        ok: false,
+        skipped: true,
+        error: "Tài khoản bị cấm/yêu cầu xác minh, đã bỏ qua tự động làm mới",
+        verification: {
+          isVerificationRequired: true,
+          validationUrl: conn.validationUrl || conn.providerSpecificData?.validationUrl || null,
+          appealUrl: conn.appealUrl || conn.providerSpecificData?.appealUrl || null,
+          message: conn.validationReason || conn.providerSpecificData?.validationReason || "Verification Required",
+        },
+      });
+      continue;
+    }
+
     if (!conn.refreshToken) {
       results.push({
         id: conn.id,
@@ -93,6 +110,19 @@ async function handleRefreshAll() {
       });
     } catch (err) {
       const verification = checkErrorAndVerification(err);
+      if (verification.isVerificationRequired) {
+        await updateProviderConnection(conn.id, {
+          validationBlocked: true,
+          validationReason: verification.message,
+          validationUrl: verification.validationUrl || verification.appealUrl,
+          providerSpecificData: {
+            ...(conn.providerSpecificData || {}),
+            validationBlocked: true,
+            validationReason: verification.message,
+            validationUrl: verification.validationUrl || verification.appealUrl,
+          },
+        }).catch(() => {});
+      }
       results.push({
         id: conn.id,
         email: conn.email,

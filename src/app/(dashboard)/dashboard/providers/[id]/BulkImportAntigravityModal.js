@@ -17,7 +17,7 @@ const PLACEHOLDER_REFRESH_TOKEN = `# 1. Dán một hoặc nhiều Refresh Token 
   }
 ]`;
 
-const REFRESH_TOKEN_REGEX = /1\/\/[a-zA-Z0-9_\-]+/g;
+const REFRESH_TOKEN_REGEX = /1\/\/[a-zA-Z0-9_\-\.]+/g;
 
 /**
  * Parse input string to detect tokens, JSON accounts, or raw refresh tokens.

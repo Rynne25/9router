@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getProviderConnections, getProviderConnectionById } from "../../../../../models/index.js";
+import { getProviderConnections, getProviderConnectionById, updateProviderConnection } from "../../../../../models/index.js";
 import { warmupAccount } from "../../../../../lib/antigravity/accountService.js";
 
 /**
@@ -30,6 +30,14 @@ export async function POST(request) {
       }
 
       const result = await warmupAccount(connection);
+      if (result.ok) {
+        await updateProviderConnection(connection.id, {
+          providerSpecificData: {
+            ...(connection.providerSpecificData || {}),
+            lastWarmupAt: new Date().toISOString(),
+          },
+        }).catch(() => {});
+      }
       return NextResponse.json({
         success: result.ok,
         connectionId: connection.id,
@@ -52,6 +60,14 @@ export async function POST(request) {
     for (const conn of connections) {
       try {
         const res = await warmupAccount(conn);
+        if (res.ok) {
+          await updateProviderConnection(conn.id, {
+            providerSpecificData: {
+              ...(conn.providerSpecificData || {}),
+              lastWarmupAt: new Date().toISOString(),
+            },
+          }).catch(() => {});
+        }
         results.push({
           connectionId: conn.id,
           email: conn.email,
