@@ -1,21 +1,55 @@
-import { NextResponse } from "next/server";
-import { killAppProcesses, spawnUpdaterAndExit } from "@/lib/appUpdater";
+import { executeAutoUpdate } from "@/lib/updater/autoUpdateService";
 
-export async function POST() {
-  if (process.env.NODE_ENV !== "production") {
-    return NextResponse.json(
-      { success: false, message: "Update is only available in production build (9router CLI)" },
-      { status: 403 }
-    );
-  }
+export const dynamic = "force-dynamic";
 
-  try {
-    // Kill sibling processes (cloudflared, MITM, stray next-server) to release file locks on Windows
-    await killAppProcesses();
-  } catch { /* best effort */ }
+/**
+ * POST /api/version/update
+ * Streams real-time 1-Click Update progress events over SSE.
+ */
+export async function POST(request) {
+  const encoder = new TextEncoder();
 
-  // Schedule detached updater then exit current server process
-  spawnUpdaterAndExit();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const sendEvent = (data) => {
+        try {
+          const payload = `data: ${JSON.stringify(data)}\n\n`;
+          controller.enqueue(encoder.encode(payload));
+        } catch { /* stream closed */ }
+      };
 
-  return NextResponse.json({ success: true, message: "Updater started. This app will exit shortly." });
+      try {
+        sendEvent({
+          phase: "detecting",
+          progress: 5,
+          message: "Đang phát hiện môi trường cài đặt...",
+        });
+
+        await executeAutoUpdate(sendEvent);
+
+        setTimeout(() => {
+          try { controller.close(); } catch {}
+        }, 1200);
+      } catch (err) {
+        sendEvent({
+          phase: "error",
+          progress: 0,
+          error: err.message || "Quá trình cập nhật thất bại",
+          message: `Lỗi: ${err.message}`,
+        });
+        setTimeout(() => {
+          try { controller.close(); } catch {}
+        }, 500);
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
 }

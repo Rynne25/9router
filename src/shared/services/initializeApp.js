@@ -47,6 +47,7 @@ const g = global.__appSingleton ??= {
   mitmStartInProgress: false,
   tunnelAutoResumed: false,
   tailscaleAutoResumed: false,
+  accountSyncInterval: null,
 };
 
 export async function initializeApp() {
@@ -118,6 +119,20 @@ async function runHeavyStartup() {
   import("@/sse/services/backgroundTokenRefresh.js")
     .then(({ startBackgroundTokenRefresh }) => startBackgroundTokenRefresh())
     .catch((e) => console.log("[BackgroundTokenRefresh] scheduler start failed:", e.message));
+
+  // Background Account Sync (Remote Peer Auto-Sync)
+  if (settings.syncEnabled && settings.syncRemotePeerUrl && settings.syncRemoteToken) {
+    import("@/lib/sync/syncService.js")
+      .then(({ executePullSync }) => {
+        executePullSync().catch((e) => console.log("[AutoSync] Initial sync skipped/failed:", e.message));
+        const intervalMin = Math.max(5, settings.syncAutoIntervalMinutes || 15);
+        if (g.accountSyncInterval) clearInterval(g.accountSyncInterval);
+        g.accountSyncInterval = setInterval(() => {
+          executePullSync().catch((e) => console.log("[AutoSync] Periodic sync skipped/failed:", e.message));
+        }, intervalMin * 60 * 1000);
+      })
+      .catch(() => {});
+  }
 }
 
 // Cheap local check: keeps the scheduler module (and its provider graph) unloaded

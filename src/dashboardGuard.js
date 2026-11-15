@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getSettings, validateApiKey } from "@/lib/localDb";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
@@ -15,8 +16,13 @@ async function getCliToken() {
 
 async function hasValidCliToken(request) {
   const token = request.headers.get(CLI_TOKEN_HEADER);
-  if (!token) return false;
-  return token === await getCliToken();
+  if (!token || typeof token !== "string") return false;
+  const expected = await getCliToken();
+  if (!expected || typeof expected !== "string") return false;
+
+  const hashProvided = crypto.createHash("sha256").update(token).digest();
+  const hashExpected = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(hashProvided, hashExpected);
 }
 
 // Public API paths — no auth required (LLM API has its own key auth inside handler).
@@ -31,6 +37,7 @@ const PUBLIC_API_PATHS = [
   "/api/auth/saml",
   "/api/version",
   "/api/settings/require-login",
+  "/api/sync/accounts",
 ];
 
 // Public top-level prefixes (LLM API endpoints with their own API key auth).
@@ -69,6 +76,7 @@ const PROTECTED_API_PATHS = [
   "/api/mcp",
   "/api/translator",
   "/api/tunnel",
+  "/api/sync",
 ];
 
 // Routes that spawn child processes or read host secrets — restrict to localhost.
@@ -233,6 +241,17 @@ export async function proxy(request) {
   // Deny-by-default for /api/* — public allow-list bypasses, everything else requires auth.
   if (pathname.startsWith("/api/")) {
     if (isPublicApi(pathname)) return NextResponse.next();
+
+    // Sensitive sync routes: when accessed remotely, require valid JWT or CLI token even if requireLogin=false
+    if (pathname.startsWith("/api/sync/config") || pathname.startsWith("/api/sync/pull")) {
+      const isLocal = isLocalRequest(request);
+      const hasCli = await hasValidCliToken(request);
+      const hasAuthToken = await hasValidToken(request);
+      if (!isLocal && !hasCli && !hasAuthToken) {
+        return NextResponse.json({ error: "Unauthorized: Remote access requires dashboard authentication" }, { status: 401 });
+      }
+    }
+
     if (await hasValidCliToken(request) || await isAuthenticated(request))
       return NextResponse.next();
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

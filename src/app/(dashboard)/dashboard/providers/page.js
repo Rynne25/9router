@@ -25,6 +25,7 @@ import { useNotificationStore } from "@/store/notificationStore";
 import { useHeaderSearchStore } from "@/store/headerSearchStore";
 import ModelAvailabilityBadge from "./components/ModelAvailabilityBadge";
 import AddCompatibleModal from "./components/AddCompatibleModal";
+import RemoteSyncModal from "./components/RemoteSyncModal";
 import { STATUS_FILTER_OPTIONS, matchesStatusFilter } from "./utils";
 
 function getStatusDisplay(connected, error, errorCode) {
@@ -101,6 +102,7 @@ export default function ProvidersPage() {
   const [providerNodes, setProviderNodes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAllApikey, setShowAllApikey] = useState(false);
+  const [showRemoteSyncModal, setShowRemoteSyncModal] = useState(false);
   const [showAddCompatibleModal, setShowAddCompatibleModal] = useState(false);
   const [showAddAnthropicCompatibleModal, setShowAddAnthropicCompatibleModal] =
     useState(false);
@@ -169,6 +171,34 @@ export default function ProvidersPage() {
     };
     fetchData();
   }, []);
+
+  // Background Remote Account Auto-Sync on page load
+  useEffect(() => {
+    fetch("/api/sync/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (cfg?.syncEnabled && cfg?.syncOnPageLoad && cfg?.syncRemotePeerUrl && cfg?.syncRemoteToken) {
+          fetch("/api/sync/pull", { method: "POST" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((res) => {
+              if (res?.addedCount > 0) {
+                notify.addNotification({
+                  type: "success",
+                  title: "Đồng bộ từ xa 🎉",
+                  message: `Đã tự động thêm ${res.addedCount} tài khoản mới từ máy từ xa!`,
+                });
+                fetch("/api/providers")
+                  .then((r) => (r.ok ? r.json() : null))
+                  .then((d) => {
+                    if (d?.connections) setConnections(d.connections);
+                  });
+              }
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [notify]);
 
   const getProviderStats = (providerId, authType) => {
     const authTypes = Array.isArray(authType) ? authType : [authType];
@@ -404,7 +434,17 @@ export default function ProvidersPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      <div className="flex items-center justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setShowRemoteSyncModal(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 text-xs font-semibold text-sky-600 dark:text-sky-400 transition-all cursor-pointer"
+          title="Tự động đồng bộ tài khoản giữa các máy tính từ xa"
+        >
+          <span className="material-symbols-outlined text-[16px]">cell_tower</span>
+          <span>Đồng bộ từ xa (Remote Sync)</span>
+        </button>
+
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -666,6 +706,19 @@ export default function ProvidersPage() {
         onCreated={(node) => {
           setProviderNodes((prev) => [...prev, node]);
           setShowAddAnthropicCompatibleModal(false);
+        }}
+      />
+
+      {/* Remote Account Auto-Sync Modal */}
+      <RemoteSyncModal
+        isOpen={showRemoteSyncModal}
+        onClose={() => setShowRemoteSyncModal(false)}
+        onSyncComplete={() => {
+          fetch("/api/providers")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d?.connections) setConnections(d.connections);
+            });
         }}
       />
 

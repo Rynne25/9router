@@ -67,6 +67,16 @@ const DEFAULT_SETTINGS = {
   pxpipeTimeoutMs: 15000,
   // Per-provider user header overrides applied at dispatch: { [providerId]: { headers: {..} } }
   providerOverrides: {},
+  // Remote Account Sync Settings
+  syncToken: "",
+  syncEnabled: false,
+  syncRemotePeerUrl: "",
+  syncRemoteToken: "",
+  syncAutoIntervalMinutes: 15,
+  syncOnPageLoad: true,
+  syncFilterProviders: ["gemini", "gemini-cli", "antigravity"],
+  syncLastRunAt: null,
+  syncLastStatus: null,
 };
 
 async function readRaw() {

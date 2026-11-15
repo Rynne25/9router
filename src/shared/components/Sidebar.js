@@ -11,6 +11,7 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import { ConfirmModal } from "./Modal";
+import AutoUpdateModal from "./AutoUpdateModal";
 import ThemeToggle from "./ThemeToggle";
 import HeaderLanguage from "./HeaderLanguage";
 import HeaderMenu from "./HeaderMenu";
@@ -520,16 +521,12 @@ export default function Sidebar({ onClose }) {
         </div>
       </aside>
 
-      {/* Update Confirmation Modal */}
-      <ConfirmModal
+      {/* 1-Click Auto Update Modal */}
+      <AutoUpdateModal
         isOpen={showUpdateModal}
         onClose={() => setShowUpdateModal(false)}
-        onConfirm={handleUpdate}
-        title="Update 9Router"
-        message={`Show install command for v${updateInfo?.latestVersion || ""}? You can copy it and shutdown to install manually.`}
-        confirmText="Show Command"
-        cancelText="Cancel"
-        variant="primary"
+        latestVersion={updateInfo?.latestVersion}
+        currentVersion={APP_CONFIG.version}
       />
 
       {/* Disconnected / Updating Overlay */}
