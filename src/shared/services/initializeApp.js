@@ -120,19 +120,10 @@ async function runHeavyStartup() {
     .then(({ startBackgroundTokenRefresh }) => startBackgroundTokenRefresh())
     .catch((e) => console.log("[BackgroundTokenRefresh] scheduler start failed:", e.message));
 
-  // Background Account Sync (Remote Peer Auto-Sync)
-  if (settings.syncEnabled && settings.syncRemotePeerUrl && settings.syncRemoteToken) {
-    import("@/lib/sync/syncService.js")
-      .then(({ executePullSync }) => {
-        executePullSync().catch((e) => console.log("[AutoSync] Initial sync skipped/failed:", e.message));
-        const intervalMin = Math.max(5, settings.syncAutoIntervalMinutes || 15);
-        if (g.accountSyncInterval) clearInterval(g.accountSyncInterval);
-        g.accountSyncInterval = setInterval(() => {
-          executePullSync().catch((e) => console.log("[AutoSync] Periodic sync skipped/failed:", e.message));
-        }, intervalMin * 60 * 1000);
-      })
-      .catch(() => {});
-  }
+  // Background Account Sync (Remote Peer Auto-Sync - 1-way autonomous pull)
+  import("@/lib/sync/syncService.js")
+    .then(({ startAccountSyncWorker }) => startAccountSyncWorker())
+    .catch((e) => console.log("[AutoSync] Failed to start account sync worker:", e.message));
 }
 
 // Cheap local check: keeps the scheduler module (and its provider graph) unloaded

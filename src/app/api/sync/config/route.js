@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSettings, updateSettings } from "@/lib/localDb";
-import { getOrCreateSyncToken, generateSyncToken } from "@/lib/sync/syncService";
+import { getOrCreateSyncToken, generateSyncToken, startAccountSyncWorker } from "@/lib/sync/syncService";
 
 /**
  * GET /api/sync/config
@@ -68,6 +68,9 @@ export async function PUT(request) {
     }
 
     await updateSettings(patch);
+    // Dynamically start/restart or stop background worker according to new settings
+    startAccountSyncWorker().catch(() => {});
+
     const updated = await getSettings();
 
     return NextResponse.json({

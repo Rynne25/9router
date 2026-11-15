@@ -94,24 +94,43 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
 
     let existing = null;
 
-    if (authType === "oauth" && remoteEmail) {
+    if (authType === "oauth") {
       existing = localAccounts.find((local) => {
         if ((local.provider || "").toLowerCase() !== provider) return false;
         if (local.authType !== "oauth") return false;
-        if ((local.email || "").toLowerCase().trim() !== remoteEmail) return false;
 
-        // If workspace provider has account IDs, compare them
-        const rWs = remote.providerSpecificData?.chatgptAccountId;
-        const lWs = local.providerSpecificData?.chatgptAccountId;
-        if (rWs && lWs) return rWs === lWs;
+        // Match by email if present
+        if (remoteEmail && (local.email || "").toLowerCase().trim() === remoteEmail) {
+          const rWs = remote.providerSpecificData?.chatgptAccountId;
+          const lWs = local.providerSpecificData?.chatgptAccountId;
+          if (rWs && lWs) return rWs === lWs;
+          return true;
+        }
 
-        return true;
+        // Match by refresh token if present
+        if (remote.refreshToken && local.refreshToken && remote.refreshToken === local.refreshToken) {
+          return true;
+        }
+
+        // Match by unique name if email is absent
+        if (!remoteEmail && remote.name && local.name && remote.name.trim() === local.name.trim()) {
+          return true;
+        }
+
+        return false;
       });
     } else if (authType === "apikey") {
       existing = localAccounts.find((local) => {
         if ((local.provider || "").toLowerCase() !== provider) return false;
         if (remote.apiKey && local.apiKey && remote.apiKey === local.apiKey) return true;
-        if (remote.name && local.name && remote.name === local.name) return true;
+        if (remote.name && local.name && remote.name.trim() === local.name.trim()) return true;
+        return false;
+      });
+    } else {
+      existing = localAccounts.find((local) => {
+        if ((local.provider || "").toLowerCase() !== provider) return false;
+        if (remoteEmail && (local.email || "").toLowerCase().trim() === remoteEmail) return true;
+        if (remote.name && local.name && remote.name.trim() === local.name.trim()) return true;
         return false;
       });
     }
@@ -306,5 +325,54 @@ export async function executePullSync(customConfig = {}) {
     throw err;
   } finally {
     _isSyncingInProgress = false;
+  }
+}
+
+let _syncIntervalTimer = null;
+
+/**
+ * Start or restart the background one-way pull worker.
+ * Runs completely autonomously in the background without user interaction.
+ */
+export async function startAccountSyncWorker() {
+  if (_syncIntervalTimer) {
+    clearInterval(_syncIntervalTimer);
+    _syncIntervalTimer = null;
+  }
+
+  try {
+    const settings = await getSettings();
+    if (!settings.syncEnabled || !settings.syncRemotePeerUrl || !settings.syncRemoteToken) {
+      return false;
+    }
+
+    // Trigger an immediate pull in the background
+    executePullSync().catch((e) => {
+      console.log("[AutoSync] Initial background pull skipped/failed:", e.message);
+    });
+
+    const intervalMin = Math.max(1, settings.syncAutoIntervalMinutes || 5);
+    _syncIntervalTimer = setInterval(() => {
+      executePullSync().catch((e) => {
+        console.log("[AutoSync] Periodic 1-way pull failed:", e.message);
+      });
+    }, intervalMin * 60 * 1000);
+
+    console.log(`[AutoSync] Background 1-way pull worker active (every ${intervalMin}m)`);
+    return true;
+  } catch (err) {
+    console.error("[AutoSync] Failed to start account sync worker:", err);
+    return false;
+  }
+}
+
+/**
+ * Stop the background one-way pull worker.
+ */
+export function stopAccountSyncWorker() {
+  if (_syncIntervalTimer) {
+    clearInterval(_syncIntervalTimer);
+    _syncIntervalTimer = null;
+    console.log("[AutoSync] Background 1-way pull worker stopped");
   }
 }
