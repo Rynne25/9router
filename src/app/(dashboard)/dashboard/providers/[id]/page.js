@@ -23,11 +23,13 @@ import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
 import AddCustomModelModal from "./AddCustomModelModal";
 import BulkImportCodexModal from "./BulkImportCodexModal";
 import BulkImportGrokCliModal from "./BulkImportGrokCliModal";
+import BulkImportAntigravityModal from "./BulkImportAntigravityModal";
 import CustomConfigCard from "./CustomConfigCard";
 import AutoPingScheduleModal from "./AutoPingScheduleModal";
 import WebLoginButton, { WEB_LOGIN_PROVIDERS } from "../components/WebLoginButton.js";
 import MinimaxLeaseButton from "../components/MinimaxLeaseButton.js";
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
+import { cn } from "@/shared/utils/cn";
 
 const ONE_BY_ONE_DELAY_MS = 1000;
 
@@ -187,6 +189,13 @@ export default function ProviderDetailPage() {
   const [addConnectionError, setAddConnectionError] = useState("");
   const [showBulkImportCodex, setShowBulkImportCodex] = useState(false);
   const [showBulkImportGrokCli, setShowBulkImportGrokCli] = useState(false);
+  const [showBulkImportAntigravity, setShowBulkImportAntigravity] = useState(false);
+  const [antigravityTierFilter, setAntigravityTierFilter] = useState("all");
+  const [antigravityExporting, setAntigravityExporting] = useState(false);
+  const [antigravityRefreshingAll, setAntigravityRefreshingAll] = useState(false);
+  const [showAntigravityWarmupConfirm, setShowAntigravityWarmupConfirm] = useState(false);
+  const [antigravityWarmingUpAll, setAntigravityWarmingUpAll] = useState(false);
+  const [antigravityFeedback, setAntigravityFeedback] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showEditNodeModal, setShowEditNodeModal] = useState(false);
   const [showBulkProxyModal, setShowBulkProxyModal] = useState(false);
@@ -604,10 +613,18 @@ export default function ProviderDetailPage() {
   };
 
   useEffect(() => {
-    fetchConnections();
-    fetchAliases();
-    fetchCustomModels();
-    fetchDisabledModels();
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        fetchConnections();
+        fetchAliases();
+        fetchCustomModels();
+        fetchDisabledModels();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [fetchConnections, fetchAliases, fetchCustomModels, fetchDisabledModels]);
 
   // Live per-connection catalogs (cursor, zed): the static registry carries
@@ -615,21 +632,33 @@ export default function ProviderDetailPage() {
   // the provider id or connection list changes — no polling, no loop.
   // Cursor path is statement-identical to before; zed adds error surfacing.
   useEffect(() => {
+    let cancelled = false;
     const isLiveCatalog = LIVE_MODEL_CATALOG_PROVIDERS.has(providerId);
     if (!isLiveCatalog) {
-      setLiveModels([]);
-      return;
+      Promise.resolve().then(() => {
+        if (!cancelled) setLiveModels([]);
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
     const connection = connections.find((item) => item.isActive !== false);
     if (!connection?.id) {
-      setLiveModels([]);
-      if (providerId === "zed") setLiveModelsError(null);
-      return;
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setLiveModels([]);
+          if (providerId === "zed") setLiveModelsError(null);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
     }
 
-    let cancelled = false;
-    if (providerId === "zed") setLiveModelsError(null);
+    Promise.resolve().then(() => {
+      if (!cancelled && providerId === "zed") setLiveModelsError(null);
+    });
     fetch(`/api/providers/${connection.id}/models`, { cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, data: await res.json().catch(() => null) }))
       .then(({ ok, data }) => {
@@ -1104,8 +1133,146 @@ export default function ProviderDetailPage() {
     setBulkProxyPoolId("__none__");
   };
 
+  const tierCounts = useMemo(() => {
+    const counts = { all: connections.length, pro: 0, ultra: 0, enterprise: 0, free: 0 };
+    for (const c of connections) {
+      const t = (
+        c.providerSpecificData?.subscriptionTier ||
+        c.providerSpecificData?.tier ||
+        c.subscriptionTier ||
+        "free"
+      ).toLowerCase();
+      if (t === "pro") counts.pro += 1;
+      else if (t === "ultra") counts.ultra += 1;
+      else if (t === "enterprise") counts.enterprise += 1;
+      else counts.free += 1;
+    }
+    return counts;
+  }, [connections]);
+
+  const filteredConnections = useMemo(() => {
+    if (providerId !== "antigravity" || antigravityTierFilter === "all") {
+      return connections;
+    }
+    return connections.filter((c) => {
+      const t = (
+        c.providerSpecificData?.subscriptionTier ||
+        c.providerSpecificData?.tier ||
+        c.subscriptionTier ||
+        "free"
+      ).toLowerCase();
+      return t === antigravityTierFilter;
+    });
+  }, [connections, providerId, antigravityTierFilter]);
+
+  const handleExportAntigravity = async () => {
+    setAntigravityExporting(true);
+    setAntigravityFeedback(null);
+    try {
+      const res = await fetch("/api/oauth/antigravity/export");
+      const data = await res.json();
+      if (!res.ok) {
+        setAntigravityFeedback({ type: "error", message: data?.error || "Xuất token thất bại" });
+        return;
+      }
+
+      const rawExport = data.accounts || data;
+      const jsonStr = JSON.stringify(rawExport, null, 2);
+
+      // Copy to clipboard
+      try {
+        await navigator.clipboard.writeText(jsonStr);
+      } catch {
+        // Ignore clipboard write failure
+      }
+
+      // Download JSON file
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `antigravity-tokens-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      const count = Array.isArray(rawExport) ? rawExport.length : 0;
+      setAntigravityFeedback({
+        type: "success",
+        message: `Đã xuất ${count} tài khoản ra file JSON và sao chép vào bộ nhớ tạm!`,
+      });
+      setTimeout(() => setAntigravityFeedback(null), 4000);
+    } catch (err) {
+      setAntigravityFeedback({ type: "error", message: err.message || "Lỗi khi xuất token" });
+    } finally {
+      setAntigravityExporting(false);
+    }
+  };
+
+  const handleRefreshAllAntigravity = async () => {
+    setAntigravityRefreshingAll(true);
+    setAntigravityFeedback(null);
+    try {
+      const res = await fetch("/api/oauth/antigravity/refresh-all", {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAntigravityFeedback({ type: "error", message: data?.error || "Làm mới hạn mức thất bại" });
+      } else {
+        setAntigravityFeedback({
+          type: "success",
+          message: data.message || "Đã làm mới thông tin quota và tier cho tất cả tài khoản thành công!",
+        });
+        await fetchConnections();
+        setTimeout(() => setAntigravityFeedback(null), 4000);
+      }
+    } catch (err) {
+      setAntigravityFeedback({ type: "error", message: err.message || "Lỗi khi làm mới quota" });
+    } finally {
+      setAntigravityRefreshingAll(false);
+    }
+  };
+
+  const handleWarmupAllAntigravity = async () => {
+    setAntigravityWarmingUpAll(true);
+    setShowAntigravityWarmupConfirm(false);
+    setAntigravityFeedback(null);
+    try {
+      const res = await fetch("/api/oauth/antigravity/warmup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAntigravityFeedback({ type: "error", message: data?.error || "Làm nóng tài khoản thất bại" });
+      } else {
+        setAntigravityFeedback({
+          type: "success",
+          message: data.message || `Đã làm nóng thành công ${data.success ?? "tất cả"} tài khoản Antigravity!`,
+        });
+        await fetchConnections();
+        setTimeout(() => setAntigravityFeedback(null), 4000);
+      }
+    } catch (err) {
+      setAntigravityFeedback({ type: "error", message: err.message || "Lỗi khi gửi yêu cầu warmup" });
+    } finally {
+      setAntigravityWarmingUpAll(false);
+    }
+  };
+
   useEffect(() => {
-    setSelectedConnectionIds((prev) => prev.filter((id) => connections.some((conn) => conn.id === id)));
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setSelectedConnectionIds((prev) => prev.filter((id) => connections.some((conn) => conn.id === id)));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [connections]);
 
   const selectedProxySummary = (() => {
@@ -1180,63 +1347,73 @@ export default function ProviderDetailPage() {
 
   const connectionsList = (
     <div className="flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
-      {connections
-        .map((conn, index) => (
-          <div key={conn.id} className="flex min-w-0 items-stretch">
-            <div className="flex shrink-0 items-center pl-1 sm:pl-2">
-              <input
-                type="checkbox"
-                checked={isSelected(conn.id)}
-                onChange={() => toggleSelectConnection(conn.id)}
-                className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-              />
-            </div>
-            <div className="flex-1 min-w-0">
-              <ConnectionRow
-                connection={conn}
-                proxyPools={proxyPools}
-                isOAuth={isOAuth}
-                isFirst={index === 0}
-                isLast={index === connections.length - 1}
-                onMoveUp={() => handleSwapPriority(index, index - 1)}
-                onMoveDown={() => handleSwapPriority(index, index + 1)}
-                onToggleActive={(isActive) => handleUpdateConnectionStatus(conn.id, isActive)}
-                autoPing={AUTO_PING_SETTINGS_KEYS[providerId] && conn.authType === "oauth" ? {
-                  isActive: autoPing.connections[conn.id] === true || autoPing.schedules?.[conn.id]?.enabled === true,
-                  reactiveOn: autoPing.connections[conn.id] === true,
-                  provider: providerId,
-                  scheduleOn: autoPing.schedules?.[conn.id]?.enabled === true,
-                  scheduleSummary: getScheduleSlotLabels(autoPing.schedules?.[conn.id]).join(" / "),
-                  onConfigure: () => setScheduleConnection(conn),
-                } : null}
-                onUpdateProxy={async (proxyPoolId) => {
-                  try {
-                    const res = await fetch(`/api/providers/${conn.id}`, {
-                      method: "PUT",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ proxyPoolId: proxyPoolId || null }),
-                    });
-                    if (res.ok) {
-                      setConnections(prev => prev.map(c =>
-                        c.id === conn.id
-                          ? { ...c, providerSpecificData: { ...c.providerSpecificData, proxyPoolId: proxyPoolId || null } }
-                          : c
-                      ));
+      {filteredConnections.length === 0 ? (
+        <div className="py-8 text-center text-xs text-text-muted">
+          Không có kết nối nào phù hợp với bộ lọc gói.
+        </div>
+      ) : (
+        filteredConnections.map((conn, index) => {
+          const origIndex = connections.findIndex((c) => c.id === conn.id);
+          return (
+            <div key={conn.id} className="flex min-w-0 items-stretch">
+              <div className="flex shrink-0 items-center pl-1 sm:pl-2">
+                <input
+                  type="checkbox"
+                  checked={isSelected(conn.id)}
+                  onChange={() => toggleSelectConnection(conn.id)}
+                  className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                />
+              </div>
+              <div className="flex-1 min-w-0">
+                <ConnectionRow
+                  connection={conn}
+                  proxyPools={proxyPools}
+                  isOAuth={isOAuth}
+                  isFirst={origIndex <= 0}
+                  isLast={origIndex >= connections.length - 1}
+                  onMoveUp={() => origIndex > 0 && handleSwapPriority(origIndex, origIndex - 1)}
+                  onMoveDown={() => origIndex < connections.length - 1 && handleSwapPriority(origIndex, origIndex + 1)}
+                  onToggleActive={(isActive) => handleUpdateConnectionStatus(conn.id, isActive)}
+                  providerId={providerId}
+                  onRefresh={fetchConnections}
+                  autoPing={AUTO_PING_SETTINGS_KEYS[providerId] && conn.authType === "oauth" ? {
+                    isActive: autoPing.connections[conn.id] === true || autoPing.schedules?.[conn.id]?.enabled === true,
+                    reactiveOn: autoPing.connections[conn.id] === true,
+                    provider: providerId,
+                    scheduleOn: autoPing.schedules?.[conn.id]?.enabled === true,
+                    scheduleSummary: getScheduleSlotLabels(autoPing.schedules?.[conn.id]).join(" / "),
+                    onConfigure: () => setScheduleConnection(conn),
+                  } : null}
+                  onUpdateProxy={async (proxyPoolId) => {
+                    try {
+                      const res = await fetch(`/api/providers/${conn.id}`, {
+                        method: "PUT",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ proxyPoolId: proxyPoolId || null }),
+                      });
+                      if (res.ok) {
+                        setConnections(prev => prev.map(c =>
+                          c.id === conn.id
+                            ? { ...c, providerSpecificData: { ...c.providerSpecificData, proxyPoolId: proxyPoolId || null } }
+                            : c
+                        ));
+                      }
+                    } catch (error) {
+                      console.log("Error updating proxy:", error);
                     }
-                  } catch (error) {
-                    console.log("Error updating proxy:", error);
-                  }
-                }}
-                onEdit={() => {
-                  setSelectedConnection(conn);
-                  setShowEditModal(true);
-                }}
-                onDelete={() => handleDelete(conn.id)}
-                oneByOneStatus={oneByOneResults[conn.id] || null}
-              />
+                  }}
+                  onEdit={() => {
+                    setSelectedConnection(conn);
+                    setShowEditModal(true);
+                  }}
+                  onDelete={() => handleDelete(conn.id)}
+                  oneByOneStatus={oneByOneResults[conn.id] || null}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })
+      )}
     </div>
   );
 
@@ -1789,6 +1966,45 @@ export default function ProviderDetailPage() {
                       {oneByOneStopping ? "Stopping..." : "Stop"}
                     </Button>
                   )}
+                  {providerId === "antigravity" && (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="refresh"
+                        onClick={handleRefreshAllAntigravity}
+                        disabled={antigravityRefreshingAll}
+                      >
+                        {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới Tất cả"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="local_fire_department"
+                        onClick={() => setShowAntigravityWarmupConfirm(true)}
+                        disabled={antigravityWarmingUpAll}
+                      >
+                        {antigravityWarmingUpAll ? "Đang làm nóng..." : "Làm nóng (Warmup) Tất cả"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="file_download"
+                        onClick={handleExportAntigravity}
+                        disabled={antigravityExporting}
+                      >
+                        {antigravityExporting ? "Đang xuất..." : "Xuất Token (JSON)"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        icon="playlist_add"
+                        onClick={() => setShowBulkImportAntigravity(true)}
+                      >
+                        {translate("Bulk Add")}
+                      </Button>
+                    </>
+                  )}
                 </>
               )}
               {/* Round Robin toggle */}
@@ -1863,6 +2079,11 @@ export default function ProviderDetailPage() {
                         {translate("Bulk Add")}
                       </Button>
                     )}
+                    {providerId === "antigravity" && (
+                      <Button size="sm" icon="playlist_add" variant="secondary" onClick={() => setShowBulkImportAntigravity(true)}>
+                        {translate("Bulk Add")}
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       icon="add"
@@ -1876,6 +2097,30 @@ export default function ProviderDetailPage() {
             </div>
           ) : (
             <>
+              {antigravityFeedback && (
+                <div
+                  className={cn(
+                    "mb-3 rounded-lg border p-2.5 text-xs flex items-center justify-between gap-2",
+                    antigravityFeedback.type === "success"
+                      ? "border-green-500/20 bg-green-500/10 text-green-600 dark:text-green-400"
+                      : "border-red-500/20 bg-red-500/10 text-red-600 dark:text-red-400"
+                  )}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[16px]">
+                      {antigravityFeedback.type === "success" ? "check_circle" : "error"}
+                    </span>
+                    <span>{antigravityFeedback.message}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAntigravityFeedback(null)}
+                    className="hover:opacity-75"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </div>
+              )}
               {oneByOneSummary && (
                 <div className="mb-4 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2 text-xs text-text-muted dark:border-white/10 dark:bg-white/[0.03]">
                   <div className="flex flex-wrap items-center gap-3">
@@ -1890,6 +2135,32 @@ export default function ProviderDetailPage() {
                       <span>Running: {connections.find((conn) => conn.id === oneByOneCurrentConnectionId)?.name || oneByOneCurrentConnectionId}</span>
                     )}
                   </div>
+                </div>
+              )}
+              {/* Antigravity Tier Filter Tabs */}
+              {providerId === "antigravity" && connections.length > 0 && (
+                <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-black/[0.03] dark:border-white/[0.03] pb-2.5">
+                  {[
+                    { key: "all", label: `Tất cả (${tierCounts.all})` },
+                    { key: "pro", label: `PRO (${tierCounts.pro})` },
+                    { key: "ultra", label: `ULTRA (${tierCounts.ultra})` },
+                    { key: "enterprise", label: `ENTERPRISE (${tierCounts.enterprise})` },
+                    { key: "free", label: `MIỄN PHÍ (${tierCounts.free})` },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setAntigravityTierFilter(tab.key)}
+                      className={cn(
+                        "px-3 py-1 text-xs rounded-lg font-medium transition-all",
+                        antigravityTierFilter === tab.key
+                          ? "bg-primary text-white shadow-sm"
+                          : "bg-surface-2 text-text-muted hover:text-text-main"
+                      )}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
                 </div>
               )}
               {connections.length > 0 && (
@@ -1949,6 +2220,49 @@ export default function ProviderDetailPage() {
                     >
                       {translate("Bulk Add")}
                     </Button>
+                  )}
+                  {providerId === "antigravity" && (
+                    <>
+                      <Button
+                        size="sm"
+                        icon="playlist_add"
+                        variant="secondary"
+                        onClick={() => setShowBulkImportAntigravity(true)}
+                        className="w-full sm:w-auto"
+                      >
+                        {translate("Bulk Add")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="file_download"
+                        variant="secondary"
+                        onClick={handleExportAntigravity}
+                        disabled={antigravityExporting}
+                        className="w-full sm:w-auto"
+                      >
+                        {antigravityExporting ? "Đang xuất..." : "Xuất Token (JSON)"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="refresh"
+                        variant="secondary"
+                        onClick={handleRefreshAllAntigravity}
+                        disabled={antigravityRefreshingAll}
+                        className="w-full sm:w-auto"
+                      >
+                        {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới Tất cả"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        icon="local_fire_department"
+                        variant="secondary"
+                        onClick={() => setShowAntigravityWarmupConfirm(true)}
+                        disabled={antigravityWarmingUpAll}
+                        className="w-full sm:w-auto"
+                      >
+                        {antigravityWarmingUpAll ? "Đang làm nóng..." : "Làm nóng (Warmup) Tất cả"}
+                      </Button>
+                    </>
                   )}
                   {hasDualAuthModes ? (
                     <>
@@ -2181,6 +2495,28 @@ export default function ProviderDetailPage() {
           isOpen={showBulkImportGrokCli}
           onClose={() => setShowBulkImportGrokCli(false)}
           onSuccess={fetchConnections}
+        />
+      )}
+
+      {providerId === "antigravity" && (
+        <BulkImportAntigravityModal
+          isOpen={showBulkImportAntigravity}
+          onClose={() => setShowBulkImportAntigravity(false)}
+          onSuccess={fetchConnections}
+        />
+      )}
+
+      {showAntigravityWarmupConfirm && (
+        <ConfirmModal
+          isOpen={showAntigravityWarmupConfirm}
+          onClose={() => setShowAntigravityWarmupConfirm(false)}
+          onConfirm={handleWarmupAllAntigravity}
+          title="Làm nóng (Warmup) tất cả tài khoản"
+          message="Bạn có chắc chắn muốn làm nóng tất cả tài khoản Antigravity? Hệ thống sẽ gửi một prompt nhẹ ('Say hi') tới gemini-3.8-flash-tiered để kích hoạt chu kỳ hạn mức tuần (7-day Weekly Quota Timer)."
+          confirmText="Làm nóng ngay"
+          cancelText="Hủy"
+          variant="primary"
+          loading={antigravityWarmingUpAll}
         />
       )}
 

@@ -4,10 +4,27 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { getStatusVariant as getConnectionStatusVariant } from "@/shared/utils/connectionStatus";
 import PropTypes from "prop-types";
-import { Badge, Toggle, Tooltip } from "@/shared/components";
+import { Badge, Toggle, Tooltip, Modal, Button } from "@/shared/components";
+import { cn } from "@/shared/utils/cn";
 import CooldownTimer from "./CooldownTimer";
 
-export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst, isLast, onMoveUp, onMoveDown, onToggleActive, onUpdateProxy, onEdit, onDelete, oneByOneStatus = null, autoPing = null }) {
+export default function ConnectionRow({
+  connection,
+  proxyPools,
+  isOAuth,
+  isFirst,
+  isLast,
+  onMoveUp,
+  onMoveDown,
+  onToggleActive,
+  onUpdateProxy,
+  onEdit,
+  onDelete,
+  oneByOneStatus = null,
+  autoPing = null,
+  providerId = null,
+  onRefresh = null,
+}) {
   const [showProxyDropdown, setShowProxyDropdown] = useState(false);
   const [updatingProxy, setUpdatingProxy] = useState(false);
   const proxyDropdownRef = useRef(null);
@@ -115,6 +132,105 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
     }
   };
 
+  // Antigravity specific state & data
+  const isAntigravity = providerId === "antigravity" || connection.provider === "antigravity";
+  const rawTier =
+    connection.providerSpecificData?.subscriptionTier ||
+    connection.providerSpecificData?.tier ||
+    connection.subscriptionTier ||
+    "free";
+  const tier = String(rawTier).toUpperCase();
+
+  const isValidationBlocked = Boolean(
+    connection.validationBlocked ||
+    connection.providerSpecificData?.validationBlocked ||
+    connection.providerSpecificData?.isValidationBlocked
+  );
+  const validationReason =
+    connection.validationReason ||
+    connection.providerSpecificData?.validationReason ||
+    "Tài khoản cần hoàn thành bước xác minh danh tính hoặc bị hạn chế bởi Google Cloud.";
+  const validationUrl =
+    connection.validationUrl ||
+    connection.providerSpecificData?.validationUrl ||
+    connection.providerSpecificData?.appealUrl ||
+    null;
+
+  const [showBlockedModal, setShowBlockedModal] = useState(false);
+  const [copiedFixCmd, setCopiedFixCmd] = useState(false);
+  const [switchingTarget, setSwitchingTarget] = useState(null);
+  const [warmingUp, setWarmingUp] = useState(false);
+  const [actionToast, setActionToast] = useState(null);
+
+  useEffect(() => {
+    if (!actionToast) return;
+    const timer = setTimeout(() => setActionToast(null), 3500);
+    return () => clearTimeout(timer);
+  }, [actionToast]);
+
+  const handleCopyFixCmd = async () => {
+    try {
+      await navigator.clipboard.writeText("gcloud auth login --update-adc");
+      setCopiedFixCmd(true);
+      setTimeout(() => setCopiedFixCmd(false), 2000);
+    } catch {
+      // Ignore clipboard write failure
+    }
+  };
+
+  const handleSwitch = async (target) => {
+    if (switchingTarget) return;
+    setSwitchingTarget(target);
+    setActionToast(null);
+    try {
+      const res = await fetch("/api/oauth/antigravity/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionId: connection.id, target }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setActionToast({ type: "error", text: data?.error || `Chuyển sang ${target} thất bại` });
+      } else {
+        const targetNames = { ide: "IDE", agy: "CLI agy", classic: "Classic JetSki" };
+        setActionToast({ type: "success", text: `Đã chuyển sang ${targetNames[target] || target} thành công!` });
+        if (typeof onRefresh === "function") {
+          onRefresh();
+        }
+      }
+    } catch (err) {
+      setActionToast({ type: "error", text: err.message || "Lỗi khi chuyển tài khoản" });
+    } finally {
+      setSwitchingTarget(null);
+    }
+  };
+
+  const handleWarmup = async () => {
+    if (warmingUp) return;
+    setWarmingUp(true);
+    setActionToast(null);
+    try {
+      const res = await fetch("/api/oauth/antigravity/warmup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionId: connection.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setActionToast({ type: "error", text: data?.error || "Làm nóng tài khoản thất bại" });
+      } else {
+        setActionToast({ type: "success", text: "Làm nóng tài khoản thành công! Weekly quota đã kích hoạt." });
+        if (typeof onRefresh === "function") {
+          onRefresh();
+        }
+      }
+    } catch (err) {
+      setActionToast({ type: "error", text: err.message || "Lỗi mạng khi gọi warmup" });
+    } finally {
+      setWarmingUp(false);
+    }
+  };
+
   const rowAuthType = connection.authType || (isOAuth ? "oauth" : "apikey");
   const isOAuthConnection = rowAuthType === "oauth";
   const isCookieConnection = rowAuthType === "cookie";
@@ -156,7 +272,7 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [modelLockUntil]);
+  }, [modelLockUntil, connection]);
 
   // Determine effective status (override unavailable if cooldown expired)
   const effectiveStatus = (connection.testStatus === "unavailable" && !isCooldown)
@@ -217,6 +333,43 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
             <Badge variant="default" size="sm">
               {authLabel}
             </Badge>
+            {isAntigravity && (
+              <span
+                className={cn(
+                  "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase",
+                  tier === "PRO" && "bg-gradient-to-r from-blue-500/15 to-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30",
+                  tier === "ULTRA" && "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30",
+                  tier === "ENTERPRISE" && "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30",
+                  (tier === "FREE" || !["PRO", "ULTRA", "ENTERPRISE"].includes(tier)) && "bg-gray-500/15 text-gray-600 dark:text-gray-400 border border-gray-500/20"
+                )}
+              >
+                {tier}
+              </span>
+            )}
+            {isAntigravity && isValidationBlocked && (
+              <button
+                type="button"
+                onClick={() => setShowBlockedModal(true)}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/15 text-red-600 dark:text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors cursor-pointer"
+                title="Nhấp để xem lý do và cách khắc phục"
+              >
+                <span className="material-symbols-outlined text-[12px]">lock</span>
+                <span>Bị cấm, bỏ qua tự động làm mới | Xem lý do</span>
+              </button>
+            )}
+            {actionToast && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium",
+                  actionToast.type === "success"
+                    ? "bg-green-500/10 text-green-600 dark:text-green-400 border border-green-500/20"
+                    : "bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20"
+                )}
+              >
+                <span>{actionToast.type === "success" ? "✓" : "✗"}</span>
+                <span>{actionToast.text}</span>
+              </span>
+            )}
             {hasAnyProxy && (
               <Badge variant={proxyBadgeVariant} size="sm">
                 Proxy
@@ -258,6 +411,69 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
         </div>
       </div>
       <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
+        {isAntigravity && (
+          <div className="flex items-center gap-1 border-r border-black/10 dark:border-white/10 pr-1.5 mr-1">
+            <Tooltip text="Chuyển sang Antigravity IDE (state.vscdb)">
+              <button
+                type="button"
+                onClick={() => handleSwitch("ide")}
+                disabled={switchingTarget !== null}
+                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+                title="Chuyển sang IDE (state.vscdb)"
+              >
+                <span className="text-[13px] font-bold leading-tight">
+                  {switchingTarget === "ide" ? "..." : "⇆"}
+                </span>
+                <span className="text-[9px] font-medium leading-tight">IDE</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip text="Chuyển sang Antigravity CLI (agy)">
+              <button
+                type="button"
+                onClick={() => handleSwitch("agy")}
+                disabled={switchingTarget !== null}
+                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+                title="Chuyển sang CLI agy"
+              >
+                <span className="text-[12px] font-mono font-bold leading-tight">
+                  {switchingTarget === "agy" ? "..." : ">_"}
+                </span>
+                <span className="text-[9px] font-medium leading-tight">CLI</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip text="Chuyển sang Classic JetSki 2.0">
+              <button
+                type="button"
+                onClick={() => handleSwitch("classic")}
+                disabled={switchingTarget !== null}
+                className="flex flex-col items-center rounded px-1.5 py-1 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5 transition-colors disabled:opacity-50"
+                title="Chuyển sang Classic JetSki 2.0"
+              >
+                <span className="text-[13px] font-bold leading-tight">
+                  {switchingTarget === "classic" ? "..." : "⇄"}
+                </span>
+                <span className="text-[9px] font-medium leading-tight">Classic</span>
+              </button>
+            </Tooltip>
+
+            <Tooltip text="Làm nóng (Warmup) kích hoạt hạn mức tuần">
+              <button
+                type="button"
+                onClick={handleWarmup}
+                disabled={warmingUp}
+                className="flex flex-col items-center rounded px-1.5 py-1 text-amber-500 hover:bg-amber-500/10 hover:text-amber-600 transition-colors disabled:opacity-50"
+                title="Làm nóng tài khoản (kích hoạt Weekly Quota)"
+              >
+                <span className={cn("text-[13px] leading-tight", warmingUp && "animate-spin")}>
+                  {warmingUp ? "⏳" : "✨"}
+                </span>
+                <span className="text-[9px] font-medium leading-tight">Warmup</span>
+              </button>
+            </Tooltip>
+          </div>
+        )}
         <div className="grid flex-1 grid-cols-3 gap-1 sm:flex sm:flex-none">
           {/* Proxy button with inline dropdown */}
           {(proxyPools || []).length > 0 && (
@@ -326,6 +542,66 @@ export default function ConnectionRow({ connection, proxyPools, isOAuth, isFirst
           title={(connection.isActive ?? true) ? "Disable connection" : "Enable connection"}
         />
       </div>
+
+      {showBlockedModal && (
+        <Modal
+          isOpen={showBlockedModal}
+          onClose={() => setShowBlockedModal(false)}
+          title="Tài khoản bị cấm hoặc cần xác minh"
+          size="md"
+        >
+          <div className="flex flex-col gap-4 text-xs">
+            <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-red-500 dark:text-red-400 flex items-start gap-2.5">
+              <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">lock</span>
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold text-sm">Tài khoản này đã bị khóa hoặc chặn tự động làm mới</p>
+                <p className="text-xs text-text-muted dark:text-red-300">
+                  {validationReason}
+                </p>
+              </div>
+            </div>
+
+            {validationUrl && (
+              <div className="flex flex-col gap-1.5">
+                <label className="font-medium text-text-main">Liên kết xác minh / kháng cáo:</label>
+                <a
+                  href={validationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors self-start"
+                >
+                  <span>Nhấp để xác minh</span>
+                  <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                </a>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1.5">
+              <label className="font-medium text-text-main">Lệnh sửa nhanh trong Terminal:</label>
+              <div className="flex items-center justify-between rounded-lg bg-surface-2 p-2 border border-border-subtle font-mono text-[11px]">
+                <code className="text-primary truncate">gcloud auth login --update-adc</code>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  icon={copiedFixCmd ? "check" : "content_copy"}
+                  onClick={handleCopyFixCmd}
+                >
+                  {copiedFixCmd ? "Đã sao chép" : "Sao chép"}
+                </Button>
+              </div>
+              <p className="text-[10px] text-text-muted">
+                Chạy lệnh trên trong Terminal / CMD để đăng nhập lại Google Cloud ADC và giải phóng trạng thái chặn.
+              </p>
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-border-subtle">
+              <Button onClick={() => setShowBlockedModal(false)} variant="secondary">
+                Đóng
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -342,6 +618,12 @@ ConnectionRow.propTypes = {
     lastError: PropTypes.string,
     priority: PropTypes.number,
     globalPriority: PropTypes.number,
+    provider: PropTypes.string,
+    subscriptionTier: PropTypes.string,
+    validationBlocked: PropTypes.bool,
+    validationReason: PropTypes.string,
+    validationUrl: PropTypes.string,
+    providerSpecificData: PropTypes.object,
   }).isRequired,
   proxyPools: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string,
@@ -371,4 +653,6 @@ ConnectionRow.propTypes = {
     scheduleSummary: PropTypes.string,
     onConfigure: PropTypes.func,
   }),
+  providerId: PropTypes.string,
+  onRefresh: PropTypes.func,
 };
