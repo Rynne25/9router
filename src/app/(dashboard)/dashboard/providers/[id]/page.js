@@ -1110,6 +1110,29 @@ export default function ProviderDetailPage() {
     }
   };
 
+  const tierCounts = useMemo(() => {
+    const counts = { all: connections.length, pro: 0, pro_jiro: 0, ultra: 0, enterprise: 0, free: 0 };
+    for (const c of connections) {
+      const t = getAntigravityEffectiveTier(c);
+      if (t === "pro") counts.pro += 1;
+      else if (t === "pro_jiro") counts.pro_jiro += 1;
+      else if (t === "ultra") counts.ultra += 1;
+      else if (t === "enterprise") counts.enterprise += 1;
+      else counts.free += 1;
+    }
+    return counts;
+  }, [connections]);
+
+  const filteredConnections = useMemo(() => {
+    if (providerId !== "antigravity" || antigravityTierFilter === "all") {
+      return connections;
+    }
+    return connections.filter((c) => {
+      const t = getAntigravityEffectiveTier(c);
+      return t === antigravityTierFilter;
+    });
+  }, [connections, providerId, antigravityTierFilter]);
+
   const selectedConnections = connections.filter((conn) => selectedConnectionIds.includes(conn.id));
   const allFilteredSelected =
     filteredConnections.length > 0 &&
@@ -1137,29 +1160,6 @@ export default function ProviderDetailPage() {
     setSelectedConnectionIds([]);
     setBulkProxyPoolId("__none__");
   };
-
-  const tierCounts = useMemo(() => {
-    const counts = { all: connections.length, pro: 0, pro_jiro: 0, ultra: 0, enterprise: 0, free: 0 };
-    for (const c of connections) {
-      const t = getAntigravityEffectiveTier(c);
-      if (t === "pro") counts.pro += 1;
-      else if (t === "pro_jiro") counts.pro_jiro += 1;
-      else if (t === "ultra") counts.ultra += 1;
-      else if (t === "enterprise") counts.enterprise += 1;
-      else counts.free += 1;
-    }
-    return counts;
-  }, [connections]);
-
-  const filteredConnections = useMemo(() => {
-    if (providerId !== "antigravity" || antigravityTierFilter === "all") {
-      return connections;
-    }
-    return connections.filter((c) => {
-      const t = getAntigravityEffectiveTier(c);
-      return t === antigravityTierFilter;
-    });
-  }, [connections, providerId, antigravityTierFilter]);
 
   const handleExportAntigravity = async () => {
     setAntigravityExporting(true);
@@ -1952,70 +1952,85 @@ export default function ProviderDetailPage() {
                       Delete Selected ({selectedConnectionIds.length})
                     </Button>
                   )}
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    icon="sync"
-                    onClick={handleRunOneByOneTest}
-                    disabled={oneByOneRunning}
-                  >
-                    {oneByOneRunning ? "Testing Connection One-by-One..." : "Test Connection One-by-One"}
-                  </Button>
-                  {oneByOneRunning && (
+                  <div className="flex flex-wrap items-center gap-1 rounded-lg border border-black/10 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
                     <Button
-                      size="sm"
+                      size="xs"
                       variant="ghost"
-                      icon="stop"
-                      onClick={handleStopOneByOneTest}
-                      disabled={oneByOneStopping}
+                      icon="sync"
+                      onClick={handleRunOneByOneTest}
+                      disabled={oneByOneRunning}
+                      className="whitespace-nowrap h-7 px-2.5 text-xs hover:bg-surface-3"
+                      title="Kiểm tra kết nối tuần tự từng tài khoản (One-by-One)"
                     >
-                      {oneByOneStopping ? "Stopping..." : "Stop"}
+                      {oneByOneRunning ? "Đang test..." : "One-by-One"}
                     </Button>
-                  )}
-                  {providerId === "antigravity" && (
-                    <>
+                    {oneByOneRunning && (
                       <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="refresh"
-                        onClick={handleRefreshAllAntigravity}
-                        disabled={antigravityRefreshingAll}
+                        size="xs"
+                        variant="ghost"
+                        icon="stop"
+                        onClick={handleStopOneByOneTest}
+                        disabled={oneByOneStopping}
+                        className="whitespace-nowrap h-7 px-2 text-xs text-red-500 hover:bg-red-500/10"
+                        title="Dừng kiểm tra"
                       >
-                        {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới Tất cả"}
+                        {oneByOneStopping ? "Stopping..." : "Stop"}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="local_fire_department"
-                        onClick={() => setShowAntigravityWarmupConfirm(true)}
-                        disabled={antigravityWarmingUpAll}
-                      >
-                        {antigravityWarmingUpAll ? "Đang làm nóng..." : "Làm nóng (Warmup) Tất cả"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="file_download"
-                        onClick={handleExportAntigravity}
-                        disabled={antigravityExporting}
-                      >
-                        {antigravityExporting ? "Đang xuất..." : "Xuất Token (JSON)"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon="playlist_add"
-                        onClick={() => setShowBulkImportAntigravity(true)}
-                      >
-                        {translate("Bulk Add")}
-                      </Button>
-                    </>
-                  )}
+                    )}
+                    {providerId === "antigravity" && (
+                      <>
+                        <div className="h-4 w-px bg-black/10 dark:bg-white/10 mx-0.5" />
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon="refresh"
+                          onClick={handleRefreshAllAntigravity}
+                          disabled={antigravityRefreshingAll}
+                          className="whitespace-nowrap h-7 px-2.5 text-xs hover:bg-surface-3"
+                          title="Làm mới tất cả quota và thông tin tài khoản"
+                        >
+                          {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới"}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon="local_fire_department"
+                          onClick={() => setShowAntigravityWarmupConfirm(true)}
+                          disabled={antigravityWarmingUpAll}
+                          className="whitespace-nowrap h-7 px-2.5 text-xs hover:bg-surface-3 text-amber-500 hover:text-amber-400"
+                          title="Làm nóng (Warmup) tất cả tài khoản"
+                        >
+                          {antigravityWarmingUpAll ? "Đang làm nóng..." : "Làm nóng"}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon="file_download"
+                          onClick={handleExportAntigravity}
+                          disabled={antigravityExporting}
+                          className="whitespace-nowrap h-7 px-2.5 text-xs hover:bg-surface-3"
+                          title="Xuất toàn bộ Token ra file JSON"
+                        >
+                          {antigravityExporting ? "Đang xuất..." : "Xuất Token"}
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          icon="playlist_add"
+                          onClick={() => setShowBulkImportAntigravity(true)}
+                          className="whitespace-nowrap h-7 px-2.5 text-xs hover:bg-surface-3 text-primary hover:text-primary"
+                          title="Thêm nhanh nhiều tài khoản từ JSON hoặc DB IDE"
+                        >
+                          Bulk Add
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </>
               )}
               {/* Round Robin toggle */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-text-muted font-medium">Round Robin</span>
+              <div className="flex items-center gap-2 pl-2 border-l border-black/10 dark:border-white/10">
+                <span className="text-xs text-text-muted font-medium whitespace-nowrap">Round Robin</span>
                 <Toggle
                   checked={providerStrategy === "round-robin"}
                   onChange={handleRoundRobinToggle}

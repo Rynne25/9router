@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { LOCALE_COOKIE, normalizeLocale } from "@/i18n/config";
 import { LOCALE_FLAGS } from "@/shared/constants/locales";
 import LanguageSwitcher from "./LanguageSwitcher";
@@ -16,7 +16,11 @@ function getLocaleFromCookie() {
 
 export default function HeaderLanguage() {
   const [open, setOpen] = useState(false);
-  const [locale, setLocale] = useState(() => getLocaleFromCookie());
+  const [locale, setLocale] = useState("en");
+
+  useEffect(() => {
+    setLocale(getLocaleFromCookie());
+  }, []);
 
   return (
     <>
@@ -26,7 +30,9 @@ export default function HeaderLanguage() {
         title="Language"
         data-i18n-skip="true"
       >
-        <span className="text-sm leading-none">{LOCALE_FLAGS[locale] || "🌐"}</span>
+        <span className="text-sm leading-none" suppressHydrationWarning>
+          {LOCALE_FLAGS[locale] || "🌐"}
+        </span>
       </button>
 
       <LanguageSwitcher
