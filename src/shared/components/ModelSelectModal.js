@@ -1,141 +1,26 @@
-/* eslint-disable react-hooks/set-state-in-effect */
 "use client";
-
-import { applyQoderModelNames } from "@/shared/utils/providerCustomModels";
 
 import { useState, useMemo, useEffect, useCallback } from "react";
 import PropTypes from "prop-types";
-import Modal from "./Modal";
-import ProviderIcon from "./ProviderIcon";
-import CapacityBadges from "./CapacityBadges";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
-import { getModelsByProviderId, getModelKind } from "@/shared/constants/models";
-import { OAUTH_PROVIDERS, APIKEY_PROVIDERS, FREE_PROVIDERS, FREE_TIER_PROVIDERS, AI_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, getProviderAlias } from "@/shared/constants/providers";
-import { parseSearchQuery, matchesSearch } from "@/shared/utils/modelSearchFilter";
-import { getDeactivatedProviderIds } from "@/shared/utils/connectionStatus";
-import { NO_AUTH_PROVIDER_IDS } from "@/shared/utils/selectableModels";
-
-// Provider order: OAuth first, then Free Tier, then API Key (matches dashboard/providers)
-const PROVIDER_ORDER = [
-  ...Object.keys(OAUTH_PROVIDERS),
-  ...Object.keys(FREE_PROVIDERS),
-  ...Object.keys(FREE_TIER_PROVIDERS),
-  ...Object.keys(APIKEY_PROVIDERS),
-];
+import { AI_PROVIDERS } from "@/shared/constants/providers";
+import { useLiveProviderModels } from "./model-select/useLiveProviderModels";
+import { useGroupedModels } from "./model-select/useGroupedModels";
+import ModelSelectModalView from "./model-select/ModelSelectModalView";
 
 // Providers with per-account live catalogs via /api/providers/[id]/models.
-// Static registry stays as fallback when live fetch fails or is empty.
-// zed added in #4244: its backend customResolver already returns live models
-// but the frontend omitted it, hiding Zed entirely from the Combo picker.
 const LIVE_CATALOG_PROVIDERS = ["cursor", "cline", "clinepass", "zed"];
 
-// Fetch a provider's account-scoped catalog for every active connection and merge
-// the results. Entries collapse by model id on purpose: two connections of the
-// same provider produce the same picker value (`alias/id`), so keeping the first
-// avoids duplicate rows. There is no per-connection metadata to preserve beyond
-// {id,name}. Empty array means "nothing live" so callers keep the static fallback.
-function useLiveProviderModels(isOpen, connectionIds, label) {
-  const [models, setModels] = useState([]);
-  const idsKey = (connectionIds ?? []).join("|");
-
-  useEffect(() => {
-    const ids = idsKey ? idsKey.split("|") : [];
-    if (!isOpen || ids.length === 0) {
-      setModels([]);
-      return undefined;
-    }
-
-    let cancelled = false;
-    Promise.all(ids.map(async (connectionId) => {
-      const response = await fetch(`/api/providers/${connectionId}/models`, { cache: "no-store" });
-      if (!response.ok) return [];
-      const data = await response.json();
-      return Array.isArray(data.models) ? data.models : [];
-    }))
-      .then((modelLists) => {
-        if (cancelled) return;
-        const seen = new Set();
-        setModels(modelLists.flat().filter((model) => {
-          if (!model?.id || seen.has(model.id)) return false;
-          seen.add(model.id);
-          return true;
-        }));
-      })
-      .catch((error) => {
-        // Do not hide the static fallback when the account catalog is unavailable.
-        console.warn(`Unable to load ${label} models for selector:`, error);
-        if (!cancelled) setModels([]);
-      });
-
-    return () => { cancelled = true; };
-  }, [isOpen, idsKey, label]);
-
-  return models;
-}
-
-function getModelTheme(model) {
-  const str = `${model?.id || ""} ${model?.value || ""} ${model?.name || ""}`.toLowerCase();
-  if (str.includes("gemini-4")) {
-    return {
-      icon: "auto_awesome",
-      iconColor: "text-cyan-400",
-      badgeText: "Gemini 4",
-      badge: "bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 font-bold",
-      card: "border-cyan-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-cyan-400 hover:bg-cyan-500/10 shadow-xs ring-1 ring-cyan-500/15",
-    };
+async function fetchJsonSafe(fetcher, pick, fallback, label) {
+  try {
+    const res = await fetcher();
+    if (!res.ok) throw new Error(`Failed to fetch ${label}: ${res.status}`);
+    const data = await res.json();
+    return pick(data);
+  } catch (error) {
+    console.error(`Error fetching ${label} in ModelSelectModal:`, error);
+    return fallback;
   }
-  if (str.includes("gemini-3") || str.includes("flash")) {
-    return {
-      icon: "bolt",
-      iconColor: "text-sky-400",
-      badgeText: str.includes("lite") ? "Lite" : str.includes("image") ? "Image" : "Flash",
-      badge: "bg-sky-500/20 text-sky-600 dark:text-sky-300 border border-sky-500/40 font-bold",
-      card: "border-sky-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-sky-400 hover:bg-sky-500/10 shadow-xs ring-1 ring-sky-500/15",
-    };
-  }
-  if (str.includes("orchestrator") || str.includes("g1-pro")) {
-    return {
-      icon: "hub",
-      iconColor: "text-purple-400",
-      badgeText: "Orchestrator",
-      badge: "bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/40 font-bold",
-      card: "border-purple-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-purple-400 hover:bg-purple-500/10 shadow-xs ring-1 ring-purple-500/15",
-    };
-  }
-  if (str.includes("claude") || str.includes("opus") || str.includes("sonnet")) {
-    return {
-      icon: "psychology",
-      iconColor: "text-orange-400",
-      badgeText: str.includes("opus") ? "Opus" : str.includes("sonnet") ? "Sonnet" : "Claude",
-      badge: "bg-orange-500/20 text-orange-600 dark:text-orange-300 border border-orange-500/40 font-bold",
-      card: "border-orange-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-orange-400 hover:bg-orange-500/10 shadow-xs ring-1 ring-orange-500/15",
-    };
-  }
-  if (str.includes("gpt") || str.includes("openai") || str.includes("o1") || str.includes("o3")) {
-    return {
-      icon: "smart_toy",
-      iconColor: "text-emerald-400",
-      badgeText: "OpenAI",
-      badge: "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border border-emerald-500/40 font-bold",
-      card: "border-emerald-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-emerald-400 hover:bg-emerald-500/10 shadow-xs ring-1 ring-emerald-500/15",
-    };
-  }
-  if (str.includes("deepseek")) {
-    return {
-      icon: "neurology",
-      iconColor: "text-blue-400",
-      badgeText: "DeepSeek",
-      badge: "bg-blue-500/20 text-blue-600 dark:text-blue-300 border border-blue-500/40 font-bold",
-      card: "border-blue-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-blue-400 hover:bg-blue-500/10 shadow-xs ring-1 ring-blue-500/15",
-    };
-  }
-  return {
-    icon: "token",
-    iconColor: "text-primary",
-    badgeText: "LLM",
-    badge: "bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-300 dark:border-zinc-700 font-bold",
-    card: "border-black/15 dark:border-white/15 bg-white/85 dark:bg-zinc-900/90 hover:border-primary/60 hover:bg-primary/10 shadow-xs ring-1 ring-black/5 dark:ring-white/5",
-  };
 }
 
 export default function ModelSelectModal({
@@ -156,30 +41,43 @@ export default function ModelSelectModal({
   closeOnSelect = true,
   allowProviderWildcard = false,
 }) {
-  // Live-fetched connections on modal open, fallback to activeProviders prop
+  const { getCaps } = useModelCaps();
   const [fetchedConnections, setFetchedConnections] = useState(null);
-
-  const fetchConnections = async () => {
-    try {
-      const res = await fetch("/api/providers");
-      if (!res.ok) throw new Error(`Failed to fetch providers: ${res.status}`);
-      const data = await res.json();
-      setFetchedConnections(data.connections || []);
-    } catch (error) {
-      console.error("Error fetching providers in ModelSelectModal:", error);
-      setFetchedConnections([]);
-    }
-  };
+  const [searchQuery, setSearchQuery] = useState("");
+  const [combos, setCombos] = useState([]);
+  const [providerNodes, setProviderNodes] = useState([]);
+  const [customModels, setCustomModels] = useState([]);
+  const [disabledModels, setDisabledModels] = useState({});
 
   useEffect(() => {
-    if (isOpen) fetchConnections();
+    if (!isOpen) return undefined;
+    let cancelled = false;
+
+    Promise.all([
+      fetchJsonSafe(() => fetch("/api/providers"), (d) => d.connections || [], [], "providers"),
+      fetchJsonSafe(() => fetch("/api/combos"), (d) => d.combos || [], [], "combos"),
+      fetchJsonSafe(() => fetch("/api/provider-nodes"), (d) => d.nodes || [], [], "provider nodes"),
+      fetchJsonSafe(() => fetch("/api/models/custom"), (d) => d.models || [], [], "custom models"),
+      fetchJsonSafe(() => fetch("/api/models/disabled"), (d) => d.disabled || {}, {}, "disabled models"),
+    ]).then(([connections, nextCombos, nodes, nextCustom, nextDisabled]) => {
+      if (cancelled) return;
+      setFetchedConnections(connections);
+      setCombos(nextCombos);
+      setProviderNodes(nodes);
+      setCustomModels(nextCustom);
+      setDisabledModels(nextDisabled);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen]);
 
-  const effectiveConnections = useMemo(() => {
-    return fetchedConnections !== null ? fetchedConnections : (activeProviders || []);
-  }, [fetchedConnections, activeProviders]);
+  const effectiveConnections = useMemo(
+    () => (fetchedConnections !== null ? fetchedConnections : activeProviders || []),
+    [fetchedConnections, activeProviders]
+  );
 
-  // Filter effectiveConnections by active state and serviceKinds when kindFilter set (e.g. "webSearch", "webFetch")
   const filteredActiveProviders = useMemo(() => {
     const activeOnly = effectiveConnections.filter((p) => p && p.isActive !== false);
     if (!kindFilter) return activeOnly;
@@ -190,22 +88,6 @@ export default function ModelSelectModal({
     });
   }, [effectiveConnections, kindFilter]);
 
-  // Set of provider IDs that have connections configured, but ALL of them are deactivated (isActive === false)
-  const deactivatedProviderIds = useMemo(() => {
-    return getDeactivatedProviderIds(effectiveConnections);
-  }, [effectiveConnections]);
-
-  const { getCaps } = useModelCaps();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [combos, setCombos] = useState([]);
-  const [providerNodes, setProviderNodes] = useState([]);
-  const [customModels, setCustomModels] = useState([]);
-  const [disabledModels, setDisabledModels] = useState({});
-  // Cursor and Cline expose the usable catalog per account, so the static catalog is
-  // kept only as a fallback: it goes stale quickly and entitlements differ per account.
-  // Single map driven by LIVE_CATALOG_PROVIDERS so the constant cannot drift
-  // from the memos below; per-provider arrays stay referentially stable unless
-  // activeProviders itself changes.
   const liveConnectionIdsByProvider = useMemo(() => {
     const map = Object.fromEntries(LIVE_CATALOG_PROVIDERS.map((id) => [id, []]));
     for (const p of filteredActiveProviders) {
@@ -213,6 +95,7 @@ export default function ModelSelectModal({
     }
     return map;
   }, [filteredActiveProviders]);
+
   const cursorConnectionIds = liveConnectionIdsByProvider.cursor;
   const clineConnectionIds = liveConnectionIdsByProvider.cline;
   const clinepassConnectionIds = liveConnectionIdsByProvider.clinepass;
@@ -223,796 +106,105 @@ export default function ModelSelectModal({
   const clinepassModels = useLiveProviderModels(isOpen, clinepassConnectionIds, "ClinePass");
   const zedModels = useLiveProviderModels(isOpen, zedConnectionIds, "Zed");
 
-  const fetchCombos = async () => {
-    try {
-      const res = await fetch("/api/combos");
-      if (!res.ok) throw new Error(`Failed to fetch combos: ${res.status}`);
-      const data = await res.json();
-      setCombos(data.combos || []);
-    } catch (error) {
-      console.error("Error fetching combos:", error);
-      setCombos([]);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) fetchCombos();
-  }, [isOpen]);
-
-  const fetchProviderNodes = async () => {
-    try {
-      const res = await fetch("/api/provider-nodes");
-      if (!res.ok) throw new Error(`Failed to fetch provider nodes: ${res.status}`);
-      const data = await res.json();
-      setProviderNodes(data.nodes || []);
-    } catch (error) {
-      console.error("Error fetching provider nodes:", error);
-      setProviderNodes([]);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) fetchProviderNodes();
-  }, [isOpen]);
-
-  const fetchCustomModels = async () => {
-    try {
-      const res = await fetch("/api/models/custom");
-      if (!res.ok) throw new Error(`Failed to fetch custom models: ${res.status}`);
-      const data = await res.json();
-      setCustomModels(data.models || []);
-    } catch (error) {
-      console.error("Error fetching custom models:", error);
-      setCustomModels([]);
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) fetchCustomModels();
-  }, [isOpen]);
-
-  const fetchDisabledModels = async () => {
-    try {
-      const res = await fetch("/api/models/disabled");
-      if (!res.ok) throw new Error(`Failed to fetch disabled models: ${res.status}`);
-      const data = await res.json();
-      setDisabledModels(data.disabled || {});
-    } catch (error) {
-      console.error("Error fetching disabled models:", error);
-      setDisabledModels({});
-    }
-  };
-
-  useEffect(() => {
-    if (isOpen) fetchDisabledModels();
-  }, [isOpen]);
-
-  const allProviders = useMemo(() => ({ ...OAUTH_PROVIDERS, ...FREE_PROVIDERS, ...FREE_TIER_PROVIDERS, ...APIKEY_PROVIDERS }), []);
-
-  // Group models by provider with priority order
-  const groupedModels = useMemo(() => {
-    const groups = {};
-
-    // Kinds where the provider IS the model (no per-model selection needed)
-    const PROVIDER_AS_MODEL_KINDS = new Set(["webSearch", "webFetch"]);
-    // Kinds that map directly to model.type field
-    const TYPED_KINDS = new Set(["image", "tts", "stt", "embedding", "imageToText", "systemone"]);
-    // For these kinds, providers without hardcoded models can still be picked (provider-as-model fallback)
-    const ALLOW_PROVIDER_FALLBACK_KINDS = new Set(["tts", "image", "webFetch"]);
-
-    // Filter a models[] array by kindFilter (keep only matching kind)
-    const filterByKind = (models) => {
-      // No kindFilter means the LLM selector. Keep custom models visible because
-      // user-added models may have typed capabilities (for example imageToText)
-      // while still being valid chat/combo targets.
-      if (!kindFilter) return models.filter((m) => m.isPlaceholder || m.isCustom || !getModelKind(m) || getModelKind(m) === "llm");
-      if (!TYPED_KINDS.has(kindFilter)) return models;
-      return models.filter((m) => m.isPlaceholder || getModelKind(m) === kindFilter);
-    };
-
-    // Get all active provider IDs from connections (filtered by kindFilter if set)
-    const activeConnectionIds = filteredActiveProviders.map(p => p.provider);
-
-    // No-auth providers: filter by kindFilter as well
-    const noAuthIds = (kindFilter
-      ? NO_AUTH_PROVIDER_IDS.filter((id) => (AI_PROVIDERS[id]?.serviceKinds || ["llm"]).includes(kindFilter))
-      : NO_AUTH_PROVIDER_IDS).filter((id) => !deactivatedProviderIds.has(id));
-
-    // Compatible nodes (OpenAI/Anthropic Compatible) that already have user-added
-    // custom models should be selectable even without an API-key connection. Local /
-    // self-hosted endpoints (Ollama, internal relays, etc.) don't always need a stored
-    // key, so gating on connections hides models the user already added. These nodes
-    // are LLM-only, so only surface them when no kind filter is active.
-    // See #4177, #2113, #2119, #1988.
-    const existingNodeIds = new Set((providerNodes || []).map((n) => n?.id).filter(Boolean));
-    const compatibleNodeIds = kindFilter
-      ? []
-      : customModels
-          .map((m) => m.providerAlias)
-          .filter((alias) =>
-            (isOpenAICompatibleProvider(alias) || isAnthropicCompatibleProvider(alias)) &&
-            existingNodeIds.has(alias) &&
-            !deactivatedProviderIds.has(alias)
-          );
-
-    // Only show connected providers (including both standard and custom)
-    const providerIdsToShow = new Set([
-      ...activeConnectionIds,  // Only connected providers
-      ...noAuthIds,            // No-auth providers (kind-filtered)
-      ...compatibleNodeIds,    // Compatible nodes with user-added models
-    ].filter((id) => !deactivatedProviderIds.has(id)));
-
-    // Sort by PROVIDER_ORDER
-    const sortedProviderIds = [...providerIdsToShow].sort((a, b) => {
-      const indexA = PROVIDER_ORDER.indexOf(a);
-      const indexB = PROVIDER_ORDER.indexOf(b);
-      return (indexA === -1 ? 999 : indexA) - (indexB === -1 ? 999 : indexB);
-    });
-
-    sortedProviderIds.forEach((providerId) => {
-      const alias = getProviderAlias(providerId);
-      const providerInfo = allProviders[providerId] || { name: providerId, color: "#666" };
-      const isCustomProvider = isOpenAICompatibleProvider(providerId) || isAnthropicCompatibleProvider(providerId);
-
-      // For provider-as-model kinds (webSearch/webFetch): emit a single entry where value === providerId
-      if (kindFilter && PROVIDER_AS_MODEL_KINDS.has(kindFilter)) {
-        groups[providerId] = {
-          name: providerInfo.name,
-          alias,
-          color: providerInfo.color,
-          models: [{ id: providerId, name: providerInfo.name, value: providerId }],
-        };
-        return;
-      }
-
-      if (providerInfo.passthroughModels) {
-        const aliasModels = Object.entries(modelAliases)
-          .filter(([, fullModel]) => fullModel.startsWith(`${alias}/`))
-          .map(([aliasName, fullModel]) => ({
-            id: fullModel.replace(`${alias}/`, ""),
-            name: aliasName,
-            value: fullModel,
-          }));
-        const customRegisteredModels = customModels
-          .filter((m) => m.providerAlias === alias)
-          .map((m) => ({
-            id: m.id,
-            name: m.name || m.id,
-            value: `${alias}/${m.id}`,
-            kind: getModelKind(m),
-            isCustom: true,
-          }));
-
-        // For typed kinds, only include hardcoded typed models (aliases are typically LLM-only and lack type info)
-        let combined = aliasModels;
-        if (kindFilter && TYPED_KINDS.has(kindFilter)) {
-          const registeredTyped = customRegisteredModels.filter((m) => getModelKind(m) === kindFilter);
-          combined = [
-            ...registeredTyped,
-            ...getModelsByProviderId(providerId)
-            .filter((m) => getModelKind(m) === kindFilter)
-            .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
-            .filter((m) => !registeredTyped.some((registered) => registered.value === m.value)),
-          ];
-          // Fallback: provider-as-model when no hardcoded models match (tts/image/webFetch only)
-          if (combined.length === 0 && ALLOW_PROVIDER_FALLBACK_KINDS.has(kindFilter)) {
-            const supports = (providerInfo.serviceKinds || ["llm"]).includes(kindFilter);
-            if (supports) combined = [{ id: providerId, name: providerInfo.name, value: alias }];
-          }
-        } else {
-          // LLM/null kind: merge hardcoded models (e.g. mimo-free → mimo-auto) with user-added models
-          const registeredLlms = customRegisteredModels.filter((m) => !getModelKind(m) || getModelKind(m) === "llm");
-          const seen = new Set([...aliasModels, ...registeredLlms].map((m) => m.value));
-          const hardcoded = getModelsByProviderId(providerId)
-            .filter((m) => !getModelKind(m) || getModelKind(m) === "llm")
-            .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
-            .filter((m) => !seen.has(m.value));
-          combined = [...registeredLlms, ...aliasModels.filter((m) => !registeredLlms.some((registered) => registered.value === m.value)), ...hardcoded];
-        }
-
-        if (combined.length > 0) {
-          // Check for custom name from providerNodes (for compatible providers)
-          const matchedNode = providerNodes.find(node => node.id === providerId);
-          const displayName = matchedNode?.name || providerInfo.name;
-
-          groups[providerId] = {
-            name: displayName,
-            alias: alias,
-            color: providerInfo.color,
-            models: combined,
-          };
-        }
-      } else if (isCustomProvider) {
-        // Custom (openai/anthropic-compatible) providers are LLM-only — skip for typed media kinds
-        if (kindFilter && TYPED_KINDS.has(kindFilter)) return;
-        // Find connection object to get prefix synchronously without waiting for providerNodes fetch
-        const connection = filteredActiveProviders.find(p => p.provider === providerId) || effectiveConnections.find(p => p.provider === providerId);
-        const matchedNode = providerNodes.find(node => node.id === providerId);
-        const displayName = matchedNode?.name || connection?.name || providerInfo.name;
-        const nodePrefix = connection?.providerSpecificData?.prefix || matchedNode?.prefix || providerId;
-
-        // Aliases are stored using the raw providerId as key (e.g. "openai-compatible-chat-<uuid>/glm-4.7"),
-        // so we must filter by providerId, not by the display prefix.
-        const nodeModels = Object.entries(modelAliases)
-          .filter(([, fullModel]) => fullModel.startsWith(`${providerId}/`))
-          .map(([aliasName, fullModel]) => ({
-            id: fullModel.replace(`${providerId}/`, ""),
-            name: aliasName,
-            value: `${nodePrefix}/${fullModel.replace(`${providerId}/`, "")}`,
-          }));
-
-        // Merge custom models registered via /api/models/custom for this provider
-        // providerAlias in DB uses the raw providerId, not the display prefix
-        const registeredCustom = customModels
-          .filter((m) => m.providerAlias === providerId)
-          .map((m) => ({
-            id: m.id,
-            name: m.name || m.id,
-            value: `${nodePrefix}/${m.id}`,
-            isCustom: true,
-          }));
-        const seen = new Set(nodeModels.map((m) => m.value));
-        const mergedModels = [...nodeModels, ...registeredCustom.filter((m) => !seen.has(m.value))];
-
-        // Always show compatible providers that are connected, even with no aliases.
-        // When no aliases exist, show a placeholder so users know it's available.
-        const modelsToShow = mergedModels.length > 0 ? mergedModels : [{
-          id: `__placeholder__${providerId}`,
-          name: `${nodePrefix}/model-id`,
-          value: `${nodePrefix}/model-id`,
-          isPlaceholder: true,
-        }];
-
-        groups[providerId] = {
-          name: displayName,
-          alias: nodePrefix,
-          color: providerInfo.color,
-          models: modelsToShow,
-          isCustom: true,
-          hasModels: mergedModels.length > 0,
-        };
-      } else {
-        const liveModels = providerId === "cursor" ? cursorModels : providerId === "cline" ? clineModels : providerId === "clinepass" ? clinepassModels : providerId === "zed" ? zedModels : [];
-        const hardcodedModels = liveModels.length > 0
-          ? liveModels
-          : getModelsByProviderId(providerId);
-        const hardcodedIds = new Set(hardcodedModels.map((m) => m.id));
-
-        // Custom models: if no hardcoded models (e.g. openrouter), show all aliases for this provider
-        // Otherwise only show aliases where aliasName === modelId ("Add Model" button pattern)
-        const hasHardcoded = hardcodedModels.length > 0;
-        const customAliasModels = Object.entries(modelAliases)
-          .filter(([aliasName, fullModel]) =>
-            fullModel.startsWith(`${alias}/`) &&
-            (hasHardcoded ? aliasName === fullModel.replace(`${alias}/`, "") : true) &&
-            !hardcodedIds.has(fullModel.replace(`${alias}/`, ""))
-          )
-          .map(([aliasName, fullModel]) => {
-            const modelId = fullModel.replace(`${alias}/`, "");
-            return { id: modelId, name: aliasName, value: fullModel, isCustom: true };
-          });
-
-        // Custom models registered via /api/models/custom (provider "Add Model" button)
-        const customAliasIds = new Set(customAliasModels.map((m) => m.id));
-        const customRegisteredModels = customModels
-          .filter((m) => m.providerAlias === alias && !hardcodedIds.has(m.id) && !customAliasIds.has(m.id))
-          .map((m) => ({ id: m.id, name: m.name || m.id, value: `${alias}/${m.id}`, isCustom: true }));
-
-        const merged = [
-          ...applyQoderModelNames(hardcodedModels, customModels, alias).map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) })),
-          ...customAliasModels,
-          ...customRegisteredModels,
-        ];
-        // Dedupe by value (alias may equal hardcoded id, causing React key collision)
-        const seen = new Set();
-        let allModels = filterByKind(merged.filter((m) => {
-          if (seen.has(m.value)) return false;
-          seen.add(m.value);
-          return true;
-        }));
-
-        // Provider-as-model fallback: providers that support the kind but have no hardcoded models
-        // can still be picked (value = providerAlias). Skips embedding (always needs model).
-        if (allModels.length === 0 && kindFilter && ALLOW_PROVIDER_FALLBACK_KINDS.has(kindFilter)) {
-          const supports = (providerInfo.serviceKinds || ["llm"]).includes(kindFilter);
-          if (supports) {
-            allModels = [{ id: providerId, name: providerInfo.name, value: alias }];
-          }
-        }
-
-        if (allModels.length > 0) {
-          groups[providerId] = {
-            name: providerInfo.name,
-            alias: alias,
-            color: providerInfo.color,
-            models: allModels,
-          };
-        }
-      }
-    });
-
-    // Filter out disabled models per provider (disabled keyed by storage alias OR providerId)
-    Object.entries(groups).forEach(([providerId, group]) => {
-      const aliasKey = getProviderAlias(providerId);
-      const disabledIds = new Set([
-        ...(disabledModels[aliasKey] || []),
-        ...(disabledModels[providerId] || []),
-      ]);
-      if (disabledIds.size === 0) return;
-      group.models = group.models.filter((m) => !disabledIds.has(m.id));
-      if (group.models.length === 0) delete groups[providerId];
-    });
-
-    // Filter by enabledModels if explicitly configured on any active connection for this provider
-    Object.entries(groups).forEach(([providerId, group]) => {
-      const providerConns = filteredActiveProviders.filter((p) => p.provider === providerId);
-      const explicitEnabled = [];
-      for (const conn of providerConns) {
-        if (Array.isArray(conn.providerSpecificData?.enabledModels) && conn.providerSpecificData.enabledModels.length > 0) {
-          explicitEnabled.push(...conn.providerSpecificData.enabledModels);
-        }
-      }
-      if (explicitEnabled.length > 0) {
-        const enabledSet = new Set(explicitEnabled);
-        const alias = group.alias || getProviderAlias(providerId) || providerId;
-        group.models = group.models.filter((m) =>
-          enabledSet.has(m.id) ||
-          enabledSet.has(m.value) ||
-          enabledSet.has(`${alias}/${m.id}`) ||
-          (m.value && enabledSet.has(m.value.replace(`${alias}/`, "")))
-        );
-        if (group.models.length === 0) delete groups[providerId];
-      }
-    });
-
-    return groups;
-  }, [filteredActiveProviders, modelAliases, allProviders, providerNodes, customModels, disabledModels, kindFilter, effectiveConnections, deactivatedProviderIds, cursorModels, clineModels, clinepassModels, zedModels]);
-
-  // Parse search query into structured query (regex, positive tokens, negative tokens)
-  const parsedQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);
-
-  // Filter combos by search query (and hide combos when kindFilter is set — combos are LLM-only by design)
-  const filteredCombos = useMemo(() => {
-    if (kindFilter || capFilter) return [];
-    if (parsedQuery.isEmpty) return combos;
-    return combos.filter(c => matchesSearch(c.name, parsedQuery));
-  }, [combos, parsedQuery, kindFilter, capFilter]);
-
-  // Sort models alphabetically, with added models floated to top
-  const sortModels = useCallback(
-    (models) => {
-      const added = models.filter((m) => addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
-      const rest = models.filter((m) => !addedModelValues.includes(m.value)).sort((a, b) => a.name.localeCompare(b.name));
-      return [...added, ...rest];
-    },
-    [addedModelValues]
+  const liveModels = useMemo(
+    () => ({
+      cursor: cursorModels,
+      cline: clineModels,
+      clinepass: clinepassModels,
+      zed: zedModels,
+    }),
+    [cursorModels, clineModels, clinepassModels, zedModels]
   );
 
-  // Filter models by search query (supports substring, regex, and negation !token / -token)
-  const filteredGroups = useMemo(() => {
-    const filtered = {};
-    Object.entries(groupedModels).forEach(([providerId, group]) => {
-      let models = group.models;
-      // Filter by input-modality capability (vision/pdf/audioInput/videoInput).
-      if (capFilter) {
-        models = models.filter((m) => getCaps(m.value)?.[capFilter] === true);
-        if (models.length === 0) return;
-      }
-      if (!parsedQuery.isEmpty) {
-        const providerNameMatches = matchesSearch(group.name, parsedQuery);
-        const aliasMatches = allowProviderWildcard && (
-          (group.alias && matchesSearch(group.alias, parsedQuery)) ||
-          (providerId && matchesSearch(providerId, parsedQuery)) ||
-          matchesSearch(`${group.alias}/*`, parsedQuery)
-        );
+  const {
+    parsedQuery,
+    filteredCombos,
+    filteredGroups,
+    visibleModels,
+    visibleUnadded,
+    visibleAdded,
+  } = useGroupedModels({
+    filteredActiveProviders,
+    effectiveConnections,
+    kindFilter,
+    capFilter,
+    modelAliases,
+    providerNodes,
+    customModels,
+    disabledModels,
+    liveModels,
+    combos,
+    searchQuery,
+    addedModelValues,
+    allowProviderWildcard,
+    getCaps,
+  });
 
-        models = models.filter((m) => {
-          if (matchesSearch(m, parsedQuery)) return true;
-          // If provider or alias matches, but model doesn't violate negative exclusion terms
-          if (providerNameMatches || aliasMatches) {
-            if (parsedQuery.negativeTerms.length > 0) {
-              return matchesSearch(m, { ...parsedQuery, positiveTerms: [] });
-            }
-            return true;
-          }
-          return false;
-        });
+  const handleClose = useCallback(() => {
+    onClose();
+    setSearchQuery("");
+  }, [onClose]);
 
-        if (models.length === 0) return;
-      }
-      filtered[providerId] = {
-        ...group,
-        models: sortModels(models),
-      };
-    });
-
-    return filtered;
-  }, [groupedModels, parsedQuery, allowProviderWildcard, capFilter, getCaps, sortModels]);
-
-  // Visible models available for batch actions (excluding placeholders)
-  const visibleModels = useMemo(() => {
-    const list = [];
-    Object.values(filteredGroups).forEach((group) => {
-      group.models.forEach((m) => {
-        if (!m.isPlaceholder) {
-          list.push(m);
-        }
-      });
-    });
-    return list;
-  }, [filteredGroups]);
-
-  const visibleUnadded = useMemo(() => {
-    return visibleModels.filter((m) => !addedModelValues.includes(m.value));
-  }, [visibleModels, addedModelValues]);
-
-  const visibleAdded = useMemo(() => {
-    return visibleModels.filter((m) => addedModelValues.includes(m.value));
-  }, [visibleModels, addedModelValues]);
-
-  const handleSelectAllVisible = () => {
+  const handleSelectAllVisible = useCallback(() => {
     if (visibleUnadded.length === 0) return;
     if (onSelectBatch) {
       onSelectBatch(visibleUnadded);
     } else {
       visibleUnadded.forEach((model) => onSelect(model));
     }
-  };
+  }, [visibleUnadded, onSelectBatch, onSelect]);
 
-  const handleDeselectAllVisible = () => {
+  const handleDeselectAllVisible = useCallback(() => {
     if (visibleAdded.length === 0) return;
     if (onDeselectBatch) {
       onDeselectBatch(visibleAdded);
     } else if (onDeselect) {
       visibleAdded.forEach((model) => onDeselect(model));
     }
-  };
+  }, [visibleAdded, onDeselectBatch, onDeselect]);
 
-  const handleSelect = (model) => {
-    const value = model?.value || model?.name || model;
-    const isAdded = addedModelValues.includes(value);
+  const handleSelect = useCallback(
+    (model) => {
+      const value = model?.value || model?.name || model;
+      const isAdded = addedModelValues.includes(value);
 
-    if (isAdded && onDeselect) {
-      onDeselect(model);
-    } else {
-      onSelect(model);
-    }
+      if (isAdded && onDeselect) {
+        onDeselect(model);
+      } else {
+        onSelect(model);
+      }
 
-    if (closeOnSelect) {
-      onClose();
-      setSearchQuery("");
-    }
-  };
-
-  return (
-    <Modal
-      isOpen={isOpen}
-      onClose={() => {
+      if (closeOnSelect) {
         onClose();
         setSearchQuery("");
-      }}
+      }
+    },
+    [addedModelValues, onDeselect, onSelect, closeOnSelect, onClose]
+  );
+
+  return (
+    <ModelSelectModalView
+      isOpen={isOpen}
+      onClose={handleClose}
       title={title}
       size={size}
-      className="p-4! bg-white dark:bg-[#0f1118] border-black/15 dark:border-white/15 shadow-2xl"
-      footer={null}
-    >
-      {/* Info bar */}
-      <div className="flex items-center gap-2 mb-3 px-2.5 py-2 bg-primary/10 border border-primary/25 rounded-lg text-xs text-zinc-700 dark:text-zinc-300 font-medium">
-        <span className="material-symbols-outlined text-primary shrink-0" style={{ fontSize: "14px" }}>info</span>
-        <span>
-          {allowProviderWildcard
-            ? "Click to add/remove a model, or click a provider name for wildcard (e.g. provider/*). Search supports exclusions (e.g. claude -haiku) and RegEx (/pattern/)."
-            : "Click to add, click again to remove. Search supports exclusions (e.g. claude -haiku) and RegEx (/pattern/)."}
-        </span>
-      </div>
-
-      {/* Search & batch actions */}
-      <div className="mb-3 space-y-2">
-        <div className="relative">
-          <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted text-[16px]">
-            search
-          </span>
-          <input
-            type="text"
-            placeholder={
-              allowProviderWildcard
-                ? "Search models (e.g. claude -haiku, oc/*, /regex/)..."
-                : "Search models (e.g. claude -haiku, !embed, /regex/)..."
-            }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-8 pr-20 py-2 bg-white/90 dark:bg-zinc-900/95 border border-black/20 dark:border-white/20 rounded-lg text-xs font-semibold text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-primary/50 shadow-xs"
-          />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            {parsedQuery.isRegex && (
-              <span className="text-[10px] px-1 py-0.2 rounded bg-primary/10 text-primary font-mono font-medium">
-                regex
-              </span>
-            )}
-            {parsedQuery.negativeTerms.length > 0 && !parsedQuery.isRegex && (
-              <span className="text-[10px] px-1 py-0.2 rounded bg-amber-500/10 text-amber-500 font-mono font-medium">
-                !exclude
-              </span>
-            )}
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery("")}
-                className="text-text-muted hover:text-text-main cursor-pointer p-0.5 rounded"
-                title="Clear search"
-              >
-                <span className="material-symbols-outlined text-[14px] leading-none">close</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {!closeOnSelect && visibleModels.length > 0 && (
-          <div className="flex items-center justify-between px-1 text-[11px] text-text-muted">
-            <span className="flex items-center gap-1.5">
-              <span>{visibleModels.length} models</span>
-              {addedModelValues.length > 0 && (
-                <span className="text-primary font-medium">({addedModelValues.length} selected)</span>
-              )}
-            </span>
-            <div className="flex items-center gap-1.5">
-              {visibleUnadded.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleSelectAllVisible}
-                  className="px-2 py-0.5 rounded text-[11px] font-medium bg-primary/10 text-primary hover:bg-primary/20 transition-colors cursor-pointer"
-                  title="Select all filtered models"
-                >
-                  Select All ({visibleUnadded.length})
-                </button>
-              )}
-              {visibleAdded.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleDeselectAllVisible}
-                  className="px-2 py-0.5 rounded text-[11px] font-medium bg-border/40 text-text-muted hover:text-text-main hover:bg-border/60 transition-colors cursor-pointer"
-                  title="Deselect all filtered models"
-                >
-                  Deselect All ({visibleAdded.length})
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Models grouped by provider - compact */}
-      <div className="max-h-[68vh] overflow-y-auto space-y-4 pr-1">
-        {/* Combos section - always first */}
-        {filteredCombos.length > 0 && (
-          <div className="rounded-xl border border-purple-500/40 bg-purple-500/[0.06] dark:bg-purple-950/20 p-3 shadow-xs">
-            <div className="flex items-center gap-2 mb-2 sticky top-0 bg-white/95 dark:bg-[#11131a]/95 backdrop-blur-md py-1 z-10">
-              <span className="material-symbols-outlined text-purple-500 text-[18px]">layers</span>
-              <span className="text-xs sm:text-sm font-extrabold text-purple-600 dark:text-purple-300">Combos</span>
-              <span className="text-[11px] px-1.5 py-0.2 rounded-full bg-purple-500/20 text-purple-600 dark:text-purple-300 font-bold">({filteredCombos.length})</span>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {filteredCombos.map((combo) => {
-                const isSelected = selectedModel === combo.name;
-                const isAdded = addedModelValues.includes(combo.name);
-                return (
-                  <button
-                    key={combo.id}
-                    type="button"
-                    onClick={() => handleSelect({ id: combo.name, name: combo.name, value: combo.name })}
-                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-left transition-all cursor-pointer shadow-xs ${
-                      isSelected
-                        ? "bg-purple-500/25 border-purple-500 text-purple-900 dark:text-purple-100 ring-2 ring-purple-500/60 shadow-md"
-                        : isAdded
-                        ? "bg-purple-500/15 border-purple-500/50 text-purple-900 dark:text-purple-200"
-                        : "bg-white/90 dark:bg-zinc-900/90 border-purple-500/35 text-zinc-900 dark:text-zinc-100 hover:border-purple-400 hover:bg-purple-500/10"
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="material-symbols-outlined text-purple-500 text-[16px]">shuffle</span>
-                      <span className="text-xs font-bold truncate">{combo.name}</span>
-                    </div>
-                    {(isSelected || isAdded) && (
-                      <span className="material-symbols-outlined text-purple-500 text-[16px]">check_circle</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Provider models */}
-        {Object.entries(filteredGroups).map(([providerId, group]) => {
-          const wildcardValue = `${group.alias || providerId}/*`;
-          const isWildcardAdded = allowProviderWildcard && addedModelValues.includes(wildcardValue);
-
-          const renderModelCard = (model) => {
-            const isSelected = selectedModel === model.value;
-            const isAdded = addedModelValues.includes(model.value);
-            const isPlaceholder = model.isPlaceholder;
-            const theme = getModelTheme(model);
-
-            return (
-              <button
-                key={model.value}
-                type="button"
-                onClick={() => handleSelect(model)}
-                title={isPlaceholder ? "Select to pre-fill, then edit model ID in the input" : model.value}
-                className={`group relative flex flex-col items-start justify-between gap-1.5 p-2.5 rounded-xl border text-left transition-all hover:shadow-md cursor-pointer ${
-                  isPlaceholder
-                    ? "border-dashed border-border text-text-muted hover:border-primary/50 hover:text-primary bg-surface italic"
-                    : isSelected
-                    ? "bg-primary/25 border-primary text-text-main shadow-md ring-2 ring-primary/60"
-                    : isAdded
-                    ? "bg-primary/15 border-primary/60 text-text-main"
-                    : `${theme.card}`
-                }`}
-              >
-                <div className="flex items-center justify-between gap-1.5 w-full">
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <span className={`material-symbols-outlined text-[16px] shrink-0 ${theme.iconColor}`}>
-                      {isPlaceholder ? "edit" : theme.icon}
-                    </span>
-                    <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-50 truncate">
-                      {model.name}
-                    </span>
-                  </span>
-                  <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${theme.badge}`}>
-                    {theme.badgeText}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 w-full mt-0.5 pt-1.5 border-t border-black/10 dark:border-white/10">
-                  <code className="text-[10.5px] font-mono font-medium text-zinc-600 dark:text-zinc-300 truncate max-w-[200px]" translate="no">
-                    {model.value}
-                  </code>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {model.isCustom && (
-                      <span className="text-[9px] px-1 py-0.2 rounded bg-surface-2 text-text-muted font-normal">custom</span>
-                    )}
-                    <CapacityBadges caps={getCaps(model.value)} size={11} />
-                    {(isSelected || isAdded) && !isPlaceholder && (
-                      <span className="material-symbols-outlined text-primary text-[14px]">check_circle</span>
-                    )}
-                  </div>
-                </div>
-              </button>
-            );
-          };
-
-          const isAntigravity = providerId === "antigravity";
-          const subGroups = isAntigravity
-            ? [
-                {
-                  key: "g1pro",
-                  label: "Gemini Pro & Orchestrator (G1 Pro)",
-                  dotColor: "bg-purple-500",
-                  models: group.models.filter(
-                    (m) =>
-                      (m.id || "").includes("orchestrator") ||
-                      (m.id || "").includes("g1-pro") ||
-                      (m.value || "").includes("orchestrator") ||
-                      (m.value || "").includes("g1-pro")
-                  ),
-                },
-                {
-                  key: "g4",
-                  label: "Gemini 4 Series (Argon & Hydrogen)",
-                  dotColor: "bg-cyan-500",
-                  models: group.models.filter((m) => (m.id || "").startsWith("gemini-4") || (m.value || "").includes("gemini-4")),
-                },
-                {
-                  key: "g3",
-                  label: "Gemini 3.x Series (Flash, Lite & Image)",
-                  dotColor: "bg-sky-500",
-                  models: group.models.filter((m) => (m.id || "").startsWith("gemini-3") || (m.value || "").includes("gemini-3")),
-                },
-                {
-                  key: "cl",
-                  label: "Claude Series (Opus & Sonnet)",
-                  dotColor: "bg-orange-500",
-                  models: group.models.filter((m) => (m.id || "").startsWith("claude") || (m.value || "").includes("claude")),
-                },
-                {
-                  key: "other",
-                  label: "Other Models",
-                  dotColor: "bg-primary",
-                  models: group.models.filter(
-                    (m) =>
-                      !(m.id || "").includes("orchestrator") &&
-                      !(m.id || "").includes("g1-pro") &&
-                      !(m.value || "").includes("orchestrator") &&
-                      !(m.value || "").includes("g1-pro") &&
-                      !(m.id || "").startsWith("gemini-4") &&
-                      !(m.value || "").includes("gemini-4") &&
-                      !(m.id || "").startsWith("gemini-3") &&
-                      !(m.value || "").includes("gemini-3") &&
-                      !(m.id || "").startsWith("claude") &&
-                      !(m.value || "").includes("claude")
-                  ),
-                },
-              ].filter((sg) => sg.models.length > 0)
-            : null;
-
-          return (
-            <div key={providerId} className="space-y-2">
-              {/* Provider header */}
-              <div className="flex items-center gap-2 sticky top-0 bg-white/95 dark:bg-[#11131a]/95 backdrop-blur-md py-1 z-10 border-b border-black/10 dark:border-white/10 pb-1.5">
-                <ProviderIcon
-                  src={`/providers/${providerId}.png`}
-                  alt={group.name}
-                  size={16}
-                  fallbackText={(group.name || providerId).slice(0, 2).toUpperCase()}
-                  fallbackColor={group.color}
-                />
-                {allowProviderWildcard ? (
-                  <button
-                    type="button"
-                    onClick={() => handleSelect({ value: wildcardValue, name: wildcardValue })}
-                    title={isWildcardAdded ? `Click to remove wildcard ${wildcardValue}` : `Click to allow all models from ${group.name} (${wildcardValue})`}
-                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-bold transition-all cursor-pointer border ${
-                      isWildcardAdded
-                        ? "bg-primary text-white border-primary shadow-2xs hover:bg-primary-hover"
-                        : "text-primary border-transparent hover:bg-primary/10 hover:border-primary/20"
-                    }`}
-                  >
-                    {isWildcardAdded && (
-                      <span className="material-symbols-outlined leading-none text-[12px]">check</span>
-                    )}
-                    <span>{group.name}</span>
-                    <span className={`text-[10px] font-mono px-1 py-0.2 rounded font-bold ${isWildcardAdded ? "bg-white/20 text-white" : "text-zinc-600 dark:text-zinc-300 bg-black/5 dark:bg-white/10 border border-black/10 dark:border-white/10"}`}>
-                      {wildcardValue}
-                    </span>
-                  </button>
-                ) : (
-                  <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-50">
-                    {group.name}
-                  </span>
-                )}
-                <span className="text-xs px-2 py-0.2 rounded-full bg-black/5 dark:bg-white/10 text-zinc-700 dark:text-zinc-300 font-bold">
-                  {group.models.length}
-                </span>
-              </div>
-
-              {subGroups ? (
-                <div className="space-y-3 pl-1">
-                  {subGroups.map((sg) => (
-                    <div key={sg.key} className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 px-0.5">
-                        <span className={`w-2 h-2 rounded-full ${sg.dotColor} shadow-xs`} />
-                        <span className="text-[11px] font-black uppercase tracking-wider text-zinc-900 dark:text-zinc-100">
-                          {sg.label}
-                        </span>
-                        <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-bold">
-                          ({sg.models.length})
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                        {sg.models.map(renderModelCard)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 pl-1">
-                  {group.models.map(renderModelCard)}
-                </div>
-              )}
-            </div>
-          );
-        })}
-
-        {Object.keys(filteredGroups).length === 0 && filteredCombos.length === 0 && (
-          <div className="text-center py-6 text-text-muted">
-            <span className="material-symbols-outlined text-3xl mb-1 block">
-              search_off
-            </span>
-            <p className="text-xs">No models found</p>
-          </div>
-        )}
-      </div>
-    </Modal>
+      allowProviderWildcard={allowProviderWildcard}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
+      parsedQuery={parsedQuery}
+      closeOnSelect={closeOnSelect}
+      visibleModels={visibleModels}
+      visibleUnadded={visibleUnadded}
+      visibleAdded={visibleAdded}
+      addedModelValues={addedModelValues}
+      onSelectAllVisible={handleSelectAllVisible}
+      onDeselectAllVisible={handleDeselectAllVisible}
+      filteredCombos={filteredCombos}
+      filteredGroups={filteredGroups}
+      selectedModel={selectedModel}
+      getCaps={getCaps}
+      onSelect={handleSelect}
+    />
   );
 }
 
