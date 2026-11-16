@@ -37,13 +37,6 @@ export default function AntigravityToolCard({
     if (initialStatus) setStatus(initialStatus);
   }, [initialStatus]);
 
-  useEffect(() => {
-    if (!isExpanded) return;
-    if (!status) fetchStatus();
-    loadSavedMappings();
-    fetchModelAliases();
-  }, [isExpanded]);
-
   const loadSavedMappings = async () => {
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm/alias?tool=antigravity");
@@ -83,27 +76,16 @@ export default function AntigravityToolCard({
     }
   };
 
+  useEffect(() => {
+    if (!isExpanded) return;
+    if (!status) fetchStatus();
+    loadSavedMappings();
+    fetchModelAliases();
+  }, [isExpanded]);
+
   // MITM elevation is decided by the server OS, not by this browser's OS.
   const serverIsWindows = status?.isWin === true;
   const canRunWithoutPassword = serverIsWindows || status?.hasCachedPassword || status?.needsSudoPassword === false;
-
-  const handleStart = () => {
-    if (canRunWithoutPassword) {
-      doStart("");
-    } else {
-      setShowPasswordModal(true);
-      setMessage(null);
-    }
-  };
-
-  const handleStop = () => {
-    if (canRunWithoutPassword) {
-      doStop("");
-    } else {
-      setShowPasswordModal(true);
-      setMessage(null);
-    }
-  };
 
   const doStart = async (password) => {
     setLoading(true);
@@ -163,6 +145,24 @@ export default function AntigravityToolCard({
       setMessage({ type: "error", text: error.message });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStart = () => {
+    if (canRunWithoutPassword) {
+      doStart("");
+    } else {
+      setShowPasswordModal(true);
+      setMessage(null);
+    }
+  };
+
+  const handleStop = () => {
+    if (canRunWithoutPassword) {
+      doStop("");
+    } else {
+      setShowPasswordModal(true);
+      setMessage(null);
     }
   };
 

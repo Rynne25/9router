@@ -648,10 +648,13 @@ export async function switchAccount(connection, target = "ide") {
   const home = homedir();
   const safeTarget = (target || "ide").toLowerCase();
 
+  let targetDbPath = "";
+  let cliTokenPath = "";
+
   // Target 1: 'ide' -> Injects into state.vscdb
   if (safeTarget === "ide" || safeTarget === "all") {
     const candidatePaths = getCandidateDbPaths();
-    let targetDbPath = candidatePaths.find((p) => existsSync(p)) || candidatePaths[0];
+    targetDbPath = candidatePaths.find((p) => existsSync(p)) || candidatePaths[0];
 
     // Ensure parent directory exists
     const dbDir = dirname(targetDbPath);
@@ -713,7 +716,7 @@ export async function switchAccount(connection, target = "ide") {
   if (safeTarget === "agy" || safeTarget === "all") {
     const cliDir = join(home, ".gemini", "antigravity-cli");
     if (!existsSync(cliDir)) mkdirSync(cliDir, { recursive: true });
-    const cliTokenPath = join(cliDir, "antigravity-oauth-token");
+    cliTokenPath = join(cliDir, "antigravity-oauth-token");
 
     const content = JSON.stringify({
       token: refreshToken,

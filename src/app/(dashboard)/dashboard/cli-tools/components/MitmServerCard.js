@@ -49,19 +49,6 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
     });
   }, [fetchStatus]);
 
-  const handleAction = (action) => {
-    setActionError(null);
-    // Wait for status to load before deciding whether to show sudo modal
-    if (!status) return;
-    if (canRunWithoutPassword) {
-      doAction(action, "");
-    } else {
-      setPendingAction(action);
-      setShowPasswordModal(true);
-      setModalError(null);
-    }
-  };
-
   const doAction = async (action, password, forceKillPort443 = false) => {
     setLoading(true);
     setActionError(null);
@@ -113,6 +100,19 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
     } finally {
       setLoading(false);
       setPendingAction(null);
+    }
+  };
+
+  const handleAction = (action) => {
+    setActionError(null);
+    // Wait for status to load before deciding whether to show sudo modal
+    if (!status) return;
+    if (canRunWithoutPassword) {
+      doAction(action, "");
+    } else {
+      setPendingAction(action);
+      setShowPasswordModal(true);
+      setModalError(null);
     }
   };
 

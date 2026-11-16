@@ -24,6 +24,38 @@ export default function AutoUpdateModal({
     };
   }, []);
 
+  const beginReconnectPolling = () => {
+    setPhase("restarting");
+    setProgress(95);
+    setStatusMessage("Server đang khởi động lại... Đang tự động kết nối lại");
+
+    let attempts = 0;
+    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
+
+    pollTimerRef.current = setInterval(async () => {
+      attempts++;
+      try {
+        const r = await fetch("/api/health", { cache: "no-store" });
+        if (r.ok) {
+          clearInterval(pollTimerRef.current);
+          pollTimerRef.current = null;
+          setPhase("success");
+          setProgress(100);
+          setStatusMessage("Cập nhật thành công! Đang tải lại trang...");
+          setTimeout(() => {
+            window.location.reload();
+          }, 1200);
+        }
+      } catch {
+        if (attempts > 60) {
+          clearInterval(pollTimerRef.current);
+          setPhase("error");
+          setErrorMessage("Không thể kết nối lại sau 60 giây. Vui lòng F5 hoặc kiểm tra terminal.");
+        }
+      }
+    }, 1500);
+  };
+
   const startUpdate = async () => {
     setPhase("updating");
     setProgress(5);
@@ -80,38 +112,6 @@ export default function AutoUpdateModal({
         beginReconnectPolling();
       }
     }
-  };
-
-  const beginReconnectPolling = () => {
-    setPhase("restarting");
-    setProgress(95);
-    setStatusMessage("Server đang khởi động lại... Đang tự động kết nối lại");
-
-    let attempts = 0;
-    if (pollTimerRef.current) clearInterval(pollTimerRef.current);
-
-    pollTimerRef.current = setInterval(async () => {
-      attempts++;
-      try {
-        const r = await fetch("/api/health", { cache: "no-store" });
-        if (r.ok) {
-          clearInterval(pollTimerRef.current);
-          pollTimerRef.current = null;
-          setPhase("success");
-          setProgress(100);
-          setStatusMessage("Cập nhật thành công! Đang tải lại trang...");
-          setTimeout(() => {
-            window.location.reload();
-          }, 1200);
-        }
-      } catch {
-        if (attempts > 60) {
-          clearInterval(pollTimerRef.current);
-          setPhase("error");
-          setErrorMessage("Không thể kết nối lại sau 60 giây. Vui lòng F5 hoặc kiểm tra terminal.");
-        }
-      }
-    }, 1500);
   };
 
   const handleClose = () => {

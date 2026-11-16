@@ -489,6 +489,7 @@ export class CursorExecutor extends BaseExecutor {
       const chunks = [];
       let responseHeaders = {};
       let settled = false;
+      let hangTimeout = null;
 
       // Ensure client is always closed on settle
       const finish = (fn) => (...args) => {
@@ -500,7 +501,7 @@ export class CursorExecutor extends BaseExecutor {
       };
 
       // Hard timeout: close session if server never responds
-      const hangTimeout = setTimeout(finish(() => {
+      hangTimeout = setTimeout(finish(() => {
         reject(new Error("HTTP/2 request timed out"));
       }), HTTP2_TIMEOUT_MS);
 

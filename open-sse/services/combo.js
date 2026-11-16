@@ -786,6 +786,7 @@ function collectPanel(calls, { minPanel, stragglerGraceMs, panelHardTimeoutMs })
     let ok = 0;
     let finished = false;
     let graceTimer = null;
+    let hardTimer = null;
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -793,7 +794,7 @@ function collectPanel(calls, { minPanel, stragglerGraceMs, panelHardTimeoutMs })
       if (graceTimer) clearTimeout(graceTimer);
       resolve(out);
     };
-    const hardTimer = setTimeout(finish, panelHardTimeoutMs);
+    hardTimer = setTimeout(finish, panelHardTimeoutMs);
     calls.forEach((p, i) => {
       Promise.resolve(p)
         .then((v) => { out[i] = v; })

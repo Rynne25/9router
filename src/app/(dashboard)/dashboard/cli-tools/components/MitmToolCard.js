@@ -117,19 +117,6 @@ export default function MitmToolCard({
     saveMappings(updated);
   };
 
-  const handleDnsToggle = (e) => {
-    if (e) e.stopPropagation();
-    if (!serverRunning) return;
-    const action = dnsActive ? "disable" : "enable";
-    if (canRunWithoutPassword) {
-      doDnsAction(action, "");
-    } else {
-      setPendingDnsAction(action);
-      setShowPasswordModal(true);
-      setModalError(null);
-    }
-  };
-
   const doDnsAction = async (action, password) => {
     setLoading(true);
     setWarning(null);
@@ -158,6 +145,19 @@ export default function MitmToolCard({
     } finally {
       setLoading(false);
       setPendingDnsAction(null);
+    }
+  };
+
+  const handleDnsToggle = (e) => {
+    if (e) e.stopPropagation();
+    if (!serverRunning) return;
+    const action = dnsActive ? "disable" : "enable";
+    if (canRunWithoutPassword) {
+      doDnsAction(action, "");
+    } else {
+      setPendingDnsAction(action);
+      setShowPasswordModal(true);
+      setModalError(null);
     }
   };
 
