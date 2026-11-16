@@ -5,6 +5,7 @@ import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { ConfirmModal, EditConnectionModal } from "@/shared/components";
 import AutoPingScheduleModal from "@/app/(dashboard)/dashboard/providers/[id]/AutoPingScheduleModal";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
+import { useNotificationStore } from "@/store/notificationStore";
 import {
   formatClaudeResetClears,
   formatCreditDate,
@@ -85,6 +86,43 @@ export default function ProviderLimits() {
     markUpdated: data.markUpdated,
   });
 
+  const notify = useNotificationStore();
+  const [warmingUpAll, setWarmingUpAll] = useState(false);
+
+  const handleWarmupAll = useCallback(async () => {
+    setWarmingUpAll(true);
+    try {
+      const res = await fetch("/api/oauth/antigravity/warmup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      const result = await res.json().catch(() => ({}));
+      if (res.ok) {
+        notify.success(result.message || "Làm nóng (Warmup) kích hoạt hạn mức tuần thành công!");
+        await refreshAll(true);
+      } else {
+        notify.error(result.error || "Làm nóng thất bại");
+      }
+    } catch (err) {
+      notify.error(err.message || "Lỗi khi gửi yêu cầu làm nóng");
+    } finally {
+      setWarmingUpAll(false);
+    }
+  }, [notify, refreshAll]);
+
+  const handleRefreshAllWithTokens = useCallback(async () => {
+    try {
+      if (providerFilter === "all" || providerFilter === "antigravity") {
+        await fetch("/api/oauth/antigravity/refresh-all", { method: "POST" }).catch(() => {});
+      }
+      await refreshAll(true);
+      notify.success("Đã làm mới thông tin hạn mức và token tất cả tài khoản!");
+    } catch (err) {
+      notify.error(err.message || "Lỗi khi làm mới hạn mức");
+    }
+  }, [notify, providerFilter, refreshAll]);
+
   const hasEligibleConnections = data.totals.eligibleConnections > 0;
   const hasVisibleConnections = data.sortedConnections.length > 0;
 
@@ -130,14 +168,13 @@ export default function ProviderLimits() {
         onQuotaSortModeChange={data.setQuotaSortMode}
         expiringFirst={data.expiringFirst}
         onToggleExpiringFirst={() => data.setExpiringFirst((prev) => !prev)}
-        onDisableDepleted={actions.handleDisableDepleted}
-        onEnableAvailable={actions.handleEnableAvailable}
-        bulkToggling={actions.bulkToggling}
         autoRefresh={autoRefresh}
         onToggleAutoRefresh={() => setAutoRefresh((prev) => !prev)}
         countdown={countdown}
         refreshingAll={refreshingAll}
-        onRefreshAll={() => refreshAll(true)}
+        onRefreshAll={handleRefreshAllWithTokens}
+        warmingUpAll={warmingUpAll}
+        onWarmupAll={handleWarmupAll}
         onResetPage={() => data.setPage(1)}
       />
 

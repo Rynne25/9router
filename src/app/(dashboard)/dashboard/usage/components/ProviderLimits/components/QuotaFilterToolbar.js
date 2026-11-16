@@ -20,14 +20,13 @@ export default function QuotaFilterToolbar({
   onQuotaSortModeChange,
   expiringFirst,
   onToggleExpiringFirst,
-  onDisableDepleted,
-  onEnableAvailable,
-  bulkToggling,
   autoRefresh,
   onToggleAutoRefresh,
   countdown,
   refreshingAll,
   onRefreshAll,
+  warmingUpAll,
+  onWarmupAll,
   onResetPage,
 }) {
   const [providerMenuOpen, setProviderMenuOpen] = useState(false);
@@ -191,26 +190,36 @@ export default function QuotaFilterToolbar({
 
         <button
           type="button"
-          onClick={onDisableDepleted}
-          disabled={bulkToggling}
-          className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-red-500/30 px-2 text-[11px] text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-          title="Disable connections with depleted quota on the current page"
+          onClick={onRefreshAll}
+          disabled={refreshingAll}
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-black/10 px-2.5 text-[11px] font-medium text-text-primary transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5 disabled:opacity-50"
+          title="Làm mới token & hạn mức tất cả tài khoản"
         >
-          <span className="material-symbols-outlined text-[13px]">block</span>
-          <span className="hidden sm:inline">Turn off Empty</span>
+          <span
+            className={`material-symbols-outlined text-[13px] ${refreshingAll ? "animate-spin" : ""}`}
+          >
+            refresh
+          </span>
+          <span className="hidden sm:inline">
+            {refreshingAll ? "Đang làm mới..." : "Làm mới"}
+          </span>
         </button>
 
         <button
           type="button"
-          onClick={onEnableAvailable}
-          disabled={bulkToggling}
-          className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-emerald-500/30 px-2 text-[11px] text-emerald-500 transition-colors hover:bg-emerald-500/10 disabled:opacity-50"
-          title="Enable connections that still have quota on the current page"
+          onClick={onWarmupAll}
+          disabled={warmingUpAll}
+          className="flex h-7 shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 px-2.5 text-[11px] font-medium text-amber-600 transition-colors hover:bg-amber-500/10 dark:text-amber-400 disabled:opacity-50"
+          title="Làm nóng (Warmup) kích hoạt hạn mức tuần cho tất cả tài khoản"
         >
-          <span className="material-symbols-outlined text-[13px]">
-            check_circle
+          <span
+            className={`material-symbols-outlined text-[13px] ${warmingUpAll ? "animate-pulse text-amber-500" : ""}`}
+          >
+            whatshot
           </span>
-          <span className="hidden sm:inline">Turn on Available</span>
+          <span className="hidden sm:inline">
+            {warmingUpAll ? "Đang làm nóng..." : "Làm nóng"}
+          </span>
         </button>
 
         <button
@@ -234,20 +243,6 @@ export default function QuotaFilterToolbar({
               ({countdown}s)
             </span>
           )}
-        </button>
-
-        <button
-          type="button"
-          onClick={onRefreshAll}
-          disabled={refreshingAll}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-black/10 text-text-primary transition-colors hover:bg-black/5 dark:border-white/10 dark:hover:bg-white/5 disabled:opacity-50"
-          title="Refresh all"
-        >
-          <span
-            className={`material-symbols-outlined text-[14px] ${refreshingAll ? "animate-spin" : ""}`}
-          >
-            refresh
-          </span>
         </button>
       </div>
     </div>

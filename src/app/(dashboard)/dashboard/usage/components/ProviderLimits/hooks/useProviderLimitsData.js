@@ -28,13 +28,32 @@ function toggleProviderHiddenQuota(previous, provider, quota, shouldHide) {
   }
 
   if (provider === "antigravity") {
-    if (key === "gemini") {
-      for (const k of hidden) {
-        if (k.startsWith("gemini-") && !k.includes("image")) hidden.delete(k);
+    const isGeminiFamily = key === "gemini" || key === "gemini_session" || key === "gemini_weekly";
+    const isClaudeFamily = key === "claude" || key === "claude_gpt_session" || key === "claude_gpt_weekly";
+
+    if (!shouldHide) {
+      if (isGeminiFamily) {
+        hidden.delete("gemini");
+        hidden.delete("gemini_session");
+        hidden.delete("gemini_weekly");
+        for (const k of hidden) {
+          if (k.startsWith("gemini-") && !k.includes("image")) hidden.delete(k);
+        }
+      } else if (isClaudeFamily) {
+        hidden.delete("claude");
+        hidden.delete("claude_gpt_session");
+        hidden.delete("claude_gpt_weekly");
+        for (const k of hidden) {
+          if (k.startsWith("claude-")) hidden.delete(k);
+        }
       }
-    } else if (key === "claude") {
-      for (const k of hidden) {
-        if (k.startsWith("claude-")) hidden.delete(k);
+    } else {
+      if (isGeminiFamily) {
+        hidden.add("gemini");
+        hidden.add("gemini_session");
+      } else if (isClaudeFamily) {
+        hidden.add("claude");
+        hidden.add("claude_gpt_session");
       }
     }
   }
