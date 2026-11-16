@@ -213,9 +213,9 @@ export default function QuotaFilterToolbar({
           title="Làm nóng (Warmup) kích hoạt hạn mức tuần cho tất cả tài khoản"
         >
           <span
-            className={`material-symbols-outlined text-[13px] ${warmingUpAll ? "animate-pulse text-amber-500" : ""}`}
+            className={`material-symbols-outlined text-[13px] ${warmingUpAll ? "animate-spin text-amber-500" : ""}`}
           >
-            whatshot
+            {warmingUpAll ? "progress_activity" : "whatshot"}
           </span>
           <span className="hidden sm:inline">
             {warmingUpAll ? "Đang làm nóng..." : "Làm nóng"}

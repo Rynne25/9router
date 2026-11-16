@@ -56,43 +56,51 @@ export async function POST(request) {
       });
     }
 
+    const BATCH_SIZE = 5;
     const results = [];
-    for (const conn of connections) {
-      try {
-        const res = await warmupAccount(conn);
-        if (res.ok) {
-          await updateProviderConnection(conn.id, {
-            providerSpecificData: {
-              ...(conn.providerSpecificData || {}),
-              lastWarmupAt: new Date().toISOString(),
-            },
-          }).catch(() => {});
-        }
-        results.push({
-          connectionId: conn.id,
-          email: conn.email,
-          ok: res.ok,
-          model: res.model,
-          activated: res.activated,
-          text: res.text,
-          error: res.error || null,
-          verification: res.verification || null,
-        });
-      } catch (err) {
-        results.push({
-          connectionId: conn.id,
-          email: conn.email,
-          ok: false,
-          activated: false,
-          error: err.message,
-        });
-      }
+    for (let i = 0; i < connections.length; i += BATCH_SIZE) {
+      const batch = connections.slice(i, i + BATCH_SIZE);
+      const batchResults = await Promise.all(
+        batch.map(async (conn) => {
+          try {
+            const res = await warmupAccount(conn);
+            if (res.ok) {
+              await updateProviderConnection(conn.id, {
+                providerSpecificData: {
+                  ...(conn.providerSpecificData || {}),
+                  lastWarmupAt: new Date().toISOString(),
+                },
+              }).catch(() => {});
+            }
+            return {
+              connectionId: conn.id,
+              email: conn.email,
+              ok: res.ok,
+              model: res.model,
+              activated: res.activated,
+              text: res.text,
+              error: res.error || null,
+              verification: res.verification || null,
+            };
+          } catch (err) {
+            return {
+              connectionId: conn.id,
+              email: conn.email,
+              ok: false,
+              activated: false,
+              error: err.message,
+            };
+          }
+        })
+      );
+      results.push(...batchResults);
     }
 
     const activatedCount = results.filter((r) => r.ok && r.activated).length;
 
     return NextResponse.json({
       success: true,
+      message: `Làm nóng hoàn tất: ${activatedCount}/${connections.length} tài khoản thành công!`,
       total: connections.length,
       activatedCount,
       results,

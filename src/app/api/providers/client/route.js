@@ -21,7 +21,7 @@ const SAFE_PSD_FIELDS = [
   "profileArn", "subscriptionTier", "tier", "quotas",
 ];
 
-const DEFAULT_PAGE_SIZE = 20;
+const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 500;
 
 function maskName(name) {

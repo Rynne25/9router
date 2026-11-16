@@ -88,8 +88,10 @@ export default function ProviderLimits() {
 
   const notify = useNotificationStore();
   const [warmingUpAll, setWarmingUpAll] = useState(false);
+  const [refreshingWithTokens, setRefreshingWithTokens] = useState(false);
 
   const handleWarmupAll = useCallback(async () => {
+    if (warmingUpAll) return;
     setWarmingUpAll(true);
     try {
       const res = await fetch("/api/oauth/antigravity/warmup", {
@@ -109,9 +111,11 @@ export default function ProviderLimits() {
     } finally {
       setWarmingUpAll(false);
     }
-  }, [notify, refreshAll]);
+  }, [notify, refreshAll, warmingUpAll]);
 
   const handleRefreshAllWithTokens = useCallback(async () => {
+    if (refreshingWithTokens || refreshingAll) return;
+    setRefreshingWithTokens(true);
     try {
       if (providerFilter === "all" || providerFilter === "antigravity") {
         await fetch("/api/oauth/antigravity/refresh-all", { method: "POST" }).catch(() => {});
@@ -120,8 +124,10 @@ export default function ProviderLimits() {
       notify.success("Đã làm mới thông tin hạn mức và token tất cả tài khoản!");
     } catch (err) {
       notify.error(err.message || "Lỗi khi làm mới hạn mức");
+    } finally {
+      setRefreshingWithTokens(false);
     }
-  }, [notify, providerFilter, refreshAll]);
+  }, [notify, providerFilter, refreshAll, refreshingAll, refreshingWithTokens]);
 
   const hasEligibleConnections = data.totals.eligibleConnections > 0;
   const hasVisibleConnections = data.sortedConnections.length > 0;
@@ -171,7 +177,7 @@ export default function ProviderLimits() {
         autoRefresh={autoRefresh}
         onToggleAutoRefresh={() => setAutoRefresh((prev) => !prev)}
         countdown={countdown}
-        refreshingAll={refreshingAll}
+        refreshingAll={refreshingAll || refreshingWithTokens}
         onRefreshAll={handleRefreshAllWithTokens}
         warmingUpAll={warmingUpAll}
         onWarmupAll={handleWarmupAll}
@@ -229,7 +235,7 @@ export default function ProviderLimits() {
         onPageChange={data.setPage}
         onPageSizeChange={data.setPageSize}
         connectionsLoading={data.connectionsLoading}
-        refreshingAll={refreshingAll}
+        refreshingAll={refreshingAll || refreshingWithTokens}
       />
 
       <ConfirmModal
