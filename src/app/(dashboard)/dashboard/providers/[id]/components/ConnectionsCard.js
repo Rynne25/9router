@@ -211,6 +211,7 @@ export default function ConnectionsCard({
                         connection={conn}
                         proxyPools={proxyPools}
                         isOAuth={isOAuth}
+                        rowIndex={origIndex}
                         isFirst={origIndex <= 0 || disablePriorityMove}
                         isLast={origIndex >= connections.length - 1 || disablePriorityMove}
                         onMoveUp={() => origIndex > 0 && actions.onSwapPriority(origIndex, origIndex - 1)}

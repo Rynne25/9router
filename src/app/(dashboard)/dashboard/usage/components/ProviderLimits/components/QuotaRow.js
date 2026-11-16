@@ -29,7 +29,7 @@ export default function QuotaRow({
           </span>
           <p className="mt-1.5 text-xs text-text-muted">{error}</p>
         </div>
-      ) : quota?.message ? (
+      ) : visibleQuotas.length === 0 && quota?.message ? (
         <div className="text-center py-5">
           <p className="text-xs text-text-muted">{quota.message}</p>
         </div>
@@ -43,7 +43,7 @@ export default function QuotaRow({
         />
       )}
 
-      {quota?.message && !error && !isLoading && (
+      {quota?.message && visibleQuotas.length > 0 && !error && !isLoading && (
         <p className="mt-2 px-1 text-[10px] leading-relaxed text-text-muted">
           {quota.message}
         </p>

@@ -648,6 +648,7 @@ ConnectionRow.propTypes = {
 function areConnectionRowPropsEqual(prev, next) {
   return (
     prev.connection === next.connection &&
+    prev.rowIndex === next.rowIndex &&
     prev.isFirst === next.isFirst &&
     prev.isLast === next.isLast &&
     prev.isOAuth === next.isOAuth &&

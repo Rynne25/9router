@@ -26,6 +26,20 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
     patch({ models: next.length === 0 ? [DEFAULT_FALLBACK_MODEL] : next });
   };
 
+  const handleSelectBatch = (batch) => {
+    const vals = (batch || []).map((m) => m?.value || m?.name || m).filter(Boolean);
+    const next = [...new Set([...models, ...vals])];
+    if (next.length > models.length) {
+      patch({ models: next });
+    }
+  };
+
+  const handleDeselectBatch = (batch) => {
+    const toRemove = new Set((batch || []).map((m) => m?.value || m?.name || m).filter(Boolean));
+    const next = models.filter((m) => !toRemove.has(m));
+    patch({ models: next.length === 0 ? [DEFAULT_FALLBACK_MODEL] : next });
+  };
+
   const handleRemove = (index) => {
     const next = models.filter((_, i) => i !== index);
     patch({ models: next.length === 0 ? [DEFAULT_FALLBACK_MODEL] : next });
@@ -170,6 +184,8 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
           onClose={() => setShowModelSelect(false)}
           onSelect={handleAdd}
           onDeselect={handleDeselect}
+          onSelectBatch={handleSelectBatch}
+          onDeselectBatch={handleDeselectBatch}
           activeProviders={activeProviders}
           title={`Add ${cap.label} Model`}
           addedModelValues={models}

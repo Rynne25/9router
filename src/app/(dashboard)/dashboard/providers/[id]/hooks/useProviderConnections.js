@@ -237,7 +237,8 @@ export function useProviderConnections({ providerId }) {
 
   const handleSwapPriority = useCallback(async (index1, index2) => {
     const newConnections = [...connections];
-    [newConnections[index1], newConnections[index2]] = [newConnections[index2], newConnections[index1]];
+    newConnections[index1] = { ...connections[index2], priority: index1 };
+    newConnections[index2] = { ...connections[index1], priority: index2 };
     setConnections(newConnections);
 
     try {

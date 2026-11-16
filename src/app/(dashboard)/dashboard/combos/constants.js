@@ -47,12 +47,13 @@ export const STRATEGY_OPTIONS = [
   { value: "fusion", label: "Fusion — panel + judge" },
 ];
 
-export function getPolicyBadgeLabel(strategy = {}) {
-  const policy = strategy.smartPolicy || (strategy.sessionSticky === false ? "per-turn" : "smart");
+export function getPolicyBadgeLabel(strategy) {
+  const safe = strategy && typeof strategy === "object" ? strategy : {};
+  const policy = safe.smartPolicy || (safe.sessionSticky === false ? "per-turn" : "smart");
   if (policy === "strict") return "Strict Lock";
   if (policy === "per-turn") return "Per-Turn";
   if (policy === "custom") {
-    const raw = strategy.confidenceThreshold;
+    const raw = safe.confidenceThreshold;
     const pct = Math.round((raw || 0.8) * (raw && raw <= 1 ? 100 : 1));
     return `Custom (≥${pct || 80}%)`;
   }

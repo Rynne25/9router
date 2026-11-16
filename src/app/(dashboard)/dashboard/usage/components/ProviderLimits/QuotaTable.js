@@ -124,8 +124,8 @@ export default function QuotaTable({
 
   const currentPageRows = sortedQuotas.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const { paired: pairedRows, singles: singleRows } = pairQuotasByFamily(currentPageRows);
-  const pageStart = sortedQuotas.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
-  const pageEnd = Math.min(page * PAGE_SIZE, sortedQuotas.length);
+  const pageStart = sortedQuotas.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(safePage * PAGE_SIZE, sortedQuotas.length);
   const hasHideAction = typeof onHideQuota === "function";
 
   const renderInlineCell = (quota, badgeLabel, showTitle = false) => {
