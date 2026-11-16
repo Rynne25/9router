@@ -70,7 +70,9 @@ export default function RemoteSyncModal({ isOpen, onClose, onSyncComplete }) {
       })
       .catch(() => {});
 
-    scanPeers();
+    (async () => {
+      await scanPeers();
+    })();
 
     return () => {
       cancelled = true;
