@@ -1,6 +1,6 @@
 {
   "name": "9router-app",
-  "version": "0.5.119",
+  "version": "0.5.120",
   "description": "9Router web dashboard",
   "private": true,
   "engines": {
@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "next dev --port 20127",
     "dev:webpack": "next dev --webpack --port 20127",
-    "build": "node --max-old-space-size=8192 ./node_modules/next/dist/bin/next build --webpack",
+    "build": "node --max-old-space-size=4096 ./node_modules/next/dist/bin/next build",
+    "build:webpack": "node --max-old-space-size=8192 ./node_modules/next/dist/bin/next build --webpack",
     "postbuild": "node scripts/copy-standalone-assets.mjs",
     "postbuild:bun": "node scripts/copy-standalone-assets.mjs",
     "start": "node custom-server.js --port 20127",
