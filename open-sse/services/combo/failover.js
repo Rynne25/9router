@@ -40,6 +40,20 @@ export async function peekComboResponse(result, _log) {
 export function isZeroContentResponse(data) {
   if (!data || typeof data !== "object") return false;
 
+  // Gemini / Antigravity format
+  const candidates = data.candidates || data.response?.candidates;
+  if (Array.isArray(candidates)) {
+    if (candidates.length === 0) return true;
+    const candidate = candidates[0];
+    const parts = candidate?.content?.parts;
+    const hasContent = Array.isArray(parts) && parts.some(p => (typeof p.text === "string" && p.text.trim().length > 0) || Boolean(p.functionCall));
+    const finish = candidate?.finishReason;
+    if (!hasContent && (!finish || finish !== "STOP")) {
+      return true;
+    }
+    return false;
+  }
+
   // OpenAI chat format
   if (Array.isArray(data.choices)) {
     if (data.choices.length === 0) return true;
