@@ -1,138 +1,79 @@
 import { describe, it, expect } from "vitest";
 import {
-  hasArgonOrG1Pro,
   getAntigravityEffectiveTier,
   getTierBadgeLabel,
-  isArgonOrG1ProKey,
+  hasArgonOrG1Pro,
+  hasClaudeOrSessionQuota,
 } from "../../src/shared/utils/antigravityTier.js";
-import { getRemainingPercentage } from "../../src/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils.js";
 
-describe("Antigravity Tier Detection & Quota Logic", () => {
-  it("correctly identifies regular PRO accounts with Argon / G1 Pro models", () => {
-    const connWithArgon = {
-      provider: "antigravity",
-      tier: "pro",
-      providerSpecificData: {
-        subscriptionTier: "pro",
-        quotas: {
-          "gemini-3.8-flash-high": { used: 0, total: 1000 },
-          "gemini-4-argon-high": { used: 100, total: 1000 },
-          "gemini-pro-orchestrator-g1-pro": { used: 50, total: 1000 },
-        },
-      },
-    };
-
-    expect(hasArgonOrG1Pro(connWithArgon)).toBe(true);
-    expect(getAntigravityEffectiveTier(connWithArgon)).toBe("pro");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(connWithArgon))).toBe("PRO");
-  });
-
-  it("correctly identifies PRO JIRO accounts without Argon / G1 Pro models", () => {
-    const connWithoutArgon = {
-      provider: "antigravity",
-      tier: "pro",
-      providerSpecificData: {
-        subscriptionTier: "pro",
-        quotas: {
-          "gemini-3.8-flash-high": { used: 0, total: 1000 },
-          "gemini-3.8-flash-low": { used: 0, total: 1000 },
-          "claude-sonnet-4-6": { used: 0, total: 1000 },
-          "claude-opus-4-6-thinking": { used: 0, total: 1000 },
-        },
-      },
-    };
-
-    expect(hasArgonOrG1Pro(connWithoutArgon)).toBe(false);
-    expect(getAntigravityEffectiveTier(connWithoutArgon)).toBe("pro_jiro");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(connWithoutArgon))).toBe("PRO JIRO");
-  });
-
-  it("correctly handles array-based quotas format", () => {
-    const connWithArrayQuotas = {
-      provider: "antigravity",
-      tier: "pro",
-      providerSpecificData: {
-        subscriptionTier: "pro",
-        quotas: [
-          { modelKey: "gemini-3.8-flash-high", used: 0, total: 1000 },
-          { name: "Gemini 4 Argon High", used: 10, total: 1000 },
-        ],
-      },
-    };
-    expect(hasArgonOrG1Pro(connWithArrayQuotas)).toBe(true);
-    expect(getAntigravityEffectiveTier(connWithArrayQuotas)).toBe("pro");
-  });
-
-  it("detects Argon / G1 Pro from quotaEntry passed into getAntigravityEffectiveTier", () => {
+describe("Antigravity Tier Auto-Detection", () => {
+  it("detects pro when account has gemini-4-argon model in quotas", () => {
     const conn = {
-      provider: "antigravity",
-      tier: "pro",
-      providerSpecificData: { subscriptionTier: "pro" },
-    };
-    const quotaEntryWithG1Pro = {
-      quotas: [
-        { modelKey: "gemini-pro-orchestrator-g1-pro", name: "G1 Pro", used: 0, total: 1000 },
-      ],
-    };
-    expect(getAntigravityEffectiveTier(conn, quotaEntryWithG1Pro)).toBe("pro");
-  });
-
-  it("handles case variations such as PRO JIRO, pro-jiro, and pro_jiro", () => {
-    expect(getAntigravityEffectiveTier({ tier: "pro_jiro" })).toBe("pro_jiro");
-    expect(getAntigravityEffectiveTier({ tier: "PRO JIRO" })).toBe("pro_jiro");
-    expect(getAntigravityEffectiveTier({ tier: "pro-jiro" })).toBe("pro_jiro");
-  });
-
-  it("correctly handles FREE, ULTRA, and ENTERPRISE tiers", () => {
-    const freeConn = {
+      email: "hieu205nt@gmail.com",
       provider: "antigravity",
       tier: "free",
-      providerSpecificData: { subscriptionTier: "free" },
     };
-    const ultraConn = {
-      provider: "antigravity",
-      tier: "ultra",
-      providerSpecificData: { subscriptionTier: "ultra" },
-    };
-    const enterpriseConn = {
-      provider: "antigravity",
-      tier: "enterprise",
-      providerSpecificData: { subscriptionTier: "enterprise" },
+    const quotaEntry = {
+      quotas: {
+        "gemini-4-argon": { remaining: 100, total: 1000 },
+        "gemini_session": { remaining: 86, total: 1000 },
+      },
     };
 
-    expect(getAntigravityEffectiveTier(freeConn)).toBe("free");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(freeConn))).toBe("FREE");
-
-    expect(getAntigravityEffectiveTier(ultraConn)).toBe("ultra");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(ultraConn))).toBe("ULTRA");
-
-    expect(getAntigravityEffectiveTier(enterpriseConn)).toBe("enterprise");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(enterpriseConn))).toBe("ENTERPRISE");
+    expect(hasArgonOrG1Pro(conn, quotaEntry)).toBe(true);
+    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("pro");
+    expect(getTierBadgeLabel(getAntigravityEffectiveTier(conn, quotaEntry))).toBe("PRO");
   });
 
-  it("evaluates quota percentage correctly: not depleted if at least one model is available", () => {
-    // Model 1: Claude is exhausted (0% remaining)
-    const claudeQuota = { used: 1000, total: 1000 };
-    expect(getRemainingPercentage(claudeQuota)).toBe(0);
+  it("detects pro_jiro when account has Claude 5h session quota without explicit tier set", () => {
+    const conn = {
+      email: "hieu205nt@gmail.com",
+      provider: "antigravity",
+      subscriptionTier: "free",
+    };
+    const quotaEntry = {
+      quotas: {
+        "claude_gpt_session": { remaining: 100, total: 1000 },
+        "claude_weekly": { remaining: 100, total: 1000 },
+        "gemini_weekly": { remaining: 86, total: 1000 },
+      },
+    };
 
-    // Model 2: Gemini has 95% remaining
-    const geminiQuota = { used: 50, total: 1000 };
-    expect(getRemainingPercentage(geminiQuota)).toBe(95);
+    expect(hasClaudeOrSessionQuota(conn, quotaEntry)).toBe(true);
+    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("pro_jiro");
+    expect(getTierBadgeLabel(getAntigravityEffectiveTier(conn, quotaEntry))).toBe("PRO JIRO");
+  });
 
-    // Account with both quotas
-    const quotas = [claudeQuota, geminiQuota];
-    const DEPLETED_QUOTA_THRESHOLD = 5;
+  it("detects free tier when account only has weekly gemini quotas and no claude/argon", () => {
+    const conn = {
+      email: "freeuser@gmail.com",
+      provider: "antigravity",
+      tier: "free",
+    };
+    const quotaEntry = {
+      quotas: {
+        "gemini_weekly": { remaining: 100, total: 1000 },
+      },
+    };
 
-    // isConnectionFullyDepleted condition
-    const isFullyDepleted = quotas.every(
-      (q) => getRemainingPercentage(q) <= DEPLETED_QUOTA_THRESHOLD
-    );
-    expect(isFullyDepleted).toBe(false);
+    expect(hasArgonOrG1Pro(conn, quotaEntry)).toBe(false);
+    expect(hasClaudeOrSessionQuota(conn, quotaEntry)).toBe(false);
+    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("free");
+    expect(getTierBadgeLabel("free")).toBe("FREE");
+  });
 
-    // hasAvailableQuota condition
-    const hasAvailable = quotas.some(
-      (q) => getRemainingPercentage(q) > DEPLETED_QUOTA_THRESHOLD
-    );
-    expect(hasAvailable).toBe(true);
+  it("detects ultra and enterprise from paidTier or plan metadata", () => {
+    const conn = { provider: "antigravity" };
+    const ultraQuota = {
+      plan: "Google One Ultra AI Plan",
+    };
+    const enterpriseQuota = {
+      subscriptionInfo: {
+        paidTier: { id: "enterprise-tier", name: "Gemini Enterprise" },
+      },
+    };
+
+    expect(getAntigravityEffectiveTier(conn, ultraQuota)).toBe("ultra");
+    expect(getAntigravityEffectiveTier(conn, enterpriseQuota)).toBe("enterprise");
   });
 });

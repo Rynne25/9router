@@ -80,11 +80,7 @@ export default function DashboardLayout({ children }) {
       <div className="fixed top-4 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
         {notifications.map((n) => {
           const style = getToastStyle(n.type);
-          const isBasicChat = pathname === "/dashboard/basic-chat";
-  const isConsoleLog = pathname?.startsWith("/dashboard/console-log");
-  const isBoundedViewport = isBasicChat || isConsoleLog;
-
-  return (
+          return (
             <div
               key={n.id}
               className={`rounded-xl border px-3.5 py-2.5 shadow-xl backdrop-blur-xl ${style.wrapper}`}

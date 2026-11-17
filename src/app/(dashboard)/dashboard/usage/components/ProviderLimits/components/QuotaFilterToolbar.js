@@ -28,6 +28,8 @@ export default function QuotaFilterToolbar({
   warmingUpAll,
   onWarmupAll,
   onResetPage,
+  columnCount = "auto",
+  onColumnCountChange,
 }) {
   const [providerMenuOpen, setProviderMenuOpen] = useState(false);
 
@@ -163,6 +165,31 @@ export default function QuotaFilterToolbar({
             </option>
           ))}
         </select>
+
+        {typeof onColumnCountChange === "function" && (
+          <div className="flex items-center rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02] p-0.5 text-[11px] shrink-0">
+            {[
+              { id: "auto", label: "Auto" },
+              { id: "2", label: "2 cột" },
+              { id: "3", label: "3 cột" },
+              { id: "4", label: "4 cột" },
+            ].map((col) => (
+              <button
+                key={col.id}
+                type="button"
+                onClick={() => onColumnCountChange(col.id)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold transition-all cursor-pointer ${
+                  columnCount === col.id
+                    ? "bg-primary/20 text-primary border border-primary/30 shadow-xs"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+                title={col.id === "auto" ? "Tự động dàn 2-4 cột theo màn hình" : `Hiển thị ${col.id} cột`}
+              >
+                {col.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {providerFilter === "codex" && (
           <select

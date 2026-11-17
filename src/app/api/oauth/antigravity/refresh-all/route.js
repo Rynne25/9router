@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getProviderConnections, updateProviderConnection } from "../../../../../models/index.js";
 import { exchangeRefreshToken, fetchProjectAndTier, checkErrorAndVerification } from "../../../../../lib/antigravity/accountService.js";
 import { getAntigravityUsage } from "../../../../../../open-sse/services/usage/google.js";
+import { getAntigravityEffectiveTier } from "../../../../../shared/utils/antigravityTier.js";
 
 /**
  * Refreshes tokens, tier, and quota metadata for all Antigravity connections.
@@ -78,6 +79,22 @@ async function handleRefreshAll() {
         });
       } catch {
         // Quota is best-effort
+      }
+
+      // 3b. Auto-infer effective tier if loadCodeAssist didn't return a paid tier
+      const analyzedTier = getAntigravityEffectiveTier(
+        {
+          ...conn,
+          providerSpecificData: {
+            ...conn.providerSpecificData,
+            tier,
+            quotas: quotaData?.quotas || conn.providerSpecificData?.quotas,
+          },
+        },
+        quotaData
+      );
+      if (tier === "free" && analyzedTier !== "free") {
+        tier = analyzedTier;
       }
 
       // 4. Update connection record in DB

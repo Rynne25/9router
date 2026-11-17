@@ -60,6 +60,11 @@ export function hasArgonOrG1Pro(connection, quotaEntry = null) {
     ) {
       return true;
     }
+  } else if (qList && typeof qList === "object") {
+    const keys = Object.keys(qList);
+    if (keys.some((k) => isArgonOrG1ProKey(k))) {
+      return true;
+    }
   }
 
   const rawObj = quotaEntry?.raw?.quotas || quotaEntry?.raw?.models;
@@ -87,6 +92,65 @@ export function hasArgonOrG1Pro(connection, quotaEntry = null) {
 }
 
 /**
+ * Detects whether an Antigravity connection has access to Claude models or 5h session quotas.
+ * Free tier Google Antigravity accounts only have weekly quotas and no Claude access.
+ * @param {object} connection
+ * @param {object} [quotaEntry]
+ * @returns {boolean}
+ */
+export function hasClaudeOrSessionQuota(connection, quotaEntry = null) {
+  if (!connection && !quotaEntry) return false;
+
+  // Check quotaEntry
+  const qList = quotaEntry?.quotas;
+  if (qList && typeof qList === "object") {
+    if (Array.isArray(qList)) {
+      if (qList.some((q) => {
+        const k = String(q?.modelKey || q?.id || q?.name || "").toLowerCase();
+        return k.includes("claude") || k.includes("session");
+      })) return true;
+    } else {
+      const keys = Object.keys(qList);
+      if (keys.some((k) => {
+        const lk = k.toLowerCase();
+        return lk.includes("claude") || lk.includes("session");
+      })) return true;
+    }
+  }
+
+  // Check connection quotas
+  const connQuotas =
+    connection?.providerSpecificData?.quotas ||
+    connection?.providerSpecificData?.rawQuotas ||
+    connection?.quotas;
+  if (connQuotas && typeof connQuotas === "object") {
+    if (Array.isArray(connQuotas)) {
+      if (connQuotas.some((q) => {
+        const k = String(q?.modelKey || q?.id || q?.name || "").toLowerCase();
+        return k.includes("claude") || k.includes("session");
+      })) return true;
+    } else {
+      const keys = Object.keys(connQuotas);
+      if (keys.some((k) => {
+        const lk = k.toLowerCase();
+        return lk.includes("claude") || lk.includes("session");
+      })) return true;
+    }
+  }
+
+  // Check models
+  const models = connection?.providerSpecificData?.models || connection?.models;
+  if (Array.isArray(models)) {
+    if (models.some((m) => {
+      const id = String(typeof m === "string" ? m : m?.id || m?.name || "").toLowerCase();
+      return id.includes("claude");
+    })) return true;
+  }
+
+  return false;
+}
+
+/**
  * Returns the resolved effective tier for an Antigravity account:
  * - "pro": Has Argon / G1 Pro latest models
  * - "pro_jiro": Pro tier without Argon / G1 Pro latest models
@@ -100,12 +164,14 @@ export function hasArgonOrG1Pro(connection, quotaEntry = null) {
  */
 export function getAntigravityEffectiveTier(connection, quotaEntry = null) {
   if (!connection && !quotaEntry) return "free";
+
+  // 1. Check explicit raw tier from connection or providerSpecificData
   const rawTier = (
     connection?.providerSpecificData?.subscriptionTier ||
     connection?.providerSpecificData?.tier ||
     connection?.subscriptionTier ||
     connection?.tier ||
-    "free"
+    ""
   ).toLowerCase().trim();
 
   if (rawTier === "pro_jiro" || rawTier === "pro jiro" || rawTier === "pro-jiro") {
@@ -113,9 +179,47 @@ export function getAntigravityEffectiveTier(connection, quotaEntry = null) {
   }
   if (rawTier === "enterprise" || rawTier.includes("enterprise")) return "enterprise";
   if (rawTier === "ultra" || rawTier.includes("ultra")) return "ultra";
-
   if (rawTier === "pro" || rawTier.includes("pro")) {
     return hasArgonOrG1Pro(connection, quotaEntry) ? "pro" : "pro_jiro";
+  }
+
+  // 2. Check subscription info / plan metadata from live quota response
+  const subInfo =
+    quotaEntry?.subscriptionInfo ||
+    quotaEntry?.raw?.subscriptionInfo ||
+    connection?.providerSpecificData?.subscriptionInfo;
+
+  const paidTierCandidate = (
+    subInfo?.paidTier?.name ||
+    subInfo?.paidTier?.id ||
+    subInfo?.currentTier?.name ||
+    subInfo?.currentTier?.id ||
+    quotaEntry?.plan ||
+    ""
+  ).toLowerCase().trim();
+
+  if (paidTierCandidate && !["free", "free-tier", "unknown"].includes(paidTierCandidate)) {
+    if (paidTierCandidate.includes("enterprise")) return "enterprise";
+    if (paidTierCandidate.includes("ultra")) return "ultra";
+    if (
+      paidTierCandidate.includes("pro") ||
+      paidTierCandidate.includes("advanced") ||
+      paidTierCandidate.includes("premium") ||
+      paidTierCandidate.includes("google-one")
+    ) {
+      return hasArgonOrG1Pro(connection, quotaEntry) ? "pro" : "pro_jiro";
+    }
+  }
+
+  // 3. Heuristic deduction: If account has access to Argon or G1 Pro -> PRO
+  if (hasArgonOrG1Pro(connection, quotaEntry)) {
+    return "pro";
+  }
+
+  // 4. Heuristic deduction: If account has Claude or 5h rolling session windows -> PRO JIRO
+  // (Free tier accounts on Google Antigravity only have weekly limits and cannot access Claude)
+  if (hasClaudeOrSessionQuota(connection, quotaEntry)) {
+    return "pro_jiro";
   }
 
   return "free";

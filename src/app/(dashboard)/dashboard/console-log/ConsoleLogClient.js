@@ -290,9 +290,9 @@ export default function ConsoleLogClient() {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+    <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden h-[calc(100vh-175px)] max-h-[880px]">
       {/* Compact Header & Filter Controls */}
-      <div className="liquid-glass-panel rounded-2xl px-3.5 py-2.5 shrink-0 flex flex-col gap-2">
+      <div className="liquid-glass-panel rounded-xl px-3 py-2 shrink-0 flex flex-col gap-2 border border-black/10 dark:border-white/10 shadow-xs">
         {/* Top Row: Title + Quick Metrics + Primary Actions */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -485,13 +485,13 @@ export default function ConsoleLogClient() {
       {/* Bounded Structured Log Viewer Card */}
       <Card
         padding="none"
-        className="flex-1 min-h-0 flex flex-col overflow-hidden border-black/15 dark:border-white/10"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden border border-black/15 dark:border-white/10 rounded-xl shadow-sm"
       >
         {/* Table Column Header */}
-        <div className="hidden md:grid md:grid-cols-[76px_62px_140px_1fr_auto] items-center gap-2.5 px-3.5 py-2 bg-[#0a0f1c] border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 select-none">
+        <div className="hidden md:grid md:grid-cols-[74px_58px_130px_1fr_auto] items-center gap-2 px-3 py-1.5 bg-[#0a0f1c] border-b border-white/[0.08] text-[9.5px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 select-none">
           <span>Thời gian</span>
           <span className="text-center">Mức độ</span>
-          <span>Nguồn / Module</span>
+          <span>Nguồn / Tag</span>
           <span>Nội dung chi tiết</span>
           <span className="text-right pr-6">Thông số</span>
         </div>
@@ -499,7 +499,7 @@ export default function ConsoleLogClient() {
         {/* Log Stream Body */}
         <div
           ref={logRef}
-          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[#060911]/95 text-[11.5px] font-mono divide-y divide-white/[0.04]"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[#060911]/95 text-[11px] font-mono divide-y divide-white/[0.035]"
         >
           {filteredEntries.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-slate-500 gap-2 font-sans">
@@ -534,7 +534,7 @@ export default function ConsoleLogClient() {
                     aria-expanded={isExpanded}
                     onClick={() => toggleExpand(entry.rowKey)}
                     onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
-                    className="flex flex-col md:grid md:grid-cols-[76px_62px_140px_1fr_auto] md:items-center gap-1.5 md:gap-2.5 px-3.5 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+                    className="flex flex-col md:grid md:grid-cols-[74px_58px_130px_1fr_auto] md:items-center gap-1 md:gap-2 px-3 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
                   >
                     {/* Col 1 & 2 & 3 on mobile grouped, separate columns on md+ */}
                     <div className="flex items-center gap-2 md:contents">
@@ -645,18 +645,35 @@ export default function ConsoleLogClient() {
                     <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
                       {chips.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-                          {chips.map((chip) => (
-                            <span
-                              key={chip.key}
-                              className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none truncate max-w-[180px] ${chip.tone}`}
-                            >
-                              <HighlightedText
-                                text={chip.label}
-                                regex={searchRegex}
-                                queryLower={queryLower}
-                              />
-                            </span>
-                          ))}
+                          {chips.map((chip) => {
+                            const icon =
+                              chip.key === "model"
+                                ? "psychology"
+                                : chip.key === "email"
+                                  ? "person"
+                                  : chip.key === "provider"
+                                    ? "dns"
+                                    : null;
+                            return (
+                              <span
+                                key={chip.key}
+                                className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium leading-none truncate max-w-[170px] ${chip.tone}`}
+                              >
+                                {icon && (
+                                  <span className="material-symbols-outlined text-[11px] shrink-0 opacity-80">
+                                    {icon}
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  <HighlightedText
+                                    text={chip.label}
+                                    regex={searchRegex}
+                                    queryLower={queryLower}
+                                  />
+                                </span>
+                              </span>
+                            );
+                          })}
                         </div>
                       )}
 

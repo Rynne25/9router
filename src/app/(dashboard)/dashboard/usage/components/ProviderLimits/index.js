@@ -89,6 +89,28 @@ export default function ProviderLimits() {
   const notify = useNotificationStore();
   const [warmingUpAll, setWarmingUpAll] = useState(false);
   const [refreshingWithTokens, setRefreshingWithTokens] = useState(false);
+  const [columnCount, setColumnCount] = useState(() => {
+    if (typeof window === "undefined") return "auto";
+    try {
+      return localStorage.getItem("9r_quota_cols") || "auto";
+    } catch {
+      return "auto";
+    }
+  });
+
+  const handleColumnCountChange = useCallback((val) => {
+    setColumnCount(val);
+    try {
+      localStorage.setItem("9r_quota_cols", val);
+    } catch {}
+  }, []);
+
+  const gridClass = useMemo(() => {
+    if (columnCount === "2") return "grid grid-cols-1 md:grid-cols-2 gap-2.5";
+    if (columnCount === "3") return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5";
+    if (columnCount === "4") return "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5";
+    return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5";
+  }, [columnCount]);
 
   const handleWarmupAll = useCallback(async () => {
     if (warmingUpAll) return;
@@ -182,6 +204,8 @@ export default function ProviderLimits() {
         warmingUpAll={warmingUpAll}
         onWarmupAll={handleWarmupAll}
         onResetPage={() => data.setPage(1)}
+        columnCount={columnCount}
+        onColumnCountChange={handleColumnCountChange}
       />
 
       {data.expiringFirst && (
@@ -191,7 +215,7 @@ export default function ProviderLimits() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className={gridClass}>
         {data.sortedConnections.map((conn) => (
           <ProviderLimitCard
             key={conn.id}
