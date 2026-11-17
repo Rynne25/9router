@@ -247,15 +247,15 @@ export default function QuotaTable({
         return (
           <div
             key={pair.familyKey}
-            className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5 rounded-lg border border-black/[0.05] bg-white/35 px-2.5 py-1.5 dark:border-white/[0.06] dark:bg-white/[0.02]"
+            className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2 rounded-lg border border-black/[0.05] bg-white/35 px-2 py-1 dark:border-white/[0.06] dark:bg-white/[0.02]"
           >
-            <div className="flex items-center gap-1.5 sm:w-[125px] shrink-0 min-w-0">
+            <div className="flex items-center gap-1.5 sm:w-[95px] shrink-0 min-w-0">
               <span className={`size-1.5 rounded-full shrink-0 ${familyColors.dot}`} />
               <span className="text-[11px] font-bold text-text-primary truncate" title={pair.title}>
                 {pair.title}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 flex-1 min-w-0">
+            <div className="grid grid-cols-2 gap-2 flex-1 min-w-0">
               {renderInlineCell(pair.daily, "5h", false)}
               {renderInlineCell(pair.weekly, "Tuần", false)}
             </div>
@@ -272,9 +272,9 @@ export default function QuotaTable({
             return (
               <div
                 key={`${quota.name}-${quota.index}`}
-                className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2.5 rounded-lg border border-black/[0.05] bg-white/35 px-2.5 py-1.5 dark:border-white/[0.06] dark:bg-white/[0.02]"
+                className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2 rounded-lg border border-black/[0.05] bg-white/35 px-2 py-1 dark:border-white/[0.06] dark:bg-white/[0.02]"
               >
-                <div className="flex items-center gap-1.5 sm:w-[125px] shrink-0 min-w-0">
+                <div className="flex items-center gap-1.5 sm:w-[95px] shrink-0 min-w-0">
                   <span className={`size-1.5 rounded-full shrink-0 ${colors.dot}`} />
                   <span className="text-[11px] font-bold text-text-primary truncate" title={title}>
                     {title}

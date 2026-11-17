@@ -276,6 +276,30 @@ export default function QuotaFilterToolbar({
             </span>
           )}
         </button>
+
+        {typeof onColumnCountChange === "function" && (
+          <div
+            className="flex h-7 shrink-0 items-center rounded-lg border border-black/10 bg-black/[0.03] p-0.5 dark:border-white/10 dark:bg-white/[0.04]"
+            title="Tùy chọn số cột ô tài khoản"
+          >
+            {["2", "3", "4"].map((cols) => (
+              <button
+                key={cols}
+                type="button"
+                onClick={() => onColumnCountChange(cols)}
+                className={`flex h-6 items-center gap-0.5 rounded-md px-1.5 text-[11px] font-bold transition-all cursor-pointer ${
+                  columnCount === cols
+                    ? "bg-primary text-white shadow-xs"
+                    : "text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5"
+                }`}
+                title={`Chia ${cols} cột ô tài khoản`}
+              >
+                <span className="material-symbols-outlined text-[13px]">view_column</span>
+                <span>{cols}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

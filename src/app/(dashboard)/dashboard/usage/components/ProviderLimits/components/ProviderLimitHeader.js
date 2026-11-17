@@ -130,7 +130,7 @@ export default function ProviderLimitHeader({
   return (
     <div className="px-2.5 py-1.5 border-b border-black/[0.06] dark:border-white/[0.08] bg-white/30 dark:bg-white/[0.02]">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
           <div className="size-6 shrink-0 rounded-md bg-white/60 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center overflow-hidden">
             <ProviderIcon
               src={`/providers/${conn.provider}.png`}
@@ -140,12 +140,15 @@ export default function ProviderLimitHeader({
               fallbackText={conn.provider?.slice(0, 2).toUpperCase() || "PR"}
             />
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <h3 className="text-xs font-bold text-text-primary truncate">
+          <div className="flex items-center gap-1 min-w-0 flex-1 overflow-hidden">
+            <h3
+              className="text-xs font-bold text-text-primary truncate"
+              title={primaryLabel || providerLabel(conn.provider)}
+            >
               {primaryLabel || providerLabel(conn.provider)}
             </h3>
             {primaryLabel && (
-              <span className="text-[10px] text-text-muted/75 hidden sm:inline">
+              <span className="text-[10px] text-text-muted/75 hidden 2xl:inline shrink-0">
                 ({providerLabel(conn.provider)})
               </span>
             )}

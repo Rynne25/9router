@@ -90,11 +90,11 @@ export default function ProviderLimits() {
   const [warmingUpAll, setWarmingUpAll] = useState(false);
   const [refreshingWithTokens, setRefreshingWithTokens] = useState(false);
   const [columnCount, setColumnCount] = useState(() => {
-    if (typeof window === "undefined") return "auto";
+    if (typeof window === "undefined") return "3";
     try {
-      return localStorage.getItem("9r_quota_cols") || "auto";
+      return localStorage.getItem("9r_quota_cols") || "3";
     } catch {
-      return "auto";
+      return "3";
     }
   });
 
@@ -106,10 +106,10 @@ export default function ProviderLimits() {
   }, []);
 
   const gridClass = useMemo(() => {
-    if (columnCount === "2") return "grid grid-cols-1 md:grid-cols-2 gap-2.5";
-    if (columnCount === "3") return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5";
-    if (columnCount === "4") return "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-2.5";
-    return "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5";
+    if (columnCount === "2") return "grid grid-cols-1 lg:grid-cols-2 gap-3";
+    if (columnCount === "4") return "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3";
+    // Mặc định là 3 cột: Mobile 1 cột, Tablet 2 cột, Desktop/Laptop (>= 1024px) 3 cột
+    return "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3";
   }, [columnCount]);
 
   const handleWarmupAll = useCallback(async () => {
