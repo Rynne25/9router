@@ -12,7 +12,7 @@ Người bạn của bạn **không cần cài Git**, **không cần build mã n
 Mở **PowerShell** hoặc **Command Prompt (CMD)** và dán lệnh sau:
 
 ```bash
-npm install -g https://github.com/Rynne3825/9router/releases/download/v0.5.120/9router-0.5.120.tgz
+npm install -g https://github.com/Rynne3825/9router/releases/download/v0.5.121/9router-0.5.121.tgz
 ```
 
 Sau khi cài đặt xong, gõ lệnh để khởi động:
@@ -24,11 +24,11 @@ Sau khi cài đặt xong, gõ lệnh để khởi động:
 ---
 
 ### 📦 Cách 2: Cài đặt từ file `.tgz` gửi trực tiếp (Zalo, Telegram, Google Drive)
-1. Bạn gửi file `9router-0.5.120.tgz` (nặng ~17MB) cho bạn của bạn.
+1. Bạn gửi file `9router-0.5.121.tgz` cho bạn của bạn.
 2. Bạn của bạn tải file về máy (ví dụ lưu tại thư mục `Downloads`).
 3. Mở Terminal / PowerShell tại thư mục chứa file và chạy:
    ```bash
-   npm install -g ./9router-0.5.120.tgz
+   npm install -g ./9router-0.5.121.tgz
    ```
 4. Khởi chạy ứng dụng:
    ```bash

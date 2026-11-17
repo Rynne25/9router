@@ -203,7 +203,17 @@ function buildCliPackage() {
   // Step 1a: Clean old app/cli/app BEFORE Next.js build so Tailwind/Webpack never scans stale bundle files.
   console.log("1️⃣ a Cleaning old app/cli/app before build...");
   if (fs.existsSync(cliAppDir)) {
-    fs.rmSync(cliAppDir, { recursive: true, force: true });
+    try {
+      fs.rmSync(cliAppDir, { recursive: true, force: true });
+    } catch (err) {
+      if (err.code === "EPERM" || err.code === "EBUSY") {
+        for (const entry of fs.readdirSync(cliAppDir)) {
+          fs.rmSync(path.join(cliAppDir, entry), { recursive: true, force: true });
+        }
+      } else {
+        throw err;
+      }
+    }
   }
   console.log("✅ Cleaned\n");
 
