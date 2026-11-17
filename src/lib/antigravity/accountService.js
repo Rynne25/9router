@@ -688,7 +688,7 @@ function runPowerShellScript(script) {
   return new Promise((resolve, reject) => {
     const child = spawn(
       "powershell",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+      ["-NoProfile", "-NonInteractive", "-OutputFormat", "Text", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
       { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
     );
     let stdout = "";
@@ -700,7 +700,13 @@ function runPowerShellScript(script) {
       if (code === 0) {
         resolve(stdout.trim());
       } else {
-        reject(new Error(stderr.trim() || `PowerShell exited with code ${code}`));
+        const cleanErr = stderr
+          .replace(/^#< CLIXML\s*/i, "")
+          .replace(/<[^>]+>/g, " ")
+          .replace(/_x000D__x000A_/g, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        reject(new Error(cleanErr || `PowerShell exited with code ${code}`));
       }
     });
   });
@@ -879,9 +885,18 @@ export async function writeSystemKeyring({ accessToken, refreshToken, email, idT
       'if ($ok) { Write-Output "OK" } else { throw "CredWrite failed: $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error())" }',
     ].join("\n");
 
-    const stdout = await runPowerShellScript(psScript);
-    if (!stdout.includes("OK")) {
-      throw new Error(`PowerShell CredWrite unexpected output: ${stdout}`);
+    try {
+      const stdout = await runPowerShellScript(psScript);
+      if (!stdout.includes("OK")) {
+        throw new Error(`PowerShell CredWrite unexpected output: ${stdout}`);
+      }
+    } catch (err) {
+      if (String(err.message || "").includes("1312")) {
+        throw new Error(
+          "Không thể ghi Windows Credential Manager (lỗi 1312: ERROR_NO_SUCH_LOGON_SESSION). Tiến trình 9Router đang chạy trong phiên nền không có phiên đăng nhập Windows tương tác. Vui lòng tắt 9Router hiện tại và mở lại bằng lệnh `9router` trong CMD/PowerShell."
+        );
+      }
+      throw err;
     }
     return true;
   }

@@ -91,9 +91,36 @@ export function hasArgonOrG1Pro(connection, quotaEntry = null) {
   return false;
 }
 
+function isPaidSessionQuotaKey(key, quotaObj = null, allQuotas = null) {
+  const lk = String(key || "").toLowerCase();
+  if (!lk) return false;
+
+  // Explicit 5h Claude rolling session quota (never present on free-tier accounts)
+  if (lk.includes("claude") && lk.includes("session")) {
+    return true;
+  }
+
+  // Gemini 5h session quota: on free-tier accounts, gemini_session mirrors the multi-day weekly reset
+  if ((lk === "gemini_session" || lk === "gemini_argon_session") && quotaObj && typeof quotaObj === "object") {
+    const resetAt = quotaObj.resetAt ? new Date(quotaObj.resetAt).getTime() : 0;
+    const weeklyResetAt = allQuotas?.gemini_weekly?.resetAt
+      ? new Date(allQuotas.gemini_weekly.resetAt).getTime()
+      : 0;
+    const SIX_AND_HALF_HOURS_MS = 6.5 * 60 * 60 * 1000;
+    if (resetAt > 0 && resetAt - Date.now() <= SIX_AND_HALF_HOURS_MS) {
+      if (!weeklyResetAt || Math.abs(weeklyResetAt - resetAt) > 60 * 60 * 1000) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
 /**
- * Detects whether an Antigravity connection has access to Claude models or 5h session quotas.
- * Free tier Google Antigravity accounts only have weekly quotas and no Claude access.
+ * Detects whether an Antigravity connection has access to paid 5h Claude/session quotas.
+ * Free tier Google Antigravity accounts only have weekly quotas (including claude_gpt_weekly at 0%
+ * and multi-day gemini_session) and do not have claude_gpt_session.
  * @param {object} connection
  * @param {object} [quotaEntry]
  * @returns {boolean}
@@ -105,16 +132,15 @@ export function hasClaudeOrSessionQuota(connection, quotaEntry = null) {
   const qList = quotaEntry?.quotas;
   if (qList && typeof qList === "object") {
     if (Array.isArray(qList)) {
-      if (qList.some((q) => {
-        const k = String(q?.modelKey || q?.id || q?.name || "").toLowerCase();
-        return k.includes("claude") || k.includes("session");
-      })) return true;
+      if (qList.some((q) => isPaidSessionQuotaKey(q?.modelKey || q?.id || q?.name, q, null))) {
+        return true;
+      }
     } else {
-      const keys = Object.keys(qList);
-      if (keys.some((k) => {
-        const lk = k.toLowerCase();
-        return lk.includes("claude") || lk.includes("session");
-      })) return true;
+      for (const [k, v] of Object.entries(qList)) {
+        if (isPaidSessionQuotaKey(k, v, qList)) {
+          return true;
+        }
+      }
     }
   }
 
@@ -125,26 +151,16 @@ export function hasClaudeOrSessionQuota(connection, quotaEntry = null) {
     connection?.quotas;
   if (connQuotas && typeof connQuotas === "object") {
     if (Array.isArray(connQuotas)) {
-      if (connQuotas.some((q) => {
-        const k = String(q?.modelKey || q?.id || q?.name || "").toLowerCase();
-        return k.includes("claude") || k.includes("session");
-      })) return true;
+      if (connQuotas.some((q) => isPaidSessionQuotaKey(q?.modelKey || q?.id || q?.name, q, null))) {
+        return true;
+      }
     } else {
-      const keys = Object.keys(connQuotas);
-      if (keys.some((k) => {
-        const lk = k.toLowerCase();
-        return lk.includes("claude") || lk.includes("session");
-      })) return true;
+      for (const [k, v] of Object.entries(connQuotas)) {
+        if (isPaidSessionQuotaKey(k, v, connQuotas)) {
+          return true;
+        }
+      }
     }
-  }
-
-  // Check models
-  const models = connection?.providerSpecificData?.models || connection?.models;
-  if (Array.isArray(models)) {
-    if (models.some((m) => {
-      const id = String(typeof m === "string" ? m : m?.id || m?.name || "").toLowerCase();
-      return id.includes("claude");
-    })) return true;
   }
 
   return false;

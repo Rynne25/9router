@@ -88,6 +88,7 @@ async function handleRefreshAll() {
           providerSpecificData: {
             ...conn.providerSpecificData,
             tier,
+            subscriptionTier: tier,
             quotas: quotaData?.quotas || conn.providerSpecificData?.quotas,
           },
         },

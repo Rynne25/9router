@@ -62,6 +62,35 @@ describe("Antigravity Tier Auto-Detection", () => {
     expect(getTierBadgeLabel("free")).toBe("FREE");
   });
 
+  it("detects free tier even when free account has claude_gpt_weekly, stale claude-* keys, and multi-day gemini_session", () => {
+    const conn = {
+      email: "rynne365@gmail.com",
+      provider: "antigravity",
+      tier: "free",
+      providerSpecificData: {
+        tier: "free",
+        subscriptionTier: "free",
+        quotas: {
+          "claude-sonnet-4-6": { remainingPercentage: 0 },
+          "claude-opus-4-6-thinking": { remainingPercentage: 0 },
+          "gemini_weekly": { remainingPercentage: 30 },
+          "claude_gpt_weekly": { remainingPercentage: 0 },
+        },
+      },
+    };
+    const fiveDaysFromNow = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString();
+    const quotaEntry = {
+      quotas: {
+        "gemini_session": { remainingPercentage: 30, resetAt: fiveDaysFromNow },
+        "gemini_weekly": { remainingPercentage: 30, resetAt: fiveDaysFromNow },
+        "claude_gpt_weekly": { remainingPercentage: 0, resetAt: fiveDaysFromNow },
+      },
+    };
+
+    expect(hasClaudeOrSessionQuota(conn, quotaEntry)).toBe(false);
+    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("free");
+  });
+
   it("detects ultra and enterprise from paidTier or plan metadata", () => {
     const conn = { provider: "antigravity" };
     const ultraQuota = {
