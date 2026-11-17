@@ -64,8 +64,13 @@ export default function AutoUpdateModal({
 
     try {
       abortControllerRef.current = new AbortController();
+      const downloadUrl = latestVersion
+        ? `https://github.com/Rynne3825/9router/releases/download/v${latestVersion}/9router-${latestVersion}.tgz`
+        : null;
       const res = await fetch("/api/version/update", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ latestVersion, downloadUrl }),
         signal: abortControllerRef.current.signal,
       });
 

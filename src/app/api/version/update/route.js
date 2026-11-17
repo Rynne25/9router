@@ -7,6 +7,12 @@ export const dynamic = "force-dynamic";
  * Streams real-time 1-Click Update progress events over SSE.
  */
 export async function POST(request) {
+  let downloadUrl = null;
+  try {
+    const body = await request.json().catch(() => ({}));
+    if (body?.downloadUrl) downloadUrl = body.downloadUrl;
+  } catch {}
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -25,7 +31,7 @@ export async function POST(request) {
           message: "Đang phát hiện môi trường cài đặt...",
         });
 
-        await executeAutoUpdate(sendEvent);
+        await executeAutoUpdate(sendEvent, downloadUrl);
 
         setTimeout(() => {
           try { controller.close(); } catch {}

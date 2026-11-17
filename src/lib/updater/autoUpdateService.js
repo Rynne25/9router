@@ -2,6 +2,7 @@ import { spawn, exec } from "child_process";
 import path from "path";
 import fs from "fs";
 import { spawnUpdaterAndExit } from "@/lib/appUpdater";
+import { UPDATER_CONFIG } from "@/shared/constants/config";
 
 /**
  * Check if the current 9Router is running inside a Git clone repository.
@@ -30,7 +31,7 @@ let _isUpdateInProgress = false;
 /**
  * Perform 1-Click Update with real-time SSE progress events.
  */
-export async function executeAutoUpdate(sendEvent) {
+export async function executeAutoUpdate(sendEvent, targetPackage) {
   if (_isUpdateInProgress) {
     throw new Error("Quá trình cập nhật đang diễn ra, vui lòng chờ...");
   }
@@ -45,7 +46,8 @@ export async function executeAutoUpdate(sendEvent) {
         progress: 50,
         message: "Đang kích hoạt trình cập nhật độc lập qua NPM...",
       });
-      spawnUpdaterAndExit();
+      const pkgToInstall = targetPackage || UPDATER_CONFIG.npmPackageName;
+      spawnUpdaterAndExit(pkgToInstall);
       sendEvent({
         phase: "restarting",
         progress: 90,
