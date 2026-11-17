@@ -201,6 +201,23 @@ export async function GET(request, { params }) {
   } catch (error) {
     const provider = connection?.provider ?? "unknown";
     console.warn(`[Usage] ${provider}: ${error.message}`);
+    if (provider === "antigravity" && connection?.id) {
+      const msg = String(error.message || "");
+      if (msg.includes("403") || /verify\s+your\s+account/i.test(msg) || /validation\s+required/i.test(msg)) {
+        updateProviderConnection(connection.id, {
+          testStatus: "error",
+          lastError: msg,
+          lastErrorAt: new Date().toISOString(),
+          providerSpecificData: {
+            ...(connection.providerSpecificData || {}),
+            validationBlocked: true,
+            isValidationBlocked: true,
+            validationReason: msg,
+            lastVerificationDetectedAt: new Date().toISOString(),
+          },
+        }).catch(() => {});
+      }
+    }
     return Response.json({ error: error.message }, { status: 500 });
   }
 }

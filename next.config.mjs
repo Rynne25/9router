@@ -52,6 +52,9 @@ const nextConfig = {
     serverComponentsHmrCache: true,
     // Tree-shake heavy barrel imports to cut compile + bundle size
     optimizePackageImports: ["@xyflow/react", "@dnd-kit/core", "@dnd-kit/sortable", "material-symbols", "marked"],
+    // Smart packaging memory optimizations (1 page at a time to prevent RAM spikes)
+    webpackMemoryOptimizations: true,
+    staticGenerationMaxConcurrency: 1,
   },
   webpack: (config, { isServer }) => {
     // Ignore fs/path modules in browser bundle

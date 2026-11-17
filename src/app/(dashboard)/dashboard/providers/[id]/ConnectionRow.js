@@ -25,6 +25,8 @@ function ConnectionRow({
   autoPing = null,
   providerId = null,
   onRefresh = null,
+  activeClients = null,
+  onActiveClientsChange = null,
 }) {
   const [showProxyDropdown, setShowProxyDropdown] = useState(false);
   const [updatingProxy, setUpdatingProxy] = useState(false);
@@ -157,6 +159,9 @@ function ConnectionRow({
 
   const [showBlockedModal, setShowBlockedModal] = useState(false);
   const [copiedFixCmd, setCopiedFixCmd] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [showRawReason, setShowRawReason] = useState(false);
+  const [showQuickFix, setShowQuickFix] = useState(false);
   const [switchingTarget, setSwitchingTarget] = useState(null);
   const [warmingUp, setWarmingUp] = useState(false);
   const [actionToast, setActionToast] = useState(null);
@@ -177,6 +182,19 @@ function ConnectionRow({
     }
   };
 
+  const matchActiveClient = (connId, email) => {
+    if (!isAntigravity) return false;
+    if (connId) return connId === connection.id;
+    if (!email) return false;
+    const targetEmail = email.toLowerCase().trim();
+    const connEmail = (connection.email || connection.name || "").toLowerCase().trim();
+    return !!connEmail && connEmail === targetEmail;
+  };
+
+  const isActive20 = matchActiveClient(activeClients?.classicConnectionId, activeClients?.classicEmail);
+  const isActiveIde = matchActiveClient(activeClients?.ideConnectionId, activeClients?.ideEmail);
+  const isActiveCli = matchActiveClient(activeClients?.agyConnectionId, activeClients?.agyEmail);
+
   const handleSwitch = async (target) => {
     if (switchingTarget) return;
     setSwitchingTarget(target);
@@ -188,11 +206,27 @@ function ConnectionRow({
         body: JSON.stringify({ connectionId: connection.id, target }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (!res.ok || !data.success) {
         setActionToast({ type: "error", text: data?.error || `Chuyển sang ${target} thất bại` });
       } else {
-        const targetNames = { ide: "IDE", agy: "CLI agy", classic: "Classic JetSki" };
-        setActionToast({ type: "success", text: `Đã chuyển sang ${targetNames[target] || target} thành công!` });
+        if (data.activeClients && typeof onActiveClientsChange === "function") {
+          onActiveClientsChange(data.activeClients);
+        }
+        let msg;
+        if (target === "2.0" || target === "classic") {
+          msg = data.hotSwitched
+            ? "Đã chuyển Antigravity 2.0 thành công (Hot-reload language_server)!"
+            : data.restarted
+              ? "Đã chuyển Antigravity 2.0 và khởi động lại ứng dụng!"
+              : "Đã nạp tài khoản cho Antigravity 2.0 (Keyring gemini:antigravity)!";
+        } else if (target === "ide") {
+          msg = data.restarted
+            ? "Đã chuyển Antigravity IDE và khởi động lại IDE thành công!"
+            : "Đã nạp tài khoản vào Antigravity IDE (state.vscdb + Keyring)!";
+        } else {
+          msg = "Đã chuyển Antigravity CLI (agy) và xác thực Keyring thành công!";
+        }
+        setActionToast({ type: "success", text: msg });
         if (typeof onRefresh === "function") {
           onRefresh();
         }
@@ -215,18 +249,30 @@ function ConnectionRow({
         body: JSON.stringify({ connectionId: connection.id }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setActionToast({ type: "error", text: data?.error || "Làm nóng tài khoản thất bại" });
+      if (!res.ok || !data.success || data.result?.ok === false) {
+        const errMsg = data?.error || data?.result?.error || "Làm nóng tài khoản thất bại";
+        setActionToast({ type: "error", text: errMsg });
       } else {
         setActionToast({ type: "success", text: "Làm nóng tài khoản thành công! Weekly quota đã kích hoạt." });
-        if (typeof onRefresh === "function") {
-          onRefresh();
-        }
+      }
+      if (typeof onRefresh === "function") {
+        onRefresh();
       }
     } catch (err) {
       setActionToast({ type: "error", text: err.message || "Lỗi mạng khi gọi warmup" });
     } finally {
       setWarmingUp(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    if (!validationUrl) return;
+    try {
+      await navigator.clipboard.writeText(validationUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // fallback
     }
   };
 
@@ -274,11 +320,21 @@ function ConnectionRow({
   }, [modelLockUntil, connection]);
 
   // Determine effective status (override unavailable if cooldown expired)
+  const isBlocked403 = isAntigravity && isValidationBlocked;
   const effectiveStatus = (connection.testStatus === "unavailable" && !isCooldown)
-    ? "active"  // Cooldown expired u2192 treat as active
+    ? "active"  // Cooldown expired → treat as active
     : connection.testStatus;
 
-  const getStatusVariant = () => getConnectionStatusVariant(connection.isActive, effectiveStatus);
+  const getStatusVariant = () => {
+    if (isBlocked403) return "error";
+    return getConnectionStatusVariant(connection.isActive, effectiveStatus);
+  };
+
+  const statusDisplayLabel = isBlocked403
+    ? "403"
+    : connection.isActive === false
+      ? "disabled"
+      : (effectiveStatus || "Unknown");
 
   const getOneByOneVariant = () => {
     if (!oneByOneStatus) return "default";
@@ -327,7 +383,7 @@ function ConnectionRow({
           )}
           <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <Badge variant={getStatusVariant()} size="sm" dot>
-              {connection.isActive === false ? "disabled" : (effectiveStatus || "Unknown")}
+              {statusDisplayLabel}
             </Badge>
             <Badge variant="default" size="sm">
               {authLabel}
@@ -414,36 +470,51 @@ function ConnectionRow({
         {isAntigravity && (
           <div className="flex items-center gap-1.5 border-r border-black/10 dark:border-white/10 pr-2 mr-1">
             <div className="inline-flex items-center rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] p-0.5 shadow-sm gap-0.5">
-              <Tooltip text="Chuyển sang Antigravity IDE (state.vscdb)">
+              <Tooltip text={isActive20 ? "Đang dùng trên Antigravity 2.0 (Bấm để nạp lại)" : "Chuyển sang Antigravity 2.0 (Keyring + Hot reload)"}>
+                <button
+                  type="button"
+                  onClick={() => handleSwitch("2.0")}
+                  disabled={switchingTarget !== null}
+                  className={cn(
+                    "px-2 py-1 text-[11px] font-medium rounded transition-all disabled:opacity-50",
+                    isActive20
+                      ? "bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30 font-semibold"
+                      : "text-text-muted hover:bg-white dark:hover:bg-white/10 hover:text-text-primary"
+                  )}
+                >
+                  {switchingTarget === "2.0" || switchingTarget === "classic" ? "..." : "2.0"}
+                </button>
+              </Tooltip>
+
+              <Tooltip text={isActiveIde ? "Đang dùng trên Antigravity IDE (Bấm để nạp lại)" : "Chuyển sang Antigravity IDE (state.vscdb + Keyring)"}>
                 <button
                   type="button"
                   onClick={() => handleSwitch("ide")}
                   disabled={switchingTarget !== null}
-                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
+                  className={cn(
+                    "px-2 py-1 text-[11px] font-medium rounded transition-all disabled:opacity-50",
+                    isActiveIde
+                      ? "bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30 font-semibold"
+                      : "text-text-muted hover:bg-white dark:hover:bg-white/10 hover:text-text-primary"
+                  )}
                 >
                   {switchingTarget === "ide" ? "..." : "IDE"}
                 </button>
               </Tooltip>
 
-              <Tooltip text="Chuyển sang Antigravity CLI (agy)">
+              <Tooltip text={isActiveCli ? "Đang dùng trên Antigravity CLI (Bấm để nạp lại)" : "Chuyển sang Antigravity CLI (agy)"}>
                 <button
                   type="button"
                   onClick={() => handleSwitch("agy")}
                   disabled={switchingTarget !== null}
-                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
+                  className={cn(
+                    "px-2 py-1 text-[11px] font-medium rounded transition-all disabled:opacity-50",
+                    isActiveCli
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold"
+                      : "text-text-muted hover:bg-white dark:hover:bg-white/10 hover:text-text-primary"
+                  )}
                 >
                   {switchingTarget === "agy" ? "..." : "CLI"}
-                </button>
-              </Tooltip>
-
-              <Tooltip text="Chuyển sang Classic JetSki 2.0">
-                <button
-                  type="button"
-                  onClick={() => handleSwitch("classic")}
-                  disabled={switchingTarget !== null}
-                  className="px-2 py-1 text-[11px] font-medium rounded hover:bg-white dark:hover:bg-white/10 text-text-muted hover:text-text-primary transition-all disabled:opacity-50"
-                >
-                  {switchingTarget === "classic" ? "..." : "Classic"}
                 </button>
               </Tooltip>
             </div>
@@ -535,55 +606,137 @@ function ConnectionRow({
         <Modal
           isOpen={showBlockedModal}
           onClose={() => setShowBlockedModal(false)}
-          title="Tài khoản bị cấm hoặc cần xác minh"
+          title="Chi tiết lỗi"
           size="md"
         >
-          <div className="flex flex-col gap-4 text-xs">
-            <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-red-500 dark:text-red-400 flex items-start gap-2.5">
-              <span className="material-symbols-outlined text-[20px] shrink-0 mt-0.5">lock</span>
-              <div className="flex flex-col gap-1">
-                <p className="font-semibold text-sm">Tài khoản này đã bị khóa hoặc chặn tự động làm mới</p>
-                <p className="text-xs text-text-muted dark:text-red-300">
-                  {validationReason}
-                </p>
+          <div className="flex flex-col gap-3.5 text-xs">
+            {/* Red Circle with Cancel Icon */}
+            <div className="flex justify-center -mt-1 mb-1">
+              <div className="w-12 h-12 rounded-full bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-500">
+                <span className="material-symbols-outlined text-[28px]">cancel</span>
               </div>
             </div>
 
+            {/* Account field */}
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Tài khoản
+              </label>
+              <div className="rounded-lg bg-surface-2 px-3 py-2 border border-border-subtle font-mono text-xs text-text-main">
+                {displayName}
+              </div>
+            </div>
+
+            {/* Error Status Badges */}
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                Trạng thái lỗi
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-500 border border-amber-500/30">
+                  <span className="material-symbols-outlined text-[13px]">block</span>
+                  Proxy bị vô hiệu hóa
+                </span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-yellow-500/15 text-yellow-400 border border-yellow-500/30">
+                  <span className="material-symbols-outlined text-[13px]">schedule</span>
+                  Verification Required
+                </span>
+              </div>
+            </div>
+
+            {/* Reason */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                  Reason
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setShowRawReason(!showRawReason)}
+                  className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[12px]">description</span>
+                  {showRawReason ? "Thu gọn" : "Show Raw"}
+                </button>
+              </div>
+              <div className="rounded-lg bg-[#0d1117] p-3 border border-red-500/30 font-mono text-xs text-red-400 break-words max-h-48 overflow-y-auto whitespace-pre-wrap">
+                {showRawReason
+                  ? (connection.lastError || validationReason)
+                  : "Verify your account to continue."}
+              </div>
+            </div>
+
+            {/* Verification Link Actions */}
             {validationUrl && (
-              <div className="flex flex-col gap-1.5">
-                <label className="font-medium text-text-main">Liên kết xác minh / kháng cáo:</label>
+              <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={validationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-primary text-white text-xs font-medium hover:bg-primary/90 transition-colors self-start"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-white text-xs font-semibold hover:bg-primary/90 transition-colors shadow-sm"
                 >
-                  <span>Nhấp để xác minh</span>
                   <span className="material-symbols-outlined text-[14px]">open_in_new</span>
+                  <span>Nhấp để xác minh</span>
                 </a>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  icon={copiedLink ? "check" : "content_copy"}
+                  onClick={handleCopyLink}
+                >
+                  {copiedLink ? "Đã sao chép link" : "Copy Verification Link"}
+                </Button>
               </div>
             )}
 
-            <div className="flex flex-col gap-1.5">
-              <label className="font-medium text-text-main">Lệnh sửa nhanh trong Terminal:</label>
-              <div className="flex items-center justify-between rounded-lg bg-surface-2 p-2 border border-border-subtle font-mono text-[11px]">
-                <code className="text-primary truncate">gcloud auth login --update-adc</code>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={copiedFixCmd ? "check" : "content_copy"}
-                  onClick={handleCopyFixCmd}
-                >
-                  {copiedFixCmd ? "Đã sao chép" : "Sao chép"}
-                </Button>
-              </div>
-              <p className="text-[10px] text-text-muted">
-                Chạy lệnh trên trong Terminal / CMD để đăng nhập lại Google Cloud ADC và giải phóng trạng thái chặn.
-              </p>
+            {/* Terminal Quick Fix Accordion */}
+            <div className="rounded-lg border border-border-subtle bg-surface-2 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowQuickFix(!showQuickFix)}
+                className="w-full flex items-center justify-between p-2.5 text-xs font-medium text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5 text-primary">
+                  <span className="material-symbols-outlined text-[14px]">terminal</span>
+                  <span>Terminal Quick Fix (Resolves internal 403s)</span>
+                </span>
+                <span className="material-symbols-outlined text-[16px] text-text-muted">
+                  {showQuickFix ? "expand_less" : "expand_more"}
+                </span>
+              </button>
+              {showQuickFix && (
+                <div className="p-3 pt-1 border-t border-border-subtle flex flex-col gap-2">
+                  <div className="flex items-center justify-between rounded bg-black/40 p-2 font-mono text-[11px] border border-white/5">
+                    <code className="text-primary truncate">gcloud auth login --update-adc</code>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      icon={copiedFixCmd ? "check" : "content_copy"}
+                      onClick={handleCopyFixCmd}
+                    >
+                      {copiedFixCmd ? "Đã chép" : "Chép"}
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-text-muted">
+                    Lệnh trên sẽ mở trình duyệt để xác thực lại Google Cloud Application Default Credentials (ADC).
+                  </p>
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-border-subtle">
-              <Button onClick={() => setShowBlockedModal(false)} variant="secondary">
+            {/* Detection time */}
+            <div className="text-[11px] text-text-muted flex items-center gap-1">
+              <span className="material-symbols-outlined text-[13px]">schedule</span>
+              <span>Thời gian phát hiện: {connection.providerSpecificData?.lastVerificationDetectedAt ? new Date(connection.providerSpecificData.lastVerificationDetectedAt).toLocaleString("vi-VN") : new Date().toLocaleString("vi-VN")}</span>
+            </div>
+
+            {/* Bottom Close Button */}
+            <div className="pt-2">
+              <Button
+                onClick={() => setShowBlockedModal(false)}
+                className="w-full py-2.5 font-medium"
+                variant="primary"
+              >
                 Đóng
               </Button>
             </div>
@@ -643,6 +796,15 @@ ConnectionRow.propTypes = {
   }),
   providerId: PropTypes.string,
   onRefresh: PropTypes.func,
+  activeClients: PropTypes.shape({
+    classicConnectionId: PropTypes.string,
+    classicEmail: PropTypes.string,
+    ideConnectionId: PropTypes.string,
+    ideEmail: PropTypes.string,
+    agyConnectionId: PropTypes.string,
+    agyEmail: PropTypes.string,
+  }),
+  onActiveClientsChange: PropTypes.func,
 };
 
 function areConnectionRowPropsEqual(prev, next) {
@@ -654,8 +816,13 @@ function areConnectionRowPropsEqual(prev, next) {
     prev.isOAuth === next.isOAuth &&
     prev.proxyPools === next.proxyPools &&
     prev.providerId === next.providerId &&
+    prev.activeClients === next.activeClients &&
+    prev.onActiveClientsChange === next.onActiveClientsChange &&
     prev.oneByOneStatus === next.oneByOneStatus &&
     prev.autoPing?.isActive === next.autoPing?.isActive &&
+    prev.autoPing?.reactiveOn === next.autoPing?.reactiveOn &&
+    prev.autoPing?.scheduleOn === next.autoPing?.scheduleOn &&
+    prev.autoPing?.provider === next.autoPing?.provider &&
     prev.autoPing?.scheduleSummary === next.autoPing?.scheduleSummary
   );
 }

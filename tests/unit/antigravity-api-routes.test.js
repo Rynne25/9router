@@ -54,6 +54,29 @@ describe("Antigravity API Routes", () => {
         ...data,
       })),
     }));
+
+    vi.doMock("../../src/lib/antigravity/accountService.js", async () => {
+      const actual = await vi.importActual("../../src/lib/antigravity/accountService.js");
+      return {
+        ...actual,
+        switchAccount: vi.fn(async (connection, target = "2.0") => ({
+          success: true,
+          target: target === "cli" ? "agy" : target === "classic" ? "2.0" : target,
+          path: `/mock/path/${target}`,
+          hotSwitched: target === "2.0" || target === "classic",
+          restarted: false,
+          email: connection.email || connection.name,
+        })),
+        detectActiveClientsStatus: vi.fn(async () => ({
+          classicConnectionId: "existing-ag-conn",
+          classicEmail: "ag@example.com",
+          ideConnectionId: null,
+          ideEmail: null,
+          agyConnectionId: "existing-ag-conn",
+          agyEmail: "ag@example.com",
+        })),
+      };
+    });
   });
 
   describe("POST /api/oauth/antigravity/import-token", () => {
@@ -218,6 +241,37 @@ describe("Antigravity API Routes", () => {
       expect(data.success).toBe(true);
       expect(data.target).toBe("agy");
       expect(data.connectionId).toBe("existing-ag-conn");
+      expect(data.activeClients?.classicEmail).toBe("ag@example.com");
+    });
+
+    it("switches Antigravity 2.0 target with hotSwitched flag", async () => {
+      const { POST: switchPost } = await import(
+        "../../src/app/api/oauth/antigravity/switch/route.js"
+      );
+      const req = new Request("http://localhost/api/oauth/antigravity/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ connectionId: "existing-ag-conn", target: "2.0" }),
+      });
+      const res = await switchPost(req);
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.success).toBe(true);
+      expect(data.target).toBe("2.0");
+      expect(data.hotSwitched).toBe(true);
+    });
+  });
+
+  describe("GET /api/oauth/antigravity/active-clients", () => {
+    it("returns active client status for 2.0, IDE, and CLI", async () => {
+      const { GET: activeClientsGet } = await import(
+        "../../src/app/api/oauth/antigravity/active-clients/route.js"
+      );
+      const res = await activeClientsGet();
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(data.classicConnectionId).toBe("existing-ag-conn");
+      expect(data.agyConnectionId).toBe("existing-ag-conn");
     });
   });
 });

@@ -4,10 +4,10 @@ import { useState, useCallback, useRef, useEffect } from "react";
 
 /**
  * Manage Antigravity batch operations (Refresh All, Warmup All, Export JSON),
- * feedback banner state, and Antigravity-specific modal triggers.
- * @param {{ fetchConnections: () => Promise<void> }} params
+ * active client status (2.0 / IDE / CLI), feedback banner state, and modal triggers.
+ * @param {{ providerId?: string, fetchConnections: () => Promise<void> }} params
  */
-export function useAntigravityActions({ fetchConnections }) {
+export function useAntigravityActions({ providerId, fetchConnections }) {
   const [showBulkImportAntigravity, setShowBulkImportAntigravity] = useState(false);
   const [antigravityExporting, setAntigravityExporting] = useState(false);
   const [antigravityRefreshingAll, setAntigravityRefreshingAll] = useState(false);
@@ -15,7 +15,39 @@ export function useAntigravityActions({ fetchConnections }) {
   const [antigravityWarmingUpAll, setAntigravityWarmingUpAll] = useState(false);
   const [antigravityFeedback, setAntigravityFeedback] = useState(null);
   const [showAgRiskModal, setShowAgRiskModal] = useState(false);
+  const [activeClients, setActiveClients] = useState(null);
   const feedbackTimerRef = useRef(null);
+
+  const refreshActiveClients = useCallback(async () => {
+    if (providerId !== "antigravity") return;
+    try {
+      const res = await fetch("/api/oauth/antigravity/active-clients", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setActiveClients(data);
+      }
+    } catch {
+      // Non-fatal
+    }
+  }, [providerId]);
+
+  useEffect(() => {
+    if (providerId !== "antigravity") {
+      return undefined;
+    }
+    let cancelled = false;
+    fetch("/api/oauth/antigravity/active-clients", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setActiveClients(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [providerId]);
+
+  const effectiveActiveClients = providerId === "antigravity" ? activeClients : null;
 
   useEffect(() => {
     return () => {
@@ -95,13 +127,14 @@ export function useAntigravityActions({ fetchConnections }) {
           message: data.message || "Đã làm mới thông tin quota và tier cho tất cả tài khoản thành công!",
         });
         await fetchConnections();
+        await refreshActiveClients();
       }
     } catch (err) {
       showTimedFeedback({ type: "error", message: err.message || "Lỗi khi làm mới quota" });
     } finally {
       setAntigravityRefreshingAll(false);
     }
-  }, [clearFeedback, showTimedFeedback, fetchConnections]);
+  }, [clearFeedback, showTimedFeedback, fetchConnections, refreshActiveClients]);
 
   const handleWarmupAllAntigravity = useCallback(async () => {
     setAntigravityWarmingUpAll(true);
@@ -122,13 +155,14 @@ export function useAntigravityActions({ fetchConnections }) {
           message: data.message || `Đã làm nóng thành công ${data.success ?? "tất cả"} tài khoản Antigravity!`,
         });
         await fetchConnections();
+        await refreshActiveClients();
       }
     } catch (err) {
       showTimedFeedback({ type: "error", message: err.message || "Lỗi khi gửi yêu cầu warmup" });
     } finally {
       setAntigravityWarmingUpAll(false);
     }
-  }, [clearFeedback, showTimedFeedback, fetchConnections]);
+  }, [clearFeedback, showTimedFeedback, fetchConnections, refreshActiveClients]);
 
   return {
     showBulkImportAntigravity,
@@ -142,6 +176,9 @@ export function useAntigravityActions({ fetchConnections }) {
     clearFeedback,
     showAgRiskModal,
     setShowAgRiskModal,
+    activeClients: effectiveActiveClients,
+    setActiveClients,
+    refreshActiveClients,
     handleExportAntigravity,
     handleRefreshAllAntigravity,
     handleWarmupAllAntigravity,

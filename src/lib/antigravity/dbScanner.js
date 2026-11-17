@@ -1,10 +1,16 @@
-import { homedir, platform } from "os";
+import { homedir, tmpdir, platform } from "os";
 import { join } from "path";
 import { existsSync, readFileSync, copyFileSync, unlinkSync } from "fs";
 import { createRequire } from "module";
 import crypto from "crypto";
 
-const nodeRequire = createRequire(import.meta.url);
+function getRuntimeRequire() {
+  try {
+    return createRequire(join(process.cwd(), "package.json"));
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Returns candidate file paths for Antigravity state.vscdb based on OS.
@@ -295,94 +301,94 @@ export function decodeEnterprisePreferences(rawVal) {
   return null;
 }
 
+const TARGET_DB_KEYS = [
+  "antigravityUnifiedStateSync.oauthToken",
+  "jetskiStateSync.agentManagerInitState",
+  "antigravityUnifiedStateSync.enterprisePreferences",
+  "storage.serviceMachineId",
+  "telemetry.serviceMachineId",
+];
+
+function decodeDbValue(val) {
+  if (val == null) return null;
+  if (typeof val === "string") return val;
+  if (val instanceof Uint8Array || Buffer.isBuffer(val)) {
+    return Buffer.from(val).toString("utf8");
+  }
+  return String(val);
+}
+
+function queryRowsSync(targetPath) {
+  const result = {};
+
+  // Strategy A: Built-in node:sqlite (Node >= 22.5; avoids Node 24 better-sqlite3 SIGSEGV)
+  if (!process.versions.bun) {
+    const [maj, min] = process.versions.node.split(".").map(Number);
+    if (maj > 22 || (maj === 22 && min >= 5)) {
+      const sqliteMod = process.getBuiltinModule?.("node:sqlite");
+      if (sqliteMod?.DatabaseSync) {
+        const db = new sqliteMod.DatabaseSync(targetPath, { readOnly: true });
+        try {
+          const rows = db.prepare("SELECT key, value FROM ItemTable WHERE key IN (?, ?, ?, ?, ?)").all(...TARGET_DB_KEYS);
+          for (const row of rows) {
+            const val = decodeDbValue(row?.value);
+            if (row?.key && val !== null) result[row.key] = val;
+          }
+          return result;
+        } finally {
+          try { db.close(); } catch {}
+        }
+      }
+    }
+  }
+
+  // Strategy B: better-sqlite3 (Node < 24 only)
+  const [nodeMajor] = process.versions.node.split(".").map(Number);
+  const req = getRuntimeRequire();
+  if (!process.versions.bun && nodeMajor < 24 && req) {
+    const Database = req("better-sqlite3");
+    const db = new Database(targetPath, { readonly: true, fileMustExist: true, timeout: 3000 });
+    try {
+      const rows = db.prepare("SELECT key, value FROM ItemTable WHERE key IN (?, ?, ?, ?, ?)").all(...TARGET_DB_KEYS);
+      for (const row of rows) {
+        const val = decodeDbValue(row?.value);
+        if (row?.key && val !== null) result[row.key] = val;
+      }
+      return result;
+    } finally {
+      try { db.close(); } catch {}
+    }
+  }
+
+  throw new Error("No synchronous SQLite driver available");
+}
+
 /**
- * Reads state.vscdb using better-sqlite3 with safe copy fallback if locked.
+ * Reads state.vscdb safely with copy-temp fallback if locked on Windows.
  *
  * @param {string} dbPath
  * @returns {Record<string, string>}
  */
 function readDbRows(dbPath) {
-  const result = {};
-  if (!existsSync(dbPath)) return result;
+  if (!existsSync(dbPath)) return {};
 
-  // Strategy 1: better-sqlite3 direct read
   try {
-    const Database = nodeRequire("better-sqlite3");
-    const db = new Database(dbPath, { readonly: true, fileMustExist: true, timeout: 3000 });
-    try {
-      const rows = db.prepare("SELECT key, value FROM itemTable WHERE key IN (?, ?, ?, ?, ?)").all(
-        "antigravityUnifiedStateSync.oauthToken",
-        "jetskiStateSync.agentManagerInitState",
-        "antigravityUnifiedStateSync.enterprisePreferences",
-        "storage.serviceMachineId",
-        "telemetry.serviceMachineId"
-      );
-      for (const row of rows) {
-        if (row?.key && row?.value) {
-          result[row.key] = row.value;
-        }
-      }
-      db.close();
-      return result;
-    } catch {
-      try { db.close(); } catch {}
-    }
+    return queryRowsSync(dbPath);
   } catch {
-    // Fall through to copy-temp strategy
+    // Fall through to temp-copy strategy (handles EBUSY / SQLITE_BUSY when IDE is open)
   }
 
-  // Strategy 2: Copy to temporary file to avoid Windows file-lock (EBUSY)
-  const tempPath = join(homedir(), `.9router_vscdb_scan_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.tmp`);
+  const tempPath = join(tmpdir(), `9router_vscdb_scan_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.tmp`);
   try {
     copyFileSync(dbPath, tempPath);
-    const Database = nodeRequire("better-sqlite3");
-    const db = new Database(tempPath, { readonly: true });
-    const rows = db.prepare("SELECT key, value FROM itemTable WHERE key IN (?, ?, ?, ?, ?)").all(
-      "antigravityUnifiedStateSync.oauthToken",
-      "jetskiStateSync.agentManagerInitState",
-      "antigravityUnifiedStateSync.enterprisePreferences",
-      "storage.serviceMachineId",
-      "telemetry.serviceMachineId"
-    );
-    for (const row of rows) {
-      if (row?.key && row?.value) {
-        result[row.key] = row.value;
-      }
-    }
-    db.close();
+    return queryRowsSync(tempPath);
   } catch {
-    // Strategy 3: sql.js in-memory database
-    try {
-      const initSqlJsMod = nodeRequire("sql.js");
-      const initSqlJs = initSqlJsMod?.default || initSqlJsMod;
-      const fileBuffer = readFileSync(dbPath);
-      // Synchronous sql.js initialization if pre-initialized or if function is callable
-      let SQL = null;
-      if (typeof initSqlJs === "function") {
-        try { SQL = initSqlJs(); } catch {}
-      }
-      if (SQL && typeof SQL.Database === "function") {
-        const db = new SQL.Database(fileBuffer);
-        const res = db.exec("SELECT key, value FROM itemTable");
-        if (res && res[0] && res[0].values) {
-          for (const [key, value] of res[0].values) {
-            if (typeof key === "string" && typeof value === "string") {
-              result[key] = value;
-            }
-          }
-        }
-        db.close();
-      }
-    } catch {
-      // Ignore
-    }
+    return {};
   } finally {
     if (existsSync(tempPath)) {
       try { unlinkSync(tempPath); } catch {}
     }
   }
-
-  return result;
 }
 
 /**
@@ -467,9 +473,9 @@ export function scanCliTokens() {
       if (content.startsWith("{")) {
         try {
           const parsed = JSON.parse(content);
-          refreshToken = parsed.refresh_token || parsed.refreshToken || parsed.token || null;
-          accessToken = parsed.access_token || parsed.accessToken || null;
-          email = parsed.email || null;
+          refreshToken = parsed.token?.refresh_token || parsed.refresh_token || parsed.refreshToken || (typeof parsed.token === "string" ? parsed.token : null);
+          accessToken = parsed.token?.access_token || parsed.access_token || parsed.accessToken || null;
+          email = parsed.id_token_email || parsed.email || null;
           projectId = parsed.projectId || parsed.enterpriseGcpProjectId || null;
         } catch {
           // Fall through

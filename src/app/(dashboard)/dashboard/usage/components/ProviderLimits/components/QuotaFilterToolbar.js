@@ -43,7 +43,10 @@ export default function QuotaFilterToolbar({
   };
 
   return (
-    <div className="liquid-glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div
+      className="liquid-glass-panel rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"
+      suppressHydrationWarning
+    >
       <div className="flex items-center gap-2 text-xs">
         <span className="material-symbols-outlined text-[16px] text-primary">data_usage</span>
         <span className="font-bold text-text-main">Theo dõi hạn mức</span>
@@ -152,9 +155,10 @@ export default function QuotaFilterToolbar({
           }}
           className="h-7 rounded-lg border border-black/10 bg-black/[0.02] px-2 text-[11px] text-text-primary outline-none transition-colors hover:bg-black/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/10"
           aria-label="Filter accounts by status"
+          suppressHydrationWarning
         >
           {ACCOUNT_FILTER_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
+            <option key={option.value} value={option.value} suppressHydrationWarning>
               {option.label}
             </option>
           ))}
@@ -166,9 +170,10 @@ export default function QuotaFilterToolbar({
             onChange={(event) => onQuotaSortModeChange(event.target.value)}
             className="h-7 rounded-lg border border-black/10 bg-black/[0.02] px-2 text-[11px] text-text-primary outline-none transition-colors hover:bg-black/5 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/10"
             aria-label="Sort Codex quotas by remaining"
+            suppressHydrationWarning
           >
             {QUOTA_SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
+              <option key={option.value} value={option.value} suppressHydrationWarning>
                 {option.label}
               </option>
             ))}

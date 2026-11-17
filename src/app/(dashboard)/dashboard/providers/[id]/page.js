@@ -34,7 +34,7 @@ export default function ProviderDetailPage() {
   const { providerInfo, isOAuth, isOpenAICompatible, isAnthropicCompatible, isCompatible } = providerMeta;
 
   const oneByOne = useOneByOneTest({ connections });
-  const antigravity = useAntigravityActions({ fetchConnections });
+  const antigravity = useAntigravityActions({ providerId, fetchConnections });
   const bulkProxy = useBulkProxy({ connections, proxyPools, fetchConnections });
   const modelsState = useProviderModels({
     providerId,

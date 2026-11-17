@@ -1,8 +1,14 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Card } from "@/shared/components";
 import { CONSOLE_LOG_CONFIG } from "@/shared/constants/config";
+import {
+  parseLogLine,
+  formatMetaChips,
+  HTTP_LOG_RE,
+  matchesCategory,
+} from "./logParser";
 
 const CATEGORY_FILTERS = [
   { id: "all", label: "Tất cả", icon: "list_alt" },
@@ -14,32 +20,32 @@ const CATEGORY_FILTERS = [
 
 const LEVEL_STYLES = {
   ERROR: {
-    badge: "bg-red-500/15 text-red-400 border-red-500/30",
-    row: "bg-red-500/[0.05] hover:bg-red-500/[0.09] border-l-2 border-l-red-500",
+    badge: "bg-red-500/15 text-red-400 border-red-500/35",
+    row: "bg-red-500/[0.045] hover:bg-red-500/[0.085] border-l-2 border-l-red-500",
     text: "text-red-200",
     dot: "bg-red-500",
   },
   WARN: {
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    row: "bg-amber-500/[0.04] hover:bg-amber-500/[0.08] border-l-2 border-l-amber-400",
+    badge: "bg-amber-500/15 text-amber-300 border-amber-500/35",
+    row: "bg-amber-500/[0.035] hover:bg-amber-500/[0.075] border-l-2 border-l-amber-400",
     text: "text-amber-100",
     dot: "bg-amber-400",
   },
   INFO: {
-    badge: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-    row: "hover:bg-white/[0.04] border-l-2 border-l-sky-500/60",
+    badge: "bg-sky-500/15 text-sky-300 border-sky-500/35",
+    row: "hover:bg-white/[0.035] border-l-2 border-l-sky-500/60",
     text: "text-slate-200",
     dot: "bg-sky-400",
   },
   DEBUG: {
-    badge: "bg-purple-500/15 text-purple-300 border-purple-500/30",
-    row: "hover:bg-white/[0.04] border-l-2 border-l-purple-500/60",
+    badge: "bg-purple-500/15 text-purple-300 border-purple-500/35",
+    row: "hover:bg-white/[0.035] border-l-2 border-l-purple-500/60",
     text: "text-slate-300",
     dot: "bg-purple-400",
   },
   LOG: {
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    row: "hover:bg-white/[0.04] border-l-2 border-l-emerald-500/50",
+    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35",
+    row: "hover:bg-white/[0.035] border-l-2 border-l-emerald-500/50",
     text: "text-slate-200",
     dot: "bg-emerald-400",
   },
@@ -53,182 +59,77 @@ const TAG_COLORS = {
   MITM: "bg-purple-500/15 text-purple-300 border-purple-500/30",
   "Antigravity Usage": "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
   Combo: "bg-pink-500/15 text-pink-300 border-pink-500/30",
+  GEMINI_NATIVE: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  QODER: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30",
+  AutoPing: "bg-lime-500/15 text-lime-300 border-lime-500/30",
+  Tunnel: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+  Tailscale: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
 };
 
-/**
- * Parse a raw console log line into structured fields:
- * time, level, tag, category, message, meta (parsed JSON), dedupKey
- */
-function parseLogLine(rawLine) {
-  const line = String(rawLine || "").trim();
-  let rest = line;
-  let time = null;
-  let level = "LOG";
-  let tag = "System";
+const METHOD_COLORS = {
+  GET: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  POST: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  PUT: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  PATCH: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  DELETE: "bg-red-500/15 text-red-300 border-red-500/30",
+};
 
-  // 1. Extract leading timestamp [HH:MM:SS]
-  const timeMatch = rest.match(/^\[(\d{2}:\d{2}:\d{2}(?:\.\d+)?)\]\s*/);
-  if (timeMatch) {
-    time = timeMatch[1];
-    rest = rest.slice(timeMatch[0].length);
-  }
-
-  // 2. Strip leading emoji level indicators (ℹ️, ⚠️, ❌, etc.) or [INFO]/[WARN]/[ERROR]
-  if (rest.startsWith("ℹ️") || rest.startsWith("ℹ")) {
-    level = "INFO";
-    rest = rest.replace(/^ℹ️?\s*/, "");
-  } else if (rest.startsWith("⚠️") || rest.startsWith("⚠")) {
-    level = "WARN";
-    rest = rest.replace(/^⚠️?\s*/, "");
-  } else if (rest.startsWith("❌") || rest.startsWith("✖")) {
-    level = "ERROR";
-    rest = rest.replace(/^[❌✖]\s*/, "");
-  }
-
-  const levelBracket = rest.match(/^\[(LOG|INFO|WARN|WARNING|ERROR|DEBUG)\]\s*/i);
-  if (levelBracket) {
-    const rawLvl = levelBracket[1].toUpperCase();
-    level = rawLvl === "WARNING" ? "WARN" : rawLvl;
-    rest = rest.slice(levelBracket[0].length);
-  }
-
-  // 3. Extract module tag [TAG_NAME]
-  const tagMatch = rest.match(/^\[([^\]]+)\]\s*/);
-  if (tagMatch) {
-    tag = tagMatch[1].trim();
-    rest = rest.slice(tagMatch[0].length);
-  } else if (/^TOKEN\s+/i.test(rest)) {
-    tag = "TOKEN";
-  } else if (/^MITM\b/i.test(rest)) {
-    tag = "MITM";
-  }
-
-  // 4. Extract trailing JSON object if present
-  let meta = null;
-  const jsonStart = rest.indexOf(" {");
-  if (jsonStart !== -1 && rest.endsWith("}")) {
-    const jsonCandidate = rest.slice(jsonStart + 1);
-    try {
-      const parsed = JSON.parse(jsonCandidate);
-      if (parsed && typeof parsed === "object") {
-        meta = parsed;
-        rest = rest.slice(0, jsonStart).trim();
-      }
-    } catch {
-      // keep as plain text if invalid JSON
-    }
-  }
-
-  // 5. Refine level from content keywords
-  const lower = `${tag} ${rest}`.toLowerCase();
-  if (
-    level === "LOG" &&
-    (/\berror\b|\bfailed\b|\betimedout\b|\beconnrefused\b|\baborted\b|\bexception\b|\bunauthorized\b/.test(lower) ||
-      meta?.error)
-  ) {
-    level = "ERROR";
-  } else if (
-    level === "LOG" &&
-    (/\bwarn\b|\btimeout\b|\bretry\b|\brate.?limit\b|\bcooldown\b|\bskipping\b/.test(lower))
-  ) {
-    level = "WARN";
-  } else if (level === "LOG" && (tag.includes("TOKEN") || tag === "INFO")) {
-    level = "INFO";
-  }
-
-  // 6. Categorize for quick filtering
-  let category = "system";
-  if (level === "ERROR" || level === "WARN") {
-    category = "error";
-  } else if (/token|auth|credential|oauth/i.test(tag) || /token|credential/i.test(rest)) {
-    category = "token";
-  } else if (/mitm|proxy|dns/i.test(tag) || /mitm|proxy/i.test(rest)) {
-    category = "mitm";
-  } else if (/combo|chat|model|route|sse|request|usage/i.test(tag) || /model|combo|request/i.test(rest)) {
-    category = "request";
-  }
-
-  const dedupKey = `${level}|${tag}|${rest}|${meta ? JSON.stringify(meta) : ""}`;
-
-  return {
-    raw: line,
-    time,
-    level,
-    tag,
-    category,
-    message: rest || line,
-    meta,
-    dedupKey,
-  };
+function getHttpStatusTone(status) {
+  if (!status) return "";
+  if (status >= 500) return "bg-red-500/20 text-red-300 border-red-500/40";
+  if (status >= 400) return "bg-amber-500/20 text-amber-300 border-amber-500/40";
+  if (status >= 300) return "bg-sky-500/15 text-sky-300 border-sky-500/30";
+  return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
 }
 
-/**
- * Format metadata object into concise, readable chips
- */
-function formatMetaChips(meta) {
-  if (!meta || typeof meta !== "object") return [];
-  const chips = [];
+function HighlightedText({ text, regex, queryLower }) {
+  if (!regex || !queryLower || !text) return text;
+  const parts = String(text).split(regex);
+  if (parts.length === 1) return text;
 
-  if (meta.email) {
-    chips.push({ key: "email", label: meta.email, tone: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" });
-  }
-  if (meta.provider) {
-    chips.push({ key: "provider", label: meta.provider, tone: "bg-sky-500/15 text-sky-300 border-sky-500/30" });
-  }
-  if (meta.model) {
-    chips.push({ key: "model", label: meta.model, tone: "bg-purple-500/15 text-purple-300 border-purple-500/30" });
-  }
-  const connId = meta.connectionId || meta.id;
-  if (connId && typeof connId === "string" && !meta.email) {
-    chips.push({
-      key: "id",
-      label: `#${connId.slice(0, 8)}`,
-      tone: "bg-white/10 text-slate-300 border-white/15",
-    });
-  }
-  if (typeof meta.expiresIn === "number") {
-    const mins = Math.round(meta.expiresIn / 60);
-    chips.push({
-      key: "exp",
-      label: mins >= 0 ? `hết hạn sau ${mins}m` : `quá hạn ${Math.abs(mins)}m`,
-      tone: mins >= 0 ? "bg-teal-500/15 text-teal-300 border-teal-500/30" : "bg-amber-500/15 text-amber-300 border-amber-500/30",
-    });
-  }
-  if (meta.success === true) {
-    chips.push({ key: "ok", label: "✓ thành công", tone: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" });
-  } else if (meta.success === false) {
-    chips.push({ key: "fail", label: "✕ thất bại", tone: "bg-red-500/15 text-red-300 border-red-500/30" });
-  }
-
-  // Fallback for other short keys if no primary chips matched
-  if (chips.length === 0) {
-    Object.entries(meta).slice(0, 3).forEach(([k, v]) => {
-      if (v !== null && v !== undefined && typeof v !== "object") {
-        chips.push({
-          key: k,
-          label: `${k}: ${String(v).slice(0, 28)}`,
-          tone: "bg-white/10 text-slate-300 border-white/15",
-        });
-      }
-    });
-  }
-
-  return chips;
+  return parts.map((part, idx) =>
+    part.toLowerCase() === queryLower ? (
+      <mark key={idx} className="bg-amber-400/30 text-amber-100 rounded px-0.5">
+        {part}
+      </mark>
+    ) : (
+      <span key={idx}>{part}</span>
+    )
+  );
 }
 
 export default function ConsoleLogClient() {
-  const [logs, setLogs] = useState([]);
+  const [entries, setEntries] = useState([]);
   const [connected, setConnected] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [groupDuplicates, setGroupDuplicates] = useState(true);
   const [autoScroll, setAutoScroll] = useState(true);
-  const [copied, setCopied] = useState(false);
+  const [wrapLines, setWrapLines] = useState(false);
+  const [expandedKeys, setExpandedKeys] = useState(() => new Set());
+  const [copiedId, setCopiedId] = useState(null);
+  const [copiedAll, setCopiedAll] = useState(false);
   const logRef = useRef(null);
+  const nextIdRef = useRef(1);
+  const copyTimerRef = useRef(null);
+  const copyAllTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(copyTimerRef.current);
+      clearTimeout(copyAllTimerRef.current);
+    };
+  }, []);
+
+  const toParsedEntry = useCallback((rawLine) => {
+    const id = nextIdRef.current++;
+    return { ...parseLogLine(rawLine), id, rowKey: String(id) };
+  }, []);
 
   const handleClear = async () => {
     try {
       await fetch("/api/translator/console-logs", { method: "DELETE" });
+      setExpandedKeys(new Set());
     } catch (err) {
       console.error("Failed to clear console logs:", err);
     }
@@ -242,20 +143,29 @@ export default function ConsoleLogClient() {
     es.onmessage = (e) => {
       try {
         const msg = JSON.parse(e.data);
-        if (msg.type === "init") {
-          setLogs(msg.logs.slice(-CONSOLE_LOG_CONFIG.maxLines));
-        } else if (msg.type === "line") {
-          setLogs((prev) => {
-            const next = [...prev, msg.line];
-            return next.length > CONSOLE_LOG_CONFIG.maxLines ? next.slice(-CONSOLE_LOG_CONFIG.maxLines) : next;
+        if (msg.type === "init" && Array.isArray(msg.logs)) {
+          const initial = msg.logs.slice(-CONSOLE_LOG_CONFIG.maxLines).map(toParsedEntry);
+          setEntries(initial);
+          setExpandedKeys(new Set());
+        } else if (msg.type === "line" && typeof msg.line === "string") {
+          const entry = toParsedEntry(msg.line);
+          setEntries((prev) => {
+            const next = [...prev, entry];
+            return next.length > CONSOLE_LOG_CONFIG.maxLines
+              ? next.slice(-CONSOLE_LOG_CONFIG.maxLines)
+              : next;
           });
-        } else if (msg.type === "lines") {
-          setLogs((prev) => {
-            const next = [...prev, ...msg.lines];
-            return next.length > CONSOLE_LOG_CONFIG.maxLines ? next.slice(-CONSOLE_LOG_CONFIG.maxLines) : next;
+        } else if (msg.type === "lines" && Array.isArray(msg.lines)) {
+          const incoming = msg.lines.map(toParsedEntry);
+          setEntries((prev) => {
+            const next = [...prev, ...incoming];
+            return next.length > CONSOLE_LOG_CONFIG.maxLines
+              ? next.slice(-CONSOLE_LOG_CONFIG.maxLines)
+              : next;
           });
         } else if (msg.type === "clear") {
-          setLogs([]);
+          setEntries([]);
+          setExpandedKeys(new Set());
         }
       } catch {
         /* ignore heartbeat or non-JSON messages */
@@ -265,30 +175,33 @@ export default function ConsoleLogClient() {
     es.onerror = () => setConnected(false);
 
     return () => es.close();
-  }, []);
-
-  const parsedEntries = useMemo(() => logs.map((line, index) => ({ ...parseLogLine(line), id: index })), [logs]);
+  }, [toParsedEntry]);
 
   const counts = useMemo(() => {
-    const c = { all: parsedEntries.length, error: 0, request: 0, mitm: 0, token: 0 };
-    for (const item of parsedEntries) {
-      if (item.level === "ERROR" || item.level === "WARN") c.error += 1;
-      if (item.category === "request") c.request += 1;
-      if (item.category === "mitm" || /mitm|proxy/i.test(item.tag)) c.mitm += 1;
-      if (item.category === "token" || /token/i.test(item.tag)) c.token += 1;
+    const c = { all: entries.length, error: 0, warn: 0, request: 0, mitm: 0, token: 0 };
+    for (const item of entries) {
+      if (item.level === "ERROR") c.error += 1;
+      if (item.level === "WARN") c.warn += 1;
+      if (matchesCategory(item, "request")) c.request += 1;
+      if (matchesCategory(item, "mitm")) c.mitm += 1;
+      if (matchesCategory(item, "token")) c.token += 1;
     }
-    return c;
-  }, [parsedEntries]);
+    return { ...c, errorAndWarn: c.error + c.warn };
+  }, [entries]);
+
+  const trimmedQuery = searchQuery.trim();
+  const queryLower = trimmedQuery.toLowerCase();
+
+  const searchRegex = useMemo(() => {
+    if (!trimmedQuery) return null;
+    const escaped = trimmedQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(${escaped})`, "i");
+  }, [trimmedQuery]);
 
   const filteredEntries = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = parsedEntries.filter((item) => {
-      if (categoryFilter === "error" && item.level !== "ERROR" && item.level !== "WARN") return false;
-      if (categoryFilter === "request" && item.category !== "request") return false;
-      if (categoryFilter === "mitm" && item.category !== "mitm" && !/mitm|proxy/i.test(item.tag)) return false;
-      if (categoryFilter === "token" && item.category !== "token" && !/token/i.test(item.tag)) return false;
-
-      if (q && !item.raw.toLowerCase().includes(q)) return false;
+    const list = entries.filter((item) => {
+      if (!matchesCategory(item, categoryFilter)) return false;
+      if (queryLower && !item.raw.toLowerCase().includes(queryLower)) return false;
       return true;
     });
 
@@ -296,7 +209,6 @@ export default function ConsoleLogClient() {
       return list.map((item) => ({ ...item, count: 1 }));
     }
 
-    // Collapse consecutive duplicate log entries
     const grouped = [];
     for (const item of list) {
       const prev = grouped[grouped.length - 1];
@@ -308,165 +220,292 @@ export default function ConsoleLogClient() {
       }
     }
     return grouped;
-  }, [parsedEntries, categoryFilter, searchQuery, groupDuplicates]);
+  }, [entries, categoryFilter, queryLower, groupDuplicates]);
 
-  // Auto-scroll to bottom on new logs when autoScroll is enabled
-  useEffect(() => {
-    if (!autoScroll || !logRef.current) return;
+  const scrollToBottom = useCallback(() => {
+    if (!logRef.current) return;
     logRef.current.scrollTop = logRef.current.scrollHeight;
-  }, [filteredEntries, autoScroll]);
+  }, []);
 
-  const handleCopyLogs = () => {
-    if (typeof navigator === "undefined" || !filteredEntries.length) return;
+  useEffect(() => {
+    if (!autoScroll) return;
+    scrollToBottom();
+  }, [filteredEntries, autoScroll, scrollToBottom]);
+
+  const toggleExpand = (rowKey) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowKey)) {
+        next.delete(rowKey);
+      } else {
+        next.add(rowKey);
+      }
+      return next;
+    });
+  };
+
+  const handleRowKeyDown = (e, rowKey) => {
+    if (e.target.closest("button")) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleExpand(rowKey);
+    }
+  };
+
+  const handleCopySingle = async (e, entry) => {
+    e.stopPropagation();
+    if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) return;
+    const text = entry.count > 1 ? `${entry.raw} (×${entry.count})` : entry.raw;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(entry.rowKey);
+      clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => {
+        setCopiedId((cur) => (cur === entry.rowKey ? null : cur));
+      }, 1500);
+    } catch (err) {
+      console.error("Failed to copy log line:", err);
+    }
+  };
+
+  const handleCopyAll = async () => {
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.clipboard?.writeText ||
+      !filteredEntries.length
+    ) {
+      return;
+    }
     const text = filteredEntries
-      .map((item) => (item.count > 1 ? `${item.raw} (x${item.count})` : item.raw))
+      .map((item) => (item.count > 1 ? `${item.raw} (×${item.count})` : item.raw))
       .join("\n");
-    navigator.clipboard?.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedAll(true);
+      clearTimeout(copyAllTimerRef.current);
+      copyAllTimerRef.current = setTimeout(() => setCopiedAll(false), 1800);
+    } catch (err) {
+      console.error("Failed to copy all logs:", err);
+    }
   };
 
   return (
-    <div className="flex flex-col gap-2.5">
-      {/* Compact Top Control Bar */}
-      <div className="liquid-glass-panel rounded-xl px-3 py-2 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        {/* Left: Status + Category Filter Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1.5 pr-2 mr-1 border-r border-black/10 dark:border-white/10">
+    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+      {/* Compact Header & Filter Controls */}
+      <div className="liquid-glass-panel rounded-2xl px-3.5 py-2.5 shrink-0 flex flex-col gap-2">
+        {/* Top Row: Title + Quick Metrics + Primary Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <span
+                className={`size-2.5 rounded-full shrink-0 ${
+                  connected
+                    ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] animate-pulse"
+                    : "bg-red-500"
+                }`}
+              />
+              <h2 className="text-xs sm:text-sm font-bold text-text-main tracking-tight">
+                Nhật ký Console
+              </h2>
+            </div>
+
             <span
-              className={`size-2 rounded-full ${
+              className={`hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
                 connected
-                  ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"
-                  : "bg-red-500"
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500 dark:text-emerald-300"
+                  : "border-red-500/30 bg-red-500/10 text-red-500 dark:text-red-300"
               }`}
-            />
-            <span className="text-xs font-bold text-text-main">Nhật ký Console</span>
+            >
+              {connected ? "Đang kết nối" : "Mất kết nối"}
+            </span>
+
+            {/* Level Summary Counters */}
+            <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-black/10 dark:border-white/10 text-[10.5px] tabular-nums">
+              <span className="inline-flex items-center gap-1 rounded-md bg-black/5 dark:bg-white/[0.04] px-1.5 py-0.5 text-text-muted">
+                Tổng <strong className="text-text-main">{counts.all}</strong>
+              </span>
+              {counts.error > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-red-500/12 border border-red-500/25 px-1.5 py-0.5 text-red-500 dark:text-red-300 font-semibold">
+                  <span className="size-1.5 rounded-full bg-red-500" />
+                  {counts.error} Lỗi
+                </span>
+              )}
+              {counts.warn > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/12 border border-amber-500/25 px-1.5 py-0.5 text-amber-600 dark:text-amber-300 font-semibold">
+                  <span className="size-1.5 rounded-full bg-amber-400" />
+                  {counts.warn} Cảnh báo
+                </span>
+              )}
+            </div>
           </div>
 
-          {CATEGORY_FILTERS.map((f) => {
-            const active = categoryFilter === f.id;
-            const count = counts[f.id] ?? 0;
-            const isErrorTab = f.id === "error" && count > 0;
-            return (
-              <button
-                key={f.id}
-                type="button"
-                onClick={() => setCategoryFilter(f.id)}
-                className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
-                  active
-                    ? isErrorTab
-                      ? "border-red-500/45 bg-red-500/20 text-red-500 dark:text-red-300"
-                      : "border-primary/40 bg-primary/15 text-primary"
-                    : "border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-text-muted hover:text-text-main"
-                }`}
-              >
-                <span className="material-symbols-outlined text-[13px]">{f.icon}</span>
-                <span>{f.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 text-[9.5px] tabular-nums ${
-                    active
-                      ? "bg-black/10 dark:bg-white/15 text-current"
-                      : isErrorTab
-                        ? "bg-red-500/20 text-red-400"
-                        : "bg-black/5 dark:bg-white/5 text-text-muted"
-                  }`}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+          {/* Action Controls */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setWrapLines((v) => !v)}
+              aria-pressed={wrapLines}
+              aria-label="Ngắt dòng tự động"
+              title={wrapLines ? "Đang xuống dòng tự động" : "Đang hiển thị gọn 1 dòng"}
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
+                wrapLines
+                  ? "border-sky-500/35 bg-sky-500/15 text-sky-600 dark:text-sky-300"
+                  : "border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-text-muted hover:text-text-main"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[13px]">wrap_text</span>
+              <span className="hidden sm:inline">Ngắt dòng</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGroupDuplicates((v) => !v)}
+              aria-pressed={groupDuplicates}
+              aria-label="Gộp các dòng log trùng"
+              title="Tự động gộp các dòng log trùng nhau liên tiếp thành ×N"
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
+                groupDuplicates
+                  ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                  : "border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-text-muted hover:text-text-main"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[13px]">filter_none</span>
+              <span className="hidden sm:inline">Gộp trùng</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoScroll((v) => !v)}
+              aria-pressed={autoScroll}
+              aria-label={autoScroll ? "Tạm dừng tự cuộn" : "Bật tự cuộn"}
+              title={autoScroll ? "Đang tự cuộn xuống dòng mới nhất" : "Đã tạm dừng tự cuộn"}
+              className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
+                autoScroll
+                  ? "border-primary/35 bg-primary/15 text-primary"
+                  : "border-amber-500/35 bg-amber-500/15 text-amber-500"
+              }`}
+            >
+              <span className="material-symbols-outlined text-[13px]">
+                {autoScroll ? "vertical_align_bottom" : "pause"}
+              </span>
+              <span className="hidden sm:inline">{autoScroll ? "Tự cuộn" : "Tạm dừng"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleCopyAll}
+              aria-label="Sao chép toàn bộ log đang hiển thị"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] px-2 text-[11px] font-medium text-text-muted hover:text-text-main transition-all cursor-pointer"
+              title="Sao chép toàn bộ log đang hiển thị"
+            >
+              <span className="material-symbols-outlined text-[13px]">
+                {copiedAll ? "check" : "content_copy"}
+              </span>
+              <span className="hidden sm:inline">{copiedAll ? "Đã chép" : "Chép"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label="Xóa toàn bộ nhật ký"
+              className="inline-flex h-7 items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-[11px] font-semibold text-red-500 hover:bg-red-500/20 transition-all cursor-pointer"
+              title="Xóa toàn bộ nhật ký"
+            >
+              <span className="material-symbols-outlined text-[13px]">delete</span>
+              <span>Xóa</span>
+            </button>
+          </div>
         </div>
 
-        {/* Right: Search + Smart Actions */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="relative min-w-[180px] sm:w-56">
-            <span className="material-symbols-outlined text-[14px] text-text-muted absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none">
+        {/* Bottom Row: Category Pills + Search Bar */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1.5 border-t border-black/[0.06] dark:border-white/[0.06]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORY_FILTERS.map((f) => {
+              const active = categoryFilter === f.id;
+              const count = f.id === "error" ? counts.errorAndWarn : (counts[f.id] ?? 0);
+              const isErrorTab = f.id === "error" && count > 0;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setCategoryFilter(f.id)}
+                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                    active
+                      ? isErrorTab
+                        ? "border-red-500/45 bg-red-500/20 text-red-500 dark:text-red-300"
+                        : "border-primary/40 bg-primary/15 text-primary"
+                      : "border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-text-muted hover:text-text-main"
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[13px]">{f.icon}</span>
+                  <span>{f.label}</span>
+                  <span
+                    className={`rounded-full px-1.5 text-[9.5px] tabular-nums ${
+                      active
+                        ? "bg-black/10 dark:bg-white/15 text-current"
+                        : isErrorTab
+                          ? "bg-red-500/20 text-red-400"
+                          : "bg-black/5 dark:bg-white/5 text-text-muted"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <span className="material-symbols-outlined text-[14px] text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
               search
             </span>
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm email, model, lỗi..."
-              className="w-full h-7 pl-7 pr-6 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-black/25 text-[11px] text-text-main placeholder:text-text-muted/60 focus:outline-none focus:border-primary"
+              aria-label="Tìm kiếm trong nhật ký console"
+              placeholder="Tìm email, model, endpoint, lỗi..."
+              className="w-full h-7 pl-8 pr-7 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-black/25 text-[11px] text-text-main placeholder:text-text-muted/60 focus:outline-none focus:border-primary"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
+                aria-label="Xóa từ khóa tìm kiếm"
               >
                 <span className="material-symbols-outlined text-[13px]">close</span>
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setGroupDuplicates((v) => !v)}
-            title="Tự động gộp các dòng log trùng nhau liên tiếp thành ×N"
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
-              groupDuplicates
-                ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
-                : "border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] text-text-muted"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[13px]">filter_none</span>
-            <span className="hidden sm:inline">Gộp trùng</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setAutoScroll((v) => !v)}
-            title={autoScroll ? "Đang tự cuộn xuống dòng mới nhất" : "Đã tạm dừng tự cuộn"}
-            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-all cursor-pointer ${
-              autoScroll
-                ? "border-primary/35 bg-primary/15 text-primary"
-                : "border-amber-500/35 bg-amber-500/15 text-amber-500"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[13px]">
-              {autoScroll ? "vertical_align_bottom" : "pause"}
-            </span>
-            <span className="hidden sm:inline">{autoScroll ? "Tự cuộn" : "Tạm dừng"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyLogs}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/10 dark:border-white/10 bg-white/40 dark:bg-white/[0.03] px-2 text-[11px] font-medium text-text-muted hover:text-text-main transition-all cursor-pointer"
-            title="Sao chép log đang hiển thị"
-          >
-            <span className="material-symbols-outlined text-[13px]">
-              {copied ? "check" : "content_copy"}
-            </span>
-            <span className="hidden sm:inline">{copied ? "Đã chép" : "Chép"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleClear}
-            className="inline-flex h-7 items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 text-[11px] font-semibold text-red-500 hover:bg-red-500/20 transition-all cursor-pointer"
-            title="Xóa toàn bộ nhật ký"
-          >
-            <span className="material-symbols-outlined text-[13px]">delete</span>
-            <span>Xóa</span>
-          </button>
         </div>
       </div>
 
-      {/* Structured Console Log Stream */}
-      <Card padding="none" className="overflow-hidden border-black/15 dark:border-white/10">
+      {/* Bounded Structured Log Viewer Card */}
+      <Card
+        padding="none"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden border-black/15 dark:border-white/10"
+      >
+        {/* Table Column Header */}
+        <div className="hidden md:grid md:grid-cols-[76px_62px_140px_1fr_auto] items-center gap-2.5 px-3.5 py-2 bg-[#0a0f1c] border-b border-white/[0.08] text-[10px] font-semibold uppercase tracking-wider text-slate-400 shrink-0 select-none">
+          <span>Thời gian</span>
+          <span className="text-center">Mức độ</span>
+          <span>Nguồn / Module</span>
+          <span>Nội dung chi tiết</span>
+          <span className="text-right pr-6">Thông số</span>
+        </div>
+
+        {/* Log Stream Body */}
         <div
           ref={logRef}
-          className="bg-[#060911]/95 text-[11.5px] font-mono h-[calc(100vh-96px)] overflow-y-auto custom-scrollbar divide-y divide-white/[0.04]"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[#060911]/95 text-[11.5px] font-mono divide-y divide-white/[0.04]"
         >
           {filteredEntries.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-64 text-slate-500 gap-2 font-sans">
+            <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-slate-500 gap-2 font-sans">
               <span className="material-symbols-outlined text-[36px] opacity-40">terminal</span>
               <span className="text-xs">
-                {logs.length === 0
+                {entries.length === 0
                   ? "Chưa có nhật ký nào được ghi nhận."
                   : "Không có dòng nhật ký nào khớp với bộ lọc hiện tại."}
               </span>
@@ -477,58 +516,255 @@ export default function ConsoleLogClient() {
               const tagTone =
                 TAG_COLORS[entry.tag] || "bg-slate-500/15 text-slate-300 border-slate-500/30";
               const chips = formatMetaChips(entry.meta);
+              const isExpanded = expandedKeys.has(entry.rowKey);
+              const hasDetails =
+                Boolean(entry.meta) ||
+                entry.subTags.length > 0 ||
+                entry.message.length > 90 ||
+                entry.raw.includes("\n");
+              const extraHttpMessage = entry.http
+                ? entry.message.replace(HTTP_LOG_RE, "").trim()
+                : "";
 
               return (
-                <div
-                  key={entry.id}
-                  className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-1.5 transition-colors ${lvl.row}`}
-                >
-                  {/* Left: Time + Level + Module Tag + Clean Message */}
-                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 flex-1">
-                    <span className="text-[10.5px] text-slate-500 tabular-nums shrink-0 w-[56px]">
-                      {entry.time || "--:--:--"}
-                    </span>
-
-                    <span
-                      className={`inline-flex items-center justify-center rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider shrink-0 w-[44px] text-center leading-none ${lvl.badge}`}
-                    >
-                      {entry.level}
-                    </span>
-
-                    <span
-                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold shrink-0 leading-none ${tagTone}`}
-                    >
-                      {entry.tag}
-                    </span>
-
-                    <span className={`truncate ${lvl.text}`} title={entry.raw}>
-                      {entry.message}
-                    </span>
-
-                    {entry.count > 1 && (
-                      <span className="inline-flex items-center rounded-full bg-brand-500/20 border border-brand-500/40 px-2 py-0.5 text-[10px] font-bold text-brand-300 shrink-0 leading-none">
-                        ×{entry.count}
+                <div key={entry.rowKey} className={`group transition-colors ${lvl.row}`}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpand(entry.rowKey)}
+                    onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
+                    className="flex flex-col md:grid md:grid-cols-[76px_62px_140px_1fr_auto] md:items-center gap-1.5 md:gap-2.5 px-3.5 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-primary/60"
+                  >
+                    {/* Col 1 & 2 & 3 on mobile grouped, separate columns on md+ */}
+                    <div className="flex items-center gap-2 md:contents">
+                      {/* Timestamp */}
+                      <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums shrink-0">
+                        <span className={`size-1.5 rounded-full shrink-0 ${lvl.dot}`} />
+                        <span>{entry.time || "--:--:--"}</span>
                       </span>
-                    )}
+
+                      {/* Level Badge */}
+                      <div className="flex md:justify-center shrink-0">
+                        <span
+                          className={`inline-flex items-center justify-center rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider w-[48px] text-center leading-none ${lvl.badge}`}
+                        >
+                          {entry.level}
+                        </span>
+                      </div>
+
+                      {/* Source Tag + SubTags */}
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none truncate max-w-[136px] ${tagTone}`}
+                          title={entry.tag}
+                        >
+                          {entry.tag}
+                        </span>
+                        {entry.subTags.length > 0 && (
+                          <span className="hidden lg:inline-flex items-center rounded bg-white/[0.06] px-1 py-0.5 text-[9.5px] text-slate-400 truncate max-w-[70px]">
+                            {entry.subTags[0]}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Col 4: Message & Structured HTTP Pill */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
+                      {entry.http ? (
+                        <>
+                          <div className="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                            <span
+                              className={`rounded border px-1 py-0.5 text-[9.5px] font-bold leading-none shrink-0 ${
+                                METHOD_COLORS[entry.http.method] ||
+                                "bg-slate-500/15 text-slate-300 border-slate-500/30"
+                              }`}
+                            >
+                              {entry.http.method}
+                            </span>
+                            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-slate-100 truncate max-w-[200px] sm:max-w-[260px]">
+                              <HighlightedText
+                                text={entry.http.path}
+                                regex={searchRegex}
+                                queryLower={queryLower}
+                              />
+                            </code>
+                            {entry.http.status && (
+                              <span
+                                className={`rounded border px-1 py-0.5 text-[9.5px] font-bold leading-none tabular-nums shrink-0 ${getHttpStatusTone(
+                                  entry.http.status
+                                )}`}
+                              >
+                                {entry.http.status}
+                              </span>
+                            )}
+                            {entry.http.duration && (
+                              <span className="rounded bg-cyan-500/12 border border-cyan-500/25 px-1 py-0.5 text-[9.5px] text-cyan-300 leading-none tabular-nums shrink-0">
+                                {entry.http.duration}
+                              </span>
+                            )}
+                          </div>
+                          {extraHttpMessage && (
+                            <span
+                              className={`min-w-0 flex-1 ${
+                                wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                              } ${lvl.text}`}
+                              title={entry.message}
+                            >
+                              <HighlightedText
+                                text={extraHttpMessage}
+                                regex={searchRegex}
+                                queryLower={queryLower}
+                              />
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span
+                          className={`min-w-0 flex-1 ${
+                            wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                          } ${lvl.text}`}
+                          title={entry.message}
+                        >
+                          <HighlightedText
+                            text={entry.message}
+                            regex={searchRegex}
+                            queryLower={queryLower}
+                          />
+                        </span>
+                      )}
+
+                      {entry.count > 1 && (
+                        <span className="inline-flex items-center rounded-full bg-brand-500/20 border border-brand-500/40 px-1.5 py-0.5 text-[9.5px] font-bold text-brand-300 shrink-0 leading-none tabular-nums">
+                          ×{entry.count}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Col 5: Metadata Chips + Hover Actions */}
+                    <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
+                      {chips.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                          {chips.map((chip) => (
+                            <span
+                              key={chip.key}
+                              className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none truncate max-w-[180px] ${chip.tone}`}
+                            >
+                              <HighlightedText
+                                text={chip.label}
+                                regex={searchRegex}
+                                queryLower={queryLower}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopySingle(e, entry)}
+                          aria-label="Sao chép dòng log này"
+                          title="Sao chép dòng log này"
+                          className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-slate-100 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedId === entry.rowKey ? "check" : "content_copy"}
+                          </span>
+                        </button>
+                        <span
+                          className={`material-symbols-outlined text-[15px] text-slate-500 transition-transform ${
+                            isExpanded ? "rotate-180 text-slate-200" : ""
+                          } ${hasDetails ? "opacity-80" : "opacity-30"}`}
+                        >
+                          expand_more
+                        </span>
+                      </div>
+                    </div>
                   </div>
 
-                  {/* Right: Extracted Metadata Chips (Email, Provider, Expiry, Status) */}
-                  {chips.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1 shrink-0">
-                      {chips.map((chip) => (
-                        <span
-                          key={chip.key}
-                          className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-medium leading-none ${chip.tone}`}
+                  {/* Expanded Detail Inspector */}
+                  {isExpanded && (
+                    <div className="bg-black/45 border-t border-white/[0.06] px-4 py-2.5 text-[11px] space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 font-sans">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-300">Chi tiết dòng log</span>
+                          {entry.subTags.length > 0 && (
+                            <span>
+                              Sub-tags:{" "}
+                              <code className="text-slate-200">{entry.subTags.join(" / ")}</code>
+                            </span>
+                          )}
+                          <span>
+                            Phân loại: <code className="text-slate-200">{entry.category}</code>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopySingle(e, entry)}
+                          className="inline-flex items-center gap-1 rounded border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] text-slate-200 hover:bg-white/10 cursor-pointer"
                         >
-                          {chip.label}
-                        </span>
-                      ))}
+                          <span className="material-symbols-outlined text-[12px]">
+                            {copiedId === entry.rowKey ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedId === entry.rowKey ? "Đã sao chép" : "Chép Raw"}</span>
+                        </button>
+                      </div>
+
+                      <div className="rounded-lg bg-[#04070d] border border-white/[0.06] p-2.5 text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
+                        {entry.raw}
+                      </div>
+
+                      {entry.meta && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
+                          {Object.entries(entry.meta).map(([k, v]) => (
+                            <div
+                              key={k}
+                              className="flex items-start justify-between gap-2 rounded-md bg-white/[0.03] border border-white/[0.06] px-2.5 py-1"
+                            >
+                              <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                                {k}
+                              </span>
+                              <span className="text-[10.5px] text-slate-200 break-all text-right">
+                                {typeof v === "object" ? JSON.stringify(v) : String(v)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
               );
             })
           )}
+        </div>
+
+        {/* Compact Terminal Footer */}
+        <div className="shrink-0 bg-[#0a0f1c] border-t border-white/[0.08] px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 font-sans">
+          <div className="flex items-center gap-3 tabular-nums">
+            <span>
+              Hiển thị <strong className="text-slate-200">{filteredEntries.length}</strong> /{" "}
+              {entries.length} dòng
+            </span>
+            {trimmedQuery && <span className="text-amber-300">Lọc: &ldquo;{trimmedQuery}&rdquo;</span>}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-slate-500 hidden sm:inline">
+              Nhấn vào dòng để xem chi tiết
+            </span>
+            {!autoScroll && (
+              <button
+                type="button"
+                onClick={scrollToBottom}
+                className="inline-flex items-center gap-1 rounded-md border border-primary/35 bg-primary/15 px-2 py-0.5 text-[10px] font-semibold text-primary hover:bg-primary/25 cursor-pointer"
+              >
+                <span className="material-symbols-outlined text-[12px]">arrow_downward</span>
+                <span>Cuộn xuống cuối</span>
+              </button>
+            )}
+          </div>
         </div>
       </Card>
     </div>

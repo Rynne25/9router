@@ -10,6 +10,7 @@ const SAFE_FIELDS = [
   "testStatus", "lastError", "lastErrorAt", "errorCode",
   "expiresAt", "lastUsedAt", "consecutiveUseCount",
   "createdAt", "updatedAt", "subscriptionTier",
+  "validationBlocked", "isValidationBlocked", "validationReason", "validationUrl", "appealUrl",
 ];
 
 const SAFE_PSD_FIELDS = [
@@ -19,6 +20,7 @@ const SAFE_PSD_FIELDS = [
   "githubLogin", "githubName", "githubEmail", "githubUserId",
   "username", "firstName", "lastName", "authMethod", "authKind",
   "profileArn", "subscriptionTier", "tier", "quotas",
+  "validationBlocked", "isValidationBlocked", "validationReason", "validationUrl", "appealUrl", "lastVerificationDetectedAt",
 ];
 
 const DEFAULT_PAGE_SIZE = 50;

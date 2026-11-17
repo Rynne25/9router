@@ -1,11 +1,16 @@
-import { Suspense } from "react";
+"use client";
+
+import dynamic from "next/dynamic";
 import { CardSkeleton } from "@/shared/components/Loading";
-import ProviderLimits from "../usage/components/ProviderLimits";
+
+const ProviderLimits = dynamic(
+  () => import("../usage/components/ProviderLimits"),
+  {
+    ssr: false,
+    loading: () => <CardSkeleton />,
+  }
+);
 
 export default function QuotaPage() {
-  return (
-    <Suspense fallback={<CardSkeleton />}>
-      <ProviderLimits />
-    </Suspense>
-  );
+  return <ProviderLimits />;
 }

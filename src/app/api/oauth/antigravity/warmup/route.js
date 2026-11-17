@@ -32,9 +32,35 @@ export async function POST(request) {
       const result = await warmupAccount(connection);
       if (result.ok) {
         await updateProviderConnection(connection.id, {
+          testStatus: "active",
+          lastError: null,
           providerSpecificData: {
             ...(connection.providerSpecificData || {}),
+            validationBlocked: false,
+            isValidationBlocked: false,
+            validationReason: null,
+            validationUrl: null,
+            appealUrl: null,
             lastWarmupAt: new Date().toISOString(),
+          },
+        }).catch(() => {});
+      } else {
+        const isVerif = Boolean(
+          result.verification?.isVerificationRequired ||
+          (typeof result.error === "string" && (result.error.includes("403") || /verify\s+your\s+account/i.test(result.error)))
+        );
+        await updateProviderConnection(connection.id, {
+          testStatus: "error",
+          lastError: result.error || "Warmup failed",
+          lastErrorAt: new Date().toISOString(),
+          providerSpecificData: {
+            ...(connection.providerSpecificData || {}),
+            validationBlocked: isVerif,
+            isValidationBlocked: isVerif,
+            validationReason: result.verification?.message || (isVerif ? "Verify your account to continue." : null),
+            validationUrl: result.verification?.validationUrl || null,
+            appealUrl: result.verification?.appealUrl || null,
+            lastVerificationDetectedAt: isVerif ? new Date().toISOString() : connection.providerSpecificData?.lastVerificationDetectedAt,
           },
         }).catch(() => {});
       }
@@ -66,9 +92,35 @@ export async function POST(request) {
             const res = await warmupAccount(conn);
             if (res.ok) {
               await updateProviderConnection(conn.id, {
+                testStatus: "active",
+                lastError: null,
                 providerSpecificData: {
                   ...(conn.providerSpecificData || {}),
+                  validationBlocked: false,
+                  isValidationBlocked: false,
+                  validationReason: null,
+                  validationUrl: null,
+                  appealUrl: null,
                   lastWarmupAt: new Date().toISOString(),
+                },
+              }).catch(() => {});
+            } else {
+              const isVerif = Boolean(
+                res.verification?.isVerificationRequired ||
+                (typeof res.error === "string" && (res.error.includes("403") || /verify\s+your\s+account/i.test(res.error)))
+              );
+              await updateProviderConnection(conn.id, {
+                testStatus: "error",
+                lastError: res.error || "Warmup failed",
+                lastErrorAt: new Date().toISOString(),
+                providerSpecificData: {
+                  ...(conn.providerSpecificData || {}),
+                  validationBlocked: isVerif,
+                  isValidationBlocked: isVerif,
+                  validationReason: res.verification?.message || (isVerif ? "Verify your account to continue." : null),
+                  validationUrl: res.verification?.validationUrl || null,
+                  appealUrl: res.verification?.appealUrl || null,
+                  lastVerificationDetectedAt: isVerif ? new Date().toISOString() : conn.providerSpecificData?.lastVerificationDetectedAt,
                 },
               }).catch(() => {});
             }

@@ -221,6 +221,8 @@ export default function ConnectionsCard({
                         onToggleActive={(isActive) => actions.onToggleActive(conn.id, isActive)}
                         providerId={providerId}
                         onRefresh={actions.onRefresh}
+                        activeClients={antigravity?.activeClients || null}
+                        onActiveClientsChange={antigravity?.setActiveClients}
                         autoPing={
                           AUTO_PING_SETTINGS_KEYS[providerId] && conn.authType === "oauth"
                             ? {

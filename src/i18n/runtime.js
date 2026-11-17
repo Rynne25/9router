@@ -165,21 +165,48 @@ export async function initRuntimeI18n() {
   // Watch for new nodes AND in-place text rewrites. React reuses text nodes on
   // re-render (only nodeValue changes → a characterData mutation with no
   // childList event), so observing childList alone leaves later-updated labels
-  // untranslated.
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      if (mutation.type === "characterData") {
-        processTextNode(mutation.target);
-        return;
-      }
-      mutation.addedNodes.forEach((node) => {
+  // untranslated. Defer processing via requestAnimationFrame to allow React
+  // hydration and commit phases to settle without DOM collision.
+  let rafPending = false;
+  const pendingAdded = new Set();
+  const pendingChars = new Set();
+
+  const flushPending = () => {
+    rafPending = false;
+    for (const node of pendingAdded) {
+      if (node.isConnected) {
         if (node.nodeType === Node.ELEMENT_NODE) {
           processElement(node);
         } else if (node.nodeType === Node.TEXT_NODE) {
           processTextNode(node);
         }
+      }
+    }
+    pendingAdded.clear();
+
+    for (const node of pendingChars) {
+      if (node.isConnected) {
+        processTextNode(node);
+      }
+    }
+    pendingChars.clear();
+  };
+
+  const observer = new MutationObserver((mutations) => {
+    mutations.forEach((mutation) => {
+      if (mutation.type === "characterData") {
+        pendingChars.add(mutation.target);
+        return;
+      }
+      mutation.addedNodes.forEach((node) => {
+        pendingAdded.add(node);
       });
     });
+
+    if (!rafPending && (pendingAdded.size > 0 || pendingChars.size > 0)) {
+      rafPending = true;
+      requestAnimationFrame(flushPending);
+    }
   });
   
   observer.observe(document.body, {

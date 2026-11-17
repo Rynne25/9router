@@ -55,6 +55,10 @@ export default function DashboardLayout({ children }) {
     }
   }, []);
 
+  const isBasicChat = pathname === "/dashboard/basic-chat";
+  const isConsoleLog = pathname?.startsWith("/dashboard/console-log");
+  const isBoundedViewport = isBasicChat || isConsoleLog;
+
   return (
     <div className="flex h-screen w-full overflow-hidden liquid-aurora-canvas relative">
       {/* Ambient Liquid Glass Light Orbs */}
@@ -76,7 +80,11 @@ export default function DashboardLayout({ children }) {
       <div className="fixed top-4 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
         {notifications.map((n) => {
           const style = getToastStyle(n.type);
-          return (
+          const isBasicChat = pathname === "/dashboard/basic-chat";
+  const isConsoleLog = pathname?.startsWith("/dashboard/console-log");
+  const isBoundedViewport = isBasicChat || isConsoleLog;
+
+  return (
             <div
               key={n.id}
               className={`rounded-xl border px-3.5 py-2.5 shadow-xl backdrop-blur-xl ${style.wrapper}`}
@@ -127,8 +135,22 @@ export default function DashboardLayout({ children }) {
       {/* Main content */}
       <main className="flex flex-col flex-1 h-full min-w-0 relative z-10 bg-transparent transition-colors duration-200 isolate">
         <Header key={pathname} onMenuClick={() => setSidebarOpen(true)} />
-        <div className={`flex-1 overflow-y-auto overscroll-contain touch-pan-y custom-scrollbar ${pathname === "/dashboard/basic-chat" ? "" : "p-3 sm:p-4 lg:p-5"} ${pathname === "/dashboard/basic-chat" ? "flex flex-col overflow-hidden" : ""}`}>
-          <div className={`${pathname === "/dashboard/basic-chat" ? "flex-1 w-full h-full flex flex-col" : "max-w-[1440px] mx-auto"}`}>{children}</div>
+        <div
+          className={`flex-1 min-h-0 overscroll-contain touch-pan-y custom-scrollbar ${
+            isBasicChat ? "" : "p-3 sm:p-4 lg:p-5"
+          } ${isBoundedViewport ? "flex flex-col overflow-hidden" : "overflow-y-auto"}`}
+        >
+          <div
+            className={
+              isBasicChat
+                ? "flex-1 w-full h-full flex flex-col"
+                : isConsoleLog
+                  ? "max-w-[1440px] w-full mx-auto flex-1 min-h-0 flex flex-col"
+                  : "max-w-[1440px] mx-auto"
+            }
+          >
+            {children}
+          </div>
         </div>
       </main>
     </div>

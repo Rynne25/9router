@@ -1,12 +1,13 @@
 import crypto from "crypto";
-import { homedir, platform as getOsPlatform, arch as getOsArch } from "os";
+import { homedir, tmpdir, platform as getOsPlatform, arch as getOsArch } from "os";
 import { join, dirname } from "path";
-import { existsSync, mkdirSync, writeFileSync } from "fs";
-import { createRequire } from "module";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, unlinkSync } from "fs";
+import { execFile, spawn } from "child_process";
+import { promisify } from "util";
 import { ANTIGRAVITY_OAUTH_CLIENT, ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION } from "../../../open-sse/providers/shared.js";
-import { getCandidateDbPaths } from "./dbScanner.js";
+import { getCandidateDbPaths, decodeOauthToken } from "./dbScanner.js";
 
-const nodeRequire = createRequire(import.meta.url);
+const execFileAsync = promisify(execFile);
 
 /**
  * Get the platform enum value based on the current OS.
@@ -67,34 +68,62 @@ function encodeLengthDelimited(fieldNumber, data) {
   ]);
 }
 
+function isPersonalEmailDomain(email) {
+  if (!email || typeof email !== "string") return false;
+  const lower = email.toLowerCase().trim();
+  return (
+    lower.endsWith("@gmail.com") ||
+    lower.endsWith("@outlook.com") ||
+    lower.endsWith("@hotmail.com") ||
+    lower.endsWith("@qq.com") ||
+    lower.endsWith("@163.com")
+  );
+}
+
 /**
  * Builds the Base64-encoded Protobuf payload for antigravityUnifiedStateSync.oauthToken.
+ * Matches Antigravity-Manager's create_oauth_info + unified topic schema.
  *
  * @param {object} params
  * @param {string} params.refreshToken
  * @param {string} [params.accessToken]
  * @param {string} [params.projectId]
  * @param {boolean} [params.isGcpTos]
+ * @param {string} [params.idToken]
+ * @param {string} [params.email]
  * @returns {string} Base64 encoded payload
  */
-export function buildOauthTokenPayload({ refreshToken, accessToken = "", projectId = "", isGcpTos = false }) {
-  // Inner Token Protobuf Message:
+export function buildOauthTokenPayload({ refreshToken, accessToken = "", projectId = "", isGcpTos = false, idToken = "", email = "" }) {
+  const effectiveGcpTos = Boolean(isGcpTos) && !isPersonalEmailDomain(email);
+
+  // Inner Token Protobuf Message (OAuthTokenInfo):
   // field 1: accessToken (string)
   // field 2: "Bearer" (string)
   // field 3: refreshToken (string)
-  // field 4: submessage { field 1: expiry timestamp varint }
-  const expiryTimestamp = Date.now() + 3600 * 1000;
+  // field 4: Timestamp { int64 seconds = 1; int32 nanos = 2; }
+  // field 5: id_token (string, optional)
+  // field 6: is_gcp_tos (varint 1, optional)
+  const expirySeconds = Math.floor(Date.now() / 1000) + 3600;
   const expirySub = Buffer.concat([
     encodeTag(1, 0),
-    encodeVarint(expiryTimestamp),
+    encodeVarint(expirySeconds),
+    encodeTag(2, 0),
+    encodeVarint(0),
   ]);
 
-  const innerBuf = Buffer.concat([
+  const innerParts = [
     encodeLengthDelimited(1, accessToken || ""),
     encodeLengthDelimited(2, "Bearer"),
     encodeLengthDelimited(3, refreshToken),
     encodeLengthDelimited(4, expirySub),
-  ]);
+  ];
+  if (idToken) {
+    innerParts.push(encodeLengthDelimited(5, idToken));
+  }
+  if (effectiveGcpTos) {
+    innerParts.push(Buffer.concat([encodeTag(6, 0), encodeVarint(1)]));
+  }
+  const innerBuf = Buffer.concat(innerParts);
   const innerBase64 = innerBuf.toString("base64");
 
   // Outer Map Entry 0: authStateWithContextSentinelKey
@@ -106,7 +135,7 @@ export function buildOauthTokenPayload({ refreshToken, accessToken = "", project
       errorMessage: "",
       ineligibleMessage: "",
       verificationUrl: "",
-      isGcpTos: Boolean(isGcpTos),
+      isGcpTos: effectiveGcpTos,
       browserOpenFailed: false,
       appealUrl: "",
       appealLinkText: "",
@@ -131,6 +160,27 @@ export function buildOauthTokenPayload({ refreshToken, accessToken = "", project
   ]);
 
   return outerBuf.toString("base64");
+}
+
+/**
+ * Builds the Base64-encoded Protobuf payload for antigravityUnifiedStateSync.userStatus.
+ * Matches Antigravity-Manager's create_minimal_user_status_payload.
+ *
+ * @param {string} email
+ * @returns {string}
+ */
+export function buildUserStatusPayload(email) {
+  if (!email) return "";
+  const innerBuf = Buffer.concat([
+    encodeLengthDelimited(3, email),
+    encodeLengthDelimited(7, email),
+  ]);
+  const valSub = encodeLengthDelimited(1, innerBuf.toString("base64"));
+  const entry = Buffer.concat([
+    encodeLengthDelimited(1, "userStatusSentinelKey"),
+    encodeLengthDelimited(2, valSub),
+  ]);
+  return encodeLengthDelimited(1, entry).toString("base64");
 }
 
 /**
@@ -625,17 +675,737 @@ export async function warmupAccount(connection) {
   };
 }
 
+const KEYRING_TARGET = "gemini:antigravity";
+const KEYRING_USER = "antigravity";
+
+/**
+ * Executes a PowerShell script reliably via -EncodedCommand (UTF-16LE Base64).
+ * Avoids Windows PowerShell 5.1 stdin buffering/quoting issues.
+ */
+function runPowerShellScript(script) {
+  const fullScript = `$ProgressPreference = 'SilentlyContinue'\n${script}`;
+  const encoded = Buffer.from(fullScript, "utf16le").toString("base64");
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      "powershell",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+      { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }
+    );
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (d) => { stdout += d.toString(); });
+    child.stderr.on("data", (d) => { stderr += d.toString(); });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolve(stdout.trim());
+      } else {
+        reject(new Error(stderr.trim() || `PowerShell exited with code ${code}`));
+      }
+    });
+  });
+}
+
+/**
+ * Decodes SQLite TEXT/BLOB values (including Uint8Array from node:sqlite/sql.js) to string.
+ */
+function decodeSqliteValue(val) {
+  if (val == null) return null;
+  if (typeof val === "string") return val;
+  if (val instanceof Uint8Array || Buffer.isBuffer(val)) {
+    return Buffer.from(val).toString("utf8");
+  }
+  return String(val);
+}
+
+/**
+ * Opens a SQLite database safely across runtimes:
+ * bun:sqlite -> node:sqlite (>=22.5) -> better-sqlite3 (Node <24) -> sql.js (pure JS fallback).
+ */
+async function openSqliteDatabase(dbPath, readonly = false) {
+  // 1. bun:sqlite
+  if (process.versions.bun) {
+    try {
+      const { Database } = await import("bun:sqlite");
+      const db = new Database(dbPath, { readonly });
+      return {
+        exec: (sql) => db.exec(sql),
+        prepare: (sql) => ({
+          get: (...params) => db.query(sql).get(...params),
+          run: (...params) => db.query(sql).run(...params),
+        }),
+        close: () => db.close(),
+      };
+    } catch {
+      // Fall through
+    }
+  }
+
+  // 2. node:sqlite (built-in since Node 22.5.0; avoids Node 24 better-sqlite3 SIGSEGV)
+  if (!process.versions.bun) {
+    const [maj, min] = process.versions.node.split(".").map(Number);
+    if (maj > 22 || (maj === 22 && min >= 5)) {
+      try {
+        const { DatabaseSync } = await import("node:sqlite");
+        const db = new DatabaseSync(dbPath, { readOnly: readonly });
+        if (!readonly) {
+          try { db.exec("PRAGMA busy_timeout = 2500;"); } catch {}
+        }
+        return {
+          exec: (sql) => db.exec(sql),
+          prepare: (sql) => db.prepare(sql),
+          close: () => db.close(),
+        };
+      } catch {
+        // Fall through
+      }
+    }
+  }
+
+  // 3. better-sqlite3 (only on Node < 24 where native bindings don't SIGSEGV)
+  const [nodeMajor] = process.versions.node.split(".").map(Number);
+  if (!process.versions.bun && nodeMajor < 24) {
+    try {
+      const mod = await import("better-sqlite3");
+      const Database = mod.default || mod;
+      const db = readonly
+        ? new Database(dbPath, { readonly: true, fileMustExist: true, timeout: 2500 })
+        : new Database(dbPath, { timeout: 2500 });
+      return {
+        exec: (sql) => db.exec(sql),
+        prepare: (sql) => db.prepare(sql),
+        close: () => db.close(),
+      };
+    } catch {
+      // Fall through
+    }
+  }
+
+  // 4. sql.js (pure JS fallback — always bundled in packaged CLI mode)
+  const sqlMod = await import("sql.js");
+  const initSqlJs = sqlMod.default || sqlMod;
+  const SQL = await initSqlJs();
+  const initialBuffer = existsSync(dbPath) ? readFileSync(dbPath) : undefined;
+  const db = new SQL.Database(initialBuffer);
+  return {
+    exec: (sql) => db.exec(sql),
+    prepare: (sql) => ({
+      get: (...params) => {
+        const stmt = db.prepare(sql);
+        try {
+          stmt.bind(params);
+          return stmt.step() ? stmt.getAsObject() : undefined;
+        } finally {
+          stmt.free();
+        }
+      },
+      run: (...params) => {
+        db.run(sql, params);
+      },
+    }),
+    close: () => {
+      try {
+        if (!readonly) {
+          writeFileSync(dbPath, Buffer.from(db.export()));
+        }
+      } finally {
+        db.close();
+      }
+    },
+  };
+}
+
+/**
+ * Writes Antigravity OAuth payload to the OS Keyring / Windows Credential Manager.
+ * Matches Antigravity-Manager's write_to_system_keyring in integration.rs.
+ */
+export async function writeSystemKeyring({ accessToken, refreshToken, email, idToken, expiryTimestamp }) {
+  const expirySecs = expiryTimestamp && expiryTimestamp > 10_000_000_000
+    ? Math.floor(expiryTimestamp / 1000)
+    : expiryTimestamp || Math.floor((Date.now() + 3600 * 1000) / 1000);
+  const expiryDate = new Date(expirySecs * 1000);
+  const expiryStr = expiryDate.toISOString().replace("Z", "000Z");
+
+  const payload = {
+    token: {
+      access_token: accessToken || "",
+      token_type: "Bearer",
+      refresh_token: refreshToken,
+      expiry: expiryStr,
+      expires_in: 3599,
+    },
+    auth_method: "consumer",
+    ...(email ? { id_token_email: email } : {}),
+    ...(idToken ? { id_token: idToken } : {}),
+  };
+
+  const payloadJson = JSON.stringify(payload);
+  const currentPlatform = getOsPlatform();
+
+  if (currentPlatform === "win32") {
+    const b64 = Buffer.from(payloadJson, "utf8").toString("base64");
+    const psScript = [
+      '$code = @"',
+      'using System;',
+      'using System.Runtime.InteropServices;',
+      'using System.Text;',
+      'public class WinCredWriter {',
+      '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
+      '  public struct FILETIME { public uint dwLowDateTime; public uint dwHighDateTime; }',
+      '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
+      '  public struct CREDENTIAL {',
+      '    public uint Flags; public uint Type; public string TargetName; public string Comment;',
+      '    public FILETIME LastWritten; public uint CredentialBlobSize; public IntPtr CredentialBlob;',
+      '    public uint Persist; public uint AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName;',
+      '  }',
+      '  [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]',
+      '  public static extern bool CredWrite([In] ref CREDENTIAL credential, uint flags);',
+      '  public static bool Write(string target, string userName, string secret) {',
+      '    byte[] secretBytes = Encoding.UTF8.GetBytes(secret);',
+      '    IntPtr blobPtr = Marshal.AllocHGlobal(secretBytes.Length);',
+      '    try {',
+      '      Marshal.Copy(secretBytes, 0, blobPtr, secretBytes.Length);',
+      '      CREDENTIAL cred = new CREDENTIAL();',
+      '      cred.Flags = 0; cred.Type = 1; cred.TargetName = target; cred.UserName = userName;',
+      '      cred.CredentialBlob = blobPtr; cred.CredentialBlobSize = (uint)secretBytes.Length; cred.Persist = 2;',
+      '      return CredWrite(ref cred, 0);',
+      '    } finally { Marshal.FreeHGlobal(blobPtr); }',
+      '  }',
+      '}',
+      '"@',
+      'Add-Type -TypeDefinition $code -Language CSharp',
+      `$secret = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String("${b64}"))`,
+      `$ok = [WinCredWriter]::Write("${KEYRING_TARGET}", "${KEYRING_USER}", $secret)`,
+      'if ($ok) { Write-Output "OK" } else { throw "CredWrite failed: $([System.Runtime.InteropServices.Marshal]::GetLastWin32Error())" }',
+    ].join("\n");
+
+    const stdout = await runPowerShellScript(psScript);
+    if (!stdout.includes("OK")) {
+      throw new Error(`PowerShell CredWrite unexpected output: ${stdout}`);
+    }
+    return true;
+  }
+
+  if (currentPlatform === "darwin") {
+    const b64 = Buffer.from(payloadJson, "utf8").toString("base64");
+    const fullVal = `go-keyring-base64:${b64}`;
+    await execFileAsync("security", ["delete-generic-password", "-s", "gemini", "-a", KEYRING_USER]).catch(() => {});
+    await execFileAsync("security", ["add-generic-password", "-s", "gemini", "-a", KEYRING_USER, "-w", fullVal, "-A"]);
+    return true;
+  }
+
+  if (currentPlatform === "linux") {
+    await new Promise((resolve, reject) => {
+      const child = spawn("secret-tool", ["store", "--label=Antigravity", "service", "gemini", "username", KEYRING_USER], {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stderr = "";
+      child.stderr.on("data", (d) => { stderr += d.toString(); });
+      child.on("error", reject);
+      child.on("close", (code) => {
+        if (code === 0) resolve(true);
+        else reject(new Error(stderr.trim() || `secret-tool exited with code ${code}`));
+      });
+      child.stdin.write(payloadJson);
+      child.stdin.end();
+    });
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Reads Antigravity OAuth payload from the OS Keyring / Windows Credential Manager.
+ * Returns { email, refreshToken, accessToken } or null if unavailable.
+ */
+export async function readSystemKeyring() {
+  const currentPlatform = getOsPlatform();
+  let rawJson = null;
+
+  try {
+    if (currentPlatform === "win32") {
+      const psScript = [
+        '$code = @"',
+        'using System;',
+        'using System.Runtime.InteropServices;',
+        'using System.Text;',
+        'public class WinCredReader {',
+        '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
+        '  public struct FILETIME { public uint dwLowDateTime; public uint dwHighDateTime; }',
+        '  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]',
+        '  public struct CREDENTIAL {',
+        '    public uint Flags; public uint Type; public string TargetName; public string Comment;',
+        '    public FILETIME LastWritten; public uint CredentialBlobSize; public IntPtr CredentialBlob;',
+        '    public uint Persist; public uint AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName;',
+        '  }',
+        '  [DllImport("advapi32.dll", EntryPoint = "CredReadW", CharSet = CharSet.Unicode, SetLastError = true)]',
+        '  public static extern bool CredRead(string target, uint type, uint reservedFlag, out IntPtr credentialPtr);',
+        '  [DllImport("advapi32.dll", EntryPoint = "CredFree", SetLastError = true)]',
+        '  public static extern void CredFree(IntPtr credentialPtr);',
+        '  public static string Read(string target) {',
+        '    IntPtr credPtr;',
+        '    if (CredRead(target, 1, 0, out credPtr)) {',
+        '      try {',
+        '        CREDENTIAL cred = (CREDENTIAL)Marshal.PtrToStructure(credPtr, typeof(CREDENTIAL));',
+        '        byte[] bytes = new byte[cred.CredentialBlobSize];',
+        '        Marshal.Copy(cred.CredentialBlob, bytes, 0, (int)cred.CredentialBlobSize);',
+        '        return Encoding.UTF8.GetString(bytes);',
+        '      } finally { CredFree(credPtr); }',
+        '    }',
+        '    return "";',
+        '  }',
+        '}',
+        '"@',
+        'Add-Type -TypeDefinition $code -Language CSharp',
+        `Write-Output ([WinCredReader]::Read("${KEYRING_TARGET}"))`,
+      ].join("\n");
+
+      rawJson = (await runPowerShellScript(psScript)) || null;
+    } else if (currentPlatform === "darwin") {
+      const { stdout } = await execFileAsync("security", ["find-generic-password", "-s", "gemini", "-a", KEYRING_USER, "-w"]);
+      const trimmed = stdout.trim();
+      if (trimmed.startsWith("go-keyring-base64:")) {
+        rawJson = Buffer.from(trimmed.slice("go-keyring-base64:".length), "base64").toString("utf8");
+      } else {
+        rawJson = trimmed;
+      }
+    } else if (currentPlatform === "linux") {
+      const { stdout } = await execFileAsync("secret-tool", ["lookup", "service", "gemini", "username", KEYRING_USER]);
+      rawJson = stdout.trim();
+    }
+  } catch {
+    return null;
+  }
+
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson);
+    const refreshToken = parsed?.token?.refresh_token || parsed?.refresh_token || null;
+    const accessToken = parsed?.token?.access_token || parsed?.access_token || null;
+    const email = parsed?.id_token_email || parsed?.email || null;
+    if (!refreshToken && !email) return null;
+    return { refreshToken, accessToken, email };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Queries running Antigravity and language_server processes on Windows.
+ */
+async function listWinAntigravityProcesses() {
+  if (getOsPlatform() !== "win32") return [];
+  const psScript = [
+    "$procs = Get-CimInstance Win32_Process -Filter \"Name LIKE '%antigravity%' OR Name LIKE '%language_server%' OR Name LIKE '%agy%'\" |",
+    "  Select-Object ProcessId, ParentProcessId, Name, ExecutablePath, CommandLine",
+    "if ($procs) { $procs | ConvertTo-Json -Compress } else { '[]' }",
+  ].join("\n");
+
+  try {
+    const stdout = await runPowerShellScript(psScript);
+    if (!stdout) return [];
+    const parsed = JSON.parse(stdout);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    return [];
+  }
+}
+
+function isIdeProcess(proc) {
+  const name = (proc.Name || "").toLowerCase();
+  const exe = (proc.ExecutablePath || "").toLowerCase();
+  const cmd = (proc.CommandLine || "").toLowerCase();
+  if (exe.includes("antigravity-tools") || exe.includes("antigravity-manager") || name.includes("9router")) {
+    return false;
+  }
+  return (
+    exe.includes("antigravity ide") ||
+    exe.includes("antigravity-ide") ||
+    exe.includes("antigravity_ide") ||
+    name.includes("antigravity ide") ||
+    cmd.includes("--user-data-dir") && cmd.includes("antigravity ide")
+  );
+}
+
+function isClassicProcess(proc) {
+  const name = (proc.Name || "").toLowerCase();
+  const exe = (proc.ExecutablePath || "").toLowerCase();
+  if (exe.includes("antigravity-tools") || exe.includes("antigravity-manager") || name.includes("9router")) {
+    return false;
+  }
+  if (isIdeProcess(proc)) return false;
+  return exe.includes("\\antigravity\\") || name === "antigravity.exe" || name === "antigravity";
+}
+
+function isLanguageServerProc(proc) {
+  const name = (proc.Name || "").toLowerCase();
+  const exe = (proc.ExecutablePath || "").toLowerCase();
+  return name.includes("language_server") || exe.includes("language_server");
+}
+
+function findDescendantLanguageServerPids(procs, rootPids) {
+  const rootSet = new Set(rootPids);
+  const visited = new Set(rootPids);
+  const frontier = [...rootPids];
+  const descendants = [];
+
+  while (frontier.length > 0) {
+    const parentId = frontier.pop();
+    for (const p of procs) {
+      if (p.ParentProcessId === parentId && !visited.has(p.ProcessId)) {
+        visited.add(p.ProcessId);
+        frontier.push(p.ProcessId);
+        descendants.push(p);
+      }
+    }
+  }
+
+  return descendants
+    .filter((p) => isLanguageServerProc(p))
+    .map((p) => p.ProcessId);
+}
+
+async function killPidsWindows(pids) {
+  for (const rawPid of pids) {
+    const pid = Number(rawPid);
+    if (!Number.isInteger(pid) || pid <= 0) continue;
+    try {
+      await execFileAsync("taskkill", ["/F", "/T", "/PID", String(pid)], { windowsHide: true });
+    } catch {
+      // Process may already have exited
+    }
+  }
+}
+
+function findExecutablePath(targetKind) {
+  const home = homedir();
+  const currentPlatform = getOsPlatform();
+  if (currentPlatform === "win32") {
+    const localAppData = process.env.LOCALAPPDATA || join(home, "AppData", "Local");
+    const candidates = targetKind === "ide"
+      ? [
+          join(localAppData, "Programs", "Antigravity IDE", "Antigravity IDE.exe"),
+          join("C:\\Program Files", "Antigravity IDE", "Antigravity IDE.exe"),
+        ]
+      : [
+          join(localAppData, "Programs", "antigravity", "Antigravity.exe"),
+          join(localAppData, "Programs", "Antigravity", "Antigravity.exe"),
+          join("C:\\Program Files", "Antigravity", "Antigravity.exe"),
+        ];
+    return candidates.find((p) => existsSync(p)) || null;
+  }
+  if (currentPlatform === "darwin") {
+    const candidates = targetKind === "ide"
+      ? ["/Applications/Antigravity IDE.app", join(home, "Applications/Antigravity IDE.app")]
+      : ["/Applications/Antigravity.app", join(home, "Applications/Antigravity.app")];
+    return candidates.find((p) => existsSync(p)) || null;
+  }
+  return null;
+}
+
+function launchExecutableDetached(exePath) {
+  if (!exePath || !existsSync(exePath)) return false;
+  try {
+    if (getOsPlatform() === "darwin" && exePath.endsWith(".app")) {
+      const child = spawn("open", [exePath], { detached: true, stdio: "ignore" });
+      child.unref();
+      return true;
+    }
+    const child = spawn(exePath, [], { detached: true, stdio: "ignore", windowsHide: false });
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Injects OAuth credentials into an Antigravity SQLite state.vscdb file.
+ */
+async function injectCredentialsIntoStateDb(dbPath, { accessToken, refreshToken, email, idToken, projectId, isGcpTos, serviceMachineId }) {
+  const dbDir = dirname(dbPath);
+  if (!existsSync(dbDir)) {
+    mkdirSync(dbDir, { recursive: true });
+  }
+  if (existsSync(dbPath)) {
+    try {
+      copyFileSync(dbPath, `${dbPath}.backup`);
+    } catch {
+      // Best-effort backup
+    }
+  }
+
+  let db;
+  try {
+    db = await openSqliteDatabase(dbPath, false);
+    db.exec(`CREATE TABLE IF NOT EXISTS ItemTable (key TEXT UNIQUE ON CONFLICT REPLACE, value BLOB);`);
+
+    let resolvedMachineId = serviceMachineId;
+    if (!resolvedMachineId) {
+      try {
+        const existingRow = db.prepare("SELECT value FROM ItemTable WHERE key = ?").get("storage.serviceMachineId");
+        resolvedMachineId = decodeSqliteValue(existingRow?.value) || crypto.randomUUID();
+      } catch {
+        resolvedMachineId = crypto.randomUUID();
+      }
+    }
+
+    const upsertStmt = db.prepare("INSERT OR REPLACE INTO ItemTable (key, value) VALUES (?, ?)");
+    upsertStmt.run("storage.serviceMachineId", String(resolvedMachineId));
+    upsertStmt.run("telemetry.serviceMachineId", String(resolvedMachineId));
+
+    const oauthPayload = buildOauthTokenPayload({
+      refreshToken,
+      accessToken,
+      projectId: projectId || "",
+      isGcpTos: Boolean(isGcpTos),
+      idToken,
+      email,
+    });
+    upsertStmt.run("antigravityUnifiedStateSync.oauthToken", oauthPayload);
+
+    const userStatusPayload = buildUserStatusPayload(email);
+    if (userStatusPayload) {
+      upsertStmt.run("antigravityUnifiedStateSync.userStatus", userStatusPayload);
+    }
+    upsertStmt.run("antigravityOnboarding", "true");
+
+    if (projectId) {
+      const entPayload = buildEnterprisePreferencesPayload(projectId);
+      if (entPayload) {
+        upsertStmt.run("antigravityUnifiedStateSync.enterprisePreferences", entPayload);
+      }
+    } else {
+      try {
+        db.prepare("DELETE FROM ItemTable WHERE key = ?").run("antigravityUnifiedStateSync.enterprisePreferences");
+      } catch {}
+    }
+
+    try {
+      db.prepare("DELETE FROM ItemTable WHERE key = ?").run("jetskiStateSync.agentManagerInitState");
+    } catch {}
+
+    return true;
+  } catch (e) {
+    console.warn(`[switchAccount] Failed injecting into ${dbPath}: ${e.message}`);
+    return false;
+  } finally {
+    if (db) {
+      try {
+        await db.close();
+      } catch {}
+    }
+  }
+}
+
+/**
+ * Syncs serviceMachineId / telemetry profile into storage.json if present.
+ */
+function syncStorageJsonProfile(storageJsonPath, profile = {}) {
+  if (!existsSync(storageJsonPath) || !profile) return;
+  const serviceMachineId = profile.serviceMachineId || profile.macMachineId;
+  if (!serviceMachineId && !profile.machineId) return;
+  try {
+    const raw = JSON.parse(readFileSync(storageJsonPath, "utf8"));
+    let updated = false;
+    if (serviceMachineId && raw["storage.serviceMachineId"] !== serviceMachineId) {
+      raw["storage.serviceMachineId"] = serviceMachineId;
+      updated = true;
+    }
+    if (profile.machineId) {
+      raw["telemetry.machineId"] = profile.machineId;
+      updated = true;
+    }
+    if (profile.macMachineId) {
+      raw["telemetry.macMachineId"] = profile.macMachineId;
+      updated = true;
+    }
+    if (profile.devDeviceId) {
+      raw["telemetry.devDeviceId"] = profile.devDeviceId;
+      updated = true;
+    }
+    if (profile.sqmId) {
+      raw["telemetry.sqmId"] = profile.sqmId;
+      updated = true;
+    }
+    if (updated) {
+      writeFileSync(storageJsonPath, JSON.stringify(raw, null, 4), "utf8");
+    }
+  } catch {
+    // Non-fatal
+  }
+}
+
+/**
+ * Detects which stored Antigravity connection is currently active in:
+ * - Antigravity 2.0 (classic / Keyring gemini:antigravity)
+ * - Antigravity IDE (Antigravity IDE/.../state.vscdb)
+ * - Antigravity CLI (agy: ~/.gemini/antigravity-cli/antigravity-oauth-token or Keyring)
+ */
+export async function detectActiveClientsStatus(connections = []) {
+  const status = {
+    classicConnectionId: null,
+    classicEmail: null,
+    ideConnectionId: null,
+    ideEmail: null,
+    agyConnectionId: null,
+    agyEmail: null,
+  };
+
+  const findMatch = (refreshToken, email) => {
+    if (refreshToken) {
+      const byToken = connections.find((c) => c.refreshToken === refreshToken);
+      if (byToken) return byToken;
+    }
+    if (email) {
+      const lowerEmail = email.toLowerCase().trim();
+      const byEmail = connections.find((c) => (c.email || c.name || "").toLowerCase().trim() === lowerEmail);
+      if (byEmail) return byEmail;
+    }
+    return null;
+  };
+
+  // 1. Detect Antigravity 2.0 (System Keyring)
+  const keyring = await readSystemKeyring();
+  if (keyring) {
+    const match = findMatch(keyring.refreshToken, keyring.email);
+    status.classicConnectionId = match?.id || null;
+    status.classicEmail = match?.email || keyring.email || null;
+  }
+
+  // 2. Detect Antigravity IDE (IDE state.vscdb)
+  const ideDbPaths = getCandidateDbPaths().filter((p) => p.toLowerCase().includes("ide") && existsSync(p));
+  for (const dbPath of ideDbPaths) {
+    let tempPath = null;
+    let db = null;
+    try {
+      let row;
+      try {
+        db = await openSqliteDatabase(dbPath, true);
+        row = db.prepare("SELECT value FROM ItemTable WHERE key = ?").get("antigravityUnifiedStateSync.oauthToken");
+      } catch {
+        if (db) {
+          try { await db.close(); } catch {}
+          db = null;
+        }
+        tempPath = join(tmpdir(), `9router_ag_ide_${Date.now()}_${crypto.randomBytes(4).toString("hex")}.vscdb`);
+        copyFileSync(dbPath, tempPath);
+        db = await openSqliteDatabase(tempPath, true);
+        row = db.prepare("SELECT value FROM ItemTable WHERE key = ?").get("antigravityUnifiedStateSync.oauthToken");
+      }
+
+      const rawVal = decodeSqliteValue(row?.value);
+      if (rawVal) {
+        const decoded = decodeOauthToken(rawVal);
+        if (decoded?.refreshToken) {
+          const match = findMatch(decoded.refreshToken, null);
+          status.ideConnectionId = match?.id || null;
+          status.ideEmail = match?.email || null;
+          break;
+        }
+      }
+    } catch {
+      // Ignore locked/missing
+    } finally {
+      if (db) {
+        try { await db.close(); } catch {}
+      }
+      if (tempPath && existsSync(tempPath)) {
+        try { unlinkSync(tempPath); } catch {}
+      }
+    }
+  }
+
+  // 3. Detect Antigravity CLI (agy token file or Keyring fallback)
+  const cliTokenPath = join(homedir(), ".gemini", "antigravity-cli", "antigravity-oauth-token");
+  if (existsSync(cliTokenPath)) {
+    try {
+      const parsed = JSON.parse(readFileSync(cliTokenPath, "utf8"));
+      const rt = parsed?.token?.refresh_token || parsed?.refresh_token || null;
+      const em = parsed?.id_token_email || parsed?.email || null;
+      const match = findMatch(rt, em);
+      status.agyConnectionId = match?.id || null;
+      status.agyEmail = match?.email || em || null;
+    } catch {
+      // Ignore
+    }
+  } else if (keyring) {
+    status.agyConnectionId = status.classicConnectionId;
+    status.agyEmail = status.classicEmail;
+  }
+
+  return status;
+}
+
+/**
+ * Writes an official Antigravity OAuth token file.
+ * Matches Antigravity-Manager's AgyOAuthTokenFile format.
+ */
+export function writeAgyTokenFile(targetPath, { accessToken, refreshToken, email, idToken }) {
+  const dir = dirname(targetPath);
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+  const payload = {
+    token: {
+      access_token: accessToken || "",
+      token_type: "Bearer",
+      refresh_token: refreshToken,
+      expiry: new Date(Date.now() + 3600 * 1000).toISOString(),
+      expires_in: 3599,
+    },
+    auth_method: "consumer",
+    id_token_email: email || undefined,
+    id_token: idToken || undefined,
+  };
+  writeFileSync(targetPath, JSON.stringify(payload, null, 2), "utf8");
+}
+
+/**
+ * Writes synchronized Gemini CLI and Google accounts files.
+ * Matches Antigravity-Manager's integration.rs implementation.
+ */
+export function writeGeminiCredsFiles(home, { accessToken, refreshToken, email, idToken }) {
+  const geminiDir = join(home, ".gemini");
+  if (!existsSync(geminiDir)) mkdirSync(geminiDir, { recursive: true });
+
+  const credsPath = join(geminiDir, "oauth_creds.json");
+  const credsPayload = {
+    access_token: accessToken || "",
+    refresh_token: refreshToken,
+    token_type: "Bearer",
+    expiry_date: Date.now() + 3600 * 1000,
+    id_token: idToken || undefined,
+    scope: "https://www.googleapis.com/auth/userinfo.email openid https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/userinfo.profile",
+  };
+  writeFileSync(credsPath, JSON.stringify(credsPayload, null, 2), "utf8");
+
+  const accountsPath = join(geminiDir, "google_accounts.json");
+  const accountsPayload = {
+    active: email || "",
+    old: [],
+  };
+  writeFileSync(accountsPath, JSON.stringify(accountsPayload, null, 2), "utf8");
+}
+
+let switchAccountMutex = Promise.resolve();
+
 /**
  * 6. switchAccount(connection, target)
- * - for 'ide': injects token & serviceMachineId into state.vscdb
- * - for 'agy': writes to ~/.gemini/antigravity-cli/antigravity-oauth-token
- * - for 'classic': writes to ~/.gemini/jetski-standalone-oauth-token
+ * - for '2.0' / 'classic': writes System Keyring (gemini:antigravity) + fallback files + hot-reloads language_server
+ * - for 'ide': stops Antigravity IDE if running, injects state.vscdb + Keyring + fallback files, relaunches IDE
+ * - for 'agy' / 'cli': writes System Keyring + ~/.gemini/antigravity-cli/antigravity-oauth-token + Gemini CLI creds
  *
  * @param {object} connection
- * @param {"ide" | "agy" | "classic" | "all"} [target="ide"]
- * @returns {Promise<{ success: boolean, target: string, path: string }>}
+ * @param {"2.0" | "classic" | "ide" | "agy" | "cli" | "all"} [target="2.0"]
+ * @returns {Promise<object>}
  */
-export async function switchAccount(connection, target = "ide") {
+export function switchAccount(connection, target = "2.0") {
+  const run = switchAccountMutex.then(() => switchAccountInternal(connection, target));
+  switchAccountMutex = run.catch(() => {});
+  return run;
+}
+
+async function switchAccountInternal(connection, target = "2.0") {
   if (!connection) {
     throw new Error("Connection is required to switch account");
   }
@@ -645,122 +1415,205 @@ export async function switchAccount(connection, target = "ide") {
     throw new Error("Connection does not contain a refresh token");
   }
 
+  // Best effort: refresh access token if missing or close to expiry
+  let accessToken = connection.accessToken || "";
+  try {
+    const refreshed = await exchangeRefreshToken(refreshToken);
+    if (refreshed?.access_token) {
+      accessToken = refreshed.access_token;
+    }
+  } catch (err) {
+    console.warn(`[switchAccount] Token refresh warning: ${err.message}`);
+  }
+
   const home = homedir();
-  const safeTarget = (target || "ide").toLowerCase();
+  const rawTarget = (target || "2.0").toLowerCase();
+  const safeTarget = rawTarget === "cli" ? "agy" : rawTarget === "classic" ? "2.0" : rawTarget;
+  const email = connection.email || connection.name || "";
+  const idToken = connection.idToken || "";
+  const appData = process.env.APPDATA || join(home, "AppData", "Roaming");
 
   let targetDbPath = "";
   let cliTokenPath = "";
+  let classicTokenPath = "";
+  let hotSwitched = false;
+  let restarted = false;
 
-  // Target 1: 'ide' -> Injects into state.vscdb
+  const runningProcs = getOsPlatform() === "win32" ? await listWinAntigravityProcesses() : [];
+
+  // Target 1: 'ide' -> Close IDE if running -> Inject state.vscdb + Keyring + Fallbacks -> Relaunch IDE if was running
   if (safeTarget === "ide" || safeTarget === "all") {
-    const candidatePaths = getCandidateDbPaths();
-    targetDbPath = candidatePaths.find((p) => existsSync(p)) || candidatePaths[0];
+    const ideProcs = runningProcs.filter(isIdeProcess);
+    const ideWasRunning = ideProcs.length > 0;
+    const ideExeFromProc = ideProcs.find((p) => p.ExecutablePath && !isLanguageServerProc(p))?.ExecutablePath || null;
 
-    // Ensure parent directory exists
-    const dbDir = dirname(targetDbPath);
-    if (!existsSync(dbDir)) {
-      mkdirSync(dbDir, { recursive: true });
+    if (ideWasRunning && getOsPlatform() === "win32") {
+      await killPidsWindows(ideProcs.map((p) => p.ProcessId));
+      await new Promise((r) => setTimeout(r, 400));
     }
 
-    const Database = nodeRequire("better-sqlite3");
-    const db = new Database(targetDbPath);
+    const candidatePaths = getCandidateDbPaths().filter((p) => p.toLowerCase().includes("ide"));
+    const existingPaths = candidatePaths.filter((p) => existsSync(p));
+    const pathsToUpdate = existingPaths.length > 0 ? existingPaths : candidatePaths.slice(0, 1);
 
-    try {
-      // Ensure itemTable exists
-      db.exec(`CREATE TABLE IF NOT EXISTS itemTable (key TEXT PRIMARY KEY, value BLOB);`);
-
-      // Determine or reuse serviceMachineId
-      let serviceMachineId = connection.providerSpecificData?.serviceMachineId;
-      if (!serviceMachineId) {
-        const existingRow = db.prepare("SELECT value FROM itemTable WHERE key = ?").get("storage.serviceMachineId");
-        serviceMachineId = existingRow?.value || crypto.randomUUID();
-      }
-
-      // Upsert serviceMachineId
-      const upsertStmt = db.prepare(`
-        INSERT INTO itemTable (key, value) VALUES (?, ?)
-        ON CONFLICT(key) DO UPDATE SET value=excluded.value;
-      `);
-
-      upsertStmt.run("storage.serviceMachineId", String(serviceMachineId));
-      upsertStmt.run("telemetry.serviceMachineId", String(serviceMachineId));
-
-      // Build & upsert antigravityUnifiedStateSync.oauthToken
-      const oauthPayload = buildOauthTokenPayload({
+    for (const dbPath of pathsToUpdate) {
+      const ok = await injectCredentialsIntoStateDb(dbPath, {
+        accessToken,
         refreshToken,
-        accessToken: connection.accessToken || "",
+        email,
+        idToken,
         projectId: connection.projectId || "",
         isGcpTos: Boolean(connection.providerSpecificData?.isGcpTos),
+        serviceMachineId: connection.providerSpecificData?.serviceMachineId,
       });
-      upsertStmt.run("antigravityUnifiedStateSync.oauthToken", oauthPayload);
+      if (ok && !targetDbPath) {
+        targetDbPath = dbPath;
+      }
+    }
 
-      // If projectId is present, update enterprise preferences
-      if (connection.projectId) {
-        const entPayload = buildEnterprisePreferencesPayload(connection.projectId);
-        if (entPayload) {
-          upsertStmt.run("antigravityUnifiedStateSync.enterprisePreferences", entPayload);
+    if (!targetDbPath && safeTarget === "ide") {
+      throw new Error("Failed to inject credentials into Antigravity IDE state.vscdb");
+    }
+
+    syncStorageJsonProfile(
+      join(appData, "Antigravity IDE", "User", "globalStorage", "storage.json"),
+      connection.providerSpecificData
+    );
+
+    try {
+      await writeSystemKeyring({ accessToken, refreshToken, email, idToken });
+    } catch (err) {
+      console.warn(`[switchAccount] Keyring write warning for IDE: ${err.message}`);
+    }
+
+    const geminiDir = join(home, ".gemini");
+    classicTokenPath = join(geminiDir, "jetski-standalone-oauth-token");
+    writeAgyTokenFile(classicTokenPath, { accessToken, refreshToken, email, idToken });
+    writeGeminiCredsFiles(home, { accessToken, refreshToken, email, idToken });
+
+    if (ideWasRunning) {
+      const exeToStart = ideExeFromProc || findExecutablePath("ide");
+      if (launchExecutableDetached(exeToStart)) {
+        restarted = true;
+      }
+    }
+
+    if (safeTarget === "ide") {
+      return {
+        success: true,
+        target: "ide",
+        path: targetDbPath,
+        restarted,
+        email,
+      };
+    }
+  }
+
+  // Target 2: 'agy' (CLI) -> System Keyring + ~/.gemini/antigravity-cli/antigravity-oauth-token + Gemini CLI creds
+  if (safeTarget === "agy" || safeTarget === "all") {
+    await writeSystemKeyring({ accessToken, refreshToken, email, idToken });
+
+    const cliDir = join(home, ".gemini", "antigravity-cli");
+    cliTokenPath = join(cliDir, "antigravity-oauth-token");
+    writeAgyTokenFile(cliTokenPath, { accessToken, refreshToken, email, idToken });
+    writeGeminiCredsFiles(home, { accessToken, refreshToken, email, idToken });
+
+    // Verify readback from Keyring matches refreshToken
+    if (getOsPlatform() === "win32") {
+      const verified = await readSystemKeyring();
+      if (!verified || verified.refreshToken !== refreshToken) {
+        throw new Error("Keyring credential readback verification failed for CLI");
+      }
+    }
+
+    if (safeTarget === "agy") {
+      return {
+        success: true,
+        target: "agy",
+        path: cliTokenPath,
+        email,
+      };
+    }
+  }
+
+  // Target 3: '2.0' / 'classic' -> System Keyring (gemini:antigravity) + fallback files + Hot-Switch language_server
+  if (safeTarget === "2.0" || safeTarget === "all") {
+    await writeSystemKeyring({ accessToken, refreshToken, email, idToken });
+
+    syncStorageJsonProfile(
+      join(appData, "Antigravity", "User", "globalStorage", "storage.json"),
+      connection.providerSpecificData
+    );
+
+    // If legacy Antigravity (< 2.0) SQLite exists, keep it in sync too
+    const legacyClassicDb = join(appData, "Antigravity", "User", "globalStorage", "state.vscdb");
+    if (existsSync(legacyClassicDb)) {
+      await injectCredentialsIntoStateDb(legacyClassicDb, {
+        accessToken,
+        refreshToken,
+        email,
+        idToken,
+        projectId: connection.projectId || "",
+        isGcpTos: Boolean(connection.providerSpecificData?.isGcpTos),
+        serviceMachineId: connection.providerSpecificData?.serviceMachineId,
+      });
+    }
+
+    const geminiDir = join(home, ".gemini");
+    classicTokenPath = join(geminiDir, "jetski-standalone-oauth-token");
+    writeAgyTokenFile(classicTokenPath, { accessToken, refreshToken, email, idToken });
+    writeGeminiCredsFiles(home, { accessToken, refreshToken, email, idToken });
+
+    if (getOsPlatform() === "win32") {
+      const classicRoots = runningProcs.filter((p) => isClassicProcess(p) && !isLanguageServerProc(p));
+      if (classicRoots.length > 0) {
+        const lsPids = findDescendantLanguageServerPids(
+          runningProcs,
+          classicRoots.map((p) => p.ProcessId)
+        );
+        if (lsPids.length > 0) {
+          // Hot-Switch: kill language_server subprocesses so supervisor respawns with new Keyring credentials
+          await killPidsWindows(lsPids);
+          await new Promise((r) => setTimeout(r, 150));
+          // Re-assert Keyring once after kill to avoid race where dying language_server flushed stale token
+          await writeSystemKeyring({ accessToken, refreshToken, email, idToken }).catch(() => {});
+          hotSwitched = true;
+        } else {
+          // No language_server subprocess found -> full restart of Antigravity 2.0
+          const exeToStart = classicRoots.find((p) => p.ExecutablePath)?.ExecutablePath || findExecutablePath("classic");
+          await killPidsWindows(classicRoots.map((p) => p.ProcessId));
+          await new Promise((r) => setTimeout(r, 300));
+          await writeSystemKeyring({ accessToken, refreshToken, email, idToken }).catch(() => {});
+          if (launchExecutableDetached(exeToStart)) {
+            restarted = true;
+          }
         }
       }
-
-      db.close();
-      if (safeTarget === "ide") {
-        return { success: true, target: "ide", path: targetDbPath };
-      }
-    } catch (e) {
-      try { db.close(); } catch {}
-      throw new Error(`Failed to inject into state.vscdb at ${targetDbPath}: ${e.message}`);
     }
-  }
 
-  // Target 2: 'agy' -> ~/.gemini/antigravity-cli/antigravity-oauth-token
-  if (safeTarget === "agy" || safeTarget === "all") {
-    const cliDir = join(home, ".gemini", "antigravity-cli");
-    if (!existsSync(cliDir)) mkdirSync(cliDir, { recursive: true });
-    cliTokenPath = join(cliDir, "antigravity-oauth-token");
-
-    const content = JSON.stringify({
-      token: refreshToken,
-      refresh_token: refreshToken,
-      access_token: connection.accessToken || "",
-      email: connection.email || "",
-      projectId: connection.projectId || "",
-      updatedAt: new Date().toISOString(),
-    }, null, 2);
-
-    writeFileSync(cliTokenPath, content, "utf8");
-    if (safeTarget === "agy") {
-      return { success: true, target: "agy", path: cliTokenPath };
-    }
-  }
-
-  // Target 3: 'classic' -> ~/.gemini/jetski-standalone-oauth-token
-  if (safeTarget === "classic" || safeTarget === "all") {
-    const geminiDir = join(home, ".gemini");
-    if (!existsSync(geminiDir)) mkdirSync(geminiDir, { recursive: true });
-    const classicTokenPath = join(geminiDir, "jetski-standalone-oauth-token");
-
-    const content = JSON.stringify({
-      token: refreshToken,
-      refresh_token: refreshToken,
-      access_token: connection.accessToken || "",
-      email: connection.email || "",
-      projectId: connection.projectId || "",
-      updatedAt: new Date().toISOString(),
-    }, null, 2);
-
-    writeFileSync(classicTokenPath, content, "utf8");
     if (safeTarget === "all") {
       return {
         success: true,
         target: "all",
+        hotSwitched,
+        restarted,
         paths: {
           ide: targetDbPath,
           cli: cliTokenPath,
           classic: classicTokenPath,
         },
+        email,
       };
     }
-    return { success: true, target: "classic", path: classicTokenPath };
+
+    return {
+      success: true,
+      target: "2.0",
+      path: `${KEYRING_TARGET} (${classicTokenPath})`,
+      hotSwitched,
+      restarted,
+      email,
+    };
   }
 
   throw new Error(`Unsupported switch target: ${target}`);

@@ -159,6 +159,15 @@ export default function ProviderLimitHeader({
                 {getTierBadgeLabel(effectiveTier)}
               </span>
             )}
+            {conn.provider === "antigravity" && (conn.providerSpecificData?.validationBlocked || conn.providerSpecificData?.isValidationBlocked || conn.validationBlocked) && (
+              <span
+                className="shrink-0 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8.5px] font-bold bg-red-500/15 text-red-500 border border-red-500/30"
+                title={conn.providerSpecificData?.validationReason || conn.lastError || "Tài khoản cần hoàn thành xác minh danh tính với Google"}
+              >
+                <span className="material-symbols-outlined text-[10px]">lock</span>
+                403 Bị cấm
+              </span>
+            )}
             {secondaryLabel ? (
               <span className="text-[10px] text-text-muted/70 truncate">
                 • {secondaryLabel}
