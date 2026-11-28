@@ -63,7 +63,7 @@ async function pipeSSE(routerRes, res, dumper) {
 
   const reader = routerRes.body.getReader();
   const onClose = () => { try { reader.cancel().catch(() => {}); } catch {} };
-  res.once("close", onClose);
+  if (typeof res.once === "function") res.once("close", onClose);
   try {
     while (true) {
       const { done, value } = await reader.read();
@@ -77,7 +77,7 @@ async function pipeSSE(routerRes, res, dumper) {
     if (dumper) { dumper.writeChunk(`\n[STREAM_END] ${err.message}\n`); dumper.end(); }
     if (!res.destroyed && !res.writableEnded) res.end();
   } finally {
-    res.removeListener("close", onClose);
+    if (typeof res.removeListener === "function") res.removeListener("close", onClose);
   }
 }
 

@@ -172,6 +172,32 @@ function waitForPidsExit(pids, { isAlive = isPidAlive, ...opts } = {}) {
   return pollUntil(() => pids.every((pid) => !isAlive(pid)), opts);
 }
 
+function hasAddrInUseError(crashLogOrError) {
+  if (!crashLogOrError) return false;
+  if (typeof crashLogOrError === "object" && !Array.isArray(crashLogOrError)) {
+    if (crashLogOrError.code === "EADDRINUSE") return true;
+    return /EADDRINUSE/i.test(String(crashLogOrError.message || ""));
+  }
+  const lines = Array.isArray(crashLogOrError) ? crashLogOrError : [String(crashLogOrError)];
+  return lines.some((line) => /EADDRINUSE/i.test(String(line)));
+}
+
+function extractBusyPort(crashLogOrError, fallbackPort = null) {
+  const text = Array.isArray(crashLogOrError)
+    ? crashLogOrError.join("\n")
+    : typeof crashLogOrError === "object" && crashLogOrError !== null
+      ? `${crashLogOrError.message || ""}`
+      : String(crashLogOrError || "");
+  const match =
+    text.match(/EADDRINUSE[^\r\n]*?(?::|port\s+)(\d{1,5})\b/i) ||
+    text.match(/address already in use[^\r\n]*?(?::|port\s+)(\d{1,5})\b/i);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 65535) return parsed;
+  }
+  return fallbackPort;
+}
+
 module.exports = {
   getPidFilePath,
   writePidRecord,
@@ -183,4 +209,6 @@ module.exports = {
   isPortInUse,
   waitForPortFree,
   waitForPidsExit,
+  hasAddrInUseError,
+  extractBusyPort,
 };

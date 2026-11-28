@@ -9,6 +9,12 @@ function pickTokenSaverSettings(settings) {
 
   return {
     rtkEnabled: settings.rtkEnabled !== false,
+    toonEnabled: settings.toonEnabled !== false,
+    toolDedupEnabled: settings.toolDedupEnabled !== false,
+    toolDedupMode: settings.toolDedupMode === "recency" ? "recency" : "cache-safe",
+    tokenSaverPreset: ["balanced", "max", "lossless", "custom"].includes(settings.tokenSaverPreset)
+      ? settings.tokenSaverPreset
+      : "balanced",
     headroomEnabled: Boolean(settings.headroomEnabled),
     headroomUrl: settings.headroomUrl || "http://localhost:8787",
     headroomTimeoutMs:
@@ -17,6 +23,11 @@ function pickTokenSaverSettings(settings) {
         : 3000,
     headroomCodeAware: settings.headroomCodeAware === true,
     headroomKompress: settings.headroomKompress !== false,
+    headroomMode: settings.headroomMode === "token" ? "token" : "cache",
+    headroomTargetRatio:
+      typeof settings.headroomTargetRatio === "number"
+        ? settings.headroomTargetRatio
+        : null,
     cavemanEnabled: Boolean(settings.cavemanEnabled),
     cavemanLevel: settings.cavemanLevel || "full",
     ponytailEnabled: Boolean(settings.ponytailEnabled),

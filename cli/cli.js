@@ -83,6 +83,8 @@ const {
   isPortInUse,
   waitForPortFree,
   waitForPidsExit,
+  hasAddrInUseError,
+  extractBusyPort,
 } = require("./src/cli/utils/launcherProcess");
 const { ensureSqliteRuntime, buildEnvWithRuntime } = require("./hooks/sqliteRuntime");
 const { ensureTrayRuntime } = require("./hooks/trayRuntime");
@@ -818,6 +820,7 @@ function startServer(updatePromise) {
   }
 
   let restartCount = 0;
+  let hasDisabledMitmOnCrash = false;
   let serverStartTime = Date.now();
 
   const CRASH_LOG_LINES = 50;
@@ -1065,9 +1068,29 @@ function startServer(updatePromise) {
     }
   });
 
+  function exitOnPortInUse(reason) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    bootSpinner.stop();
+    removePidRecordIfOwner(launcherPidFile, process.pid);
+    const busyPort = extractBusyPort(reason, port);
+    console.error(`\n❌ Port ${busyPort} is already in use (EADDRINUSE).`);
+    console.error(`   Stop the existing process listening on port ${busyPort} or start 9Router with --port <other-port>.`);
+    if (crashLog.length) {
+      console.error("\n--- Server crash log ---");
+      crashLog.forEach(l => console.error(l));
+      console.error("--- End crash log ---\n");
+    }
+    process.exit(1);
+  }
+
   function attachServerEvents() {
     server.on("error", (err) => {
       console.error("Failed to start server:", err.message);
+      if (hasAddrInUseError(err)) {
+        exitOnPortInUse(err);
+        return;
+      }
       if (!isShuttingDown) tryRestart();
       else { cleanup(); process.exit(1); }
     });
@@ -1082,14 +1105,36 @@ function startServer(updatePromise) {
   }
 
   function tryRestart(code) {
+    if (hasAddrInUseError(crashLog)) {
+      exitOnPortInUse(crashLog);
+      return;
+    }
+
     const aliveMs = Date.now() - serverStartTime;
     // Reset counter if last run was stable
-    if (aliveMs >= RESTART_RESET_MS) restartCount = 0;
+    if (aliveMs >= RESTART_RESET_MS) {
+      restartCount = 0;
+      hasDisabledMitmOnCrash = false;
+    }
 
     if (restartCount >= MAX_RESTARTS) {
-      console.error(`\n⚠️  Server crashed ${MAX_RESTARTS} times. Disabling MIT and restarting...`);
+      if (hasDisabledMitmOnCrash) {
+        console.error(`\n❌ Server crashed ${MAX_RESTARTS} times even with MITM disabled. Exiting.`);
+        if (crashLog.length) {
+          console.error("\n--- Server crash log ---");
+          crashLog.forEach(l => console.error(l));
+          console.error("--- End crash log ---\n");
+        }
+        isShuttingDown = true;
+        bootSpinner.stop();
+        removePidRecordIfOwner(launcherPidFile, process.pid);
+        process.exit(1);
+        return;
+      }
+      hasDisabledMitmOnCrash = true;
+      console.error(`\n⚠️  Server crashed ${MAX_RESTARTS} times. Disabling MITM and restarting...`);
       try {
-        const dbPath = path.join(os.homedir(), process.platform === "win32" ? path.join("AppData", "Roaming", "9router", "db.json") : path.join(".9router", "db.json"));
+        const dbPath = path.join(getAppDataDir(), "db.json");
         if (fs.existsSync(dbPath)) {
           const db = JSON.parse(fs.readFileSync(dbPath, "utf-8"));
           if (db.settings) db.settings.mitmEnabled = false;

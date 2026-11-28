@@ -34,7 +34,11 @@ export async function POST() {
     });
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    const status = ["NOT_INSTALLED", "UNSUPPORTED_PROXY_OPTION"].includes(error.code) ? 400 : 500;
+    const status = ["NOT_INSTALLED", "UNSUPPORTED_PROXY_OPTION"].includes(error.code)
+      ? 400
+      : error.code === "PORT_IN_USE"
+        ? 409
+        : 500;
     return NextResponse.json({ error: error.message, code: error.code || null }, { status });
   }
 }

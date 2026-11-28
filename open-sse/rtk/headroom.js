@@ -7,6 +7,7 @@ import {
 } from "../translator/request/openai-responses.js";
 
 const DEFAULT_TIMEOUT_MS = 3000;
+const MIN_TOOL_OUTPUT_CHARS = 25;
 
 function normalizeTimeout(value) {
   return typeof value === "number" && Number.isFinite(value) && value > 0
@@ -113,7 +114,7 @@ function collectToolOutputText(body, format) {
     if (depth > HEADROOM_TOOL_OUTPUT_MAX_DEPTH) return;
     const value = object?.[key];
     if (typeof value === "string") {
-      if (!value.trim()) return;
+      if (value.trim().length < MIN_TOOL_OUTPUT_CHARS) return;
       try { JSON.parse(value); return; } catch { /* plain text */ }
       messages.push({ role: ROLE.TOOL, tool_call_id: `headroom-tool-${messages.length}`, content: value });
       targets.push({ object, key, text: value });
@@ -131,6 +132,7 @@ function collectToolOutputText(body, format) {
     for (const item of body.input) {
       if (item?.type === RESPONSES_ITEM.FUNCTION_CALL_OUTPUT) visit(item, "output");
     }
+    if (!messages.length) return null;
   } else if ([FORMATS.GEMINI, FORMATS.GEMINI_CLI, FORMATS.ANTIGRAVITY, FORMATS.VERTEX].includes(format)) {
     const contents = body.request?.contents || body.contents;
     if (!Array.isArray(contents)) return null;

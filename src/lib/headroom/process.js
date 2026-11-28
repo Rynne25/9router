@@ -1,4 +1,5 @@
 import fs from "fs";
+import net from "net";
 import path from "path";
 import { execFileSync, spawn } from "child_process";
 import { DATA_DIR } from "@/lib/dataDir.js";
@@ -86,6 +87,61 @@ function getProxyCommand(options) {
   return { binary, flags };
 }
 
+function isPortBound(port, host = "127.0.0.1", timeoutMs = 500) {
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ port, host });
+    const done = (bound) => {
+      socket.removeAllListeners();
+      socket.destroy();
+      resolve(bound);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => done(true));
+    socket.once("timeout", () => done(false));
+    socket.once("error", () => done(false));
+  });
+}
+
+function scheduleHeadroomCompressWarmup(healthUrl, expectedPid) {
+  if (process.env.VITEST) return;
+  const base = String(healthUrl).replace(/\/$/, "").replace(/^(https?:\/\/)localhost/i, "$1127.0.0.1");
+  (async () => {
+    const deadline = Date.now() + 65000;
+    while (Date.now() < deadline) {
+      if (getManagedPid() !== expectedPid) return;
+      try {
+        const res = await fetch(`${base}/health`, { signal: AbortSignal.timeout(2000) });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          const kompressCheck = data?.checks?.kompress;
+          const kompressReady = !kompressCheck?.enabled || kompressCheck.ready === true;
+          if (data?.ready && kompressReady) {
+            await fetch(`${base}/v1/compress`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                model: "claude-sonnet-4-5",
+                messages: [
+                  { role: "user", content: "warmup" },
+                  { role: "tool", tool_call_id: "warmup-0", content: "line\n".repeat(40) },
+                ],
+              }),
+              signal: AbortSignal.timeout(25000),
+            }).catch(() => {});
+            return;
+          }
+        }
+      } catch {
+        // Still booting
+      }
+      await new Promise((r) => {
+        const t = setTimeout(r, 2000);
+        t.unref?.();
+      });
+    }
+  })().catch(() => {});
+}
+
 export function startHeadroomProxy(options = {}) {
   return startProxy(options);
 }
@@ -103,6 +159,13 @@ async function startProxy({ url, port = DEFAULT_PORT, ...options }, command) {
   if (healthy) return external;
 
   const { binary, flags } = command || getProxyCommand(options);
+
+  if (!process.env.VITEST && await isPortBound(safePort)) {
+    if (await probeProxyRunning(healthUrl)) return external;
+    const err = new Error(`Port ${safePort} is already in use by another process — cannot bind Headroom proxy`);
+    err.code = "PORT_IN_USE";
+    throw err;
+  }
 
   ensureDir();
   // spawn stdio requires fd numbers, not WriteStream objects.
@@ -161,6 +224,7 @@ async function startProxy({ url, port = DEFAULT_PORT, ...options }, command) {
     fs.closeSync(outFd);
   }
 
+  scheduleHeadroomCompressWarmup(healthUrl, child.pid);
   return { pid: child.pid, alreadyRunning: false };
 }
 

@@ -212,3 +212,19 @@ describe("waitForPidsExit", () => {
     expect(await lp.waitForPidsExit([1], { isAlive: () => true, intervalMs: 25, timeoutMs: 150 })).toBe(false);
   });
 });
+
+describe("EADDRINUSE crash detection helpers", () => {
+  it("detects EADDRINUSE in crashLog lines and error objects", () => {
+    expect(lp.hasAddrInUseError(["Error: listen EADDRINUSE: address already in use 0.0.0.0:20128"])).toBe(true);
+    expect(lp.hasAddrInUseError(["Unhandled error", "something else"])).toBe(false);
+    expect(lp.hasAddrInUseError(Object.assign(new Error("listen failed"), { code: "EADDRINUSE" }))).toBe(true);
+    expect(lp.hasAddrInUseError(new Error("listen EADDRINUSE :::20128"))).toBe(true);
+    expect(lp.hasAddrInUseError([])).toBe(false);
+  });
+
+  it("extracts the busy port from crashLog lines with fallback", () => {
+    expect(lp.extractBusyPort(["Error: listen EADDRINUSE: address already in use 0.0.0.0:20128"], 20127)).toBe(20128);
+    expect(lp.extractBusyPort(["listen EADDRINUSE: address already in use :::8443"], 20128)).toBe(8443);
+    expect(lp.extractBusyPort(["listen EADDRINUSE"], 20128)).toBe(20128);
+  });
+});
