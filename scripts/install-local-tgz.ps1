@@ -52,14 +52,25 @@ function Write-Log {
     Write-Host $line
 }
 
+$taskDisabledByScript = $false
 try {
     Write-Log "Elevated install started for $resolvedTgz"
     Write-Log "Target AppData: $TargetAppData"
 
+    $taskExists = $false
     try {
-        $null = schtasks /end /tn "9Router-Admin" 2>$null
+        $null = schtasks /query /tn "9Router-Admin" 2>$null
         if ($LASTEXITCODE -eq 0) {
-            Write-Log "Ended Scheduled Task '9Router-Admin'"
+            $taskExists = $true
+            $null = schtasks /change /tn "9Router-Admin" /disable 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                $taskDisabledByScript = $true
+                Write-Log "Disabled Scheduled Task '9Router-Admin' temporarily"
+            }
+            $null = schtasks /end /tn "9Router-Admin" 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Log "Ended Scheduled Task '9Router-Admin'"
+            }
         }
     } catch {}
 
@@ -124,6 +135,11 @@ try {
     Get-ChildItem -Path $npmModulesDir -Directory -Filter ".9router-*" -ErrorAction SilentlyContinue | ForEach-Object {
         Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
     }
+    $existingPkgDir = Join-Path $npmModulesDir "9router"
+    if (Test-Path $existingPkgDir) {
+        Write-Log "Removing existing $existingPkgDir..."
+        Remove-Item -Path $existingPkgDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
     $env:npm_config_prefix = $npmPrefix
     $npmCmd = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npmCmd) {
@@ -133,7 +149,7 @@ try {
     $installExit = 1
     for ($attempt = 1; $attempt -le 2; $attempt++) {
         Write-Log "Running npm.cmd install -g (attempt $attempt/2)..."
-        $output = & $npmCmd install -g $resolvedTgz --prefix $npmPrefix 2>&1
+        $output = & $npmCmd install -g $resolvedTgz --prefix $npmPrefix --no-audit --no-fund --prefer-offline 2>&1
         $installExit = $LASTEXITCODE
         foreach ($o in $output) {
             $logLines.Add("  $o")
@@ -159,11 +175,11 @@ try {
         Write-Log "Warning: package.json not found at $installedPkgPath"
     }
 
-    $taskExists = $false
-    try {
-        $null = schtasks /query /tn "9Router-Admin" 2>$null
-        if ($LASTEXITCODE -eq 0) { $taskExists = $true }
-    } catch {}
+    if ($taskDisabledByScript) {
+        $null = schtasks /change /tn "9Router-Admin" /enable 2>$null
+        $taskDisabledByScript = $false
+        Write-Log "Re-enabled Scheduled Task '9Router-Admin'"
+    }
 
     if ($taskExists) {
         Write-Log "Starting Scheduled Task '9Router-Admin'..."
@@ -199,4 +215,8 @@ try {
     Write-Log "ERROR: $($_.Exception.Message)"
     [System.IO.File]::WriteAllLines($LogFile, $logLines, [System.Text.Encoding]::UTF8)
     exit 1
+} finally {
+    if ($taskDisabledByScript) {
+        $null = schtasks /change /tn "9Router-Admin" /enable 2>$null
+    }
 }
