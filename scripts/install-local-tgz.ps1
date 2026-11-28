@@ -56,6 +56,13 @@ try {
     Write-Log "Elevated install started for $resolvedTgz"
     Write-Log "Target AppData: $TargetAppData"
 
+    try {
+        $null = schtasks /end /tn "9Router-Admin" 2>$null
+        if ($LASTEXITCODE -eq 0) {
+            Write-Log "Ended Scheduled Task '9Router-Admin'"
+        }
+    } catch {}
+
     $pidsToStop = New-Object System.Collections.Generic.HashSet[int]
 
     $portConns = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
@@ -65,10 +72,15 @@ try {
         }
     }
 
-    $nodeProcs = Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue
-    foreach ($np in $nodeProcs) {
-        if ($np.ProcessId -ne $PID -and $np.CommandLine -and ($np.CommandLine -like "*9router*" -or $np.CommandLine -like "*custom-server*")) {
-            [void]$pidsToStop.Add([int]$np.ProcessId)
+    $allProcs = Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue
+    foreach ($proc in $allProcs) {
+        if ($proc.ProcessId -eq $PID -or -not $proc.CommandLine) { continue }
+        $cmd = $proc.CommandLine
+        if (
+            ($proc.Name -eq "node.exe" -and ($cmd -like "*9router*" -or $cmd -like "*custom-server*")) -or
+            ($cmd -like "*node_modules\9router*" -and $cmd -notlike "*install-local-tgz.ps1*")
+        ) {
+            [void]$pidsToStop.Add([int]$proc.ProcessId)
         }
     }
 
@@ -90,8 +102,9 @@ try {
     }
 
     if ($pidsToStop.Count -gt 0) {
-        Write-Log "Stopping processes: $($pidsToStop -join ', ')"
+        Write-Log "Stopping process trees: $($pidsToStop -join ', ')"
         foreach ($targetPid in $pidsToStop) {
+            & taskkill.exe /F /T /PID $targetPid 2>$null | Out-Null
             Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
         }
     } else {
@@ -99,7 +112,7 @@ try {
     }
 
     $waitStart = Get-Date
-    while (((Get-Date) - $waitStart).TotalSeconds -lt 8) {
+    while (((Get-Date) - $waitStart).TotalSeconds -lt 10) {
         $stillListening = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
         if (-not $stillListening) { break }
         Start-Sleep -Milliseconds 300
@@ -107,6 +120,10 @@ try {
     Start-Sleep -Milliseconds 1500
 
     $npmPrefix = Join-Path $TargetAppData "npm"
+    $npmModulesDir = Join-Path $npmPrefix "node_modules"
+    Get-ChildItem -Path $npmModulesDir -Directory -Filter ".9router-*" -ErrorAction SilentlyContinue | ForEach-Object {
+        Remove-Item -Path $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+    }
     $env:npm_config_prefix = $npmPrefix
     $npmCmd = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
     if (-not $npmCmd) {

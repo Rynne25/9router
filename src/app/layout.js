@@ -1,5 +1,4 @@
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
-import Script from "next/script";
 import "material-symbols/outlined.css";
 import "./globals.css";
 import { ThemeProvider } from "@/shared/components/ThemeProvider";
@@ -33,28 +32,15 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#090B10" },
-    { media: "(prefers-color-scheme: light)", color: "#F5F7FB" },
-  ],
-  colorScheme: "light dark",
+  themeColor: "#0A0B0E",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className="fonts-loaded" suppressHydrationWarning>
+    <html lang="en" className="dark fonts-loaded" style={{ colorScheme: "dark" }} suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="light dark" />
-        {/* Apply persisted theme before first paint so a reload does not flash the
-            default (light) theme before the client store hydrates. Mirrors the
-            zustand-persist "theme" key and the `dark` class applyTheme() sets. */}
-        <Script
-          id="theme-init"
-          strategy="beforeInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem('theme');var t=s?(JSON.parse(s).state||{}).theme:'system';t=t||'system';var m=window.matchMedia('(prefers-color-scheme: dark)').matches;if(t==='dark'||(t==='system'&&m)){document.documentElement.classList.add('dark','fonts-loaded')}}catch(e){}})();`,
-          }}
-        />
+        <meta name="color-scheme" content="dark" />
       </head>
       <body
         className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}

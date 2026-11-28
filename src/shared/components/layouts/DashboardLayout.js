@@ -9,7 +9,9 @@ import OrbitalShaderBg from "../hud/OrbitalShaderBg";
 import CommandPalette from "../hud/CommandPalette";
 import CursorEngine from "../hud/CursorEngine";
 import Sidebar from "../Sidebar";
-import Header from "../Header";
+import TopHardwareRail from "../TopHardwareRail";
+import FloatingBottomDock from "../FloatingBottomDock";
+import LiveConsoleDrawer from "../LiveConsoleDrawer";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
@@ -163,11 +165,6 @@ export default function DashboardLayout({ children }) {
         />
       )}
 
-      {/* Sidebar - Desktop */}
-      <div className="hidden lg:flex shrink-0 relative z-20 p-3 pr-0">
-        <Sidebar />
-      </div>
-
       {/* Sidebar - Mobile */}
       <div
         className={`fixed inset-y-0 left-0 z-50 transform lg:hidden transition-transform duration-200 ease-out ${
@@ -179,10 +176,10 @@ export default function DashboardLayout({ children }) {
 
       {/* Main content */}
       <main className="flex flex-col flex-1 h-full min-w-0 relative z-10 bg-transparent transition-colors duration-200 isolate">
-        <Header onMenuClick={() => setSidebarOpen(true)} />
+        <TopHardwareRail onMenuClick={() => setSidebarOpen(true)} />
         <div
           className={`flex-1 min-h-0 custom-scrollbar ${
-            isBasicChat ? "" : "p-3 sm:p-4 lg:p-5"
+            isBasicChat ? "pb-20" : "p-3 sm:p-4 lg:p-5 pb-24"
           } ${isBoundedViewport ? "flex flex-col overflow-hidden" : "overflow-auto"}`}
         >
           <div
@@ -198,6 +195,9 @@ export default function DashboardLayout({ children }) {
           </div>
         </div>
       </main>
+
+      <FloatingBottomDock />
+      <LiveConsoleDrawer />
     </div>
   );
 }

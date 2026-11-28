@@ -22,76 +22,10 @@
    Tactile specular highlights, deep obsidian surfaces & sapphire indigo accents
    ============================================================ */
 html {
-  color-scheme: light dark;
+  color-scheme: dark;
 }
 
-:root {
-  /* Brand scale (Sapphire Indigo) */
-  --color-brand-50: #f5f7ff;
-  --color-brand-100: #ebf0fe;
-  --color-brand-200: #ced9fd;
-  --color-brand-300: #a3b8fc;
-  --color-brand-400: #8195fb;
-  --color-brand-500: #6374ff;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-800: #3730a3;
-  --color-brand-900: #312e81;
-
-  /* Primary */
-  --color-primary: #6374ff;
-  --color-primary-hover: #4f46e5;
-
-  /* Surfaces & backgrounds (Light Mode — Pearl Frost) */
-  --color-bg: #F5F7FB;
-  --color-bg-alt: #EBF0F8;
-  --color-surface: rgba(255, 255, 255, 0.88);
-  --color-surface-2: #F0F4FA;
-  --color-surface-3: #E4ECF6;
-  --color-sidebar: rgba(248, 250, 253, 0.88);
-
-  /* Borders */
-  --color-border: rgba(15, 23, 42, 0.08);
-  --color-border-subtle: rgba(15, 23, 42, 0.04);
-
-  /* Text */
-  --color-text: #0F172A;
-  --color-text-main: #0F172A;
-  --color-text-muted: #64748B;
-  --color-text-subtle: #94A3B8;
-
-  /* Status */
-  --color-danger: #EF4444;
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-info: #6374FF;
-
-  /* Radius */
-  --radius-brand: 12px;
-  --radius-brand-lg: 16px;
-
-  /* Pearl Frost Shadows (Light) */
-  --shadow-soft:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 1px 3px 0 rgba(15, 23, 42, 0.04),
-    0 6px 20px -3px rgba(99, 116, 255, 0.07);
-  --shadow-warm:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 10px 28px -6px rgba(99, 116, 255, 0.16),
-    0 2px 6px -1px rgba(15, 23, 42, 0.04);
-  --shadow-elevated:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 16px 40px -8px rgba(15, 23, 42, 0.10),
-    0 2px 8px -2px rgba(99, 116, 255, 0.06);
-  --shadow-elev:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 12px 32px -8px rgba(15, 23, 42, 0.08),
-    0 2px 6px -2px rgba(99, 116, 255, 0.05);
-  --shadow-focus: 0 0 0 3px rgba(99, 116, 255, 0.22);
-
-  color-scheme: light;
-}
-
+:root,
 .dark {
   /* Brand scale (Sapphire Indigo) */
   --color-brand-50: #f5f7ff;
@@ -151,7 +85,7 @@ html {
    Fix native select dropdowns in dark mode
    ============================================================ */
 select {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 .dark select {
@@ -200,17 +134,11 @@ select {
   --color-info: var(--color-info);
 
   /* Static fallbacks (explicit per-mode usage if needed) */
-  --color-bg-light: #F5F7FB;
   --color-bg-dark: #090B10;
-  --color-surface-light: #FFFFFF;
   --color-surface-dark: #111621;
-  --color-sidebar-light: #F8FAFD;
   --color-sidebar-dark: #0D1117;
-  --color-border-light: rgba(15, 23, 42, 0.08);
   --color-border-dark: rgba(255, 255, 255, 0.10);
-  --color-text-main-light: #0F172A;
   --color-text-main-dark: #F3F4F6;
-  --color-text-muted-light: #64748B;
   --color-text-muted-dark: #9CA3AF;
 
   /* Radius */

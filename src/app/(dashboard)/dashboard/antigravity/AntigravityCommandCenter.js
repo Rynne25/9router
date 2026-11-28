@@ -2,9 +2,6 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Button, Badge } from "@/shared/components";
-import { HudFrame, NumberTicker, MagneticButton } from "@/shared/components/hud";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import { cn } from "@/shared/utils/cn";
@@ -28,14 +25,10 @@ import {
   isConnectionValidationBlocked,
   getConnectionValidationUrl,
 } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils/quotaSummaryUtils";
-import { getRemainingPercentage } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils/quotaFormatters";
 import {
   getAntigravityEffectiveTier,
   getTierBadgeLabel,
 } from "@/shared/utils/antigravityTier";
-import { getAntigravityTierBadgeClass } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils/tierUtils";
-import AntigravityFlowBeam from "./AntigravityFlowBeam";
-import OrbitalQuotaRing from "./OrbitalQuotaRing";
 
 const PROVIDERS_CACHE_KEY = "/api/providers";
 const MITM_CACHE_KEY = "/api/cli-tools/antigravity-mitm";
@@ -95,26 +88,133 @@ function getStatusBadgeProps(healthStatus) {
   }
 }
 
-function extractFamilyBreakdown(quotaEntry) {
-  const quotas = quotaEntry?.quotas;
-  if (!Array.isArray(quotas) || quotas.length === 0) return [];
-  const geminiRow =
-    quotas.find((q) => q.modelKey === "gemini_session") ||
-    quotas.find((q) => q.modelKey === "gemini") ||
-    quotas.find((q) => q.modelKey === "gemini_weekly");
-  const claudeRow =
-    quotas.find((q) => q.modelKey === "claude_gpt_session") ||
-    quotas.find((q) => q.modelKey === "claude") ||
-    quotas.find((q) => q.modelKey === "claude_gpt_weekly");
+const LED_TONES = {
+  emerald: "bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.55)]",
+  amber: "bg-amber-400 shadow-[0_0_8px_2px_rgba(251,191,36,0.45)]",
+  rose: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.6)]",
+  off: "bg-zinc-700",
+};
 
-  const items = [];
-  if (geminiRow) {
-    items.push({ key: "gemini", label: "Gemini", pct: getRemainingPercentage(geminiRow) });
-  }
-  if (claudeRow) {
-    items.push({ key: "claude", label: "Claude", pct: getRemainingPercentage(claudeRow) });
-  }
-  return items;
+function Led({ tone = "off", pulse = false }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        LED_TONES[tone] || LED_TONES.off,
+        pulse && "animate-pulse"
+      )}
+    />
+  );
+}
+
+function TactileSwitch({ checked, busy = false, disabled = false, label, onClick }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      data-cursor-target
+      disabled={busy || disabled}
+      onClick={onClick}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-sm border transition-colors",
+        "focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400/60",
+        checked
+          ? "border-emerald-500/40 bg-emerald-500/15"
+          : "border-white/[0.07] bg-[#0A0B0E]",
+        (busy || disabled) && "cursor-not-allowed opacity-50"
+      )}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 h-4.5 w-4.5 rounded-[2px] border border-white/10 transition-all duration-150",
+          checked ? "left-[22px] bg-emerald-300" : "left-0.5 bg-zinc-600"
+        )}
+      />
+    </button>
+  );
+}
+
+function PanelButton({ children, onClick, busy = false, disabled = false, tone = "default" }) {
+  return (
+    <button
+      type="button"
+      data-cursor-target
+      disabled={busy || disabled}
+      onClick={onClick}
+      className={cn(
+        "w-full cursor-pointer rounded-sm border px-2.5 py-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider transition-colors",
+        tone === "emerald"
+          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+          : "border-white/[0.07] bg-[#0A0B0E] text-zinc-300 hover:bg-white/[0.04]",
+        (busy || disabled) && "cursor-not-allowed opacity-50",
+        busy && "animate-pulse"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TierChip({ label }) {
+  const key = String(label).toLowerCase();
+  const cls = key.includes("ultra")
+    ? "border-fuchsia-500/30 text-fuchsia-300"
+    : key.includes("pro")
+      ? "border-sky-500/30 text-sky-300"
+      : "border-white/[0.07] text-zinc-400";
+  return (
+    <span className={cn("shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase", cls)}>
+      {label}
+    </span>
+  );
+}
+
+function Stage({ code, title, port, led, pulse, children }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-sm border border-white/[0.07] bg-[#111318] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-[9px] text-zinc-600">{code}</span>
+        <Led tone={led} pulse={pulse} />
+      </div>
+      <div>
+        <p className="font-mono text-[12px] font-bold uppercase tracking-wider text-zinc-100">{title}</p>
+        <p className="font-mono text-[11px] text-zinc-400 hud-telemetry-num">{port}</p>
+      </div>
+      <div className="mt-auto flex items-end justify-between gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Cable({ live, pulse }) {
+  return (
+    <div className="flex shrink-0 items-center justify-center py-1 lg:w-8 lg:py-0" aria-hidden="true">
+      <span
+        className={cn(
+          "block h-4 w-px lg:h-px lg:w-full",
+          live ? "bg-emerald-400" : "bg-white/[0.12]",
+          live && pulse && "animate-pulse"
+        )}
+      />
+    </div>
+  );
+}
+
+function toStreamRow(d) {
+  const t = d?.tokens || {};
+  const saved =
+    Number(t.cached_tokens || t.cache_read_input_tokens || 0) ||
+    Number(d?.pxpipe?.tokensSavedEst || 0);
+  const total = Number(d?.latency?.total);
+  return {
+    id: d.id || `${d.timestamp}-${d.model}`,
+    model: d.model || "unknown",
+    ok: !d.status || /^(ok|success|2\d\d)/i.test(String(d.status)),
+    latencyMs: Number.isFinite(total) && total > 0 ? Math.round(total) : null,
+    saved,
+  };
 }
 
 export default function AntigravityCommandCenter({ machineId = "" }) {
@@ -138,6 +238,8 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
     () => !getCachedData(MITM_CACHE_KEY)
   );
   const [dnsBusy, setDnsBusy] = useState(false);
+  const [mitmBusy, setMitmBusy] = useState(false);
+  const [streamRows, setStreamRows] = useState([]);
   const [dnsError, setDnsError] = useState(null);
 
   const [savers, setSavers] = useState(() => {
@@ -353,6 +455,31 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
     };
   }, [loadAllTelemetry]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    const poll = async () => {
+      try {
+        const res = await fetch("/api/usage/request-details?page=1&pageSize=5", {
+          headers: { "Cache-Control": "no-store" },
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!controller.signal.aborted && Array.isArray(data.details)) {
+          setStreamRows(data.details.slice(0, 5).map(toStreamRow));
+        }
+      } catch (err) {
+        if (err?.name !== "AbortError") setStreamRows((prev) => prev);
+      }
+    };
+    poll();
+    const timer = setInterval(poll, 8000);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, []);
+
   const telemetrySummary = useMemo(() => {
     let activeCount = 0;
     let healthyCount = 0;
@@ -456,6 +583,35 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       setDnsBusy(false);
     }
   }, [dnsBusy, mitmStatus, notify]);
+
+  const handleToggleMitm = useCallback(async () => {
+    if (mitmBusy) return;
+    const starting = !mitmStatus?.running;
+    setMitmBusy(true);
+    playHudSound("toggle");
+    try {
+      const res = await fetch("/api/cli-tools/antigravity-mitm", {
+        method: starting ? "POST" : "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      invalidateCache(MITM_CACHE_KEY);
+      const fresh = await fetchJson(MITM_CACHE_KEY).catch(() => null);
+      setMitmStatus(fresh || ((prev) => ({ ...prev, running: starting })));
+      const msg = starting ? "MITM Proxy :443 đã khởi động" : "MITM Proxy :443 đã dừng";
+      notify.success(msg);
+      setActionBanner({ tone: "success", text: msg });
+    } catch (err) {
+      const msg = err?.message || "Không thể bật/tắt MITM";
+      playHudSound("alert");
+      notify.error(msg);
+      setActionBanner({ tone: "error", text: msg, href: "/dashboard/mitm", hrefLabel: "Mở bảng MITM" });
+    } finally {
+      setMitmBusy(false);
+    }
+  }, [mitmBusy, mitmStatus, notify]);
 
   const handleWarmupAll = useCallback(async () => {
     if (warmingUpAll) return;
@@ -604,15 +760,6 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
     }
   }, [installingSmartPack, notify]);
 
-  const avgQuotaAccent =
-    telemetrySummary.avgQuotaPct === null
-      ? "cyan"
-      : telemetrySummary.avgQuotaPct > 70
-        ? "emerald"
-        : telemetrySummary.avgQuotaPct >= 30
-          ? "amber"
-          : "rose";
-
   const saverRows = [
     {
       key: "rtkEnabled",
@@ -669,697 +816,410 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
     (id) => !pluginSummary.plugins.some((p) => p.id === id && p.installed)
   ).length;
 
-  const activeRatioPct =
-    telemetrySummary.totalCount > 0
-      ? Math.round((telemetrySummary.activeCount / telemetrySummary.totalCount) * 100)
-      : 0;
-  const saverRatioPct = Math.round((telemetrySummary.armedSaversCount / 6) * 100);
+  const fleetRows = agConnections.map((conn) => {
+    const entry = quotaData[conn.id] || null;
+    const err = quotaErrors[conn.id] || null;
+    const health = getConnectionHealthStatus(conn, entry, err);
+    const blocked = isConnectionValidationBlocked(conn);
+    const tierLabel = getTierBadgeLabel(getAntigravityEffectiveTier(conn, entry));
+    return {
+      id: conn.id,
+      label: conn.email || conn.displayName || conn.name || conn.id.slice(0, 10),
+      isActive: conn.isActive !== false,
+      pct: getConnectionAverageRemaining(entry),
+      health: blocked ? "blocked" : health,
+      tierLabel,
+      loading: Boolean(quotaLoadingIds[conn.id]),
+      validationUrl: blocked ? getConnectionValidationUrl(conn) : null,
+    };
+  });
+
+  const mitmRunning = Boolean(mitmStatus?.running);
+  const dnsArmed = Boolean(mitmStatus?.dnsStatus?.antigravity);
+  const armedCount = telemetrySummary.armedSaversCount;
+  const poolTotal = telemetrySummary.totalCount;
+
+  const dnsLed = dnsError ? "rose" : dnsArmed ? "emerald" : "amber";
+  const mitmLed =
+    mitmRunning && mitmStatus?.certExists === false ? "rose" : mitmRunning ? "emerald" : "amber";
+  const pipelineLed =
+    savers.headroomEnabled && !headroomStatus?.running
+      ? "rose"
+      : armedCount > 0
+        ? "emerald"
+        : "amber";
+  const poolLed =
+    poolTotal > 0 && telemetrySummary.healthyCount === 0
+      ? "rose"
+      : telemetrySummary.exhaustedCount > 0 || poolTotal === 0
+        ? "amber"
+        : "emerald";
+
+  const flowLive = mitmRunning && dnsArmed;
+  const pulse = !motionPaused;
 
   return (
-    <div className="flex flex-col gap-5 pb-6">
-      {/* 1. HERO TELEMETRY STRIP */}
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-md border border-brand-500/35 bg-brand-500/10 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <span
-                className={cn(
-                  "size-2 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(99, 116, 255,0.9)]",
-                  !motionPaused && "animate-pulse"
-                )}
-              />
-              TRUNG TÂM ĐIỀU KHIỂN ANTIGRAVITY
+    <div className="flex flex-col gap-3 pb-6 text-zinc-200">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-3">
+          <Led tone={flowLive ? "emerald" : "amber"} pulse={flowLive && pulse} />
+          <h1 className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-zinc-100">
+            Switchboard · Antigravity
+          </h1>
+          {machineId ? (
+            <span className="hidden sm:inline font-mono text-[10px] text-zinc-500">
+              MÁY {machineId.slice(0, 8).toUpperCase()}
             </span>
-            {machineId ? (
-              <span className="hidden sm:inline-flex items-center gap-1 rounded border border-border bg-surface-2/80 px-2 py-0.5 font-mono text-[10px] text-text-muted">
-                MÁY {machineId.slice(0, 8).toUpperCase()}
-              </span>
-            ) : null}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <MagneticButton strength={4}>
-              <Button
-                variant="outline"
-                size="sm"
-                icon="sync"
-                data-cursor-target
-                onClick={() => {
-                  playHudSound("click");
-                  loadAllTelemetry({ force: true });
-                }}
-                loading={providersLoading}
-              >
-                Đồng bộ Telemetry
-              </Button>
-            </MagneticButton>
-          </div>
+          ) : null}
         </div>
-
-        {/* 4 KPI Readouts */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <HudFrame accent="cyan" padding="sm" chamfer="sm" tilt={true}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Tài khoản AG đang bật
-              </span>
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                <span className="material-symbols-outlined text-[15px]">groups</span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-text-main hud-telemetry-num">
-                <NumberTicker value={telemetrySummary.activeCount} />
-              </span>
-              <span className="font-mono text-xs text-text-muted hud-telemetry-num">
-                / {telemetrySummary.totalCount} tổng
-              </span>
-            </div>
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-sky-400 transition-all duration-500"
-                style={{ width: `${activeRatioPct}%` }}
-              />
-            </div>
-          </HudFrame>
-
-          <HudFrame
-            accent={avgQuotaAccent}
-            padding="sm"
-            chamfer="sm"
-            tilt={true}
-            borderBeam={telemetrySummary.healthyCount > 0}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Quota trung bình
-              </span>
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-                  telemetrySummary.avgQuotaPct !== null && telemetrySummary.avgQuotaPct < 30
-                    ? "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400"
-                    : telemetrySummary.avgQuotaPct !== null && telemetrySummary.avgQuotaPct <= 70
-                      ? "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                )}
-              >
-                <span className="material-symbols-outlined text-[15px]">donut_large</span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span
-                className={cn(
-                  "font-mono text-2xl font-bold hud-telemetry-num",
-                  telemetrySummary.avgQuotaPct === null
-                    ? "text-text-main"
-                    : telemetrySummary.avgQuotaPct > 70
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : telemetrySummary.avgQuotaPct >= 30
-                        ? "text-amber-600 dark:text-amber-400"
-                        : "text-rose-600 dark:text-rose-400"
-                )}
-              >
-                {telemetrySummary.avgQuotaPct !== null ? (
-                  <NumberTicker value={telemetrySummary.avgQuotaPct} suffix="%" />
-                ) : (
-                  "--"
-                )}
-              </span>
-              <span className="font-mono text-xs text-text-muted hud-telemetry-num">
-                {telemetrySummary.healthyCount} sẵn sàng
-              </span>
-            </div>
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
-              <div
-                className={cn(
-                  "h-full rounded-full transition-all duration-500",
-                  telemetrySummary.avgQuotaPct === null
-                    ? "bg-brand-500/40"
-                    : telemetrySummary.avgQuotaPct > 70
-                      ? "bg-gradient-to-r from-emerald-500 to-teal-400"
-                      : telemetrySummary.avgQuotaPct >= 30
-                        ? "bg-gradient-to-r from-amber-500 to-yellow-400"
-                        : "bg-gradient-to-r from-rose-500 to-orange-400"
-                )}
-                style={{ width: `${telemetrySummary.avgQuotaPct ?? 0}%` }}
-              />
-            </div>
-          </HudFrame>
-
-          <HudFrame
-            accent={mitmStatus?.running ? "emerald" : "amber"}
-            padding="sm"
-            chamfer="sm"
-            tilt={true}
-            borderBeam={Boolean(mitmStatus?.running)}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Trạng thái MITM
-              </span>
-              <span
-                className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-lg border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
-                  mitmStatus?.running
-                    ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                    : "border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-400"
-                )}
-              >
-                <span className="material-symbols-outlined text-[15px]">security</span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-text-main hud-telemetry-num">
-                <NumberTicker value={mitmStatus?.running ? 443 : 0} prefix=":" />
-              </span>
-              <span
-                className={cn(
-                  "font-mono text-[11px] font-bold uppercase",
-                  mitmStatus?.running
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-text-muted"
-                )}
-              >
-                {mitmStatus?.running
-                  ? mitmStatus?.dnsStatus?.antigravity
-                    ? "ĐANG CHẶN DNS"
-                    : "PASSTHROUGH"
-                  : "ĐANG CHỜ"}
-              </span>
-            </div>
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
-              <div
-                className={cn(
-                  "h-full rounded-full transition-all duration-500",
-                  mitmStatus?.running
-                    ? "bg-gradient-to-r from-emerald-500 to-brand-400"
-                    : "bg-amber-500/55"
-                )}
-                style={{ width: mitmStatus?.running ? "100%" : "28%" }}
-              />
-            </div>
-          </HudFrame>
-
-          <HudFrame accent="cyan" padding="sm" chamfer="sm" tilt={true}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                Tiết kiệm Token
-              </span>
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                <span className="material-symbols-outlined text-[15px]">bolt</span>
-              </span>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-brand-600 dark:text-brand-400 hud-telemetry-num">
-                <NumberTicker value={telemetrySummary.armedSaversCount} suffix="/6" />
-              </span>
-              <span className="font-mono text-xs text-text-muted">
-                {headroomStatus?.running ? "HEADROOM CHẠY" : "ĐÃ BẬT"}
-              </span>
-            </div>
-            <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-400 transition-all duration-500"
-                style={{ width: `${saverRatioPct}%` }}
-              />
-            </div>
-          </HudFrame>
+        <div className="font-mono text-[11px] text-zinc-400 hud-telemetry-num">
+          <span className="text-zinc-100">
+            {telemetrySummary.activeCount}/{poolTotal}
+          </span>{" "}
+          tài khoản ·{" "}
+          <span className="text-zinc-100">
+            {telemetrySummary.avgQuotaPct !== null ? `${telemetrySummary.avgQuotaPct}%` : "--"}
+          </span>{" "}
+          quota TB · <span className="text-zinc-100">{armedCount}/6</span> saver
         </div>
       </div>
 
-      {/* 2. CENTER DECK: Flow Beam (2/3) + Tactical Quick Actions Bay (1/3) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <HudFrame className="lg:col-span-8" accent="cyan" padding="md" chamfer="md">
-          <AntigravityFlowBeam
-            mitmStatus={mitmStatus}
-            mitmLoading={mitmLoading}
-            dnsBusy={dnsBusy}
-            dnsError={dnsError}
-            onToggleDns={handleToggleDns}
-            agAccountsCount={telemetrySummary.totalCount}
-            activeAgCount={telemetrySummary.activeCount}
-            avgQuotaPct={telemetrySummary.avgQuotaPct}
-            healthyCount={telemetrySummary.healthyCount}
-            exhaustedCount={telemetrySummary.exhaustedCount}
-            tokenSaversCount={telemetrySummary.armedSaversCount}
-          />
-        </HudFrame>
+      <div className="grid grid-cols-1 lg:grid-cols-[7fr_3fr] overflow-hidden rounded-md border border-white/[0.07] bg-[#0A0B0E]">
+        {/* LEFT 70%: PATCHBAY */}
+        <section className="flex min-w-0 flex-col gap-5 p-4 lg:p-5">
+          <header className="flex items-center justify-between">
+            <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+              Live Patchbay · Định tuyến phần cứng
+            </span>
+            <span className="font-mono text-[10px] text-zinc-600">IDE ➔ DNS ➔ MITM ➔ SAVER ➔ POOL</span>
+          </header>
 
-        <HudFrame
-          className="lg:col-span-4 flex flex-col justify-between gap-3"
-          accent="cyan"
-          padding="md"
-          chamfer="md"
-          header="Thao tác nhanh"
-          statusDot="cyan"
-        >
-          <div className="flex flex-col gap-2.5">
-            <div className="grid grid-cols-2 gap-2">
-              <MagneticButton className="block w-full" strength={4}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon="local_fire_department"
-                  data-cursor-target
-                  loading={warmingUpAll}
-                  disabled={refreshingAll || agConnections.length === 0}
-                  onClick={handleWarmupAll}
-                  fullWidth
-                >
-                  Làm nóng tất cả
-                </Button>
-              </MagneticButton>
-              <MagneticButton className="block w-full" strength={4}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon="key"
-                  data-cursor-target
-                  loading={refreshingAll}
-                  disabled={warmingUpAll || agConnections.length === 0}
-                  onClick={handleRefreshAll}
-                  fullWidth
-                >
-                  Làm mới Token
-                </Button>
-              </MagneticButton>
+          <div className="flex flex-col lg:flex-row lg:items-stretch">
+            <Stage code="01" title="IDE DNS" port=":53" led={dnsLed} pulse={dnsArmed && pulse}>
+              <p className="font-mono text-[10.5px] text-zinc-500">
+                {dnsArmed ? "Hosts chặn → 127.0.0.1" : mitmRunning ? "Passthrough" : "Chờ MITM"}
+              </p>
+              <TactileSwitch
+                checked={dnsArmed}
+                busy={dnsBusy}
+                disabled={!mitmRunning}
+                label="Bật / Tắt chặn DNS Antigravity"
+                onClick={handleToggleDns}
+              />
+            </Stage>
+            <Cable live={flowLive} pulse={pulse} />
+            <Stage code="02" title="MITM Proxy" port=":443" led={mitmLed} pulse={mitmRunning && pulse}>
+              <p className="font-mono text-[10.5px] text-zinc-500">
+                {mitmLoading
+                  ? "Đang quét…"
+                  : mitmRunning
+                    ? mitmStatus?.certTrusted
+                      ? "Cert tin cậy · nghe :443"
+                      : "Cert chưa tin cậy"
+                    : "Đang tắt"}
+              </p>
+              <TactileSwitch
+                checked={mitmRunning}
+                busy={mitmBusy}
+                label="Bật / Tắt MITM Proxy :443"
+                onClick={handleToggleMitm}
+              />
+            </Stage>
+            <Cable live={flowLive && armedCount > 0} pulse={pulse} />
+            <Stage
+              code="03"
+              title="Token Saver"
+              port={`${armedCount}/6`}
+              led={pipelineLed}
+              pulse={armedCount > 0 && pulse}
+            >
+              <p className="font-mono text-[10.5px] text-zinc-500">
+                {savers.headroomEnabled
+                  ? headroomStatus?.running
+                    ? "Headroom :8787 chạy"
+                    : "Headroom chưa chạy"
+                  : "6 module nén"}
+              </p>
+            </Stage>
+            <Cable live={flowLive} pulse={pulse} />
+            <Stage code="04" title="Account Pool" port={`${poolTotal} AG`} led={poolLed} pulse={poolLed === "emerald" && pulse}>
+              <p className="font-mono text-[10.5px] text-zinc-500 hud-telemetry-num">
+                {telemetrySummary.healthyCount} sẵn sàng · {telemetrySummary.exhaustedCount} cạn
+              </p>
+            </Stage>
+          </div>
+
+          {dnsError ? (
+            <p className="font-mono text-[10.5px] text-rose-400">DNS: {dnsError}</p>
+          ) : null}
+
+          {/* Saver rack */}
+          <div>
+            <div className="mb-2 flex items-center justify-between border-b border-white/[0.07] pb-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+                Pipeline rack · 6 module
+              </span>
+              <Link
+                href="/dashboard/token-saver"
+                data-cursor-target
+                onClick={() => playHudSound("click")}
+                className="font-mono text-[10px] text-zinc-500 hover:text-zinc-200"
+              >
+                /token-saver →
+              </Link>
             </div>
+            <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-px bg-white/[0.07] border border-white/[0.07] rounded-sm overflow-hidden">
+              {saverRows.map((item) => {
+                const checked = Boolean(savers[item.key]);
+                const live = item.statusLive || checked;
+                const warn = item.key === "headroomEnabled" && checked && !headroomStatus?.running;
+                return (
+                  <li
+                    key={item.key}
+                    title={item.desc}
+                    className="flex items-center justify-between gap-3 bg-[#111318] px-3 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Led tone={warn ? "rose" : live ? "emerald" : "amber"} pulse={live && !warn && pulse} />
+                      <div className="min-w-0">
+                        <p className="truncate font-mono text-[11px] font-bold text-zinc-200">{item.code}</p>
+                        <p className="truncate font-mono text-[9.5px] uppercase text-zinc-500">
+                          {item.statusText}
+                        </p>
+                      </div>
+                    </div>
+                    <TactileSwitch
+                      checked={checked}
+                      busy={savingSettingKey === item.key}
+                      label={`Bật / Tắt ${item.label}`}
+                      onClick={() => handleToggleSaver(item.key, item.label)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
 
-            <div className="flex flex-col gap-1.5 pt-1">
+          {/* Smart pack strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-bold text-zinc-200">
+                Gói Plugin Antigravity{" "}
+                <span className="text-zinc-500">
+                  {pluginSummary.loading
+                    ? "ĐANG QUÉT…"
+                    : `${installedPluginsCount}/${totalPluginsCount || 6} ĐÃ CÀI`}
+                </span>
+              </p>
+              <p className="truncate font-mono text-[10px] text-zinc-500">
+                {pluginSummary.loading
+                  ? "Đang kiểm tra plugin tầng 2 (agy-dart / codegraph)…"
+                  : missingSmartCount === 0 && pluginSummary.smartPackIds.length > 0
+                    ? `Đã đủ Smart Pack (${pluginSummary.smartPackIds.join(" + ")})`
+                    : pluginSummary.smartPackIds.length > 0
+                      ? `Gợi ý: ${pluginSummary.smartPackIds.join(" + ")}`
+                      : "Cài đặt plugin tiết kiệm token cho Antigravity IDE"}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {!pluginSummary.loading && missingSmartCount > 0 && (
+                <PanelButton
+                  onClick={handleInstallSmartPack}
+                  busy={installingSmartPack || pluginSummary.installing}
+                  tone="emerald"
+                >
+                  Cài gói thông minh
+                </PanelButton>
+              )}
+              <Link
+                href="/dashboard/token-saver#antigravity-plugins"
+                data-cursor-target
+                onClick={() => playHudSound("click")}
+                className="font-mono text-[10px] text-zinc-500 hover:text-zinc-200"
+              >
+                Chi tiết →
+              </Link>
               <Link
                 href="/dashboard/mitm"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
+                className="font-mono text-[10px] text-zinc-500 hover:text-zinc-200"
               >
-                <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
-                    <span className="material-symbols-outlined text-[14px]">tune</span>
-                  </span>
-                  <span>Ánh xạ Model MITM</span>
-                </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
-                  /mitm →
-                </span>
+                /mitm →
               </Link>
+            </div>
+          </div>
+        </section>
 
-              <Link
-                href="/dashboard/endpoint"
-                data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
+        {/* RIGHT 30%: FLEET PULSE */}
+        <aside className="flex min-w-0 flex-col border-t border-white/[0.07] bg-[#111318] lg:border-l lg:border-t-0">
+          <header className="flex flex-col gap-2.5 border-b border-white/[0.07] p-3.5">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+                Fleet Pulse
+              </span>
+              <span className="font-mono text-[10px] text-zinc-500 hud-telemetry-num">
+                {telemetrySummary.activeCount}/{poolTotal} bật
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <PanelButton
+                onClick={handleWarmupAll}
+                busy={warmingUpAll}
+                disabled={refreshingAll || agConnections.length === 0}
+                tone="emerald"
               >
-                <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
-                    <span className="material-symbols-outlined text-[14px]">api</span>
-                  </span>
-                  <span>Endpoint &amp; Khóa API</span>
+                Warmup All
+              </PanelButton>
+              <PanelButton
+                onClick={() => {
+                  playHudSound("click");
+                  loadAllTelemetry({ force: true });
+                }}
+                busy={providersLoading}
+              >
+                Refresh Telemetry
+              </PanelButton>
+            </div>
+            <PanelButton
+              onClick={handleRefreshAll}
+              busy={refreshingAll}
+              disabled={warmingUpAll || agConnections.length === 0}
+            >
+              Làm mới OAuth Token
+            </PanelButton>
+            {actionBanner ? (
+              <div
+                className={cn(
+                  "flex items-center justify-between gap-2 border px-2 py-1.5 font-mono text-[10px]",
+                  actionBanner.tone === "success" && "border-emerald-500/30 text-emerald-300",
+                  actionBanner.tone === "error" && "border-rose-500/30 text-rose-300",
+                  actionBanner.tone === "info" && "border-white/[0.07] text-zinc-400"
+                )}
+              >
+                <span className="truncate" title={actionBanner.text}>
+                  {actionBanner.text}
                 </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
-                  /v1 →
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {actionBanner.href ? (
+                    <Link href={actionBanner.href} data-cursor-target className="underline">
+                      {actionBanner.hrefLabel || "Mở"}
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-cursor-target
+                    onClick={() => setActionBanner(null)}
+                    className="opacity-70 hover:opacity-100 cursor-pointer"
+                    aria-label="Đóng thông báo"
+                  >
+                    ✕
+                  </button>
                 </span>
-              </Link>
+              </div>
+            ) : null}
+          </header>
 
+          <ul className="max-h-[360px] min-h-[180px] flex-1 divide-y divide-white/[0.07] overflow-y-auto">
+            {providersLoading && fleetRows.length === 0 ? (
+              <li className="p-4 font-mono text-[11px] text-zinc-500">Đang quét tài khoản…</li>
+            ) : fleetRows.length === 0 ? (
+              <li className="p-4 font-mono text-[11px] text-zinc-500">
+                Chưa có tài khoản Antigravity.{" "}
+                <Link href="/dashboard/providers/antigravity" className="underline text-zinc-300">
+                  Kết nối
+                </Link>
+              </li>
+            ) : (
+              fleetRows.map((row) => {
+                const badge = getStatusBadgeProps(row.health);
+                const tone = !row.isActive
+                  ? "off"
+                  : row.health === "healthy"
+                    ? "emerald"
+                    : row.health === "low"
+                      ? "amber"
+                      : row.health === "exhausted" || row.health === "blocked" || row.health === "error"
+                        ? "rose"
+                        : "amber";
+                const pctTone =
+                  row.pct === null
+                    ? "text-zinc-500"
+                    : row.pct > 70
+                      ? "text-emerald-400"
+                      : row.pct >= 30
+                        ? "text-amber-400"
+                        : "text-rose-400";
+                return (
+                  <li key={row.id} className="flex items-center gap-2.5 px-3.5 py-2" title={badge.label}>
+                    <Led tone={tone} pulse={tone === "emerald" && pulse} />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-mono text-[11px] text-zinc-200" title={row.label}>
+                        {row.label}
+                      </p>
+                      {row.validationUrl ? (
+                        <a
+                          href={row.validationUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-mono text-[9.5px] text-rose-400 underline"
+                        >
+                          Xác minh Google →
+                        </a>
+                      ) : (
+                        <p className="font-mono text-[9.5px] uppercase text-zinc-500">{badge.label}</p>
+                      )}
+                    </div>
+                    {row.tierLabel ? <TierChip label={row.tierLabel} /> : null}
+                    <span
+                      className={cn(
+                        "w-11 shrink-0 rounded-sm border border-white/[0.07] bg-[#0A0B0E] px-1 py-0.5 text-center font-mono text-[10.5px] font-bold hud-telemetry-num",
+                        pctTone,
+                        row.loading && "animate-pulse"
+                      )}
+                    >
+                      {row.pct === null ? "--" : `${Math.round(row.pct)}%`}
+                    </span>
+                  </li>
+                );
+              })
+            )}
+          </ul>
+
+          <div className="border-t border-white/[0.07]">
+            <div className="flex items-center justify-between px-3.5 pt-2.5">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-zinc-500">
+                Live stream
+              </span>
               <Link
                 href="/dashboard/console-log"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
+                className="font-mono text-[10px] text-zinc-500 hover:text-zinc-200"
               >
-                <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
-                    <span className="material-symbols-outlined text-[14px]">monitoring</span>
-                  </span>
-                  <span>Nhật ký Console trực tiếp</span>
-                </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
-                  SSE →
-                </span>
+                SSE →
               </Link>
             </div>
-          </div>
-
-          {actionBanner ? (
-            <div
-              className={cn(
-                "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-[11px] font-mono",
-                actionBanner.tone === "success" &&
-                  "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-                actionBanner.tone === "error" &&
-                  "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
-                actionBanner.tone === "info" &&
-                  "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
+            <ul className="px-3.5 pb-3 pt-1.5 font-mono text-[10.5px] hud-telemetry-num">
+              {streamRows.length === 0 ? (
+                <li className="py-1 text-zinc-600">Chưa có request nào.</li>
+              ) : (
+                streamRows.map((r) => (
+                  <li key={r.id} className="flex items-center gap-2 py-0.5">
+                    <Led tone={r.ok ? "emerald" : "rose"} />
+                    <span className="min-w-0 flex-1 truncate text-zinc-300" title={r.model}>
+                      {r.model}
+                    </span>
+                    <span className="text-zinc-400">{r.latencyMs !== null ? `${r.latencyMs}ms` : "--"}</span>
+                    <span className={r.saved > 0 ? "text-emerald-400" : "text-zinc-600"}>
+                      {r.saved > 0 ? `−${r.saved}t` : "0t"}
+                    </span>
+                  </li>
+                ))
               )}
-            >
-              <span className="truncate">{actionBanner.text}</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {actionBanner.href ? (
-                  <Link href={actionBanner.href} data-cursor-target className="underline font-semibold">
-                    {actionBanner.hrefLabel || "Mở"}
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  data-cursor-target
-                  onClick={() => setActionBanner(null)}
-                  className="opacity-70 hover:opacity-100 cursor-pointer"
-                  aria-label="Đóng thông báo"
-                >
-                  <span className="material-symbols-outlined text-[14px]">close</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-lg border border-border-subtle bg-surface/60 px-2.5 py-2 font-mono text-[10.5px] text-text-muted">
-              Sẵn sàng làm nóng Antigravity, làm mới token và định tuyến trực tiếp.
-            </div>
-          )}
-        </HudFrame>
-      </div>
-
-      {/* 3. LOWER SPLIT GRID: Account Pool (Left) + Token Saver Matrix (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* LEFT: Antigravity Account Pool */}
-        <HudFrame className="lg:col-span-7" accent="cyan" padding="md" chamfer="md">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-border-subtle">
-            <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-                <Image
-                  src="/providers/antigravity.png"
-                  alt="Antigravity"
-                  width={18}
-                  height={18}
-                  className="object-contain"
-                />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-text-main tracking-tight">
-                  Nhóm tài khoản Antigravity
-                </h2>
-                <p className="font-mono text-[10.5px] text-text-muted">
-                  Theo dõi quota OAuth theo thời gian thực
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Link
-                href="/dashboard/quota?provider=antigravity"
-                data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-text-main hover:border-brand-500/45 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.14)] transition-all"
-              >
-                <span>Bảng Quota</span>
-                <span className="material-symbols-outlined text-[13px]">open_in_new</span>
-              </Link>
-              <Link
-                href="/dashboard/providers/antigravity"
-                data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-brand-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/20 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.18)] transition-all"
-              >
-                <span>Quản lý</span>
-                <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-              </Link>
-            </div>
+            </ul>
           </div>
-
-          {providersLoading && agConnections.length === 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {[1, 2].map((idx) => (
-                <div
-                  key={idx}
-                  className="h-28 rounded-xl border border-border-subtle bg-surface-2/60 animate-pulse"
-                />
-              ))}
-            </div>
-          ) : agConnections.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-8 px-4 rounded-xl border border-dashed border-brand-500/30 bg-surface-2/40 gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400">
-                <span className="material-symbols-outlined text-[26px]">rocket_launch</span>
-              </div>
-              <div className="max-w-sm">
-                <p className="text-sm font-bold text-text-main">
-                  Chưa kết nối tài khoản Antigravity
-                </p>
-                <p className="mt-1 text-xs text-text-muted">
-                  Kết nối tài khoản Antigravity OAuth để dùng Gemini 4, Claude và tự động chuyển mạch dự phòng.
-                </p>
-              </div>
-              <MagneticButton strength={4}>
-                <Link
-                  href="/dashboard/providers/antigravity"
-                  data-cursor-target
-                  onClick={() => playHudSound("click")}
-                >
-                  <Button variant="primary" size="sm" icon="add_circle" data-cursor-target>
-                    Kết nối tài khoản Antigravity
-                  </Button>
-                </Link>
-              </MagneticButton>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {agConnections.map((conn) => {
-                const quotaEntry = quotaData[conn.id] || null;
-                const err = quotaErrors[conn.id] || null;
-                const isLoadingQuota = Boolean(quotaLoadingIds[conn.id]);
-                const avgPct = getConnectionAverageRemaining(quotaEntry);
-                const healthStatus = getConnectionHealthStatus(conn, quotaEntry, err);
-                const blocked = isConnectionValidationBlocked(conn);
-                const validationUrl = getConnectionValidationUrl(conn);
-                const statusBadge = getStatusBadgeProps(healthStatus);
-                const tier = getAntigravityEffectiveTier(conn, quotaEntry);
-                const tierLabel = getTierBadgeLabel(tier);
-                const tierClass = getAntigravityTierBadgeClass(tier);
-                const breakdown = extractFamilyBreakdown(quotaEntry);
-                const accountLabel =
-                  conn.email || conn.displayName || conn.name || conn.id.slice(0, 10);
-
-                return (
-                  <div
-                    key={conn.id}
-                    className={cn(
-                      "flex items-center gap-3.5 rounded-xl border p-3.5 transition-all duration-200",
-                      "bg-gradient-to-br from-surface-2/85 via-surface-2/70 to-surface/60 backdrop-blur-sm",
-                      "hover:-translate-y-0.5",
-                      blocked || healthStatus === "exhausted" || healthStatus === "error"
-                        ? "border-rose-500/35 hover:border-rose-500/55 hover:shadow-[0_6px_20px_-6px_rgba(244,63,94,0.22)]"
-                        : healthStatus === "low"
-                          ? "border-amber-500/35 hover:border-amber-500/55 hover:shadow-[0_6px_20px_-6px_rgba(245,158,11,0.22)]"
-                          : conn.isActive === false
-                            ? "border-border opacity-70"
-                            : "border-border hover:border-brand-500/45 hover:shadow-[0_6px_20px_-6px_rgba(99, 116, 255,0.2)]"
-                    )}
-                  >
-                    <OrbitalQuotaRing
-                      percentage={avgPct}
-                      size={58}
-                      strokeWidth={4.5}
-                      isLoading={isLoadingQuota}
-                      isBlocked={blocked}
-                    />
-
-                    <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <p
-                          className="text-xs font-bold text-text-main truncate"
-                          title={accountLabel}
-                        >
-                          {accountLabel}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={statusBadge.variant} size="sm" dot>
-                          {statusBadge.label}
-                        </Badge>
-                        {tierLabel ? (
-                          <span
-                            className={cn(
-                              "inline-flex items-center rounded border px-1.5 py-0.2 font-mono text-[9.5px] font-bold uppercase",
-                              tierClass
-                            )}
-                          >
-                            {tierLabel}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {breakdown.length > 0 ? (
-                        <div className="flex items-center gap-3 font-mono text-[10px] text-text-muted hud-telemetry-num">
-                          {breakdown.map((b) => (
-                            <span key={b.key}>
-                              {b.label}:{" "}
-                              <strong className="text-text-main">{b.pct}%</strong>
-                            </span>
-                          ))}
-                        </div>
-                      ) : blocked && validationUrl ? (
-                        <a
-                          href={validationUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          data-cursor-target
-                          className="font-mono text-[10px] text-rose-600 dark:text-rose-400 underline truncate"
-                        >
-                          Xác minh tài khoản Google →
-                        </a>
-                      ) : err ? (
-                        <span className="font-mono text-[10px] text-rose-600 dark:text-rose-400 truncate">
-                          {err}
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </HudFrame>
-
-        {/* RIGHT: Antigravity Token Saver Matrix */}
-        <HudFrame className="lg:col-span-5" accent="cyan" padding="md" chamfer="md">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-border-subtle">
-            <div>
-              <h2 className="text-sm font-bold text-text-main tracking-tight">
-                Ma trận Tiết kiệm Token
-              </h2>
-              <p className="font-mono text-[10.5px] text-text-muted">
-                Đang bật {telemetrySummary.armedSaversCount}/6 lớp nén
-              </p>
-            </div>
-            <Link
-              href="/dashboard/token-saver"
-              data-cursor-target
-              onClick={() => playHudSound("click")}
-              className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-brand-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/20 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.18)] transition-all"
-            >
-              <span>Xem tất cả</span>
-              <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
-            </Link>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {saverRows.map((item) => {
-              const checked = Boolean(savers[item.key]);
-              const busy = savingSettingKey === item.key;
-
-              return (
-                <div
-                  key={item.key}
-                  className={cn(
-                    "flex items-center justify-between gap-3.5 rounded-xl border p-3.5 transition-all duration-200",
-                    checked
-                      ? "border-brand-500/35 bg-gradient-to-r from-brand-500/[0.08] via-surface-2/75 to-surface/60 hover:border-brand-500/55 hover:shadow-[0_4px_18px_-6px_rgba(99, 116, 255,0.22)]"
-                      : "border-border-subtle bg-gradient-to-r from-surface-2/70 to-surface/55 hover:border-brand-500/30 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.12)]"
-                  )}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-text-main">
-                        {item.label}
-                      </span>
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[9.5px] font-bold uppercase",
-                          item.statusLive || checked
-                            ? "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-                            : "border-border bg-surface text-text-muted"
-                        )}
-                      >
-                        {item.statusText}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-text-muted leading-snug">
-                      {item.desc}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={checked}
-                    aria-label={`Bật / Tắt ${item.label}`}
-                    data-cursor-target
-                    disabled={busy}
-                    onClick={() => handleToggleSaver(item.key, item.label)}
-                    className={cn(
-                      "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer",
-                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60",
-                      checked
-                        ? "border-brand-500/60 bg-brand-500 shadow-[0_0_10px_rgba(99, 116, 255,0.35)]"
-                        : "border-border bg-surface-3",
-                      busy && "opacity-60 cursor-wait"
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "inline-block size-4.5 rounded-full bg-white shadow transition-transform duration-200",
-                        checked ? "translate-x-5.5" : "translate-x-0.5"
-                      )}
-                    />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Compact Layer-2 Antigravity Plugin Pack Bar */}
-          <div className="mt-3.5 pt-3.5 border-t border-border-subtle">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-brand-500/25 bg-brand-500/[0.06] px-3 py-2.5">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[15px] text-brand-600 dark:text-brand-400">
-                    extension
-                  </span>
-                  <span className="text-xs font-bold text-text-main">
-                    Gói Plugin Antigravity
-                  </span>
-                  <span className="rounded border border-brand-500/30 bg-brand-500/10 px-1.5 py-0.2 font-mono text-[9.5px] font-bold text-brand-700 dark:text-brand-300">
-                    {pluginSummary.loading
-                      ? "ĐANG QUÉT…"
-                      : `${installedPluginsCount}/${totalPluginsCount || 6} ĐÃ CÀI`}
-                  </span>
-                </div>
-                <p className="mt-0.5 font-mono text-[10.5px] text-text-muted truncate">
-                  {pluginSummary.loading
-                    ? "Đang kiểm tra plugin tầng 2 (agy-dart / codegraph)…"
-                    : missingSmartCount === 0 && pluginSummary.smartPackIds.length > 0
-                      ? `Đã đủ Smart Pack (${pluginSummary.smartPackIds.join(" + ")})`
-                      : pluginSummary.smartPackIds.length > 0
-                        ? `Gợi ý: ${pluginSummary.smartPackIds.join(" + ")}`
-                        : "Cài đặt plugin tiết kiệm token cho Antigravity IDE"}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!pluginSummary.loading && missingSmartCount > 0 && (
-                  <Button
-                    variant="primary"
-                    size="xs"
-                    icon="bolt"
-                    loading={installingSmartPack || pluginSummary.installing}
-                    onClick={handleInstallSmartPack}
-                    data-cursor-target
-                  >
-                    Cài gói thông minh
-                  </Button>
-                )}
-                <Link
-                  href="/dashboard/token-saver#antigravity-plugins"
-                  data-cursor-target
-                  onClick={() => playHudSound("click")}
-                  className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-surface/80 px-2 py-1 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/15 transition-colors"
-                >
-                  <span>Chi tiết</span>
-                  <span className="material-symbols-outlined text-[12px]">arrow_forward</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </HudFrame>
+        </aside>
       </div>
     </div>
   );

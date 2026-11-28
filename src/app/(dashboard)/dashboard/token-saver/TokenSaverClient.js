@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
 import Modal, { ConfirmModal } from "@/shared/components/Modal";
-import Toggle from "@/shared/components/Toggle";
 import HudFrame from "@/shared/components/hud/HudFrame";
 import NumberTicker from "@/shared/components/hud/NumberTicker";
 import MagneticButton from "@/shared/components/hud/MagneticButton";
@@ -13,7 +12,6 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { getCachedData, setCachedData } from "@/shared/utils/swrCache";
 import { getCurrentLocale, onLocaleChange } from "@/i18n/runtime";
-import TokenSaverFlowCircuit from "./TokenSaverFlowCircuit";
 import {
   WENYAN_LOCALES,
   CAVEMAN_LEVELS,
@@ -21,99 +19,74 @@ import {
   CLAUDE_CACHE_TTLS,
 } from "../endpoint/endpointConstants";
 
-const MODULE_META = {
-  rtk: {
+const PEDAL_MODULES = [
+  {
     id: "rtk",
-    title: "Nén kết quả lệnh & công cụ",
-    shortName: "RTK",
-    href: "https://github.com/rtk-ai/rtk",
+    code: "RTK-01",
+    name: "RTK",
+    role: "Lọc lệnh & công cụ",
+    tag: "-60–90% IN",
+    tagSub: "Nén git/grep/log",
     icon: "terminal",
-    savingsLabel: "-60–90% input",
-    description: "Nén đầu ra git/grep/ls/tree/logs trước khi nạp vào ngữ cảnh",
-    compatibility: "antigravity",
   },
-  toon: {
+  {
     id: "toon",
-    title: "Nén JSON dạng bảng TOON",
-    shortName: "TOON",
-    href: null,
+    code: "TOON-02",
+    name: "TOON",
+    role: "Nén JSON dạng bảng",
+    tag: "-30–60% JSON",
+    tagSub: "Mảng JSON ≥ 3 hàng",
     icon: "table_chart",
-    savingsLabel: "-30–60% JSON",
-    description:
-      "Chuyển mảng JSON đồng nhất trong kết quả tool sang định dạng bảng [TOON] cô đọng (Pure-JS, fail-open)",
-    compatibility: "antigravity",
   },
-  toolDedup: {
+  {
     id: "toolDedup",
-    title: "Khử trùng lặp kết quả Tool",
-    shortName: "Tool Dedup",
-    href: null,
+    code: "DEDUP-03",
+    name: "Tool Dedup",
+    role: "Khử trùng lặp kết quả",
+    tag: "-15–40% REP",
+    tagSub: "Mã hóa SHA-256",
     icon: "content_copy",
-    savingsLabel: "-15–40% lặp lại",
-    description:
-      "Thay thế các lần đọc file / output công cụ giống hệt nhau bằng tham chiếu ngắn SHA-256",
-    compatibility: "antigravity",
   },
-  headroom: {
+  {
     id: "headroom",
-    title: "Nén ngữ cảnh hội thoại",
-    shortName: "Headroom",
-    href: "https://github.com/chopratejas/headroom",
+    code: "HEAD-04",
+    name: "Headroom :8787",
+    role: "Nén ngữ cảnh hội thoại",
+    tag: "-20–40% CTX",
+    tagSub: "Proxy qua :8787",
     icon: "compress",
-    savingsLabel: "Nén ngữ cảnh",
-    description: "Nén prompt qua /v1/compress trước khi gửi tới model",
-    compatibility: "antigravity",
   },
-  caveman: {
+  {
     id: "caveman",
-    title: "Nén phản hồi LLM",
-    shortName: "Caveman",
-    href: "https://github.com/JuliusBrussee/caveman",
+    code: "CAVE-05",
+    name: "Output Compressor",
+    role: "Nén phản hồi LLM",
+    tag: "-65% OUT",
+    tagSub: "Cắt lọc từ thừa",
     icon: "psychology_alt",
-    savingsLabel: "-65% output",
-    description:
-      "Tiêm chỉ thị trả lời cô đọng, cắt từ thừa → giảm ~65% token đầu ra (tối đa 87%)",
-    compatibility: "antigravity",
   },
-  ponytail: {
+  {
     id: "ponytail",
-    title: "Code tối giản kiểu Senior",
-    shortName: "Ponytail",
-    href: "https://github.com/DietrichGebert/ponytail",
+    code: "PONY-06",
+    name: "Senior Code Opt",
+    role: "Code tối giản kiểu Senior",
+    tag: "SENIOR CODE",
+    tagSub: "YAGNI & stdlib",
     icon: "code_blocks",
-    savingsLabel: "Code tối giản",
-    description:
-      "Định hướng model viết code tối giản: YAGNI, tận dụng stdlib, hạn chế dư thừa",
-    compatibility: "antigravity",
   },
-  customPrompt: {
-    id: "customPrompt",
-    title: "System prompt tùy chỉnh",
-    shortName: "Tùy chỉnh",
-    href: null,
-    icon: "edit_note",
-    savingsLabel: "Prompt tùy chỉnh",
-    description:
-      "Tự động chèn chỉ thị riêng của bạn vào mọi yêu cầu, độc lập với các bộ tiết kiệm khác",
-    compatibility: "antigravity",
-  },
-};
+];
 
-const MODULE_ORDER = [
-  "rtk",
-  "toon",
-  "toolDedup",
-  "headroom",
-  "caveman",
-  "ponytail",
-  "customPrompt",
+const AUX_BAY_ITEMS = [
+  { id: "customPrompt", label: "Prompt riêng", icon: "edit_note" },
+  { id: "claudeCache", label: "Bộ đệm Claude", icon: "cached" },
+  { id: "plugins", label: "Plugins Antigravity", icon: "extension" },
 ];
 
 const TOOL_DEDUP_MODES = [
   {
     id: "cache-safe",
     label: "Giữ Cache (Cache-Safe)",
-    desc: "Giữ nguyên lần đọc đầu tiên để bảo toàn Prompt Cache prefix; thay thế các lần lặp sau.",
+    desc: "Giữ nguyên lần đọc đầu tiên để bảo toàn Prompt Cache prefix; thay thế các lần lặp sau bằng tham chiếu SHA-256.",
   },
   {
     id: "recency",
@@ -128,7 +101,7 @@ const SMART_PRESETS = [
     label: "Cân bằng & Giữ Cache",
     badge: "Khuyên dùng",
     icon: "balance",
-    desc: "Bật đủ tầng 1 (RTK + TOON + Dedup Cache-Safe) + Caveman Full + Ponytail Full.",
+    desc: "Bật trọn bộ tầng 1 (RTK + TOON + Dedup Cache-Safe) + Caveman Full + Ponytail Full.",
     patch: {
       rtkEnabled: true,
       toonEnabled: true,
@@ -145,7 +118,7 @@ const SMART_PRESETS = [
     label: "Tiết kiệm tối đa",
     badge: "Nén sâu nhất",
     icon: "local_fire_department",
-    desc: "Dedup Recency + Caveman Ultra + Ponytail Full — cắt giảm tối đa token.",
+    desc: "Dedup Recency + Caveman Ultra + Ponytail Full — triệt tiêu tối đa chi phí token.",
     patch: {
       rtkEnabled: true,
       toonEnabled: true,
@@ -162,7 +135,7 @@ const SMART_PRESETS = [
     label: "An toàn tuyệt đối",
     badge: "0% đổi văn phong",
     icon: "verified_user",
-    desc: "Chỉ bật RTK + TOON + Tool Dedup (Cache-Safe), tắt Caveman & Ponytail.",
+    desc: "Chỉ bật RTK + TOON + Tool Dedup (Cache-Safe), tắt hoàn toàn Caveman & Ponytail.",
     patch: {
       rtkEnabled: true,
       toonEnabled: true,
@@ -172,6 +145,13 @@ const SMART_PRESETS = [
       ponytailEnabled: false,
     },
   },
+];
+
+const RTK_FILTERS = [
+  { id: "git", label: "Git", desc: "Nén git diff, status, log" },
+  { id: "tests", label: "Pytest / Cargo / Go", desc: "Thu gọn trace & output pass" },
+  { id: "types", label: "TS / Mypy / Ruff", desc: "Lọc thông báo typecheck/lint" },
+  { id: "logs", label: "Terminal Logs", desc: "Loại bỏ escape ANSI & lặp dòng" },
 ];
 
 const PLUGIN_FALLBACK_DESC = {
@@ -211,74 +191,116 @@ function getHeadroomPortLabel(url) {
   }
 }
 
-function CompatibilityBadge({ type }) {
-  if (type === "claude") {
-    return (
-      <span
-        className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300"
-        data-i18n-skip="true"
-      >
-        <span className="material-symbols-outlined text-[12px]">deployed_code</span>
-        <span>Chỉ Claude / Anthropic</span>
-      </span>
-    );
-  }
-  return (
-    <span
-      className="inline-flex items-center gap-1 rounded border border-brand-500/40 bg-brand-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300"
-      data-i18n-skip="true"
-    >
-      <span className="material-symbols-outlined text-[12px]">rocket_launch</span>
-      <span>Tương thích Antigravity</span>
-    </span>
-  );
-}
-
-function SavingsBadge({ label, active, emerald = false }) {
-  const toneClass = active
-    ? emerald
-      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-      : "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
-    : "border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] text-text-muted";
+function PhosphorLed({ state = "gray", pulse = false }) {
+  const isEmerald = state === "emerald";
+  const isAmber = state === "amber";
 
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider ${toneClass}`}
-      data-i18n-skip="true"
-    >
-      {label}
-    </span>
-  );
-}
-
-function LevelSelectorPills({ levels, value, onChange, compact = false }) {
-  const activeDesc = levels.find((lvl) => lvl.id === value)?.desc;
-
-  return (
-    <div className="space-y-1.5">
-      <div className="inline-flex flex-wrap items-center rounded-lg border border-brand-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
-        {levels.map((lvl) => (
-          <button
-            key={lvl.id}
-            type="button"
-            data-cursor-target="true"
-            onClick={() => onChange(lvl.id)}
-            className={`${compact ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs"} rounded-md font-mono font-bold transition-all cursor-pointer ${
-              value === lvl.id
-                ? "bg-primary text-white shadow-2xs"
-                : "text-text-muted hover:text-text-main hover:bg-white/40 dark:hover:bg-white/[0.06]"
-            }`}
-            title={lvl.desc}
-          >
-            {lvl.label}
-          </button>
-        ))}
+    <div className="relative flex items-center justify-center size-4 shrink-0">
+      <div className="size-3.5 rounded-full bg-gradient-to-b from-zinc-800 to-black border border-white/20 p-0.5 shadow-inner flex items-center justify-center">
+        <span
+          className={`size-2 rounded-full transition-all duration-300 ${
+            isEmerald
+              ? `bg-[#10b981] shadow-[0_0_10px_#10b981,0_0_3px_#34d399,inset_0_1px_1px_rgba(255,255,255,0.8)] ${
+                  pulse ? "animate-pulse" : ""
+                }`
+              : isAmber
+                ? `bg-[#f59e0b] shadow-[0_0_8px_#f59e0b,0_0_2px_#fbbf24,inset_0_1px_1px_rgba(255,255,255,0.8)] ${
+                    pulse ? "animate-pulse" : ""
+                  }`
+                : "bg-zinc-700/80 border border-zinc-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]"
+          }`}
+        />
       </div>
-      {activeDesc && (
-        <p className="text-xs text-brand-700 dark:text-brand-300 leading-snug">
-          {activeDesc}
-        </p>
+      {isEmerald && (
+        <span className="absolute -inset-1 rounded-full bg-emerald-500/25 blur-xs pointer-events-none" />
       )}
+      {isAmber && (
+        <span className="absolute -inset-1 rounded-full bg-amber-500/25 blur-xs pointer-events-none" />
+      )}
+    </div>
+  );
+}
+
+function TactileStompswitch({ active = false, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      aria-pressed={active}
+      title={active ? "Đạp công tắc để TẮT (Bypass)" : "Đạp công tắc để BẬT (Engage)"}
+      className="group relative flex items-center justify-center cursor-pointer select-none focus:outline-none transition-transform active:scale-95"
+    >
+      {/* Outer Hex Collar */}
+      <div className="relative flex items-center justify-center size-12 sm:size-13 rounded-full bg-gradient-to-b from-zinc-600 via-zinc-800 to-zinc-950 p-1 shadow-[0_4px_10px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)] border border-white/10 group-hover:border-white/20">
+        {/* Threaded inner ring */}
+        <div className="flex items-center justify-center size-full rounded-full bg-gradient-to-b from-zinc-800 via-zinc-900 to-black p-1 shadow-inner">
+          {/* Spring Plunger */}
+          <div
+            className={`flex items-center justify-center size-7 sm:size-8 rounded-full transition-all duration-150 ${
+              active
+                ? "bg-gradient-to-b from-zinc-400 via-zinc-600 to-zinc-800 shadow-[inset_0_3px_5px_rgba(0,0,0,0.9),0_1px_2px_rgba(255,255,255,0.25)] translate-y-0.5"
+                : "bg-gradient-to-b from-zinc-300 via-zinc-500 to-zinc-700 shadow-[0_3px_6px_rgba(0,0,0,0.8),inset_0_1.5px_2px_rgba(255,255,255,0.6)]"
+            }`}
+          >
+            {/* Actuator Center Dot */}
+            <div className="size-3 rounded-full border border-zinc-400/50 bg-zinc-700/60 flex items-center justify-center">
+              <span
+                className={`size-1.5 rounded-full ${
+                  active
+                    ? "bg-emerald-400 shadow-[0_0_4px_#34d399]"
+                    : "bg-zinc-500"
+                }`}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function VisualPatchCable({ leftActive = false, rightActive = false }) {
+  const isEngaged = leftActive && rightActive;
+  const isStandby = leftActive || rightActive;
+
+  return (
+    <div className="hidden xl:flex flex-col items-center justify-center w-5 shrink-0 relative select-none">
+      <svg
+        className="w-5 h-16 overflow-visible"
+        viewBox="0 0 20 64"
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M 0 32 C 6 54, 14 54, 20 32"
+          stroke={
+            isEngaged
+              ? "#10b981"
+              : isStandby
+                ? "#06b6d4"
+                : "rgba(255,255,255,0.12)"
+          }
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          className="transition-colors duration-300"
+        />
+        {isEngaged && (
+          <path
+            d="M 0 32 C 6 54, 14 54, 20 32"
+            stroke="#34d399"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            className="animate-pulse"
+          />
+        )}
+      </svg>
+      {/* Jack plugs */}
+      <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 size-2 rounded-full bg-zinc-400 border border-zinc-600 shadow-2xs" />
+      <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 size-2 rounded-full bg-zinc-400 border border-zinc-600 shadow-2xs" />
     </div>
   );
 }
@@ -352,6 +374,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
     seedSettings?.claudeCacheTtl === "1h" ? "1h" : "5m"
   );
 
+  // Active module selected into the Bottom Rack Bay
+  const [selectedBayId, setSelectedBayId] = useState("headroom");
+
   const [headroomStatus, setHeadroomStatus] = useState(() => {
     const cached = getCachedData("/api/headroom/status");
     if (cached && typeof cached === "object") {
@@ -364,8 +389,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
       loading: true,
     };
   });
-  const [showHeadroomInstallModal, setShowHeadroomInstallModal] =
-    useState(false);
+
+  const [showHeadroomInstallModal, setShowHeadroomInstallModal] = useState(false);
   const [headroomActionLoading, setHeadroomActionLoading] = useState(false);
   const [headroomActionError, setHeadroomActionError] = useState("");
   const [headroomExtras, setHeadroomExtras] = useState(() => {
@@ -385,6 +410,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
   const [extrasConfirm, setExtrasConfirm] = useState(null);
   const [restartingProxy, setRestartingProxy] = useState(false);
   const [promptSavedHint, setPromptSavedHint] = useState(false);
+
   const [pluginState, setPluginState] = useState({
     loading: true,
     env: null,
@@ -492,33 +518,39 @@ export default function TokenSaverClient({ initialSettings = null }) {
     ]
   );
 
-  const handleRtkEnabled = async (value) => {
+  const handleRtkToggle = async () => {
+    playHudSound("toggle");
+    const next = !rtkEnabled;
     const prev = rtkEnabled;
     const prevPreset = tokenSaverPreset;
-    setRtkEnabledState(value);
-    const ok = await patchSetting(buildPresetPatch({ rtkEnabled: value }));
+    setRtkEnabledState(next);
+    const ok = await patchSetting(buildPresetPatch({ rtkEnabled: next }));
     if (!ok) {
       setRtkEnabledState(prev);
       setTokenSaverPreset(prevPreset);
     }
   };
 
-  const handleToonEnabled = async (value) => {
+  const handleToonToggle = async () => {
+    playHudSound("toggle");
+    const next = !toonEnabled;
     const prev = toonEnabled;
     const prevPreset = tokenSaverPreset;
-    setToonEnabled(value);
-    const ok = await patchSetting(buildPresetPatch({ toonEnabled: value }));
+    setToonEnabled(next);
+    const ok = await patchSetting(buildPresetPatch({ toonEnabled: next }));
     if (!ok) {
       setToonEnabled(prev);
       setTokenSaverPreset(prevPreset);
     }
   };
 
-  const handleToolDedupEnabled = async (value) => {
+  const handleToolDedupToggle = async () => {
+    playHudSound("toggle");
+    const next = !toolDedupEnabled;
     const prev = toolDedupEnabled;
     const prevPreset = tokenSaverPreset;
-    setToolDedupEnabled(value);
-    const ok = await patchSetting(buildPresetPatch({ toolDedupEnabled: value }));
+    setToolDedupEnabled(next);
+    const ok = await patchSetting(buildPresetPatch({ toolDedupEnabled: next }));
     if (!ok) {
       setToolDedupEnabled(prev);
       setTokenSaverPreset(prevPreset);
@@ -530,6 +562,32 @@ export default function TokenSaverClient({ initialSettings = null }) {
     playHudSound("click");
     setToolDedupMode(normalized);
     patchSetting(buildPresetPatch({ toolDedupMode: normalized }));
+  };
+
+  const handleCavemanToggle = () => {
+    playHudSound("toggle");
+    const next = !cavemanEnabled;
+    setCavemanEnabled(next);
+    patchSetting(buildPresetPatch({ cavemanEnabled: next }));
+  };
+
+  const handleCavemanLevel = (level) => {
+    playHudSound("click");
+    setCavemanLevel(level);
+    patchSetting(buildPresetPatch({ cavemanLevel: level }));
+  };
+
+  const handlePonytailToggle = () => {
+    playHudSound("toggle");
+    const next = !ponytailEnabled;
+    setPonytailEnabled(next);
+    patchSetting(buildPresetPatch({ ponytailEnabled: next }));
+  };
+
+  const handlePonytailLevel = (level) => {
+    playHudSound("click");
+    setPonytailLevel(level);
+    patchSetting(buildPresetPatch({ ponytailLevel: level }));
   };
 
   const handleApplyPreset = async (preset) => {
@@ -545,16 +603,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
     if (p.ponytailLevel) setPonytailLevel(p.ponytailLevel);
     setTokenSaverPreset(preset.id);
     await patchSetting({ ...p, tokenSaverPreset: preset.id });
-  };
-
-  const handleCavemanEnabled = (value) => {
-    setCavemanEnabled(value);
-    patchSetting(buildPresetPatch({ cavemanEnabled: value }));
-  };
-
-  const handleEnableRecommended = () => {
-    const balanced = SMART_PRESETS[0];
-    handleApplyPreset(balanced);
   };
 
   const refreshHeadroomStatus = useCallback(async ({ force = false } = {}) => {
@@ -663,15 +711,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
     }
   }, [refreshHeadroomStatus]);
 
-  const handleHeadroomEnabled = async (value) => {
+  const handleHeadroomToggle = async () => {
+    playHudSound("toggle");
+    const next = !headroomEnabled;
     const nextUrl = headroomUrl.trim() || "http://localhost:8787";
     setHeadroomUrl(nextUrl);
-    setHeadroomEnabled(value);
-    await patchSetting({ headroomEnabled: value, headroomUrl: nextUrl });
+    setHeadroomEnabled(next);
+    await patchSetting({ headroomEnabled: next, headroomUrl: nextUrl });
     const isLocal = headroomStatus.localUrl !== false;
     const canStart = Boolean(headroomStatus.canStart);
     const isRunning = Boolean(headroomStatus.running);
-    if (value === true && isLocal && canStart && !isRunning && !headroomActionLoading) {
+    if (next === true && isLocal && canStart && !isRunning && !headroomActionLoading) {
       await handleHeadroomStart();
     }
   };
@@ -681,6 +731,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
     setHeadroomUrl(next);
     await patchSetting({ headroomUrl: next });
     refreshHeadroomStatus();
+  };
+
+  const handleHeadroomTimeoutBlur = () => {
+    const raw = Math.round(Number(headroomTimeoutMs));
+    const next = Number.isFinite(raw) && raw > 0 ? raw : 3000;
+    setHeadroomTimeoutMs(next);
+    patchSetting({ headroomTimeoutMs: next });
   };
 
   const togglePendingExtra = (extra) => {
@@ -701,11 +758,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
         setInstallLog(d.log);
       }
     } catch {
-      /* ignore transient poll errors */
+      /* ignore transient poll */
     }
   }, []);
 
-  // Poll while running, and retain the final log after the action completes.
   const startLogPolling = useCallback(() => {
     setInstallLog("");
     if (logPollRef.current) clearInterval(logPollRef.current);
@@ -714,7 +770,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
   }, [refreshInstallLog]);
 
   const stopLogPolling = useCallback(() => {
-    // Discard responses from polls started before the final refresh or unmount.
     logRequestRef.current++;
     if (logPollRef.current) {
       clearInterval(logPollRef.current);
@@ -723,6 +778,32 @@ export default function TokenSaverClient({ initialSettings = null }) {
   }, []);
 
   useEffect(() => () => stopLogPolling(), [stopLogPolling]);
+
+  const restartManagedProxyIfRunning = useCallback(async () => {
+    if (
+      !headroomStatus.running ||
+      !headroomStatus.managedPid ||
+      headroomStatus.localUrl === false
+    ) {
+      return;
+    }
+    setRestartingProxy(true);
+    try {
+      const res = await fetch("/api/headroom/restart", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Khởi động lại thất bại");
+      await refreshHeadroomStatus();
+    } catch (e) {
+      setExtrasActionError(e.message);
+    } finally {
+      setRestartingProxy(false);
+    }
+  }, [
+    headroomStatus.running,
+    headroomStatus.managedPid,
+    headroomStatus.localUrl,
+    refreshHeadroomStatus,
+  ]);
 
   const installExtrasConfirmed = useCallback(async () => {
     if (pendingExtras.length === 0) return;
@@ -793,7 +874,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
   const handleInstallExtras = useCallback(() => {
     if (pendingExtras.length === 0) return;
-    // Warn about the heavy ~1GB torch download before installing [ml].
     if (pendingExtras.includes("ml")) {
       setExtrasConfirm({
         title: "Cài đặt [ml]",
@@ -821,34 +901,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
     [removeExtraConfirmed]
   );
 
-  const restartManagedProxyIfRunning = useCallback(async () => {
-    if (
-      !headroomStatus.running ||
-      !headroomStatus.managedPid ||
-      headroomStatus.localUrl === false
-    ) {
-      return;
-    }
-    setRestartingProxy(true);
-    try {
-      const res = await fetch("/api/headroom/restart", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Khởi động lại thất bại");
-      await refreshHeadroomStatus();
-    } catch (e) {
-      setExtrasActionError(e.message);
-    } finally {
-      setRestartingProxy(false);
-    }
-  }, [
-    headroomStatus.running,
-    headroomStatus.managedPid,
-    headroomStatus.localUrl,
-    refreshHeadroomStatus,
-  ]);
-
-  // Toggle an extra's active state (persist setting), then restart the proxy so
-  // the new --code-aware / --disable-kompress flags take effect.
   const toggleExtraActive = useCallback(
     async (extra, value) => {
       setExtrasActionError("");
@@ -894,32 +946,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
     await restartManagedProxyIfRunning();
   }, [headroomTargetRatio, patchSetting, restartManagedProxyIfRunning]);
 
-  const handleCavemanLevel = (level) => {
-    playHudSound("click");
-    setCavemanLevel(level);
-    patchSetting(buildPresetPatch({ cavemanLevel: level }));
-  };
-
-  const handlePonytailEnabled = (value) => {
-    setPonytailEnabled(value);
-    patchSetting(buildPresetPatch({ ponytailEnabled: value }));
-  };
-
-  const handlePonytailLevel = (level) => {
-    playHudSound("click");
-    setPonytailLevel(level);
-    patchSetting(buildPresetPatch({ ponytailLevel: level }));
-  };
-
   const handleClaudeCacheTtl = (ttl) => {
     playHudSound("click");
     setClaudeCacheTtl(ttl);
     patchSetting({ claudeCacheTtl: ttl });
   };
 
-  const handleCustomPromptEnabled = (value) => {
-    setCustomPromptEnabled(value);
-    patchSetting({ customPromptEnabled: value });
+  const handleCustomPromptToggle = () => {
+    playHudSound("toggle");
+    const next = !customPromptEnabled;
+    setCustomPromptEnabled(next);
+    patchSetting({ customPromptEnabled: next });
   };
 
   const handleCustomPromptSave = async () => {
@@ -928,13 +965,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
       setPromptSavedHint(true);
       setTimeout(() => setPromptSavedHint(false), 1800);
     }
-  };
-
-  const handleHeadroomTimeoutBlur = () => {
-    const raw = Math.round(Number(headroomTimeoutMs));
-    const next = Number.isFinite(raw) && raw > 0 ? raw : 3000;
-    setHeadroomTimeoutMs(next);
-    patchSetting({ headroomTimeoutMs: next });
   };
 
   const refreshAntigravityPlugins = useCallback(async () => {
@@ -984,9 +1014,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
           setPluginState({
             loading: false,
             env: data.status.env || null,
-            smartPackIds: Array.isArray(data.status.smartPackIds) ? data.status.smartPackIds : [],
+            smartPackIds: Array.isArray(data.status.smartPackIds)
+              ? data.status.smartPackIds
+              : [],
             smartPackNote: data.status.smartPackNote || "",
-            plugins: Array.isArray(data.status.plugins) ? data.status.plugins : [],
+            plugins: Array.isArray(data.status.plugins)
+              ? data.status.plugins
+              : [],
             installing: Boolean(data.status.installing),
             currentPluginId: data.status.currentPluginId || null,
             logTail:
@@ -1029,7 +1063,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
     [pluginActionBusy, refreshAntigravityPlugins]
   );
 
-  // Non-blocking mount: Headroom status + Antigravity plugins + silent background /api/settings refresh
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
@@ -1080,7 +1113,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
         );
         setClaudeCacheTtl(data.claudeCacheTtl === "1h" ? "1h" : "5m");
       } catch {
-        // Keep initial SSR/cached values intact on transient network failure
+        /* keep SSR defaults */
       }
     };
 
@@ -1090,7 +1123,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
     };
   }, [refreshHeadroomStatus, refreshAntigravityPlugins]);
 
-  // Poll Antigravity plugin status & logTail while an install action is running
   useEffect(() => {
     if (!pluginActionBusy && !pluginState.installing) return;
     const timer = setInterval(() => {
@@ -1105,8 +1137,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
   const headroomLocalUrl = headroomStatus.localUrl !== false;
   const headroomCanStart = Boolean(headroomStatus.canStart);
   const headroomManaged = headroomLocalUrl && Boolean(headroomStatus.managedPid);
-  const headroomStarting = headroomLocalUrl && !headroomRunning && Boolean(headroomStatus.managedPid);
+  const headroomStarting =
+    headroomLocalUrl && !headroomRunning && Boolean(headroomStatus.managedPid);
   const headroomPortLabel = getHeadroomPortLabel(headroomUrl);
+
   const headroomStatusLabel = headroomStatus.loading
     ? "Đang kiểm tra Proxy…"
     : headroomRunning
@@ -1121,696 +1155,1028 @@ export default function TokenSaverClient({ initialSettings = null }) {
             ? `Proxy ${headroomPortLabel} đang tắt`
             : `Proxy ngoài (${headroomPortLabel}) chưa kết nối`;
 
-  // Poll briefly while Headroom proxy spawns and loads ML/Tree-sitter models
-  useEffect(() => {
-    if (!headroomStarting) return;
-    const timer = setInterval(() => {
-      if (!document.hidden) {
-        refreshHeadroomStatus();
-      }
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [headroomStarting, refreshHeadroomStatus]);
-
-  const moduleStateMap = {
-    rtk: { enabled: rtkEnabled, onToggle: handleRtkEnabled },
-    toon: { enabled: toonEnabled, onToggle: handleToonEnabled },
-    toolDedup: { enabled: toolDedupEnabled, onToggle: handleToolDedupEnabled },
-    headroom: { enabled: headroomEnabled, onToggle: handleHeadroomEnabled },
-    caveman: { enabled: cavemanEnabled, onToggle: handleCavemanEnabled },
-    ponytail: { enabled: ponytailEnabled, onToggle: handlePonytailEnabled },
-    customPrompt: {
-      enabled: customPromptEnabled,
-      onToggle: handleCustomPromptEnabled,
+  // Module state dictionary for the 6 pedalboard units
+  const moduleStates = {
+    rtk: {
+      active: rtkEnabled,
+      led: rtkEnabled ? "emerald" : "gray",
+      pulse: false,
+      toggle: handleRtkToggle,
+      statusText: rtkEnabled ? "ĐANG LỌC" : "BYPASS",
+    },
+    toon: {
+      active: toonEnabled,
+      led: toonEnabled ? "emerald" : "gray",
+      pulse: false,
+      toggle: handleToonToggle,
+      statusText: toonEnabled ? "BẢNG TOON" : "BYPASS",
+    },
+    toolDedup: {
+      active: toolDedupEnabled,
+      led: toolDedupEnabled ? "emerald" : "gray",
+      pulse: false,
+      toggle: handleToolDedupToggle,
+      statusText: toolDedupEnabled
+        ? toolDedupMode === "recency"
+          ? "RECENCY"
+          : "CACHE-SAFE"
+        : "BYPASS",
+    },
+    headroom: {
+      active: headroomEnabled,
+      led:
+        headroomEnabled && headroomRunning
+          ? "emerald"
+          : headroomEnabled && (headroomStarting || headroomStatus.loading)
+            ? "amber"
+            : headroomEnabled
+              ? "amber"
+              : "gray",
+      pulse: headroomStarting || (headroomRunning && !motionPaused),
+      toggle: handleHeadroomToggle,
+      statusText: headroomRunning
+        ? `:8787 ONLINE`
+        : headroomStarting
+          ? "STARTING…"
+          : headroomEnabled
+            ? "STANDBY"
+            : "OFFLINE",
+    },
+    caveman: {
+      active: cavemanEnabled,
+      led: cavemanEnabled ? "emerald" : "gray",
+      pulse: false,
+      toggle: handleCavemanToggle,
+      statusText: cavemanEnabled
+        ? `LVL: ${cavemanLevel.toUpperCase()}`
+        : "BYPASS",
+    },
+    ponytail: {
+      active: ponytailEnabled,
+      led: ponytailEnabled ? "emerald" : "gray",
+      pulse: false,
+      toggle: handlePonytailToggle,
+      statusText: ponytailEnabled
+        ? `LVL: ${ponytailLevel.toUpperCase()}`
+        : "BYPASS",
     },
   };
 
-  const activeModules = MODULE_ORDER.filter((id) => moduleStateMap[id].enabled);
-  const inactiveModules = MODULE_ORDER.filter(
-    (id) => !moduleStateMap[id].enabled
-  );
-  const armedAgSaversCount = activeModules.length;
+  const activeCount = Object.values(moduleStates).filter((m) => m.active).length;
 
-  const outputCompressionLabel =
-    cavemanEnabled && ponytailEnabled
-      ? `CAVEMAN + PONYTAIL`
-      : cavemanEnabled
-        ? `CAVEMAN:${cavemanLevel.toUpperCase()}`
-        : ponytailEnabled
-          ? `PONYTAIL:${ponytailLevel.toUpperCase()}`
-          : "MẶC ĐỊNH";
-
-  const renderHeadroomExtras = () => {
-    if (!headroomStatus.installed) return null;
-
-    return (
-      <div className="rounded-xl border border-brand-500/18 bg-black/[0.025] dark:bg-[#050A15]/70 p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Gói mở rộng{headroomExtras.version ? ` · v${headroomExtras.version}` : ""}
-            </span>
-            {headroomExtras.available.map((extra) => {
-              const installed = Boolean(headroomExtras.extras[extra]);
-              const pending = pendingExtras.includes(extra);
-              const extraTitle =
-                extra === "code"
-                  ? "Nén AST bằng tree-sitter cho phản hồi code (tự restart proxy khi bật/tắt)"
-                  : "Mô hình Kompress-v2 HF cho văn bản dài/agent ~1 GB (tự restart proxy khi bật/tắt)";
-
-              if (installed) {
-                const active = extra === "code" ? codeAware : kompress;
-                return (
-                  <div
-                    key={extra}
-                    className="inline-flex items-center gap-1.5 text-xs pl-2 pr-1.5 py-0.5 rounded-md border border-emerald-500/35 bg-emerald-500/10 text-text-main"
-                    title={extraTitle}
+  // Render the dynamic control panel inside the Bottom Rack Bay
+  const renderRackBayContent = () => {
+    switch (selectedBayId) {
+      case "rtk":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 01] // RTK COMMAND & TOOL FILTER
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      rtkEnabled
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
                   >
-                    <Toggle
-                      size="sm"
-                      checked={active}
-                      disabled={restartingProxy}
-                      onChange={() => toggleExtraActive(extra, !active)}
-                    />
-                    <span className="font-mono text-[11px] font-semibold">[{extra}]</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveExtra(extra)}
-                      disabled={removingExtra === extra}
-                      className="inline-flex items-center justify-center size-4 rounded text-rose-600/80 dark:text-rose-400/80 hover:text-rose-500 hover:bg-rose-500/15 disabled:opacity-50 cursor-pointer transition-colors"
-                      aria-label={`Gỡ cài đặt [${extra}]`}
-                      title={`Gỡ cài đặt [${extra}]`}
-                    >
-                      <span className="material-symbols-outlined text-[13px]">
-                        {removingExtra === extra ? "progress_activity" : "close"}
-                      </span>
-                    </button>
-                  </div>
-                );
-              }
-
-              return (
-                <label
-                  key={extra}
-                  className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-md border cursor-pointer transition-colors ${
-                    pending
-                      ? "border-brand-500 bg-brand-500/12 text-brand-700 dark:text-brand-300"
-                      : "border-border text-text-muted hover:bg-surface-2"
-                  }`}
-                  title={extraTitle}
+                    {rtkEnabled ? "ENGAGED" : "BYPASSED"}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Nén kết quả lệnh Terminal &amp; Công cụ
+                </h4>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="xs"
+                  variant={rtkEnabled ? "danger" : "primary"}
+                  icon={rtkEnabled ? "power_settings_new" : "bolt"}
+                  onClick={handleRtkToggle}
                 >
-                  <input
-                    type="checkbox"
-                    className="w-3 h-3"
-                    checked={pending}
-                    onChange={() => togglePendingExtra(extra)}
-                  />
-                  <span className="font-mono text-[11px] font-semibold">[{extra}]</span>
-                </label>
-              );
-            })}
-          </div>
-          {pendingExtras.length > 0 && (
-            <MagneticButton data-cursor-target="true">
-              <button
-                type="button"
-                onClick={handleInstallExtras}
-                disabled={extrasActionLoading}
-                className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-md bg-primary text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
-              >
-                {extrasActionLoading
-                  ? "Đang cài…"
-                  : `Cài [proxy,${pendingExtras.join(",")}]`}
-              </button>
-            </MagneticButton>
-          )}
-        </div>
+                  {rtkEnabled ? "Tắt RTK (Bypass)" : "Kích hoạt RTK"}
+                </Button>
+              </div>
+            </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-brand-500/10">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-              Chế độ
-            </span>
-            <div className="inline-flex items-center rounded-md border border-brand-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
-              {[
-                { id: "cache", label: "Cache (mặc định)", title: "Giữ prefix-cache tối đa cho lượt trước" },
-                { id: "token", label: "Token (nén sâu)", title: "Nén lại các lượt trước để giảm tối đa token (--mode token)" },
-              ].map((opt) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+              {RTK_FILTERS.map((f) => (
+                <div
+                  key={f.id}
+                  className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold text-white">
+                      {f.label}
+                    </span>
+                    <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                  </div>
+                  <p className="text-xs text-zinc-400 leading-snug">{f.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400 space-y-1">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+                Cơ chế hoạt động RTK
+              </div>
+              <p>
+                Bộ lọc Heuristic phân tích luồng stdout/stderr từ bash, grep, git
+                diff và test runner, tự động lược bỏ các dòng lặp và khung log
+                thừa, tiết kiệm trung bình 60–90% token đầu vào trước khi nạp
+                vào context LLM.
+              </p>
+            </div>
+          </div>
+        );
+
+      case "toon":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 02] // TOON JSON TABULAR COMPRESSION
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      toonEnabled
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
+                  >
+                    {toonEnabled ? "ENGAGED" : "BYPASSED"}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Nén mảng JSON dạng bảng (Tabular TOON)
+                </h4>
+              </div>
+              <Button
+                size="xs"
+                variant={toonEnabled ? "danger" : "primary"}
+                icon={toonEnabled ? "power_settings_new" : "bolt"}
+                onClick={handleToonToggle}
+              >
+                {toonEnabled ? "Tắt TOON (Bypass)" : "Kích hoạt TOON"}
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  Ngưỡng mảng
+                </span>
+                <div className="text-sm font-mono font-bold text-emerald-400">
+                  ≥ 3 phần tử đồng nhất
+                </div>
+                <p className="text-xs text-zinc-500">
+                  Tự động chuyển key lặp thành header bảng.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  Kích thước kích hoạt
+                </span>
+                <div className="text-sm font-mono font-bold text-emerald-400">
+                  ≥ 400 ký tự JSON
+                </div>
+                <p className="text-xs text-zinc-500">
+                  Bỏ qua payload nhỏ để tránh overhead.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  An toàn dữ liệu
+                </span>
+                <div className="text-sm font-mono font-bold text-brand-400">
+                  Fail-Open Pure-JS
+                </div>
+                <p className="text-xs text-zinc-500">
+                  Giữ JSON gốc nếu cấu trúc không đồng nhất.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400 space-y-1.5 font-mono">
+              <div className="text-[11px] font-bold uppercase text-zinc-300">
+                Định dạng nén bảng TOON mẫu
+              </div>
+              <div className="p-2 rounded bg-black/50 border border-white/5 text-[11px] text-zinc-300 leading-relaxed overflow-x-auto">
+                [TOON: users | id, name, role]
+                <br />
+                | 101 | operator | admin |
+                <br />
+                | 102 | verifier | auditor |
+                <br />
+                | 103 | runner | worker |
+              </div>
+            </div>
+          </div>
+        );
+
+      case "toolDedup":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 03] // TOOL CALL DEDUPLICATION
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      toolDedupEnabled
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
+                  >
+                    {toolDedupEnabled ? "ENGAGED" : "BYPASSED"}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Khử trùng lặp kết quả đọc file &amp; tool output
+                </h4>
+              </div>
+              <Button
+                size="xs"
+                variant={toolDedupEnabled ? "danger" : "primary"}
+                icon={toolDedupEnabled ? "power_settings_new" : "bolt"}
+                onClick={handleToolDedupToggle}
+              >
+                {toolDedupEnabled ? "Tắt Dedup (Bypass)" : "Kích hoạt Dedup"}
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <div className="font-mono text-xs font-bold uppercase text-zinc-300">
+                Chế độ khử trùng lặp (Mode)
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {TOOL_DEDUP_MODES.map((mode) => {
+                  const isSelected = toolDedupMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => handleToolDedupMode(mode.id)}
+                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
+                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-white">
+                          {mode.label}
+                        </span>
+                        <span
+                          className={`size-2 rounded-full ${
+                            isSelected
+                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              : "bg-zinc-700"
+                          }`}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
+                        {mode.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+              SHA-256 fingerprint sẽ thay thế nội dung file trùng lặp
+              bằng mã băm rút gọn <code>[REF: #sha256-hash]</code>, giúp model
+              nhận biết file không đổi mà không tốn token nạp lại.
+            </div>
+          </div>
+        );
+
+      case "headroom":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 04] // HEADROOM CONTEXT PROXY :8787
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      headroomRunning
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : headroomStarting
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                          : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
+                  >
+                    {headroomStatusLabel}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Proxy nén ngữ cảnh hội thoại đa tầng
+                </h4>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {headroomRunning && headroomManaged ? (
+                  <Button
+                    size="xs"
+                    variant="danger"
+                    icon="stop_circle"
+                    loading={headroomActionLoading}
+                    onClick={handleHeadroomStop}
+                  >
+                    {headroomActionLoading ? "Đang dừng…" : "Dừng Proxy :8787"}
+                  </Button>
+                ) : headroomStarting ? (
+                  <Button
+                    size="xs"
+                    variant="danger"
+                    icon="cancel"
+                    loading={headroomActionLoading}
+                    onClick={handleHeadroomStop}
+                  >
+                    {headroomActionLoading ? "Đang hủy…" : "Hủy khởi động"}
+                  </Button>
+                ) : !headroomRunning && headroomLocalUrl && headroomCanStart ? (
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    icon="play_arrow"
+                    loading={headroomActionLoading}
+                    onClick={handleHeadroomStart}
+                  >
+                    {headroomActionLoading
+                      ? "Đang khởi động…"
+                      : "Khởi động Proxy :8787"}
+                  </Button>
+                ) : null}
+
+                <Button
+                  size="xs"
+                  variant="outline"
+                  icon="settings"
+                  onClick={() => setShowHeadroomInstallModal(true)}
+                >
+                  Cấu hình Proxy
+                </Button>
+
+                {headroomRunning && (
+                  <a
+                    href="/api/headroom/proxy/dashboard"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-brand-400 hover:text-brand-300 underline"
+                  >
+                    <span>Dashboard :8787</span>
+                    <span className="material-symbols-outlined text-[13px]">
+                      open_in_new
+                    </span>
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {headroomActionError && (
+              <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5 text-xs text-rose-300 font-mono">
+                {headroomActionError}
+              </div>
+            )}
+
+            {/* Quick Controls Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Mode switch */}
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-2">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  Chế độ nén Proxy
+                </span>
+                <div className="flex items-center gap-1 rounded bg-black/40 p-1 border border-white/5">
+                  {[
+                    { id: "cache", label: "Cache (mặc định)" },
+                    { id: "token", label: "Token (nén sâu)" },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={restartingProxy}
+                      onClick={() => handleHeadroomMode(m.id)}
+                      className={`flex-1 py-1 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                        headroomMode === m.id
+                          ? "bg-brand-600 text-white shadow-xs"
+                          : "text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Target Ratio */}
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  Tỉ lệ giữ lại (--target-ratio)
+                </span>
+                <Input
+                  value={headroomTargetRatio}
+                  onChange={(e) => setHeadroomTargetRatio(e.target.value)}
+                  onBlur={handleHeadroomTargetRatioBlur}
+                  placeholder="Tự động (hoặc 0.4)"
+                  className="font-mono text-xs h-8 bg-black/40"
+                />
+              </div>
+
+              {/* Port & Telemetry */}
+              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5">
+                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+                  Cổng kết nối nội bộ
+                </span>
+                <div className="flex items-center justify-between pt-0.5">
+                  <span className="font-mono text-sm font-bold text-white">
+                    {headroomPortLabel}
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                    <span className="material-symbols-outlined text-[11px]">
+                      verified
+                    </span>
+                    Beacon: OFF
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Extras packages */}
+            {headroomStatus.installed && (
+              <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 space-y-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-mono text-[11px] font-bold uppercase text-zinc-300">
+                    Gói mở rộng Headroom{" "}
+                    {headroomExtras.version ? `· v${headroomExtras.version}` : ""}
+                  </span>
+                  {pendingExtras.length > 0 && (
+                    <Button
+                      size="xs"
+                      variant="primary"
+                      loading={extrasActionLoading}
+                      onClick={handleInstallExtras}
+                    >
+                      Cài [{pendingExtras.join(",")}]
+                    </Button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {headroomExtras.available.map((extra) => {
+                    const installed = Boolean(headroomExtras.extras[extra]);
+                    const pending = pendingExtras.includes(extra);
+                    const active = extra === "code" ? codeAware : kompress;
+
+                    if (installed) {
+                      return (
+                        <div
+                          key={extra}
+                          className="inline-flex items-center gap-1.5 text-xs pl-2 pr-1.5 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-white font-mono"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={active}
+                            disabled={restartingProxy}
+                            onChange={() => toggleExtraActive(extra, !active)}
+                            className="w-3.5 h-3.5 accent-emerald-500 cursor-pointer"
+                          />
+                          <span>[{extra}]</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExtra(extra)}
+                            disabled={removingExtra === extra}
+                            className="size-4 flex items-center justify-center text-rose-400 hover:text-rose-300 ml-1 cursor-pointer"
+                            title={`Gỡ [${extra}]`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <label
+                        key={extra}
+                        className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border cursor-pointer font-mono ${
+                          pending
+                            ? "border-brand-500 bg-brand-500/20 text-brand-300"
+                            : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={pending}
+                          onChange={() => togglePendingExtra(extra)}
+                          className="w-3.5 h-3.5 accent-brand-500"
+                        />
+                        <span>[{extra}]</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+
+      case "caveman":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 05] // LLM OUTPUT COMPRESSOR (CAVEMAN)
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      cavemanEnabled
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
+                  >
+                    {cavemanEnabled ? "ENGAGED" : "BYPASSED"}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Nén phản hồi của mô hình LLM
+                </h4>
+              </div>
+              <Button
+                size="xs"
+                variant={cavemanEnabled ? "danger" : "primary"}
+                icon={cavemanEnabled ? "power_settings_new" : "bolt"}
+                onClick={handleCavemanToggle}
+              >
+                {cavemanEnabled ? "Tắt Caveman (Bypass)" : "Kích hoạt Caveman"}
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <span className="font-mono text-xs font-bold uppercase text-zinc-300">
+                Mức độ cô đọng (Intensity Level)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {visibleCavemanLevels.map((lvl) => {
+                  const isSelected = cavemanLevel === lvl.id;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => handleCavemanLevel(lvl.id)}
+                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
+                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-white">
+                          {lvl.label}
+                        </span>
+                        <span
+                          className={`size-2 rounded-full ${
+                            isSelected
+                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              : "bg-zinc-700"
+                          }`}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                        {lvl.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+              Tiêm chỉ thị hệ thống cô đọng, cắt bỏ lời chào, văn phong xã giao
+              và mạo từ dư thừa, giữ nguyên toàn bộ code, file path, command và số
+              liệu chính xác. Giảm ~65% token đầu ra.
+            </div>
+          </div>
+        );
+
+      case "ponytail":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                    [BAY 06] // SENIOR CODE OPTIMIZER (PONYTAIL)
+                  </span>
+                  <span
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                      ponytailEnabled
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                    }`}
+                  >
+                    {ponytailEnabled ? "ENGAGED" : "BYPASSED"}
+                  </span>
+                </div>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Định hướng mô hình viết code tối giản kiểu Senior
+                </h4>
+              </div>
+              <Button
+                size="xs"
+                variant={ponytailEnabled ? "danger" : "primary"}
+                icon={ponytailEnabled ? "power_settings_new" : "bolt"}
+                onClick={handlePonytailToggle}
+              >
+                {ponytailEnabled ? "Tắt Ponytail (Bypass)" : "Kích hoạt Ponytail"}
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <span className="font-mono text-xs font-bold uppercase text-zinc-300">
+                Mức độ tối giản code (Minimalism Level)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {PONYTAIL_LEVELS.map((lvl) => {
+                  const isSelected = ponytailLevel === lvl.id;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => handlePonytailLevel(lvl.id)}
+                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
+                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-xs font-bold text-white">
+                          {lvl.label}
+                        </span>
+                        <span
+                          className={`size-2 rounded-full ${
+                            isSelected
+                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              : "bg-zinc-700"
+                          }`}
+                        />
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                        {lvl.desc}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+              Định hướng model tuân thủ nguyên lý YAGNI (You Aren&apos;t Gonna Need
+              It), ưu tiên thư viện chuẩn (stdlib), loại bỏ boilerplate thừa và
+              tránh sinh thêm wrapper không cần thiết.
+            </div>
+          </div>
+        );
+
+      case "customPrompt":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                  [AUX BAY] // TÙY CHỈNH CHỈ THỊ HỆ THỐNG
+                </span>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  System Prompt tùy biến toàn cục
+                </h4>
+              </div>
+              <div className="flex items-center gap-2">
+                {promptSavedHint && (
+                  <span className="font-mono text-xs text-emerald-400 font-bold">
+                    Đã lưu
+                  </span>
+                )}
+                <Button
+                  size="xs"
+                  variant="primary"
+                  onClick={handleCustomPromptSave}
+                >
+                  Lưu prompt
+                </Button>
+                <Button
+                  size="xs"
+                  variant={customPromptEnabled ? "danger" : "outline"}
+                  onClick={handleCustomPromptToggle}
+                >
+                  {customPromptEnabled ? "Tắt prompt" : "Bật prompt"}
+                </Button>
+              </div>
+            </div>
+
+            <textarea
+              value={customPrompt}
+              onChange={(e) => setCustomPrompt(e.target.value)}
+              onBlur={handleCustomPromptSave}
+              rows={4}
+              placeholder="Ví dụ: Luôn viết code sạch, ưu tiên sửa trực tiếp thay vì sinh mã mẫu giả định..."
+              className="w-full rounded-lg border border-white/[0.09] bg-[#0C0E14] p-3 font-mono text-xs text-zinc-200 focus:outline-none focus:border-brand-500"
+            />
+            <p className="text-xs text-zinc-500">
+              Tự động chèn chỉ thị vào mọi yêu cầu độc lập với các bộ tiết kiệm khác.
+            </p>
+          </div>
+        );
+
+      case "claudeCache":
+        return (
+          <div className="space-y-4">
+            <div className="pb-3 border-b border-white/[0.07]">
+              <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                [AUX BAY] // ANTHROPIC CLAUDE CACHE TTL
+              </span>
+              <h4 className="text-base font-bold text-white mt-0.5">
+                Thời hạn bộ nhớ đệm (Claude Prompt Cache)
+              </h4>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {CLAUDE_CACHE_TTLS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
-                  disabled={restartingProxy}
-                  onClick={() => handleHeadroomMode(opt.id)}
-                  title={opt.title}
-                  data-cursor-target="true"
-                  className={`px-2 py-0.5 rounded font-mono text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                    headroomMode === opt.id
-                      ? "bg-primary text-white shadow-2xs"
-                      : "text-text-muted hover:text-text-main hover:bg-white/40 dark:hover:bg-white/[0.06]"
+                  onClick={() => handleClaudeCacheTtl(opt.id)}
+                  className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                    claudeCacheTtl === opt.id
+                      ? "border-amber-500/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.15)]"
+                      : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
                   }`}
                 >
-                  {opt.label}
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold text-white">
+                      {opt.label}
+                    </span>
+                    <span
+                      className={`size-2 rounded-full ${
+                        claudeCacheTtl === opt.id
+                          ? "bg-amber-400 shadow-[0_0_6px_#fbbf24]"
+                          : "bg-zinc-700"
+                      }`}
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                    {opt.desc}
+                  </p>
                 </button>
               ))}
             </div>
-            {headroomTargetRatio && (
-              <span className="font-mono text-[11px] text-brand-700 dark:text-brand-300">
-                ratio {headroomTargetRatio}
-              </span>
+          </div>
+        );
+
+      case "plugins":
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+              <div>
+                <span className="font-mono text-xs font-bold uppercase text-brand-400">
+                  [AUX BAY] // ANTIGRAVITY PLUGINS &amp; MCP
+                </span>
+                <h4 className="text-base font-bold text-white mt-0.5">
+                  Trung tâm Plugin Antigravity (1-Click Auto-Setup)
+                </h4>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="xs"
+                  variant="primary"
+                  loading={pluginActionBusy || pluginState.installing}
+                  onClick={() => handlePluginAction("install-smart-pack")}
+                >
+                  ⚡ Cài trọn gói thông minh
+                </Button>
+                <Button
+                  size="xs"
+                  variant="outline"
+                  icon="health_and_safety"
+                  disabled={pluginActionBusy || pluginState.installing}
+                  onClick={() => handlePluginAction("doctor")}
+                >
+                  Doctor
+                </Button>
+              </div>
+            </div>
+
+            {pluginFeedback && (
+              <div
+                className={`rounded-lg border px-3 py-2 text-xs font-mono ${
+                  pluginFeedback.ok
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+                }`}
+              >
+                {pluginFeedback.message}
+              </div>
             )}
-          </div>
-          <span
-            className="inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/8 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-400"
-            title="HEADROOM_BEACON=off & HEADROOM_TELEMETRY=off"
-          >
-            <span className="material-symbols-outlined text-[12px]">verified_user</span>
-            Beacon tắt mặc định
-          </span>
-        </div>
 
-        {extrasActionError && (
-          <p className="text-xs text-rose-600 dark:text-rose-400">
-            {extrasActionError}
-          </p>
-        )}
-        {restartingProxy && (
-          <p className="font-mono text-xs text-brand-600 dark:text-brand-400">
-            Đang khởi động lại proxy…
-          </p>
-        )}
-        {installLog && (
-          <div className="overflow-hidden rounded-xl border border-brand-500/30 bg-[#090B10] shadow-inner">
-            <div className="flex items-center justify-between border-b border-brand-500/20 bg-[#0D1117] px-3 py-1 font-mono text-[10px] text-brand-300">
-              <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-                <span className="size-1.5 rounded-full bg-brand-400" />
-                HEADROOM // LUỒNG CÀI ĐẶT PIPX
-              </span>
-              <span className="text-brand-400/70">LOG TRỰC TIẾP</span>
-            </div>
-            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-brand-100/90 whitespace-pre-wrap">
-              {installLog}
-            </pre>
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const renderModuleCard = (moduleId, isActive) => {
-    const meta = MODULE_META[moduleId];
-    const { enabled, onToggle } = moduleStateMap[moduleId];
-    const isEmerald = isActive && moduleId === "headroom" && headroomRunning;
-    const accent = isEmerald ? "emerald" : "cyan";
-    const isHorizontalHeadroom = isActive && moduleId === "headroom";
-
-    const activeGlowClass = isActive
-      ? isEmerald
-        ? "hud-glow-emerald"
-        : "hud-glow-cyan"
-      : "";
-
-    const renderHeadroomControls = () => (
-      <div className="space-y-1.5">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span
-            className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
-              headroomStatus.loading || headroomStarting
-                ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-                : headroomRunning
-                  ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-                  : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
-            }`}
-          >
-            {headroomStatusLabel}
-          </span>
-          {!headroomStatus.loading && (
-            headroomRunning && headroomManaged ? (
-              <Button
-                size="xs"
-                variant="danger"
-                icon="stop_circle"
-                loading={headroomActionLoading}
-                onClick={handleHeadroomStop}
-                data-cursor-target="true"
-              >
-                {headroomActionLoading ? "Đang dừng…" : "Dừng Proxy"}
-              </Button>
-            ) : headroomStarting ? (
-              <Button
-                size="xs"
-                variant="danger"
-                icon="cancel"
-                loading={headroomActionLoading}
-                onClick={handleHeadroomStop}
-                data-cursor-target="true"
-              >
-                {headroomActionLoading ? "Đang hủy…" : "Hủy khởi động"}
-              </Button>
-            ) : !headroomRunning && headroomLocalUrl && headroomCanStart ? (
-              <Button
-                size="xs"
-                variant="primary"
-                icon="play_arrow"
-                loading={headroomActionLoading}
-                onClick={handleHeadroomStart}
-                data-cursor-target="true"
-              >
-                {headroomActionLoading ? "Đang khởi động…" : "Khởi động Proxy"}
-              </Button>
-            ) : null
-          )}
-          <MagneticButton data-cursor-target="true">
-            <button
-              type="button"
-              onClick={() => {
-                playHudSound("click");
-                setShowHeadroomInstallModal(true);
-              }}
-              className="font-mono text-xs font-semibold text-primary underline hover:opacity-80 cursor-pointer"
-            >
-              {headroomRunning || headroomStarting ? "Quản lý proxy" : "Cài đặt / Cấu hình"}
-            </button>
-          </MagneticButton>
-        </div>
-        {headroomActionError && (
-          <p className="text-xs text-rose-600 dark:text-rose-400">
-            {headroomActionError}
-          </p>
-        )}
-      </div>
-    );
-
-    const renderCardHeader = () => (
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <div
-            className={`size-9 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${
-              isActive
-                ? isEmerald
-                  ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
-                  : "border-brand-500/40 bg-brand-500/12 text-brand-600 dark:text-brand-300"
-                : "border-border bg-surface-2 text-text-muted"
-            }`}
-          >
-            <span className="material-symbols-outlined text-[19px]">
-              {meta.icon}
-            </span>
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-sm sm:text-[15px] text-text-main leading-snug">
-              {meta.title}{" "}
-              {meta.href ? (
-                <a
-                  href={meta.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-xs font-mono font-normal text-primary underline hover:opacity-80"
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {pluginState.plugins.map((plugin) => (
+                <div
+                  key={plugin.id}
+                  className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 flex flex-col justify-between gap-2"
                 >
-                  ({meta.shortName})
-                </a>
-              ) : null}
-            </h3>
-            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-              <SavingsBadge
-                label={meta.savingsLabel}
-                active={isActive}
-                emerald={isEmerald}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="shrink-0 pt-0.5" data-cursor-target="true">
-          <Toggle
-            checked={enabled}
-            onChange={(nextVal) => onToggle(nextVal)}
-          />
-        </div>
-      </div>
-    );
-
-    if (isHorizontalHeadroom) {
-      return (
-        <HudFrame
-          key={moduleId}
-          chamfer="sm"
-          accent={accent}
-          padding="md"
-          borderBeam={true}
-          data-cursor-target="true"
-          className={activeGlowClass}
-        >
-          <div className="flex flex-col gap-3">
-            {renderCardHeader()}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-center">
-              <div className="lg:col-span-5 space-y-2.5">
-                <p className="text-xs sm:text-[13px] text-text-muted leading-relaxed">
-                  {meta.description}
-                </p>
-                {renderHeadroomControls()}
-              </div>
-              <div className="lg:col-span-7">
-                {renderHeadroomExtras()}
-              </div>
-            </div>
-          </div>
-        </HudFrame>
-      );
-    }
-
-    return (
-      <HudFrame
-        key={moduleId}
-        id={moduleId === "rtk" ? "rtk" : undefined}
-        chamfer="sm"
-        accent={accent}
-        padding="md"
-        borderBeam={isActive}
-        tilt={isActive}
-        data-cursor-target={isActive ? "true" : undefined}
-        className={`h-full ${activeGlowClass}`}
-      >
-        <div className="flex h-full flex-col justify-between gap-3.5">
-          <div className="space-y-2.5">
-            {renderCardHeader()}
-            <p className="text-xs sm:text-[13px] text-text-muted leading-relaxed">
-              {meta.description}
-            </p>
-          </div>
-
-          {moduleId === "rtk" && (
-            <div className="pt-2.5 border-t border-brand-500/12 space-y-1.5">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Bộ lọc đang bật (20)
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-text-muted">
-                {["Git", "Pytest / Cargo / Go", "TS / Mypy / Ruff", "Logs"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded border border-brand-500/20 bg-brand-500/[0.06] px-2 py-0.5 text-brand-700 dark:text-brand-300"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {moduleId === "toon" && (
-            <div className="pt-2.5 border-t border-brand-500/12 space-y-1.5">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Cơ chế nén bảng TOON
-              </div>
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-text-muted">
-                {["Mảng JSON ≥ 3 phần tử", "≥ 400 ký tự", "Fail-open an toàn"].map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded border border-brand-500/20 bg-brand-500/[0.06] px-2 py-0.5 text-brand-700 dark:text-brand-300"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {moduleId === "toolDedup" && (
-            <div className="pt-2.5 border-t border-brand-500/12">
-              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Chế độ khử trùng lặp
-              </div>
-              <LevelSelectorPills
-                levels={TOOL_DEDUP_MODES}
-                value={toolDedupMode}
-                onChange={handleToolDedupMode}
-                compact={!isActive}
-              />
-            </div>
-          )}
-
-          {moduleId === "headroom" && (
-            <div className="pt-2.5 border-t border-brand-500/12 space-y-2">
-              {renderHeadroomControls()}
-              {renderHeadroomExtras()}
-            </div>
-          )}
-
-          {moduleId === "caveman" && (
-            <div className="pt-2.5 border-t border-brand-500/12">
-              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Mức độ nén đầu ra
-              </div>
-              <LevelSelectorPills
-                levels={visibleCavemanLevels}
-                value={cavemanLevel}
-                onChange={handleCavemanLevel}
-                compact={!isActive}
-              />
-            </div>
-          )}
-
-          {moduleId === "ponytail" && (
-            <div className="pt-2.5 border-t border-brand-500/12">
-              <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                Mức độ tối giản code
-              </div>
-              <LevelSelectorPills
-                levels={PONYTAIL_LEVELS}
-                value={ponytailLevel}
-                onChange={handlePonytailLevel}
-                compact={!isActive}
-              />
-            </div>
-          )}
-
-          {moduleId === "customPrompt" && (
-            <div className="space-y-1.5 pt-2.5 border-t border-brand-500/12">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor={`custom-prompt-${isActive ? "active" : "idle"}`}
-                  className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted"
-                >
-                  Nội dung chỉ thị hệ thống
-                </label>
-                <div className="flex items-center gap-2">
-                  {promptSavedHint && (
-                    <span className="font-mono text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                      Đã lưu
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playHudSound("confirm");
-                      handleCustomPromptSave();
-                    }}
-                    className="font-mono text-[11px] font-semibold text-primary underline hover:opacity-80 cursor-pointer"
-                  >
-                    Lưu nhanh
-                  </button>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs font-bold text-white truncate">
+                        {plugin.name || plugin.id}
+                      </span>
+                      {plugin.installed && (
+                        <span className="font-mono text-[9px] px-1.5 py-0.2 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 font-bold uppercase">
+                          Đã cài
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-1 leading-snug">
+                      {plugin.summary ||
+                        PLUGIN_FALLBACK_DESC[plugin.id] ||
+                        "Plugin Antigravity."}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-end pt-2 border-t border-white/[0.05]">
+                    <Button
+                      size="xs"
+                      variant={plugin.installed ? "danger" : "outline"}
+                      loading={
+                        (pluginActionBusy || pluginState.installing) &&
+                        pluginState.currentPluginId === plugin.id
+                      }
+                      onClick={() =>
+                        handlePluginAction(
+                          plugin.installed ? "uninstall" : "install",
+                          plugin.id
+                        )
+                      }
+                    >
+                      {plugin.installed ? "Gỡ" : "Cài đặt"}
+                    </Button>
+                  </div>
                 </div>
-              </div>
-              <textarea
-                id={`custom-prompt-${isActive ? "active" : "idle"}`}
-                aria-label="System prompt tùy chỉnh"
-                value={customPrompt}
-                onChange={(e) => setCustomPrompt(e.target.value)}
-                onBlur={handleCustomPromptSave}
-                rows={isActive ? 4 : 3}
-                placeholder="Ví dụ: Ưu tiên sửa trực tiếp file hiện có thay vì tạo file mới."
-                className="w-full rounded-lg border border-brand-500/25 bg-white/60 dark:bg-[#060C19]/80 p-2.5 font-mono text-xs text-text-main focus:outline-none focus:border-brand-500"
-              />
-              <p className="text-[11.5px] text-text-muted">
-                Áp dụng cho mọi nhà cung cấp và model. Tự động lưu khi rời ô
-                hoặc nhấn Lưu nhanh.
-              </p>
+              ))}
             </div>
-          )}
-        </div>
-      </HudFrame>
-    );
+
+            <div className="pt-1">
+              <button
+                type="button"
+                onClick={() => setShowPluginLog((v) => !v)}
+                className="font-mono text-xs text-brand-400 hover:underline cursor-pointer"
+              >
+                {showPluginLog ? "Ẩn log cài đặt" : "Xem log cài đặt (logTail)"}
+              </button>
+              {showPluginLog && (
+                <pre className="mt-2 p-2.5 rounded bg-black/60 border border-white/10 font-mono text-[10.5px] text-zinc-300 max-h-40 overflow-auto whitespace-pre-wrap">
+                  {pluginState.logTail || "Chưa có log."}
+                </pre>
+              )}
+            </div>
+          </div>
+        );
+
+      default:
+        return null;
+    }
   };
-
-  const hasActiveHeadroom = activeModules.includes("headroom");
-  const hasActiveCustomPrompt = activeModules.includes("customPrompt");
-  const activeCompactModules = activeModules.filter(
-    (id) => id !== "headroom" && id !== "customPrompt"
-  );
-  const compactGridClass =
-    activeCompactModules.length === 1
-      ? "grid grid-cols-1 gap-3.5"
-      : activeCompactModules.length === 2
-        ? "grid grid-cols-1 md:grid-cols-2 gap-3.5"
-        : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5";
-
-  const nodeVersionLabel =
-    pluginState.env?.nodeVersion ||
-    pluginState.env?.node?.version ||
-    (typeof pluginState.env?.node === "string" ? pluginState.env.node : null);
-  const pythonVersionLabel =
-    pluginState.env?.pythonVersion ||
-    pluginState.env?.python?.version ||
-    (pluginState.env?.pythonAvailable ? "Sẵn sàng" : null);
-  const installedPluginIds = new Set(
-    pluginState.plugins.filter((p) => p.installed).map((p) => p.id)
-  );
-  const isPluginActionRunning = pluginActionBusy || pluginState.installing;
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
-      {/* Top Telemetry Hero Strip */}
-      <HudFrame
-        chamfer="md"
-        accent={headroomRunning ? "emerald" : "cyan"}
-        padding="sm"
-      >
+    <div className="space-y-4 p-4 sm:p-6 text-zinc-200">
+      {/* Top Telemetry & Presets Header Strip */}
+      <HudFrame chamfer="md" accent="cyan" padding="sm">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="size-9 rounded-lg border border-brand-500/35 bg-brand-500/12 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[20px]">bolt</span>
+          <div className="flex items-center gap-3">
+            <div className="size-9 rounded-lg border border-white/10 bg-black/40 text-brand-400 flex items-center justify-center shrink-0 shadow-inner">
+              <span className="material-symbols-outlined text-[20px]">tune</span>
             </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-600 dark:text-brand-400">
-                  MA TRẬN TIẾT KIỆM TOKEN
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-400">
+                  TOKEN SAVER HARDWARE PIPELINE
                 </span>
-                <span className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-brand-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-brand-700 dark:text-brand-300">
-                  {MODULE_ORDER.length} MÔ-ĐUN ANTIGRAVITY
+                <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-300">
+                  6 PEDALS // PEDALBOARD
                 </span>
               </div>
-              <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
-                Tiết kiệm Token
+              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                Ma Trận Tiết Kiệm Token
               </h1>
             </div>
           </div>
 
-          {/* Live Telemetry Readouts */}
-          <div
-            className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]"
-            data-i18n-skip="true"
-          >
-            <div className="rounded-lg border border-brand-500/25 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
-              <div className="text-[9.5px] uppercase tracking-wider text-text-muted">
-                Mô-đun đang bật
-              </div>
-              <div className="text-sm font-bold text-brand-700 dark:text-brand-300 hud-telemetry-num">
-                <NumberTicker value={armedAgSaversCount} /> / {MODULE_ORDER.length}
-              </div>
+          {/* Quick Telemetry Indicators */}
+          <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
+            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1">
+              <span className="text-[10px] text-zinc-500 uppercase mr-1.5">
+                KÍCH HOẠT:
+              </span>
+              <span className="font-bold text-emerald-400">
+                <NumberTicker value={activeCount} /> / 6
+              </span>
             </div>
 
-            <div className="rounded-lg border border-black/10 dark:border-white/10 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
-              <div className="text-[9.5px] uppercase tracking-wider text-text-muted">
-                Headroom Proxy
-              </div>
-              <div className="flex items-center gap-1.5 text-xs font-bold">
-                <span
-                  className={`size-1.5 rounded-full shrink-0 ${
-                    headroomStatus.loading || headroomStarting
-                      ? "bg-brand-500 animate-pulse"
-                      : headroomRunning
-                        ? `bg-emerald-500 ${motionPaused ? "" : "animate-pulse"}`
-                        : "bg-amber-500"
-                  }`}
-                />
-                <span
-                  className={
-                    headroomStatus.loading || headroomStarting
-                      ? "text-brand-600 dark:text-brand-400"
-                      : headroomRunning
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-amber-600 dark:text-amber-400"
-                  }
-                >
-                  {headroomStatus.loading
-                    ? "ĐANG KIỂM TRA…"
+            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1 flex items-center gap-1.5">
+              <span className="text-[10px] text-zinc-500 uppercase">
+                HEADROOM:
+              </span>
+              <span
+                className={`size-2 rounded-full ${
+                  headroomRunning
+                    ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
                     : headroomStarting
-                      ? "ĐANG KHỞI ĐỘNG…"
-                      : headroomRunning
-                        ? "ĐANG CHẠY"
-                        : "ĐANG TẮT"}
-                </span>
-              </div>
+                      ? "bg-amber-400 animate-pulse"
+                      : "bg-zinc-600"
+                }`}
+              />
+              <span
+                className={`font-bold ${
+                  headroomRunning ? "text-emerald-400" : "text-zinc-400"
+                }`}
+              >
+                {headroomRunning ? ":8787 LIVE" : ":8787 OFF"}
+              </span>
             </div>
 
-            <div className="rounded-lg border border-black/10 dark:border-white/10 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
-              <div className="text-[9.5px] uppercase tracking-wider text-text-muted">
-                Nén đầu ra
-              </div>
-              <div className="text-xs font-bold text-text-main truncate">
-                {outputCompressionLabel}
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-amber-500/25 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
-              <div className="text-[9.5px] uppercase tracking-wider text-text-muted">
-                Bộ nhớ đệm Claude
-              </div>
-              <div className="text-xs font-bold text-amber-700 dark:text-amber-300">
-                TTL {claudeCacheTtl.toUpperCase()}
-              </div>
+            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1">
+              <span className="text-[10px] text-zinc-500 uppercase mr-1.5">
+                OUTPUT:
+              </span>
+              <span className="font-bold text-white">
+                {cavemanEnabled ? `CAVE:${cavemanLevel.toUpperCase()}` : "STD"}
+              </span>
             </div>
           </div>
         </div>
       </HudFrame>
 
       {/* 3 Smart Presets Strip */}
-      <section aria-label="Cấu hình mẫu thông minh" className="space-y-2">
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-text-muted">
-              Cấu hình nhanh (Smart Presets)
-            </span>
-            {tokenSaverPreset === "custom" && (
-              <span className="rounded border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-amber-700 dark:text-amber-300">
-                Tùy chỉnh
-              </span>
-            )}
-          </div>
-          <span className="text-xs text-text-muted">
-            Áp dụng đồng bộ cho RTK, TOON, Tool Dedup, Caveman &amp; Ponytail
+      <section aria-label="Cấu hình mẫu thông minh" className="space-y-1.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+            CẤU HÌNH NHANH (SMART PRESETS)
+          </span>
+          <span className="text-zinc-500 text-[11px]">
+            Đồng bộ hóa 6 mô-đun trong 1 lượt nhấn
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
           {SMART_PRESETS.map((preset) => {
             const active = tokenSaverPreset === preset.id;
             return (
               <button
                 key={preset.id}
                 type="button"
-                data-cursor-target="true"
                 onClick={() => handleApplyPreset(preset)}
-                className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
+                className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer relative overflow-hidden select-none ${
                   active
-                    ? "border-brand-500/60 bg-brand-500/10 shadow-[0_0_18px_rgba(99, 116, 255,0.16)]"
-                    : "border-border bg-surface-2/60 hover:border-brand-500/35 hover:bg-surface-2"
+                    ? "border-emerald-500/50 bg-[#11161B] shadow-[0_0_18px_rgba(16,185,129,0.14)]"
+                    : "border-white/[0.08] bg-[#0A0B0E]/90 hover:border-white/20 hover:bg-[#111318]"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`material-symbols-outlined text-[18px] ${
-                        active ? "text-brand-600 dark:text-brand-300" : "text-text-muted"
+                        active ? "text-emerald-400" : "text-zinc-500"
                       }`}
                     >
                       {preset.icon}
                     </span>
-                    <span className="text-xs sm:text-sm font-bold text-text-main truncate">
+                    <span className="font-bold text-xs sm:text-sm text-white truncate">
                       {preset.label}
                     </span>
                   </div>
                   <span
-                    className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase ${
+                    className={`font-mono text-[9px] px-1.5 py-0.5 rounded border uppercase font-bold shrink-0 ${
                       active
-                        ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "border-border bg-surface text-text-muted"
+                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                        : "border-white/10 bg-white/5 text-zinc-400"
                     }`}
                   >
                     {active ? "Đang chọn" : preset.badge}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[11.5px] text-text-muted leading-snug">
+                <p className="mt-1 text-[11px] text-zinc-400 leading-snug line-clamp-1">
                   {preset.desc}
                 </p>
               </button>
@@ -1819,497 +2185,268 @@ export default function TokenSaverClient({ initialSettings = null }) {
         </div>
       </section>
 
-      {/* Live Token Compression Pipeline Circuit */}
-      <TokenSaverFlowCircuit
-        rtkEnabled={rtkEnabled}
-        onToggleRtk={handleRtkEnabled}
-        toonEnabled={toonEnabled}
-        onToggleToon={handleToonEnabled}
-        toolDedupEnabled={toolDedupEnabled}
-        toolDedupMode={toolDedupMode}
-        onToggleToolDedup={handleToolDedupEnabled}
-        headroomEnabled={headroomEnabled}
-        headroomRunning={headroomRunning}
-        onToggleHeadroom={handleHeadroomEnabled}
-        cavemanEnabled={cavemanEnabled}
-        cavemanLevel={cavemanLevel}
-        onToggleCaveman={handleCavemanEnabled}
-        ponytailEnabled={ponytailEnabled}
-        ponytailLevel={ponytailLevel}
-        customPromptEnabled={customPromptEnabled}
-        claudeCacheTtl={claudeCacheTtl}
-        motionPaused={motionPaused}
-      />
-
-      {/* ZONE 1: Active Command Deck */}
-      <section aria-labelledby="active-deck-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`size-2 rounded-full ${
-                armedAgSaversCount > 0
-                  ? `bg-emerald-500 ${motionPaused ? "" : "animate-pulse"} shadow-[0_0_8px_rgba(16,185,129,0.75)]`
-                  : "bg-amber-500"
-              }`}
-            />
-            <h2
-              id="active-deck-heading"
-              className="text-sm sm:text-base font-bold uppercase tracking-wider font-mono text-text-main"
-            >
-              Đang kích hoạt
-            </h2>
-            <span className="rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-700 dark:text-brand-300">
-              {armedAgSaversCount} / {MODULE_ORDER.length} mô-đun
+      {/* SINGLE-VIEWPORT HORIZONTAL PEDALBOARD */}
+      <section aria-label="Horizontal Pedalboard" className="space-y-2">
+        <div className="flex items-center justify-between text-xs px-0.5">
+          <div className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
+              SIGNAL CHAIN // 6-STAGE PEDALBOARD
             </span>
           </div>
-          <p className="text-xs text-text-muted">
-            Các mô-đun đang trực tiếp nén &amp; tối ưu luồng prompt/phản hồi
-          </p>
+          <span className="text-zinc-500 text-[11px] font-mono">
+            Đạp công tắc để Bật/Tắt · Nhấp pedal để mở Rack Bay
+          </span>
         </div>
 
-        {activeModules.length === 0 ? (
-          <HudFrame chamfer="sm" accent="amber" padding="md">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <p className="font-semibold text-text-main">
-                  Chưa có mô-đun tiết kiệm token nào đang kích hoạt
-                </p>
-                <p className="text-xs sm:text-sm text-text-muted">
-                  Bật nhanh bộ đôi RTK &amp; Caveman để tự động giảm 60–90%
-                  token đầu vào từ terminal/tool và ~65% token đầu ra.
-                </p>
-              </div>
-              <MagneticButton className="shrink-0" data-cursor-target="true">
-                <Button
-                  variant="primary"
-                  icon="bolt"
-                  onClick={handleEnableRecommended}
+        {/* The Horizontal Chain */}
+        <div className="rounded-2xl border border-white/[0.09] bg-[#08090D] p-3 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)]">
+          <div className="flex flex-col xl:flex-row items-stretch justify-between gap-2.5">
+            {PEDAL_MODULES.map((pedal, idx) => {
+              const state = moduleStates[pedal.id];
+              const isSelected = selectedBayId === pedal.id;
+              const nextState =
+                idx < PEDAL_MODULES.length - 1
+                  ? moduleStates[PEDAL_MODULES[idx + 1].id]
+                  : null;
+
+              return (
+                <div
+                  key={pedal.id}
+                  className="flex items-stretch flex-1 min-w-0"
                 >
-                  Bật RTK &amp; Caveman gợi ý
-                </Button>
-              </MagneticButton>
-            </div>
-          </HudFrame>
-        ) : (
-          <div className="space-y-3.5">
-            {hasActiveHeadroom && renderModuleCard("headroom", true)}
-            {activeCompactModules.length > 0 && (
-              <div className={compactGridClass}>
-                {activeCompactModules.map((id) => renderModuleCard(id, true))}
-              </div>
-            )}
-            {hasActiveCustomPrompt && renderModuleCard("customPrompt", true)}
-          </div>
-        )}
-      </section>
-
-      {/* ZONE 2: Inactive Modules & Additional Configuration Bento Grid */}
-      <section aria-labelledby="inactive-bento-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5">
-            <span className="size-2 rounded-full bg-brand-500/60" />
-            <h2
-              id="inactive-bento-heading"
-              className="text-sm sm:text-base font-bold uppercase tracking-wider font-mono text-text-main"
-            >
-              {inactiveModules.length > 0
-                ? "Chưa kích hoạt & Cấu hình"
-                : "Cấu hình bổ sung"}
-            </h2>
-            {inactiveModules.length > 0 && (
-              <span className="rounded border border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] font-bold text-text-muted">
-                {inactiveModules.length} mô-đun tắt
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-text-muted">
-            Bật nhanh các bộ lọc chưa kích hoạt và tinh chỉnh bộ nhớ đệm
-            Anthropic
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {inactiveModules.map((id) => renderModuleCard(id, false))}
-
-          {/* Dedicated Claude Cache TTL Card */}
-          <HudFrame
-            chamfer="sm"
-            accent="amber"
-            padding="md"
-            className={inactiveModules.length % 2 === 0 ? "lg:col-span-2" : ""}
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <div className="size-8 rounded-lg border border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
-                    <span className="material-symbols-outlined text-[18px]">
-                      cached
-                    </span>
-                  </div>
-                  <h3 className="font-semibold text-sm sm:text-[15px] text-text-main">
-                    Thời hạn bộ nhớ đệm (Claude)
-                  </h3>
-                  <CompatibilityBadge type="claude" />
-                </div>
-                <p className="text-xs sm:text-[13px] text-text-muted leading-relaxed">
-                  Thời gian giữ cache hội thoại trên các provider chuẩn
-                  Anthropic. System prompt và tools luôn được lưu cố định 1 giờ.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:items-end gap-1.5 shrink-0">
-                <div className="inline-flex items-center rounded-lg border border-amber-500/30 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
-                  {CLAUDE_CACHE_TTLS.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      data-cursor-target="true"
-                      onClick={() => handleClaudeCacheTtl(opt.id)}
-                      className={`px-3 py-1 rounded-md font-mono text-xs font-bold transition-all cursor-pointer ${
-                        claudeCacheTtl === opt.id
-                          ? "bg-amber-500 text-slate-950 shadow-2xs"
-                          : "text-text-muted hover:text-text-main hover:bg-white/40 dark:hover:bg-white/[0.06]"
-                      }`}
-                      title={opt.desc}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-amber-600 dark:text-amber-400">
-                  {
-                    CLAUDE_CACHE_TTLS.find((opt) => opt.id === claudeCacheTtl)
-                      ?.desc
-                  }
-                </p>
-              </div>
-            </div>
-          </HudFrame>
-        </div>
-      </section>
-
-      {/* ZONE 3: Antigravity Plugin Center (Layer-2 1-Click Auto-Setup) */}
-      <section
-        id="antigravity-plugins"
-        aria-labelledby="antigravity-plugins-heading"
-        className="space-y-3 scroll-mt-6"
-      >
-        <HudFrame chamfer="md" accent="cyan" padding="md">
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-brand-500/15">
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="size-2 rounded-full bg-brand-500" />
-                  <h2
-                    id="antigravity-plugins-heading"
-                    className="text-sm sm:text-base font-bold uppercase tracking-wider font-mono text-text-main"
-                  >
-                    TRUNG TÂM PLUGIN ANTIGRAVITY (1-CLICK AUTO-SETUP)
-                  </h2>
-                </div>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Tự động nhận diện môi trường, cài đặt các plugin &amp; MCP tiết kiệm token cho Antigravity IDE và tự động xử lý xung đột giữa các gói.
-                </p>
-
-                {/* Runtime & Smart Pack recommendation badges */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10.5px]">
-                  <span className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-semibold text-brand-700 dark:text-brand-300">
-                    <span className="material-symbols-outlined text-[13px]">memory</span>
-                    {nodeVersionLabel ? `Node v${String(nodeVersionLabel).replace(/^v/i, "")}` : "Đang dò Node…"}
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-semibold ${
-                      pythonVersionLabel
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                        : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  {/* Single Pedal Unit */}
+                  <div
+                    onClick={() => {
+                      playHudSound("click");
+                      setSelectedBayId(pedal.id);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        setSelectedBayId(pedal.id);
+                      }
+                    }}
+                    className={`flex-1 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between gap-3 relative transition-all cursor-pointer select-none group border ${
+                      isSelected
+                        ? "border-emerald-500/70 bg-gradient-to-b from-[#181D26] via-[#12151D] to-[#0A0D13] shadow-[0_0_24px_rgba(16,185,129,0.22)] ring-1 ring-emerald-500/50"
+                        : "border-white/[0.08] bg-gradient-to-b from-[#151720] via-[#101218] to-[#0A0B0E] hover:border-white/20 hover:bg-[#141620]"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[13px]">code</span>
-                    {pythonVersionLabel
-                      ? `Python ${String(pythonVersionLabel).replace(/^Python\s+/i, "")}`
-                      : "Không có Python"}
-                  </span>
-                  {pluginState.smartPackIds.length > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded border border-emerald-500/35 bg-emerald-500/12 px-2 py-0.5 font-bold text-emerald-700 dark:text-emerald-300">
-                      Smart Pack: {pluginState.smartPackIds.join(" + ")}
-                    </span>
-                  )}
-                  {pluginState.smartPackNote && (
-                    <span className="text-[11px] font-sans text-text-muted">
-                      {pluginState.smartPackNote}
-                    </span>
-                  )}
-                </div>
-              </div>
+                    {/* Corner Screw Rivets */}
+                    <div className="absolute top-1.5 left-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
+                    <div className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
+                    <div className="absolute bottom-1.5 left-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
+                    <div className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <MagneticButton data-cursor-target="true">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    loading={isPluginActionRunning}
-                    onClick={() => handlePluginAction("install-smart-pack")}
-                    data-cursor-target="true"
-                  >
-                    ⚡ Cài trọn gói thông minh (1-Click)
-                  </Button>
-                </MagneticButton>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  icon="health_and_safety"
-                  disabled={isPluginActionRunning}
-                  onClick={() => handlePluginAction("doctor")}
-                  data-cursor-target="true"
-                >
-                  Kiểm tra sức khỏe (Doctor)
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="refresh"
-                  disabled={pluginState.loading || isPluginActionRunning}
-                  onClick={() => {
-                    playHudSound("click");
-                    refreshAntigravityPlugins();
-                  }}
-                  title="Làm mới trạng thái plugin"
-                />
-              </div>
-            </div>
-
-            {pluginFeedback && (
-              <div
-                className={`rounded-lg border px-3 py-2 text-xs font-mono ${
-                  pluginFeedback.ok
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                }`}
-              >
-                <div className="font-bold">{pluginFeedback.message}</div>
-                {Array.isArray(pluginFeedback.results) && pluginFeedback.results.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
-                    {pluginFeedback.results.map((r, idx) => (
-                      <span
-                        key={`${r.pluginId || r.id || idx}`}
-                        className="rounded border border-current/25 px-1.5 py-0.5"
-                      >
-                        {r.pluginId || r.id || "item"}: {r.ok === false ? `Lỗi (${r.error || "failed"})` : r.status || "OK"}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Plugin Cards */}
-            {pluginState.loading && pluginState.plugins.length === 0 ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {[1, 2, 3].map((idx) => (
-                  <div
-                    key={idx}
-                    className="h-36 rounded-xl border border-border bg-surface-2/60 animate-pulse"
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {pluginState.plugins.map((plugin) => {
-                  const isSmart = pluginState.smartPackIds.includes(plugin.id) || Boolean(plugin.recommended);
-                  const activeConflicts = Array.isArray(plugin.activeConflicts)
-                    ? plugin.activeConflicts
-                    : (plugin.conflictsWith || []).filter(
-                        (cid) => installedPluginIds.has(cid) && cid !== plugin.id
-                      );
-                  const isCurrentBusy =
-                    isPluginActionRunning && pluginState.currentPluginId === plugin.id;
-                  const missingPython = Boolean(plugin.requiresPython && !pythonVersionLabel);
-                  const incompatible = plugin.supported === false || missingPython;
-                  const desc =
-                    plugin.summary ||
-                    plugin.description ||
-                    PLUGIN_FALLBACK_DESC[plugin.id] ||
-                    "Plugin tối ưu ngữ cảnh & token cho Antigravity.";
-
-                  return (
-                    <div
-                      key={plugin.id}
-                      className={`flex flex-col justify-between gap-3 rounded-xl border p-3.5 transition-all ${
-                        plugin.installed
-                          ? "border-emerald-500/40 bg-emerald-500/[0.05]"
-                          : isSmart
-                            ? "border-brand-500/35 bg-brand-500/[0.04]"
-                            : "border-border bg-surface-2/50"
-                      }`}
-                    >
-                      <div className="space-y-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <h3 className="font-mono text-xs sm:text-sm font-bold text-text-main truncate">
-                                {plugin.name || plugin.id}
-                              </h3>
-                              {plugin.installed && (
-                                <span className="rounded border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-                                  Đã cài
-                                </span>
-                              )}
-                              {isSmart && !plugin.installed && (
-                                <span className="rounded border border-brand-500/40 bg-brand-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-brand-700 dark:text-brand-300">
-                                  Smart Pack
-                                </span>
-                              )}
-                            </div>
-                            {plugin.repo && (
-                              <p className="font-mono text-[10px] text-text-subtle truncate">
-                                {plugin.repo}
-                              </p>
-                            )}
-                          </div>
-
-                          {plugin.slot && (
-                            <span className="shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-text-muted">
-                              {plugin.slot}
-                            </span>
-                          )}
+                    {/* Top Pedal Face: Code, LED & Status */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[9px] font-bold text-zinc-500 tracking-wider">
+                          {pedal.code}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <PhosphorLed state={state.led} pulse={state.pulse} />
                         </div>
-
-                        <p className="text-xs text-text-muted leading-snug">
-                          {desc}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-text-muted">
-                          {typeof plugin.stars === "number" && (
-                            <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-amber-700 dark:text-amber-300">
-                              ★ {plugin.stars.toLocaleString()}
-                            </span>
-                          )}
-                          {plugin.license && (
-                            <span className="rounded border border-border bg-surface px-1.5 py-0.5">
-                              {plugin.license}
-                            </span>
-                          )}
-                          {plugin.version && (
-                            <span className="rounded border border-border bg-surface px-1.5 py-0.5">
-                              v{String(plugin.version).replace(/^v/i, "")}
-                            </span>
-                          )}
-                        </div>
-
-                        {activeConflicts.length > 0 && !plugin.installed && (
-                          <div className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700 dark:text-amber-300">
-                            Xung đột với: <strong>{activeConflicts.join(", ")}</strong> (sẽ tự gỡ khi cài)
-                          </div>
-                        )}
-
-                        {incompatible && (
-                          <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-1 text-[11px] text-rose-700 dark:text-rose-300">
-                            {missingPython
-                              ? "Yêu cầu Python để cài đặt"
-                              : plugin.unsupportedReason ||
-                                plugin.reason ||
-                                "Không tương thích phiên bản Node hiện tại"}
-                          </div>
-                        )}
                       </div>
 
-                      <div className="flex items-center justify-end pt-2 border-t border-border-subtle">
-                        <Button
-                          size="xs"
-                          variant={plugin.installed ? "danger" : isSmart ? "primary" : "outline"}
-                          loading={isCurrentBusy}
-                          disabled={isPluginActionRunning || (!plugin.installed && incompatible)}
-                          onClick={() =>
-                            handlePluginAction(
-                              plugin.installed ? "uninstall" : "install",
-                              plugin.id
-                            )
-                          }
-                          data-cursor-target="true"
+                      {/* Pedal Name & Icon */}
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <div
+                          className={`size-7 rounded-lg border flex items-center justify-center shrink-0 ${
+                            state.active
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                              : "border-white/10 bg-white/5 text-zinc-500"
+                          }`}
                         >
-                          {plugin.installed ? "Gỡ cài đặt" : "Cài đặt"}
-                        </Button>
+                          <span className="material-symbols-outlined text-[16px]">
+                            {pedal.icon}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-bold text-xs sm:text-[13px] text-white leading-tight truncate">
+                            {pedal.name}
+                          </h3>
+                          <p className="text-[10px] text-zinc-400 truncate">
+                            {pedal.role}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
 
-            {/* Collapsible live logTail viewer */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  playHudSound("click");
-                  setShowPluginLog((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300 hover:underline cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[15px]">
-                  {showPluginLog ? "expand_less" : "terminal"}
-                </span>
-                <span>
-                  {showPluginLog ? "Ẩn nhật ký cài đặt (logTail)" : "Xem nhật ký cài đặt (logTail)"}
-                </span>
-              </button>
-
-              {showPluginLog && (
-                <div className="mt-2 overflow-hidden rounded-lg border border-brand-500/30 bg-[#050A15] shadow-inner">
-                  <div className="flex items-center justify-between border-b border-brand-500/20 bg-[#0A1326] px-3 py-1 font-mono text-[10px] text-brand-300">
-                    <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-                      <span
-                        className={`size-1.5 rounded-full ${
-                          isPluginActionRunning ? "bg-emerald-400 animate-pulse" : "bg-brand-400"
+                    {/* Middle Section: Savings Badge */}
+                    <div className="space-y-1.5 py-1">
+                      <div
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold tracking-wider uppercase border ${
+                          state.active
+                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)]"
+                            : "border-white/10 bg-white/5 text-zinc-500"
                         }`}
+                      >
+                        {pedal.tag}
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
+                        <span className="truncate">{pedal.tagSub}</span>
+                        <span
+                          className={`font-bold ${
+                            state.active ? "text-emerald-400" : "text-zinc-500"
+                          }`}
+                        >
+                          {state.statusText}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Section: Tactile Stompswitch & Selector pill */}
+                    <div className="pt-2 border-t border-white/[0.06] flex flex-col items-center gap-2">
+                      <TactileStompswitch
+                        active={state.active}
+                        onClick={state.toggle}
                       />
-                      ANTIGRAVITY PLUGINS // INSTALL LOG
-                    </span>
-                    <span className="text-brand-400/70">
-                      {isPluginActionRunning ? "ĐANG CHẠY…" : "LOG TAIL"}
-                    </span>
+
+                      <div
+                        className={`font-mono text-[9px] uppercase tracking-wider font-bold transition-colors ${
+                          isSelected
+                            ? "text-emerald-400"
+                            : "text-zinc-500 group-hover:text-zinc-400"
+                        }`}
+                      >
+                        {isSelected ? "▲ ĐANG XEM RACK" : "NHẤP ĐỂ XEM RACK"}
+                      </div>
+                    </div>
                   </div>
-                  <pre className="max-h-48 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-brand-100/90 whitespace-pre-wrap">
-                    {pluginState.logTail || "Chưa có nhật ký cài đặt nào."}
-                  </pre>
+
+                  {/* Patch Cable link to next pedal in chain */}
+                  {nextState && (
+                    <VisualPatchCable
+                      leftActive={state.active}
+                      rightActive={nextState.active}
+                    />
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })}
           </div>
-        </HudFrame>
+        </div>
       </section>
 
-      {/* Headroom Management / Setup Modal (100% Vietnamese) */}
+      {/* BOTTOM RACK BAY: DYNAMIC SETTINGS PANEL */}
+      <section aria-label="Bottom Rack Bay" className="space-y-2">
+        {/* Rack Bay Enclosure */}
+        <div className="rounded-2xl border border-white/[0.09] bg-[#0A0B0E] shadow-[0_16px_36px_rgba(0,0,0,0.7)] overflow-hidden">
+          {/* Rack Mount Ears & Selector Tabs Bar */}
+          <div className="border-b border-white/[0.08] bg-[#0E1017] px-3 sm:px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3">
+              {/* Rack Screw Ear Simulation */}
+              <div className="hidden sm:flex items-center gap-1.5 text-zinc-600 font-mono text-[10px]">
+                <span className="size-2 rounded-full border border-zinc-600 bg-black inline-block" />
+                <span>19&quot; RACK</span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                <h3 className="font-mono text-xs font-bold text-white uppercase tracking-wider">
+                  BOTTOM RACK BAY // BẢNG ĐIỀU KHIỂN CHI TIẾT
+                </h3>
+              </div>
+            </div>
+
+            {/* Quick Rack Unit Selector Pills */}
+            <div className="flex items-center gap-1 flex-wrap font-mono text-xs">
+              {PEDAL_MODULES.map((m) => {
+                const isSelected = selectedBayId === m.id;
+                const state = moduleStates[m.id];
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      playHudSound("click");
+                      setSelectedBayId(m.id);
+                    }}
+                    className={`px-2 py-1 rounded font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      isSelected
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs"
+                        : "text-zinc-400 hover:text-white border border-transparent hover:border-white/10"
+                    }`}
+                  >
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        state.active ? "bg-emerald-400" : "bg-zinc-600"
+                      }`}
+                    />
+                    <span>{m.name}</span>
+                  </button>
+                );
+              })}
+
+              <span className="text-zinc-600 px-1">|</span>
+
+              {AUX_BAY_ITEMS.map((aux) => {
+                const isSelected = selectedBayId === aux.id;
+                return (
+                  <button
+                    key={aux.id}
+                    type="button"
+                    onClick={() => {
+                      playHudSound("click");
+                      setSelectedBayId(aux.id);
+                    }}
+                    className={`px-2 py-1 rounded font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      isSelected
+                        ? "bg-brand-500/20 text-brand-300 border border-brand-500/40 shadow-xs"
+                        : "text-zinc-400 hover:text-white border border-transparent hover:border-white/10"
+                    }`}
+                  >
+                    <span>{aux.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Dynamic Content Bay */}
+          <div className="p-4 sm:p-5 bg-gradient-to-b from-[#0B0D13] to-[#08090D]">
+            {renderRackBayContent()}
+          </div>
+        </div>
+      </section>
+
+      {/* Headroom Management / Setup Modal */}
       <Modal
         isOpen={showHeadroomInstallModal}
-        title={headroomRunning ? "Quản lý Headroom" : "Cài đặt Headroom"}
+        title={headroomRunning ? "Quản lý Headroom Proxy" : "Cài đặt Headroom Proxy"}
         onClose={() => setShowHeadroomInstallModal(false)}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-zinc-200">
           <div className="flex items-center justify-between text-sm">
-            <span>Trạng thái</span>
+            <span>Trạng thái Proxy</span>
             <span
               className={`font-mono font-semibold ${
                 headroomRunning
-                  ? "text-emerald-600 dark:text-emerald-400"
+                  ? "text-emerald-400"
                   : headroomStarting
-                    ? "text-brand-600 dark:text-brand-400"
-                    : "text-amber-600 dark:text-amber-400"
+                    ? "text-amber-400"
+                    : "text-zinc-400"
               }`}
             >
               {headroomStatusLabel}
             </span>
           </div>
+
           {headroomRunning && (
             <a
               href="/api/headroom/proxy/dashboard"
               target="_blank"
               rel="noreferrer"
-              className="w-full rounded border border-border px-4 py-2 text-center text-sm hover:bg-surface-2"
+              className="w-full rounded border border-white/15 px-4 py-2 text-center text-sm hover:bg-white/5 font-mono"
             >
-              Mở bảng điều khiển Headroom
+              Mở bảng điều khiển Headroom (:8787)
             </a>
           )}
+
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">URL Proxy</p>
             <Input
@@ -2317,13 +2454,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onChange={(e) => setHeadroomUrl(e.target.value)}
               onBlur={handleHeadroomUrlBlur}
               placeholder="http://localhost:8787"
-              className="font-mono text-sm"
+              className="font-mono text-sm bg-black/40"
             />
-            <p className="text-xs text-text-muted">
-              Dùng proxy nội bộ để Bật/Tắt nhanh, hoặc dùng sidecar Docker bên
-              ngoài như http://headroom:8787.
-            </p>
           </div>
+
           <div className="flex flex-col gap-1">
             <p className="text-sm font-medium">Thời gian chờ (ms)</p>
             <Input
@@ -2331,111 +2465,40 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onChange={(e) => setHeadroomTimeoutMs(e.target.value)}
               onBlur={handleHeadroomTimeoutBlur}
               placeholder="3000"
-              className="font-mono text-sm"
+              className="font-mono text-sm bg-black/40"
             />
-            <p className="text-xs text-text-muted">
-              Giới hạn thời gian chờ mỗi yêu cầu (mili-giây). Mặc định 3000 ms.
-            </p>
           </div>
+
           <div className="flex flex-col gap-1">
-            <p className="text-sm font-medium">Tỉ lệ giữ lại Kompress (--target-ratio)</p>
+            <p className="text-sm font-medium">
+              Tỉ lệ giữ lại Kompress (--target-ratio)
+            </p>
             <Input
               value={headroomTargetRatio}
               onChange={(e) => setHeadroomTargetRatio(e.target.value)}
               onBlur={handleHeadroomTargetRatioBlur}
-              placeholder="Tự động (hoặc 0.4 = giữ ~40%)"
-              className="font-mono text-sm"
+              placeholder="Tự động (hoặc 0.4)"
+              className="font-mono text-sm bg-black/40"
             />
-            <p className="text-xs text-text-muted">
-              Giá trị từ 0.1 đến 0.95 (càng nhỏ nén càng mạnh); để trống để Headroom tự quyết định. Beacon telemetry mặc định đã tắt.
-            </p>
           </div>
-          {headroomStatus.loading ? (
-            <p className="text-sm text-brand-600 dark:text-brand-400">
-              Đang kiểm tra môi trường Python &amp; Headroom…
-            </p>
-          ) : headroomRunning && headroomManaged ? (
-            <Button
-              onClick={handleHeadroomStop}
-              variant="ghost"
-              fullWidth
-              disabled={headroomActionLoading}
-            >
-              {headroomActionLoading ? "Đang dừng…" : "Dừng Headroom"}
-            </Button>
-          ) : headroomStarting ? (
-            <div className="space-y-2">
-              <p className="text-sm text-brand-600 dark:text-brand-400">
-                Proxy đang nạp mô hình và mở cổng {headroomPortLabel}…
-              </p>
-              <Button
-                onClick={handleHeadroomStop}
-                variant="danger"
-                fullWidth
-                disabled={headroomActionLoading}
-              >
-                {headroomActionLoading ? "Đang hủy…" : "Hủy khởi động"}
-              </Button>
-            </div>
-          ) : headroomRunning ? (
-            <p className="text-sm text-emerald-600 dark:text-emerald-400">
-              Headroom proxy đã kết nối. Bạn có thể bật tính năng tiết kiệm
-              token.
-            </p>
-          ) : headroomCanStart ? (
-            <Button
-              onClick={handleHeadroomStart}
-              fullWidth
-              disabled={headroomActionLoading}
-            >
-              {headroomActionLoading
-                ? "Đang khởi động…"
-                : "Khởi động Headroom"}
-            </Button>
-          ) : !headroomLocalUrl ? (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
-              Hãy khởi chạy Headroom riêng tại URL đã cấu hình, sau đó nhấn Kiểm
-              tra lại.
-            </p>
-          ) : !headroomStatus.python ? (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
-              Cần Python ≥ 3.10 để chạy chế độ tự quản lý. Hãy cài Python trước
-              hoặc dùng URL proxy bên ngoài.
-            </p>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <p className="text-sm font-medium">
-                Cài đặt rồi nhấn Khởi động:
-              </p>
-              <div className="flex items-center gap-2">
-                <pre className="flex-1 rounded bg-black/5 dark:bg-white/5 p-2 text-xs font-mono overflow-x-auto">
-                  {`pip install "headroom-ai[proxy]"`}
-                </pre>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => copy(`pip install "headroom-ai[proxy]"`)}
-                >
-                  {copied ? "Đã chép" : "Chép"}
-                </Button>
-              </div>
-            </div>
+
+          {installLog && (
+            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-xs rounded bg-black/60 border border-white/10 text-zinc-300 whitespace-pre-wrap">
+              {installLog}
+            </pre>
           )}
-          {headroomActionError && (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
-              {headroomActionError}
-            </p>
-          )}
-          <div className="flex gap-2">
+
+          <div className="flex items-center gap-2 pt-2">
             <Button
               onClick={() => refreshHeadroomStatus({ force: true })}
-              variant="ghost"
+              variant="outline"
               fullWidth
             >
               Kiểm tra lại
             </Button>
             <Button
               onClick={() => setShowHeadroomInstallModal(false)}
+              variant="primary"
               fullWidth
             >
               Xong
@@ -2444,6 +2507,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
         </div>
       </Modal>
 
+      {/* Extras Confirm Modal */}
       <ConfirmModal
         isOpen={Boolean(extrasConfirm)}
         onClose={() => setExtrasConfirm(null)}

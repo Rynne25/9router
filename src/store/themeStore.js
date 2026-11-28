@@ -9,21 +9,19 @@ const useThemeStore = create(
     (set, get) => ({
       theme: THEME_CONFIG.defaultTheme,
 
-      setTheme: (theme) => {
-        set({ theme });
-        applyTheme(theme);
+      setTheme: () => {
+        set({ theme: "dark" });
+        applyTheme();
       },
 
       toggleTheme: () => {
-        const currentTheme = get().theme;
-        const newTheme = currentTheme === "dark" ? "light" : "dark";
-        set({ theme: newTheme });
-        applyTheme(newTheme);
+        set({ theme: "dark" });
+        applyTheme();
       },
 
       initTheme: () => {
-        const theme = get().theme;
-        applyTheme(theme);
+        if (get().theme !== "dark") set({ theme: "dark" });
+        applyTheme();
       },
     }),
     {
@@ -32,23 +30,12 @@ const useThemeStore = create(
   )
 );
 
-// Apply theme to document
-function applyTheme(theme) {
+// Dark mode is locked
+function applyTheme() {
   if (typeof window === "undefined") return;
-
   const root = document.documentElement;
-  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
-
-  const effectiveTheme = theme === "system" ? systemTheme : theme;
-
-  if (effectiveTheme === "dark") {
-    root.classList.add("dark");
-  } else {
-    root.classList.remove("dark");
-  }
-  root.classList.add("fonts-loaded");
+  root.classList.add("dark", "fonts-loaded");
+  root.style.colorScheme = "dark";
 }
 
 export default useThemeStore;

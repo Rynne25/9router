@@ -11,6 +11,9 @@ const LOG_FILE = path.join(HEADROOM_DIR, "proxy.log");
 const INSTALL_LOG_FILE = path.join(HEADROOM_DIR, "install.log");
 const DEFAULT_PORT = 8787;
 const STARTUP_TIMEOUT_MS = 8000;
+const PROXY_HELP_TIMEOUT_MS = 15000;
+const PROXY_FLAGS_CACHE_TTL_MS = 5 * 60 * 1000;
+const proxyFlagsCache = new Map();
 
 function ensureDir() {
   if (!fs.existsSync(HEADROOM_DIR)) fs.mkdirSync(HEADROOM_DIR, { recursive: true });
@@ -59,13 +62,25 @@ function extrasProxyArgs({ codeAware, kompress, mode, targetRatio } = {}) {
 function validateProxyOptions(binary, flags) {
   const flagNames = flags.filter((flag) => flag.startsWith("--"));
   if (!flagNames.length) return;
-  let help;
-  try {
-    help = execFileSync(binary, ["proxy", "--help"], { encoding: "utf8", timeout: 5000, windowsHide: true });
-  } catch {
-    throw new Error("Could not check which proxy options the installed Headroom CLI supports");
+
+  const now = Date.now();
+  let supported;
+  const cached = !process.env.VITEST ? proxyFlagsCache.get(binary) : null;
+  if (cached && now - cached.timestamp < PROXY_FLAGS_CACHE_TTL_MS) {
+    supported = cached.supported;
+  } else {
+    let help;
+    try {
+      help = execFileSync(binary, ["proxy", "--help"], { encoding: "utf8", timeout: PROXY_HELP_TIMEOUT_MS, windowsHide: true });
+    } catch {
+      throw new Error("Could not check which proxy options the installed Headroom CLI supports");
+    }
+    supported = help.match(/--[\w-]+/g) || [];
+    if (!process.env.VITEST) {
+      proxyFlagsCache.set(binary, { supported, timestamp: now });
+    }
   }
-  const supported = help.match(/--[\w-]+/g) || [];
+
   const unsupported = flagNames.filter((flag) => !supported.includes(flag));
   if (unsupported.length) {
     const error = new Error(`The installed Headroom CLI does not support: ${unsupported.join(", ")}`);
