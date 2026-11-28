@@ -122,7 +122,7 @@ export default function EndpointFlowCircuit({
                 onToggleRequireApiKey?.(!requireApiKey);
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {requireApiKey ? "Nhấp để tắt yêu cầu API Key" : "Nhấp để bật khóa bảo vệ"}
                 </span>
               }
@@ -159,7 +159,7 @@ export default function EndpointFlowCircuit({
                       playHudSound("click");
                       onCopy?.(baseUrl, "endpoint-flow-url");
                     }}
-                    className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <span className="material-symbols-outlined text-[13px]">
                       {copied === "endpoint-flow-url" ? "check" : "content_copy"}

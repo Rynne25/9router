@@ -402,7 +402,7 @@ function ConnectionRow({
     if (isAntigravity) {
       if (effectiveTier === "ultra") return "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.55)]";
       if (effectiveTier === "pro") return "bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.55)]";
-      if (effectiveTier === "pro_jiro") return "bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.6)]";
+      if (effectiveTier === "pro_jiro") return "bg-brand-400 shadow-[0_0_10px_rgba(99, 116, 255,0.6)]";
       if (effectiveTier === "plus") return "bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.55)]";
       if (effectiveTier === "enterprise") return "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.55)]";
     }
@@ -418,7 +418,7 @@ function ConnectionRow({
       }
       className={cn(
         "group relative flex min-w-0 flex-col gap-3 rounded-xl border border-transparent p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
-        "hover:border-cyan-500/30 hover:bg-cyan-500/[0.03] dark:hover:border-cyan-400/30 dark:hover:bg-cyan-400/[0.04]",
+        "hover:border-brand-500/30 hover:bg-brand-500/[0.03] dark:hover:border-brand-400/30 dark:hover:bg-brand-400/[0.04]",
         showProxyDropdown && "z-30",
         connection.isActive === false && "opacity-60"
       )}
@@ -428,8 +428,8 @@ function ConnectionRow({
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
       >
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-cyan-500/[0.04] via-transparent to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-brand-500/[0.04] via-transparent to-transparent" />
       </div>
 
       <div className="relative z-10 flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
@@ -448,10 +448,10 @@ function ConnectionRow({
             aria-label="Tăng độ ưu tiên (Priority)"
             title="Tăng Priority"
             className={cn(
-              "rounded p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50",
+              "rounded p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
               isFirst
                 ? "cursor-not-allowed text-text-muted/30"
-                : "text-text-muted hover:bg-sidebar hover:text-cyan-600 dark:hover:text-cyan-300"
+                : "text-text-muted hover:bg-sidebar hover:text-brand-600 dark:hover:text-brand-300"
             )}
           >
             <span className="material-symbols-outlined text-sm">keyboard_arrow_up</span>
@@ -463,10 +463,10 @@ function ConnectionRow({
             aria-label="Giảm độ ưu tiên (Priority)"
             title="Giảm Priority"
             className={cn(
-              "rounded p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50",
+              "rounded p-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
               isLast
                 ? "cursor-not-allowed text-text-muted/30"
-                : "text-text-muted hover:bg-sidebar hover:text-cyan-600 dark:hover:text-cyan-300"
+                : "text-text-muted hover:bg-sidebar hover:text-brand-600 dark:hover:text-brand-300"
             )}
           >
             <span className="material-symbols-outlined text-sm">keyboard_arrow_down</span>
@@ -492,9 +492,9 @@ function ConnectionRow({
                   effectiveTier === "pro" &&
                     "border border-purple-500/30 bg-gradient-to-r from-purple-500/15 to-pink-500/15 text-purple-600 dark:text-purple-400",
                   effectiveTier === "plus" &&
-                    "border border-blue-500/30 bg-gradient-to-r from-blue-500/15 to-cyan-500/15 text-blue-600 dark:text-blue-400",
+                    "border border-blue-500/30 bg-gradient-to-r from-blue-500/15 to-brand-500/15 text-blue-600 dark:text-blue-400",
                   effectiveTier === "pro_jiro" &&
-                    "border border-cyan-500/30 bg-gradient-to-r from-cyan-500/15 to-indigo-500/15 text-cyan-600 dark:text-cyan-400",
+                    "border border-brand-500/30 bg-gradient-to-r from-brand-500/15 to-indigo-500/15 text-brand-600 dark:text-brand-400",
                   effectiveTier === "ultra" &&
                     "border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400",
                   effectiveTier === "enterprise" &&
@@ -589,7 +589,7 @@ function ConnectionRow({
                   onClick={() => handleSwitch("2.0")}
                   disabled={switchingTarget !== null}
                   className={cn(
-                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 disabled:opacity-50",
+                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50",
                     isActive20
                       ? "border border-blue-500/30 bg-blue-500/15 font-semibold text-blue-600 dark:text-blue-400"
                       : "text-text-muted hover:bg-white hover:text-text-primary dark:hover:bg-white/10"
@@ -611,7 +611,7 @@ function ConnectionRow({
                   onClick={() => handleSwitch("ide")}
                   disabled={switchingTarget !== null}
                   className={cn(
-                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 disabled:opacity-50",
+                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50",
                     isActiveIde
                       ? "border border-sky-500/30 bg-sky-500/15 font-semibold text-sky-600 dark:text-sky-400"
                       : "text-text-muted hover:bg-white hover:text-text-primary dark:hover:bg-white/10"
@@ -633,7 +633,7 @@ function ConnectionRow({
                   onClick={() => handleSwitch("agy")}
                   disabled={switchingTarget !== null}
                   className={cn(
-                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 disabled:opacity-50",
+                    "rounded px-2 py-1 text-[11px] font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50",
                     isActiveCli
                       ? "border border-emerald-500/30 bg-emerald-500/15 font-semibold text-emerald-600 dark:text-emerald-400"
                       : "text-text-muted hover:bg-white hover:text-text-primary dark:hover:bg-white/10"
@@ -669,8 +669,8 @@ function ConnectionRow({
                 type="button"
                 onClick={toggleProxyDropdown}
                 className={cn(
-                  "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 dark:hover:bg-white/5",
-                  hasAnyProxy ? "text-cyan-600 dark:text-cyan-300" : "text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300"
+                  "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5",
+                  hasAnyProxy ? "text-brand-600 dark:text-brand-300" : "text-text-muted hover:text-brand-600 dark:hover:text-brand-300"
                 )}
                 disabled={updatingProxy}
               >
@@ -721,8 +721,8 @@ function ConnectionRow({
                 type="button"
                 onClick={autoPing.onConfigure}
                 className={cn(
-                  "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 dark:hover:bg-white/5",
-                  autoPing.isActive ? "text-cyan-600 dark:text-cyan-300" : "text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300"
+                  "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5",
+                  autoPing.isActive ? "text-brand-600 dark:text-brand-300" : "text-text-muted hover:text-brand-600 dark:hover:text-brand-300"
                 )}
               >
                 <span className="material-symbols-outlined text-[18px]">bolt</span>
@@ -734,7 +734,7 @@ function ConnectionRow({
           <button
             type="button"
             onClick={onEdit}
-            className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-cyan-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/50 dark:hover:bg-white/5 dark:hover:text-cyan-300"
+            className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5 dark:hover:text-brand-300"
           >
             <span className="material-symbols-outlined text-[18px]">edit</span>
             <span className="text-[10px] leading-tight">Sửa</span>

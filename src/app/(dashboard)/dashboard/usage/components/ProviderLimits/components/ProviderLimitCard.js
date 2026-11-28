@@ -13,13 +13,13 @@ import QuotaRow from "./QuotaRow";
 
 const CARD_RING_BY_HEALTH = {
   healthy: "[&>.hud-frame]:border-emerald-500/35 hover:[&>.hud-frame]:border-emerald-400/65 dark:[&>.hud-frame]:border-emerald-400/30 dark:hover:[&>.hud-frame]:border-emerald-400/60",
-  healthyAntigravity: "[&>.hud-frame]:border-cyan-500/45 hover:[&>.hud-frame]:border-cyan-400/80 dark:[&>.hud-frame]:border-cyan-400/40 dark:hover:[&>.hud-frame]:border-cyan-300/75 shadow-[0_0_24px_-12px_rgba(34,211,238,0.45)]",
+  healthyAntigravity: "[&>.hud-frame]:border-brand-500/45 hover:[&>.hud-frame]:border-brand-400/80 dark:[&>.hud-frame]:border-brand-400/40 dark:hover:[&>.hud-frame]:border-brand-300/75 shadow-[0_0_24px_-12px_rgba(99, 116, 255,0.45)]",
   low: "[&>.hud-frame]:border-amber-500/40 hover:[&>.hud-frame]:border-amber-400/70 dark:[&>.hud-frame]:border-amber-400/35 dark:hover:[&>.hud-frame]:border-amber-400/65",
   exhausted: "[&>.hud-frame]:border-rose-500/40 hover:[&>.hud-frame]:border-rose-400/70 dark:[&>.hud-frame]:border-rose-400/35 dark:hover:[&>.hud-frame]:border-rose-400/65",
   blocked: "[&>.hud-frame]:border-rose-500/50 hover:[&>.hud-frame]:border-rose-400/80 dark:[&>.hud-frame]:border-rose-500/50 dark:hover:[&>.hud-frame]:border-rose-400/80",
   error: "[&>.hud-frame]:border-rose-500/45 hover:[&>.hud-frame]:border-rose-400/70 dark:[&>.hud-frame]:border-rose-400/40 dark:hover:[&>.hud-frame]:border-rose-400/70",
   disabled: "opacity-65 [&>.hud-frame]:border-slate-400/30 dark:[&>.hud-frame]:border-slate-600/35",
-  loading: "[&>.hud-frame]:border-cyan-500/25 hover:[&>.hud-frame]:border-cyan-400/50",
+  loading: "[&>.hud-frame]:border-brand-500/25 hover:[&>.hud-frame]:border-brand-400/50",
 };
 
 const HUD_ACCENT_BY_HEALTH = {
@@ -87,7 +87,7 @@ function ProviderLimitCard({
       borderBeam={false}
       className={cn(
         "min-w-0 [content-visibility:auto] [contain-intrinsic-size:auto_220px] transition-colors duration-200 flex flex-col [&>div:last-child]:flex-1 [&>div:last-child]:flex [&>div:last-child]:flex-col",
-        isAntigravity && !isInactive && "bg-cyan-500/[0.02] dark:bg-cyan-500/[0.03]",
+        isAntigravity && !isInactive && "bg-brand-500/[0.02] dark:bg-brand-500/[0.03]",
         CARD_RING_BY_HEALTH[ringKey] || "",
       )}
     >
@@ -104,14 +104,14 @@ function ProviderLimitCard({
               "h-[2px] w-full shrink-0",
               isListMode && "lg:col-span-2",
               isHealthy
-                ? "bg-gradient-to-r from-cyan-400/80 via-sky-400/60 to-transparent"
-                : "bg-gradient-to-r from-cyan-500/40 via-cyan-500/15 to-transparent",
+                ? "bg-gradient-to-r from-brand-400/80 via-sky-400/60 to-transparent"
+                : "bg-gradient-to-r from-brand-500/40 via-brand-500/15 to-transparent",
             )}
           />
         )}
         <div
           className={cn(
-            isListMode && "lg:border-r lg:border-cyan-500/15 dark:lg:border-cyan-400/15 flex flex-col justify-between",
+            isListMode && "lg:border-r lg:border-brand-500/15 dark:lg:border-brand-400/15 flex flex-col justify-between",
           )}
         >
           <ProviderLimitHeader

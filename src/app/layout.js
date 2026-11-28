@@ -1,4 +1,4 @@
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import "material-symbols/outlined.css";
 import "./globals.css";
@@ -12,14 +12,14 @@ import { AgentationToolbar } from "@/shared/components/AgentationToolbar";
 // Hook console immediately at module load time (server-side only, runs once)
 initConsoleLogCapture();
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin", "vietnamese"],
+  variable: "--font-plus-jakarta",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
+  subsets: ["latin", "vietnamese"],
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
@@ -34,8 +34,8 @@ export const metadata = {
 
 export const viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#050811" },
-    { media: "(prefers-color-scheme: light)", color: "#F2F6FC" },
+    { media: "(prefers-color-scheme: dark)", color: "#090B10" },
+    { media: "(prefers-color-scheme: light)", color: "#F5F7FB" },
   ],
   colorScheme: "light dark",
 };
@@ -57,7 +57,7 @@ export default function RootLayout({ children }) {
         />
       </head>
       <body
-        className={`${spaceGrotesk.variable} ${jetbrainsMono.variable} font-sans antialiased`}
+        className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}
         suppressHydrationWarning
       >
         <ThemeProvider>

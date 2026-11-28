@@ -32,20 +32,20 @@ const LEVEL_STYLES = {
     dot: "bg-amber-500 dark:bg-amber-400",
   },
   INFO: {
-    badge: "bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/35",
-    row: "hover:bg-cyan-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-cyan-500/60",
+    badge: "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/35",
+    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-brand-500/60",
     text: "text-slate-800 dark:text-slate-200",
-    dot: "bg-cyan-500 dark:bg-cyan-400",
+    dot: "bg-brand-500 dark:bg-brand-400",
   },
   DEBUG: {
     badge: "bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/35",
-    row: "hover:bg-cyan-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-purple-500/60",
+    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-purple-500/60",
     text: "text-slate-700 dark:text-slate-300",
     dot: "bg-purple-500 dark:bg-purple-400",
   },
   LOG: {
     badge: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35",
-    row: "hover:bg-cyan-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-emerald-500/50",
+    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-emerald-500/50",
     text: "text-slate-800 dark:text-slate-200",
     dot: "bg-emerald-500 dark:bg-emerald-400",
   },
@@ -56,16 +56,16 @@ const TAG_COLORS = {
   BG_TOKEN_REFRESH: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
   TOKEN: "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30",
   ProxyFetch: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  Proxy: "bg-cyan-500/20 text-cyan-800 dark:text-cyan-300 border-cyan-500/40 font-semibold",
+  Proxy: "bg-brand-500/20 text-brand-800 dark:text-brand-300 border-brand-500/40 font-semibold",
   MITM: "bg-purple-500/20 text-purple-800 dark:text-purple-300 border-purple-500/45 font-bold shadow-xs",
   FAILOVER: "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/45 font-bold",
-  "Antigravity Usage": "bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/30",
+  "Antigravity Usage": "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/30",
   Combo: "bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/30",
   GEMINI_NATIVE: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
   QODER: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/30",
   AutoPing: "bg-lime-500/15 text-lime-800 dark:text-lime-300 border-lime-500/30",
   Tunnel: "bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30",
-  Tailscale: "bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 border-cyan-500/30",
+  Tailscale: "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/30",
 };
 
 const METHOD_COLORS = {
@@ -335,7 +335,7 @@ export default function ConsoleLogClient() {
         padding="none"
         spotlight={false}
         borderBeam={connected && autoScroll}
-        className="shrink-0 border-cyan-500/30 dark:border-cyan-400/25 bg-gradient-to-r from-cyan-500/[0.08] via-sky-500/[0.03] to-transparent"
+        className="shrink-0 border-brand-500/30 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
       >
         <div className="px-3 py-2 flex flex-col gap-2">
           {/* Top Row: Live Beacon + Title + Quick Metrics + Primary Actions */}
@@ -354,7 +354,7 @@ export default function ConsoleLogClient() {
                     }`}
                   />
                 </span>
-                <span className="hidden sm:inline-flex rounded border border-cyan-500/35 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                <span className="hidden sm:inline-flex rounded border border-brand-500/35 bg-brand-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
                   GIÁM SÁT
                 </span>
                 <h2 className="text-xs sm:text-sm font-bold text-text-main tracking-tight">
@@ -373,7 +373,7 @@ export default function ConsoleLogClient() {
               </span>
 
               {/* Level Summary Counters */}
-              <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-cyan-500/20 font-mono text-[10.5px] tabular-nums">
+              <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-brand-500/20 font-mono text-[10.5px] tabular-nums">
                 <span className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-1.5 py-0.5 text-text-muted">
                   Tổng
                   <NumberTicker value={counts.all} className="font-bold text-text-main" />
@@ -405,8 +405,8 @@ export default function ConsoleLogClient() {
                   title={wrapLines ? "Đang xuống dòng tự động" : "Đang hiển thị gọn 1 dòng"}
                   className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     wrapLines
-                      ? "border-cyan-500/45 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
-                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-cyan-500/30"
+                      ? "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
+                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
                   }`}
                 >
                   <span className="material-symbols-outlined text-[13px]">wrap_text</span>
@@ -425,7 +425,7 @@ export default function ConsoleLogClient() {
                   className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     groupDuplicates
                       ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-cyan-500/30"
+                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
                   }`}
                 >
                   <span className="material-symbols-outlined text-[13px]">filter_none</span>
@@ -443,7 +443,7 @@ export default function ConsoleLogClient() {
                   title={autoScroll ? "Đang tự cuộn xuống dòng mới nhất" : "Đã tạm dừng tự cuộn"}
                   className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     autoScroll
-                      ? "border-cyan-500/45 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                      ? "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
                       : "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   }`}
                 >
@@ -460,7 +460,7 @@ export default function ConsoleLogClient() {
                   data-cursor-target="true"
                   onClick={handleCopyAll}
                   aria-label="Sao chép toàn bộ log đang hiển thị"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-2 font-mono text-[11px] font-medium text-text-muted hover:text-text-main hover:border-cyan-500/30 transition-all cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-2 font-mono text-[11px] font-medium text-text-muted hover:text-text-main hover:border-brand-500/30 transition-all cursor-pointer"
                   title="Sao chép toàn bộ log đang hiển thị"
                 >
                   <span className="material-symbols-outlined text-[13px]">
@@ -487,7 +487,7 @@ export default function ConsoleLogClient() {
           </div>
 
           {/* Bottom Row: Category Filter Chips + Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1.5 border-t border-cyan-500/15">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1.5 border-t border-brand-500/15">
             <div className="flex flex-wrap items-center gap-1.5">
               {CATEGORY_FILTERS.map((f) => {
                 const active = categoryFilter === f.id;
@@ -504,8 +504,8 @@ export default function ConsoleLogClient() {
                         active
                           ? isErrorTab
                             ? "border-red-500/50 bg-red-500/15 text-red-700 dark:text-red-300 shadow-[0_0_10px_rgba(239,68,68,0.18)]"
-                            : "border-cyan-500/50 bg-cyan-500/15 text-cyan-800 dark:text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.18)]"
-                          : "border-black/10 dark:border-white/10 bg-white/55 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-cyan-500/30"
+                            : "border-brand-500/50 bg-brand-500/15 text-brand-800 dark:text-brand-200 shadow-[0_0_10px_rgba(99, 116, 255,0.18)]"
+                          : "border-black/10 dark:border-white/10 bg-white/55 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
                       }`}
                     >
                       <span className="material-symbols-outlined text-[13px]">{f.icon}</span>
@@ -528,7 +528,7 @@ export default function ConsoleLogClient() {
             </div>
 
             <div className="relative w-full sm:w-64">
-              <span className="material-symbols-outlined text-[14px] text-cyan-600 dark:text-cyan-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+              <span className="material-symbols-outlined text-[14px] text-brand-600 dark:text-brand-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
                 search
               </span>
               <input
@@ -537,7 +537,7 @@ export default function ConsoleLogClient() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Tìm kiếm trong nhật ký console"
                 placeholder="Tìm email, model, endpoint, lỗi..."
-                className="w-full h-7 pl-8 pr-7 rounded-lg border border-cyan-500/25 bg-white/80 dark:bg-[#050a14]/70 font-mono text-[11px] text-text-main placeholder:text-text-muted/60 focus:outline-none focus:border-cyan-500"
+                className="w-full h-7 pl-8 pr-7 rounded-lg border border-brand-500/25 bg-white/80 dark:bg-[#050a14]/70 font-mono text-[11px] text-text-main placeholder:text-text-muted/60 focus:outline-none focus:border-brand-500"
               />
               {searchQuery && (
                 <button
@@ -560,22 +560,22 @@ export default function ConsoleLogClient() {
         accent="cyan"
         padding="none"
         spotlight={false}
-        className="flex-1 min-h-0 flex flex-col overflow-hidden shadow-sm [&>.hud-frame]:border-cyan-500/30 dark:[&>.hud-frame]:border-cyan-400/25 [&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:flex [&>div:last-child]:flex-col"
+        className="flex-1 min-h-0 flex flex-col overflow-hidden shadow-sm [&>.hud-frame]:border-brand-500/30 dark:[&>.hud-frame]:border-brand-400/25 [&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:flex [&>div:last-child]:flex-col"
       >
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           {/* Top Glow Accent Bar & Subtle Scanline Header Strip */}
-          <div aria-hidden="true" className="relative h-[2px] w-full shrink-0 overflow-hidden bg-cyan-500/15">
+          <div aria-hidden="true" className="relative h-[2px] w-full shrink-0 overflow-hidden bg-brand-500/15">
             <div
               className={`h-full w-full ${
                 connected && autoScroll
                   ? "hud-beam-flow"
-                  : "bg-gradient-to-r from-transparent via-cyan-400/55 to-transparent"
+                  : "bg-gradient-to-r from-transparent via-brand-400/55 to-transparent"
               }`}
             />
           </div>
 
           {/* Table Column Header */}
-          <div className="relative hidden md:grid md:grid-cols-[74px_58px_130px_1fr_auto] items-center gap-2 px-3 py-1.5 bg-cyan-50/90 dark:bg-[#081120] border-b border-cyan-500/20 font-mono text-[9.5px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-300/80 shrink-0 select-none">
+          <div className="relative hidden md:grid md:grid-cols-[74px_58px_130px_1fr_auto] items-center gap-2 px-3 py-1.5 bg-brand-50/90 dark:bg-[#081120] border-b border-brand-500/20 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-800 dark:text-brand-300/80 shrink-0 select-none">
             <span aria-hidden="true" className="pointer-events-none absolute inset-0 hud-scanline-subtle opacity-60" />
             <span className="relative">Thời gian</span>
             <span className="relative text-center">Mức độ</span>
@@ -587,11 +587,11 @@ export default function ConsoleLogClient() {
           {/* Log Stream Body — crisp light & dark readable monospace well */}
           <div
             ref={logRef}
-            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-slate-50/95 dark:bg-[#050a14]/95 text-[11px] font-mono divide-y divide-slate-900/[0.06] dark:divide-cyan-400/[0.06]"
+            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-slate-50/95 dark:bg-[#050a14]/95 text-[11px] font-mono divide-y divide-slate-900/[0.06] dark:divide-brand-400/[0.06]"
           >
             {filteredEntries.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-text-muted gap-2 font-sans">
-                <span className="material-symbols-outlined text-[36px] text-cyan-500/40">terminal</span>
+                <span className="material-symbols-outlined text-[36px] text-brand-500/40">terminal</span>
                 <span className="text-xs font-mono">
                   {entries.length === 0
                     ? "Chưa có nhật ký nào được ghi nhận."
@@ -627,7 +627,7 @@ export default function ConsoleLogClient() {
                       aria-expanded={isExpanded}
                       onClick={() => toggleExpand(entry.rowKey)}
                       onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
-                      className="flex flex-col md:grid md:grid-cols-[74px_58px_130px_1fr_auto] md:items-center gap-1 md:gap-2 px-3 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-cyan-500/60"
+                      className="flex flex-col md:grid md:grid-cols-[74px_58px_130px_1fr_auto] md:items-center gap-1 md:gap-2 px-3 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-brand-500/60"
                     >
                       {/* Col 1 & 2 & 3 on mobile grouped, separate columns on md+ */}
                       <div className="flex items-center gap-2 md:contents">
@@ -692,7 +692,7 @@ export default function ConsoleLogClient() {
                                 </span>
                               )}
                               {entry.http.duration && (
-                                <span className="rounded bg-cyan-500/12 border border-cyan-500/30 px-1 py-0.5 text-[9.5px] text-cyan-800 dark:text-cyan-300 leading-none tabular-nums shrink-0">
+                                <span className="rounded bg-brand-500/12 border border-brand-500/30 px-1 py-0.5 text-[9.5px] text-brand-800 dark:text-brand-300 leading-none tabular-nums shrink-0">
                                   {entry.http.duration}
                                 </span>
                               )}
@@ -728,7 +728,7 @@ export default function ConsoleLogClient() {
                         )}
 
                         {entry.count > 1 && (
-                          <span className="inline-flex items-center rounded-full bg-cyan-500/20 border border-cyan-500/40 px-1.5 py-0.5 text-[9.5px] font-bold text-cyan-800 dark:text-cyan-300 shrink-0 leading-none tabular-nums">
+                          <span className="inline-flex items-center rounded-full bg-brand-500/20 border border-brand-500/40 px-1.5 py-0.5 text-[9.5px] font-bold text-brand-800 dark:text-brand-300 shrink-0 leading-none tabular-nums">
                             ×{entry.count}
                           </span>
                         )}
@@ -788,7 +788,7 @@ export default function ConsoleLogClient() {
                           </button>
                           <span
                             className={`material-symbols-outlined text-[15px] text-slate-500 transition-transform ${
-                              isExpanded ? "rotate-180 text-cyan-700 dark:text-cyan-300" : ""
+                              isExpanded ? "rotate-180 text-brand-700 dark:text-brand-300" : ""
                             } ${hasDetails ? "opacity-80" : "opacity-30"}`}
                           >
                             expand_more
@@ -799,7 +799,7 @@ export default function ConsoleLogClient() {
 
                     {/* Expanded Detail Inspector */}
                     {isExpanded && (
-                      <div className="bg-slate-100/90 dark:bg-black/45 border-t border-cyan-500/15 px-4 py-2.5 text-[11px] space-y-2">
+                      <div className="bg-slate-100/90 dark:bg-black/45 border-t border-brand-500/15 px-4 py-2.5 text-[11px] space-y-2">
                         <div className="flex items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-400 font-sans">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -808,14 +808,14 @@ export default function ConsoleLogClient() {
                             {entry.subTags.length > 0 && (
                               <span>
                                 Nhãn phụ:{" "}
-                                <code className="text-cyan-700 dark:text-cyan-300">
+                                <code className="text-brand-700 dark:text-brand-300">
                                   {entry.subTags.join(" / ")}
                                 </code>
                               </span>
                             )}
                             <span>
                               Phân loại:{" "}
-                              <code className="text-cyan-700 dark:text-cyan-300">
+                              <code className="text-brand-700 dark:text-brand-300">
                                 {entry.category}
                               </code>
                             </span>
@@ -824,7 +824,7 @@ export default function ConsoleLogClient() {
                             type="button"
                             data-cursor-target="true"
                             onClick={(e) => handleCopySingle(e, entry)}
-                            className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-white/80 dark:bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-800 dark:text-slate-200 hover:bg-cyan-500/10 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-white/80 dark:bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-800 dark:text-slate-200 hover:bg-brand-500/10 cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-[12px]">
                               {copiedId === entry.rowKey ? "check" : "content_copy"}
@@ -833,7 +833,7 @@ export default function ConsoleLogClient() {
                           </button>
                         </div>
 
-                        <div className="rounded-lg bg-white dark:bg-[#04070d] border border-cyan-500/20 p-2.5 text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
+                        <div className="rounded-lg bg-white dark:bg-[#04070d] border border-brand-500/20 p-2.5 text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
                           {entry.raw}
                         </div>
 
@@ -863,7 +863,7 @@ export default function ConsoleLogClient() {
           </div>
 
           {/* Compact Terminal Footer */}
-          <div className="shrink-0 bg-cyan-50/90 dark:bg-[#081120] border-t border-cyan-500/20 px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600 dark:text-slate-400 font-mono">
+          <div className="shrink-0 bg-brand-50/90 dark:bg-[#081120] border-t border-brand-500/20 px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600 dark:text-slate-400 font-mono">
             <div className="flex items-center gap-3 tabular-nums">
               <span>
                 Hiển thị <strong className="text-slate-900 dark:text-slate-100">{filteredEntries.length}</strong> /{" "}
@@ -886,7 +886,7 @@ export default function ConsoleLogClient() {
                     type="button"
                     data-cursor-target="true"
                     onClick={scrollToBottom}
-                    className="inline-flex items-center gap-1 rounded-md border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 text-[10px] font-semibold text-cyan-800 dark:text-cyan-300 hover:bg-cyan-500/25 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-md border border-brand-500/40 bg-brand-500/15 px-2 py-0.5 text-[10px] font-semibold text-brand-800 dark:text-brand-300 hover:bg-brand-500/25 cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[12px]">arrow_downward</span>
                     <span>Cuộn xuống cuối</span>

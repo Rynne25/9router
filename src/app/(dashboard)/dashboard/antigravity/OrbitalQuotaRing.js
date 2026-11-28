@@ -16,10 +16,10 @@ function getQuotaTone(percentage, isBlocked) {
   }
   if (percentage === null || percentage === undefined) {
     return {
-      stroke: "#06B6D4",
-      glow: "rgba(6, 182, 212, 0.35)",
+      stroke: "#6374FF",
+      glow: "rgba(99, 116, 255, 0.35)",
       text: "text-text-muted",
-      badge: "border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400",
+      badge: "border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400",
     };
   }
   if (percentage > 70) {
@@ -97,7 +97,7 @@ export default function OrbitalQuotaRing({
             stroke="currentColor"
             strokeWidth={1}
             strokeDasharray="2 4"
-            className="text-cyan-500/25 dark:text-cyan-400/20"
+            className="text-brand-500/25 dark:text-brand-400/20"
           />
 
           {/* Base ring */}

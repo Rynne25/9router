@@ -38,10 +38,10 @@ export default function Input({
           onChange={onChange}
           disabled={disabled}
           className={cn(
-            "w-full py-2 px-3 text-sm text-text-main bg-surface/90 rounded-lg",
+            "w-full py-2 px-3 text-sm text-text-main bg-surface/90 rounded-xl",
             "border border-border placeholder-text-subtle",
-            "hover:border-cyan-500/35",
-            "focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-cyan-500 focus:shadow-[0_0_14px_-4px_rgba(6,182,212,0.35)]",
+            "hover:border-brand-500/35",
+            "focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 focus:shadow-[0_0_14px_-4px_rgba(99,116,255,0.30)]",
             "transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed",
             // iOS zoom fix
             "text-[16px] sm:text-sm",

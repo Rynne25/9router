@@ -7,10 +7,10 @@ const MODEL_THEME_RULES = [
     match: (str) => str.includes("gemini-4"),
     theme: () => ({
       icon: "auto_awesome",
-      iconColor: "text-cyan-400",
+      iconColor: "text-brand-400",
       badgeText: "Gemini 4",
-      badge: "bg-cyan-500/20 text-cyan-600 dark:text-cyan-300 border border-cyan-500/40 font-bold",
-      card: "border-cyan-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-cyan-400 hover:bg-cyan-500/10 shadow-xs ring-1 ring-cyan-500/15",
+      badge: "bg-brand-500/20 text-brand-600 dark:text-brand-300 border border-brand-500/40 font-bold",
+      card: "border-brand-500/40 bg-white/85 dark:bg-zinc-900/90 hover:border-brand-400 hover:bg-brand-500/10 shadow-xs ring-1 ring-brand-500/15",
     }),
   },
   {
@@ -93,7 +93,7 @@ const ANTIGRAVITY_SUBGROUP_DEFS = [
   {
     key: "g4",
     label: "Gemini 4 Series (Argon & Hydrogen)",
-    dotColor: "bg-cyan-500",
+    dotColor: "bg-brand-500",
     match: (m) => (m.id || "").startsWith("gemini-4") || (m.value || "").includes("gemini-4"),
   },
   {

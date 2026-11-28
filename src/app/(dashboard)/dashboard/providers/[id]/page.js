@@ -73,7 +73,7 @@ export default function ProviderDetailPage() {
         <Link
           href="/dashboard/providers"
           data-cursor-target
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-medium text-cyan-600 transition-colors hover:bg-cyan-500/20 dark:text-cyan-300"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand-500/35 bg-brand-500/10 px-3 py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-brand-500/20 dark:text-brand-300"
         >
           <span className="material-symbols-outlined text-[15px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>

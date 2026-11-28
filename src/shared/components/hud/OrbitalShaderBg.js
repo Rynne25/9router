@@ -41,34 +41,39 @@ float noise(vec2 p) {
 void main() {
   vec2 uv = v_uv;
   float aspect = u_resolution.x / max(u_resolution.y, 1.0);
-  vec2 centered = (uv - vec2(0.56, 0.42)) * vec2(aspect, 1.0);
+  vec2 centered = (uv - vec2(0.52, 0.46)) * vec2(aspect, 1.0);
   float dist = length(centered);
 
-  // Subtle deep-space noise flow
-  float flow = noise(centered * 2.4 + vec2(u_time * 0.035, -u_time * 0.025));
-  float flow2 = noise(centered * 4.8 - vec2(u_time * 0.02, u_time * 0.03));
-  float field = mix(flow, flow2, 0.45);
+  // Subtle organic mesh drift
+  float flow = noise(centered * 2.2 + vec2(u_time * 0.025, -u_time * 0.018));
+  float flow2 = noise(centered * 4.4 - vec2(u_time * 0.015, u_time * 0.022));
+  float field = mix(flow, flow2, 0.42);
 
-  // Soft ambient corner glows (no center distraction)
-  float cornerTopGlow = exp(-length((uv - vec2(0.18, 0.85)) * vec2(aspect, 1.0)) * 2.2);
-  float cornerBottomGlow = exp(-length((uv - vec2(0.88, 0.14)) * vec2(aspect, 1.0)) * 2.4);
+  // Soft studio corner ambient washes
+  float cornerTopGlow = exp(-length((uv - vec2(0.12, 0.90)) * vec2(aspect, 1.0)) * 2.1);
+  float cornerBottomGlow = exp(-length((uv - vec2(0.88, 0.10)) * vec2(aspect, 1.0)) * 2.3);
 
-  vec3 baseDark = vec3(0.0196, 0.0314, 0.0667);   // #050811
-  vec3 altDark = vec3(0.0353, 0.0588, 0.1176);    // #090F1E
-  vec3 cyanGlow = vec3(0.0235, 0.7137, 0.8314);   // #06B6D4
-  vec3 skyAccent = vec3(0.1333, 0.8275, 0.9333);  // #22D3EE
+  // Procedural film grain to eliminate banding
+  float grain = (hash(uv * u_resolution + fract(u_time * 0.1)) - 0.5) * 0.016;
 
-  vec3 baseLight = vec3(0.9490, 0.9647, 0.9882);  // #F2F6FC
-  vec3 altLight = vec3(0.9020, 0.9333, 0.9765);   // #E6EEF9
-  vec3 blueLight = vec3(0.0078, 0.5176, 0.7804);  // #0284C7
+  vec3 baseDark = vec3(0.0353, 0.0431, 0.0627);   // #090B10
+  vec3 altDark = vec3(0.0510, 0.0667, 0.0902);    // #0D1117
+  vec3 sapphireDark = vec3(0.3882, 0.4549, 1.0);  // #6374FF
+  vec3 violetDark = vec3(0.5059, 0.5843, 0.9843); // #8195FB
 
-  vec3 darkColor = mix(baseDark, altDark, field * 0.65 + (1.0 - uv.y) * 0.35);
-  darkColor += cyanGlow * (0.03 * exp(-dist * 1.9) + cornerTopGlow * 0.035);
-  darkColor += skyAccent * (cornerBottomGlow * 0.025);
+  vec3 baseLight = vec3(0.9608, 0.9686, 0.9843);  // #F5F7FB
+  vec3 altLight = vec3(0.9216, 0.9412, 0.9725);   // #EBF0F8
+  vec3 sapphireLight = vec3(0.3882, 0.4549, 1.0); // #6374FF
 
-  vec3 lightColor = mix(baseLight, altLight, field * 0.5 + uv.y * 0.35);
-  lightColor = mix(lightColor, blueLight, 0.025 * exp(-dist * 1.8) + cornerTopGlow * 0.025);
-  lightColor = mix(lightColor, blueLight, cornerBottomGlow * 0.02);
+  vec3 darkColor = mix(baseDark, altDark, field * 0.60 + (1.0 - uv.y) * 0.40);
+  darkColor += sapphireDark * (0.024 * exp(-dist * 1.8) + cornerTopGlow * 0.032);
+  darkColor += violetDark * (cornerBottomGlow * 0.022);
+  darkColor += grain;
+
+  vec3 lightColor = mix(baseLight, altLight, field * 0.45 + uv.y * 0.35);
+  lightColor = mix(lightColor, sapphireLight, 0.020 * exp(-dist * 1.8) + cornerTopGlow * 0.020);
+  lightColor = mix(lightColor, sapphireLight, cornerBottomGlow * 0.018);
+  lightColor += grain * 0.7;
 
   vec3 finalColor = mix(lightColor, darkColor, u_dark);
   outColor = vec4(finalColor, 1.0);

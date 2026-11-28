@@ -11,13 +11,13 @@ function QuotaPageFallback() {
       <QuotaSummaryBar isInitialLoading />
       <div className="hud-frame hud-chamfer-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 animate-pulse">
         <div className="flex items-center gap-2">
-          <div className="h-7 w-44 rounded-lg bg-cyan-500/12" />
-          <div className="h-7 w-28 rounded-lg bg-cyan-500/10" />
-          <div className="h-7 w-24 rounded-lg bg-cyan-500/10" />
+          <div className="h-7 w-44 rounded-lg bg-brand-500/12" />
+          <div className="h-7 w-28 rounded-lg bg-brand-500/10" />
+          <div className="h-7 w-24 rounded-lg bg-brand-500/10" />
         </div>
         <div className="flex items-center gap-2">
-          <div className="h-7 w-24 rounded-lg bg-cyan-500/10" />
-          <div className="h-7 w-28 rounded-lg bg-cyan-500/12" />
+          <div className="h-7 w-24 rounded-lg bg-brand-500/10" />
+          <div className="h-7 w-28 rounded-lg bg-brand-500/12" />
         </div>
       </div>
       <QuotaCardSkeleton

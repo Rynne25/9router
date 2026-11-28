@@ -120,21 +120,21 @@ export default function MitmPageClient() {
               className={`size-8 rounded-lg flex items-center justify-center shrink-0 border ${
                 isRunning
                   ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.28)]"
-                  : "border-cyan-500/35 bg-cyan-500/12 text-cyan-600 dark:text-cyan-400"
+                  : "border-brand-500/35 bg-brand-500/12 text-brand-600 dark:text-brand-400"
               }`}
             >
               <span className="material-symbols-outlined text-[18px]">radar</span>
             </div>
             <div className="flex flex-col min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-600 dark:text-cyan-400">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-600 dark:text-brand-400">
                   BẢNG ĐIỀU KHIỂN CHẶN LƯU LƯỢNG MITM
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${
                     isRunning
                       ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shadow-[0_0_10px_rgba(16,185,129,0.22)]"
-                      : "border-cyan-500/25 bg-cyan-500/10 text-text-muted"
+                      : "border-brand-500/25 bg-brand-500/10 text-text-muted"
                   }`}
                 >
                   <span
@@ -147,7 +147,7 @@ export default function MitmPageClient() {
                   {isRunning ? ":443 ĐANG CHẠY" : ":443 ĐANG CHỜ"}
                 </span>
                 <span
-                  className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-700 dark:text-cyan-300"
+                  className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300"
                   data-i18n-skip="true"
                 >
                   <span className="material-symbols-outlined text-[12px]">bolt</span>
@@ -172,7 +172,7 @@ export default function MitmPageClient() {
             <div className="flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-black/30 backdrop-blur-xs px-2.5 py-1">
               <span
                 className={`size-1.5 rounded-full ${
-                  activeDnsToolsCount > 0 ? "bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.75)]" : "bg-slate-400"
+                  activeDnsToolsCount > 0 ? "bg-brand-400 shadow-[0_0_6px_rgba(99, 116, 255,0.75)]" : "bg-slate-400"
                 }`}
               />
               <span className="text-[10px] uppercase tracking-wider text-text-muted">DNS đang bật</span>
@@ -180,16 +180,16 @@ export default function MitmPageClient() {
                 <NumberTicker value={activeDnsToolsCount} />/{mitmTools.length}
               </span>
             </div>
-            <div className="flex items-center gap-1.5 rounded-lg border border-cyan-500/30 bg-cyan-500/12 backdrop-blur-xs px-2.5 py-1">
+            <div className="flex items-center gap-1.5 rounded-lg border border-brand-500/30 bg-brand-500/12 backdrop-blur-xs px-2.5 py-1">
               <span
                 className={`size-1.5 rounded-full ${
                   antigravityDnsActive && isRunning
                     ? "bg-emerald-400 shadow-[0_0_6px_rgba(16,185,129,0.85)]"
-                    : "bg-cyan-400"
+                    : "bg-brand-400"
                 }`}
               />
-              <span className="text-[10px] uppercase tracking-wider text-cyan-700 dark:text-cyan-300">Antigravity</span>
-              <span className={`font-bold ${antigravityDnsActive && isRunning ? "text-emerald-600 dark:text-emerald-400" : "text-cyan-700 dark:text-cyan-300"}`}>
+              <span className="text-[10px] uppercase tracking-wider text-brand-700 dark:text-brand-300">Antigravity</span>
+              <span className={`font-bold ${antigravityDnsActive && isRunning ? "text-emerald-600 dark:text-emerald-400" : "text-brand-700 dark:text-brand-300"}`}>
                 {antigravityDnsActive && isRunning ? "ĐANG CHẶN" : "CHUYỂN TIẾP THẲNG"}
               </span>
             </div>

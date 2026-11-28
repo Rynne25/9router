@@ -98,9 +98,9 @@ export default function ConnectionsCard({
       />
 
       {connections.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-cyan-500/25 bg-black/[0.015] p-4 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-brand-500/25 bg-black/[0.015] p-4 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300">
+            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-300">
               <span className="material-symbols-outlined text-[18px]">{isOAuth ? "lock" : "key"}</span>
             </div>
             <div className="min-w-0">
@@ -155,7 +155,7 @@ export default function ConnectionsCard({
           )}
 
           {oneByOne.oneByOneSummary && (
-            <div className="mb-4 rounded-xl border border-cyan-500/20 bg-black/[0.02] px-3 py-2 font-mono text-xs text-text-muted dark:bg-white/[0.03]">
+            <div className="mb-4 rounded-xl border border-brand-500/20 bg-black/[0.02] px-3 py-2 font-mono text-xs text-text-muted dark:bg-white/[0.03]">
               <div className="flex flex-wrap items-center gap-3">
                 <span>Tổng: {oneByOne.oneByOneSummary.total}</span>
                 <span>Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
@@ -169,7 +169,7 @@ export default function ConnectionsCard({
                   <span className="text-amber-600 dark:text-amber-400">Đã dừng</span>
                 )}
                 {oneByOne.oneByOneRunning && oneByOne.oneByOneCurrentConnectionId && (
-                  <span className="text-cyan-600 dark:text-cyan-300">
+                  <span className="text-brand-600 dark:text-brand-300">
                     Đang chạy:{" "}
                     {connections.find((conn) => conn.id === oneByOne.oneByOneCurrentConnectionId)?.name ||
                       oneByOne.oneByOneCurrentConnectionId}
@@ -190,8 +190,8 @@ export default function ConnectionsCard({
                   className={cn(
                     "rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-all cursor-pointer",
                     antigravityTierFilter === tab.key
-                      ? "border-cyan-500/50 bg-cyan-500/15 text-cyan-700 shadow-[0_0_14px_-4px_rgba(34,211,238,0.5)] dark:text-cyan-200"
-                      : "border-black/10 bg-black/[0.02] text-text-muted hover:border-cyan-500/30 hover:text-text-main dark:border-white/10 dark:bg-white/[0.03]"
+                      ? "border-brand-500/50 bg-brand-500/15 text-brand-700 shadow-[0_0_14px_-4px_rgba(99, 116, 255,0.5)] dark:text-brand-200"
+                      : "border-black/10 bg-black/[0.02] text-text-muted hover:border-brand-500/30 hover:text-text-main dark:border-white/10 dark:bg-white/[0.03]"
                   )}
                 >
                   {tab.label}
@@ -201,17 +201,17 @@ export default function ConnectionsCard({
           )}
 
           <div className="mb-2.5 flex items-center justify-between gap-2 pb-1">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-text-muted transition-colors hover:text-cyan-600 dark:hover:text-cyan-300">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-text-muted transition-colors hover:text-brand-600 dark:hover:text-brand-300">
               <input
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAllConnections}
-                className="h-3.5 w-3.5 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
               />
               <span>Chọn tất cả</span>
             </label>
             {selectedConnectionIds.length > 0 && (
-              <span className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
+              <span className="rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300">
                 Đã chọn {selectedConnectionIds.length}
               </span>
             )}
@@ -234,7 +234,7 @@ export default function ConnectionsCard({
                         checked={selectedSet.has(conn.id)}
                         onChange={() => toggleSelectConnection(conn.id)}
                         aria-label={`Chọn ${conn.name || conn.email || "kết nối"}`}
-                        className="h-4 w-4 rounded border-gray-300 text-cyan-600 focus:ring-cyan-500"
+                        className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
                       />
                     </div>
                     <div className="min-w-0 flex-1">

@@ -195,7 +195,7 @@ export default function TokenSaverFlowCircuit({
                 onToggleHeadroom?.(!headroomEnabled);
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {headroomEnabled ? "Nén ngữ cảnh dài" : "Nhấp để bật Headroom"}
                 </span>
               }
@@ -229,7 +229,7 @@ export default function TokenSaverFlowCircuit({
                 onToggleCaveman?.(!cavemanEnabled);
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {cavemanEnabled ? "Cô đọng phản hồi" : "Nhấp để bật Caveman"}
                 </span>
               }
@@ -263,8 +263,8 @@ export default function TokenSaverFlowCircuit({
                       className={cn(
                         "h-full rounded-full transition-all duration-300",
                         savedPct >= 45
-                          ? "bg-gradient-to-r from-emerald-500 to-cyan-400"
-                          : "bg-gradient-to-r from-cyan-500 to-amber-400"
+                          ? "bg-gradient-to-r from-emerald-500 to-brand-400"
+                          : "bg-gradient-to-r from-brand-500 to-amber-400"
                       )}
                       style={{ width: `${estimatedPct}%` }}
                     />

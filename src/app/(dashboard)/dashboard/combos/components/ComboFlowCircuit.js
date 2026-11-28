@@ -79,8 +79,8 @@ export default function ComboFlowCircuit({
                   className={cn(
                     "max-w-[130px] truncate rounded px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer",
                     active
-                      ? "bg-cyan-500 text-slate-950 shadow-2xs"
-                      : "text-text-muted hover:text-text-main hover:bg-cyan-500/10"
+                      ? "bg-brand-500 text-slate-950 shadow-2xs"
+                      : "text-text-muted hover:text-text-main hover:bg-brand-500/10"
                   )}
                   title={combo.name}
                 >
@@ -118,7 +118,7 @@ export default function ComboFlowCircuit({
                       className={cn(
                         "max-w-[140px] truncate rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer shrink-0",
                         active
-                          ? "border-cyan-500/60 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+                          ? "border-brand-500/60 bg-brand-500/15 text-brand-700 dark:text-brand-300"
                           : "border-border-subtle bg-surface/60 text-text-muted hover:text-text-main"
                       )}
                     >
@@ -152,7 +152,7 @@ export default function ComboFlowCircuit({
                         playHudSound("click");
                         onCopy?.(selectedCombo.name, `combo-flow-${selectedCombo.id}`);
                       }}
-                      className="inline-flex items-center gap-1 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-1 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <span className="material-symbols-outlined text-[13px]">
                         {copied === `combo-flow-${selectedCombo.id}` ? "check" : "content_copy"}
@@ -219,7 +219,7 @@ export default function ComboFlowCircuit({
                   onEdit?.(selectedCombo);
                 }}
                 footer={
-                  <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                  <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                     {models[1] ? "Kích hoạt khi #1 lỗi/hết quota" : "Nhấp để thêm model #2"}
                   </span>
                 }
@@ -262,7 +262,7 @@ export default function ComboFlowCircuit({
                         playHudSound("click");
                         onEdit?.(selectedCombo);
                       }}
-                      className="inline-flex items-center gap-0.5 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                      className="inline-flex items-center gap-0.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
                     >
                       <span>Chỉnh sửa</span>
                       <span className="material-symbols-outlined text-[12px]">edit</span>

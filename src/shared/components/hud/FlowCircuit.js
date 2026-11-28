@@ -55,11 +55,11 @@ const NODE_STATUS_STYLES = {
     badge: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
   },
   standby: {
-    border: "border-cyan-500/35 hover:border-cyan-500/55 shadow-[0_0_18px_rgba(6,182,212,0.10),inset_0_1px_0_rgba(255,255,255,0.06)]",
-    highlightBorder: "border-cyan-400/80 ring-1 ring-cyan-400/45 shadow-[0_0_24px_rgba(34,211,238,0.26)]",
-    iconBox: "border-cyan-500/35 bg-cyan-500/12 text-cyan-600 dark:text-cyan-400",
-    dot: "bg-cyan-500 shadow-[0_0_6px_rgba(6,182,212,0.8)]",
-    badge: "border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
+    border: "border-brand-500/35 hover:border-brand-500/55 shadow-[0_0_18px_rgba(99,116,255,0.12),inset_0_1px_0_rgba(255,255,255,0.06)]",
+    highlightBorder: "border-brand-400/80 ring-1 ring-brand-400/45 shadow-[0_0_24px_rgba(99,116,255,0.26)]",
+    iconBox: "border-brand-500/35 bg-brand-500/12 text-brand-600 dark:text-brand-400",
+    dot: "bg-brand-500 shadow-[0_0_6px_rgba(99,116,255,0.8)]",
+    badge: "border-brand-500/35 bg-brand-500/12 text-brand-700 dark:text-brand-300",
   },
   warning: {
     border: "border-amber-500/45 hover:border-amber-500/65 shadow-[0_0_18px_rgba(245,158,11,0.12),inset_0_1px_0_rgba(255,255,255,0.06)]",
@@ -83,8 +83,8 @@ const NODE_STATUS_STYLES = {
     badge: "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300",
   },
   idle: {
-    border: "border-border hover:border-cyan-500/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
-    highlightBorder: "border-cyan-500/60 ring-1 ring-cyan-500/35 shadow-[0_0_18px_rgba(6,182,212,0.16)]",
+    border: "border-border hover:border-brand-500/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
+    highlightBorder: "border-brand-500/60 ring-1 ring-brand-500/35 shadow-[0_0_18px_rgba(99,116,255,0.18)]",
     iconBox: "border-border bg-surface-3 text-text-muted",
     dot: "bg-slate-400",
     badge: "border-border bg-surface-3 text-text-muted",
@@ -93,7 +93,7 @@ const NODE_STATUS_STYLES = {
 
 const BEAM_COLORS = {
   emerald: { primary: "#10B981", secondary: "#34D399" },
-  cyan: { primary: "#06B6D4", secondary: "#38BDF8" },
+  cyan: { primary: "#6374FF", secondary: "#8195FB" },
   amber: { primary: "#F59E0B", secondary: "#FBBF24" },
   rose: { primary: "#F43F5E", secondary: "#FB7185" },
   violet: { primary: "#8B5CF6", secondary: "#A78BFA" },
@@ -101,7 +101,7 @@ const BEAM_COLORS = {
 
 const DECK_DOT_MAP = {
   emerald: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]",
-  cyan: "bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.8)]",
+  cyan: "bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.8)]",
   amber: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.85)]",
   rose: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]",
 };
@@ -168,7 +168,7 @@ export function FlowDeck({
             </span>
             {badge && (
               <span
-                className="inline-flex items-center rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-700 dark:text-cyan-300 whitespace-nowrap"
+                className="inline-flex items-center rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300 whitespace-nowrap"
                 data-i18n-skip="true"
               >
                 {badge}
@@ -193,7 +193,7 @@ export function FlowDeck({
               data-cursor-target="true"
               aria-expanded={!collapsed}
               onClick={handleToggleCollapse}
-              className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-2 py-1 font-mono text-[10.5px] font-semibold text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/40 transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-2 py-1 font-mono text-[10.5px] font-semibold text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:border-brand-500/40 transition-colors cursor-pointer whitespace-nowrap"
               title={collapsed ? "Mở rộng sơ đồ luồng" : "Thu gọn sơ đồ luồng"}
             >
               <span className="material-symbols-outlined text-[14px]">
@@ -272,10 +272,10 @@ export function FlowNode({
         "relative flex flex-col justify-between gap-2.5 rounded-xl border p-3 transition-all duration-200 min-w-0",
         "bg-gradient-to-br from-surface-2/95 via-surface-2/80 to-surface/70 backdrop-blur-md",
         highlighted ? palette.highlightBorder : palette.border,
-        active && !highlighted && "ring-1 ring-inset ring-cyan-400/25",
+        active && !highlighted && "ring-1 ring-inset ring-brand-400/25",
         dimmed && "opacity-55",
         isClickable &&
-          "cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 hover:-translate-y-0.5",
+          "cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 hover:-translate-y-0.5",
         className
       )}
     >

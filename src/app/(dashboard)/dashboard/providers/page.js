@@ -38,11 +38,11 @@ export default function ProvidersPage() {
         accent="cyan"
         padding="sm"
         spotlight={true}
-        className="border-cyan-500/35 dark:border-cyan-400/30 bg-gradient-to-r from-cyan-500/[0.08] via-sky-500/[0.04] to-transparent"
+        className="border-brand-500/35 dark:border-brand-400/30 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.04] to-transparent"
       >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="size-10 shrink-0 rounded-xl border border-cyan-500/35 bg-cyan-500/12 flex items-center justify-center shadow-[0_0_16px_rgba(6,182,212,0.2)]">
+            <div className="size-10 shrink-0 rounded-xl border border-brand-500/35 bg-brand-500/12 flex items-center justify-center shadow-[0_0_16px_rgba(99, 116, 255,0.2)]">
               <ProviderIcon
                 src="/providers/antigravity.png"
                 alt="Antigravity"
@@ -54,8 +54,8 @@ export default function ProvidersPage() {
 
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
-                  <span className="size-1.5 rounded-full bg-cyan-400 animate-pulse" />
+                <span className="inline-flex items-center gap-1 rounded border border-brand-500/40 bg-brand-500/15 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
+                  <span className="size-1.5 rounded-full bg-brand-400 animate-pulse" />
                   ƯU TIÊN CHÍNH
                 </span>
                 <h1 className="text-sm sm:text-base font-bold tracking-tight text-text-main">
@@ -93,7 +93,7 @@ export default function ProvidersPage() {
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/dashboard/providers/antigravity"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-cyan-500/45 bg-cyan-500/15 px-3 font-mono text-xs font-semibold text-cyan-700 dark:text-cyan-200 hover:bg-cyan-500/25 transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-brand-500/45 bg-brand-500/15 px-3 font-mono text-xs font-semibold text-brand-700 dark:text-brand-200 hover:bg-brand-500/25 transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]">manage_accounts</span>
               <span>Quản lý tài khoản</span>
@@ -107,7 +107,7 @@ export default function ProvidersPage() {
             </Link>
             <Link
               href="/dashboard/mitm"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-black/15 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-3 font-mono text-xs font-semibold text-text-main hover:border-cyan-500/45 hover:text-cyan-700 dark:hover:text-cyan-300 transition-colors"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-black/15 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] px-3 font-mono text-xs font-semibold text-text-main hover:border-brand-500/45 hover:text-brand-700 dark:hover:text-brand-300 transition-colors"
             >
               <span className="material-symbols-outlined text-[15px]">security</span>
               <span>Proxy MITM</span>
@@ -132,7 +132,7 @@ export default function ProvidersPage() {
         <select
           value={ov.statusFilter}
           onChange={(e) => ov.setStatusFilter(e.target.value)}
-          className="h-8 rounded-lg border border-cyan-500/25 bg-black/[0.02] px-2.5 font-mono text-xs text-text-primary outline-none transition-colors hover:border-cyan-500/50 hover:bg-black/5 dark:bg-white/[0.03] dark:hover:bg-white/10"
+          className="h-8 rounded-lg border border-brand-500/25 bg-black/[0.02] px-2.5 font-mono text-xs text-text-primary outline-none transition-colors hover:border-brand-500/50 hover:bg-black/5 dark:bg-white/[0.03] dark:hover:bg-white/10"
           aria-label="Lọc nhà cung cấp theo trạng thái kết nối"
         >
           {STATUS_FILTER_OPTIONS.map((opt) => (

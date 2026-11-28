@@ -143,7 +143,7 @@ export default function ProviderModelsCard({
               type="button"
               onClick={() => handleAddCustomModel(m.id, "llm", providerStorageAlias)}
               data-cursor-target
-              className="flex items-center gap-1 rounded-lg border border-black/10 px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:border-cyan-500/40 hover:bg-cyan-500/5 hover:text-cyan-600 dark:border-white/10 dark:hover:text-cyan-300"
+              className="flex items-center gap-1 rounded-lg border border-black/10 px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:border-brand-500/40 hover:bg-brand-500/5 hover:text-brand-600 dark:border-white/10 dark:hover:text-brand-300"
               title={`${m.name} · ${(m.contextLength / 1000).toFixed(0)}k ctx`}
             >
               <span className="material-symbols-outlined text-[13px]">add</span>
@@ -167,7 +167,7 @@ export default function ProviderModelsCard({
         <div className="flex flex-wrap items-center gap-2.5">
           <h2 className="text-lg font-semibold tracking-tight">Danh sách Model</h2>
           {!isCompatible && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
+            <span className="inline-flex items-center gap-1 rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300">
               <NumberTicker value={activeIds.length + customModelRows.length} />
               <span>khả dụng</span>
             </span>
@@ -177,7 +177,7 @@ export default function ProviderModelsCard({
               value={thinkingMode}
               onChange={(e) => handleThinkingModeChange(e.target.value)}
               title="Tự động thêm hậu tố (level) khi sao chép tên model"
-              className="rounded-lg border border-border bg-background px-2.5 py-1 font-mono text-xs focus:border-cyan-500 focus:outline-none"
+              className="rounded-lg border border-border bg-background px-2.5 py-1 font-mono text-xs focus:border-brand-500 focus:outline-none"
             >
               {providerThinkingLevels.map((opt) => (
                 <option key={opt} value={opt}>{`Thinking: ${opt.charAt(0).toUpperCase() + opt.slice(1)}`}</option>
@@ -198,7 +198,7 @@ export default function ProviderModelsCard({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm nhanh model..."
                 aria-label="Tìm nhanh model"
-                className="h-8 w-full rounded-lg border border-black/10 bg-black/[0.02] pl-8 pr-7 font-mono text-xs text-text-main placeholder:text-text-muted/70 focus:border-cyan-500/50 focus:outline-none dark:border-white/10 dark:bg-white/[0.03] sm:w-52"
+                className="h-8 w-full rounded-lg border border-black/10 bg-black/[0.02] pl-8 pr-7 font-mono text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/50 focus:outline-none dark:border-white/10 dark:bg-white/[0.03] sm:w-52"
               />
               {searchQuery && (
                 <button
@@ -325,7 +325,7 @@ export default function ProviderModelsCard({
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="font-medium text-cyan-600 hover:underline dark:text-cyan-300"
+                  className="font-medium text-brand-600 hover:underline dark:text-brand-300"
                 >
                   Xóa bộ lọc
                 </button>
@@ -337,7 +337,7 @@ export default function ProviderModelsCard({
               type="button"
               onClick={onOpenAddCustomModel}
               data-cursor-target
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-cyan-500/45 bg-cyan-500/[0.04] px-3.5 py-2 text-xs font-medium text-cyan-700 transition-colors hover:border-cyan-500 hover:bg-cyan-500/10 dark:text-cyan-300 sm:w-auto"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-500/45 bg-brand-500/[0.04] px-3.5 py-2 text-xs font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-500/10 dark:text-brand-300 sm:w-auto"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Thêm Model</span>
@@ -394,7 +394,7 @@ export default function ProviderModelsCard({
                     type="button"
                     onClick={() => handleEnableModel(m.id)}
                     data-cursor-target
-                    className="flex items-center gap-1 rounded-lg border border-dashed border-black/15 px-2.5 py-1.5 font-mono text-xs text-text-muted transition-colors hover:border-cyan-500/45 hover:bg-cyan-500/5 hover:text-cyan-600 dark:border-white/15 dark:hover:text-cyan-300"
+                    className="flex items-center gap-1 rounded-lg border border-dashed border-black/15 px-2.5 py-1.5 font-mono text-xs text-text-muted transition-colors hover:border-brand-500/45 hover:bg-brand-500/5 hover:text-brand-600 dark:border-white/15 dark:hover:text-brand-300"
                     title="Khôi phục model"
                   >
                     <span className="material-symbols-outlined text-[13px]">add</span>

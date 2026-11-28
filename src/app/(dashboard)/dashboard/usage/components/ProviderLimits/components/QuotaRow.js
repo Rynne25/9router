@@ -50,7 +50,7 @@ export default function QuotaRow({
     <div
       className={cn(
         "px-3 py-2.5 space-y-2 flex-1 min-w-0",
-        "[&_.liquid-glass-tube]:h-[7px] [&_.liquid-glass-tube]:rounded-full [&_.liquid-glass-tube]:bg-slate-900/12 dark:[&_.liquid-glass-tube]:bg-cyan-950/60 [&_.liquid-glass-tube]:border [&_.liquid-glass-tube]:border-cyan-500/20",
+        "[&_.liquid-glass-tube]:h-[7px] [&_.liquid-glass-tube]:rounded-full [&_.liquid-glass-tube]:bg-slate-900/12 dark:[&_.liquid-glass-tube]:bg-brand-950/60 [&_.liquid-glass-tube]:border [&_.liquid-glass-tube]:border-brand-500/20",
         "[&_.liquid-glass-fill]:rounded-full",
       )}
     >
@@ -156,12 +156,12 @@ export default function QuotaRow({
       {/* Main Quota Bars / Loading / Error */}
       {!quota && isLoading ? (
         <div className="space-y-2 py-2 animate-pulse">
-          <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.03] p-2.5 space-y-2">
+          <div className="rounded-xl border border-brand-500/20 bg-brand-500/[0.03] p-2.5 space-y-2">
             <div className="flex justify-between">
-              <div className="h-3 w-16 rounded bg-cyan-500/15" />
-              <div className="h-3 w-10 rounded bg-cyan-500/15" />
+              <div className="h-3 w-16 rounded bg-brand-500/15" />
+              <div className="h-3 w-10 rounded bg-brand-500/15" />
             </div>
-            <div className="h-2 w-full rounded-full bg-cyan-500/15" />
+            <div className="h-2 w-full rounded-full bg-brand-500/15" />
           </div>
         </div>
       ) : error ? (
@@ -170,12 +170,12 @@ export default function QuotaRow({
           <p className="font-mono text-[11px] leading-relaxed break-words">{error}</p>
         </div>
       ) : visibleQuotas.length === 0 && quota?.message ? (
-        <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/10 p-3 flex items-start gap-2 text-cyan-700 dark:text-cyan-300">
+        <div className="rounded-xl border border-brand-500/25 bg-brand-500/10 p-3 flex items-start gap-2 text-brand-700 dark:text-brand-300">
           <span className="material-symbols-outlined text-[18px] shrink-0">info</span>
           <p className="text-xs leading-relaxed">{quota.message}</p>
         </div>
       ) : visibleQuotas.length === 0 ? (
-        <div className="rounded-xl border border-cyan-500/15 bg-black/[0.02] dark:bg-white/[0.02] py-4 text-center font-mono text-xs text-text-muted">
+        <div className="rounded-xl border border-brand-500/15 bg-black/[0.02] dark:bg-white/[0.02] py-4 text-center font-mono text-xs text-text-muted">
           Chưa có dữ liệu hạn mức chi tiết
         </div>
       ) : (
@@ -195,7 +195,7 @@ export default function QuotaRow({
       )}
 
       {hiddenQuotaRows.length > 0 && (
-        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 border-t border-cyan-500/15 pt-1.5 font-mono text-[10px] text-text-muted">
+        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 border-t border-brand-500/15 pt-1.5 font-mono text-[10px] text-text-muted">
           <span className="material-symbols-outlined shrink-0 text-[13px]">
             visibility_off
           </span>
@@ -206,7 +206,7 @@ export default function QuotaRow({
                 key={getQuotaVisibilityKey(quotaRow)}
                 type="button"
                 onClick={() => onShowQuota(provider, quotaRow)}
-                className="shrink-0 rounded-md border border-cyan-500/25 bg-cyan-500/[0.06] px-1.5 py-0.5 transition-colors hover:bg-cyan-500/15 hover:text-cyan-700 dark:hover:text-cyan-300 cursor-pointer"
+                className="shrink-0 rounded-md border border-brand-500/25 bg-brand-500/[0.06] px-1.5 py-0.5 transition-colors hover:bg-brand-500/15 hover:text-brand-700 dark:hover:text-brand-300 cursor-pointer"
                 title="Hiện lại dòng hạn mức này"
               >
                 {quotaRow.name}

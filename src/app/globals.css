@@ -18,127 +18,131 @@
 }
 
 /* ============================================================
-   9Router palette — Tactical Orbital HUD x Shader
-   Precision cyan/sky telemetry accents on deep space & clean daylight bases
+   9Router palette — Liquid Glass x Kinetic Studio (Obsidian Glass & Pearl Frost)
+   Tactile specular highlights, deep obsidian surfaces & sapphire indigo accents
    ============================================================ */
 html {
   color-scheme: light dark;
 }
 
 :root {
-  /* Brand scale (Orbital Sky / Cyan) */
-  --color-brand-50: #f0f9ff;
-  --color-brand-100: #e0f2fe;
-  --color-brand-200: #bae6fd;
-  --color-brand-300: #7dd3fc;
-  --color-brand-400: #38bdf8;
-  --color-brand-500: #0284c7;
-  --color-brand-600: #0369a1;
-  --color-brand-700: #075985;
-  --color-brand-800: #0c4a6e;
-  --color-brand-900: #082f49;
+  /* Brand scale (Sapphire Indigo) */
+  --color-brand-50: #f5f7ff;
+  --color-brand-100: #ebf0fe;
+  --color-brand-200: #ced9fd;
+  --color-brand-300: #a3b8fc;
+  --color-brand-400: #8195fb;
+  --color-brand-500: #6374ff;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
 
   /* Primary */
-  --color-primary: #0284C7;
-  --color-primary-hover: #0369A1;
+  --color-primary: #6374ff;
+  --color-primary-hover: #4f46e5;
 
-  /* Surfaces & backgrounds (Light Mode — Tactical Daylight) */
-  --color-bg: #F2F6FC;
-  --color-bg-alt: #E6EEF9;
-  --color-surface: rgba(255, 255, 255, 0.90);
-  --color-surface-2: #EDF3FB;
-  --color-surface-3: #E0EBF8;
-  --color-sidebar: rgba(247, 250, 255, 0.94);
+  /* Surfaces & backgrounds (Light Mode — Pearl Frost) */
+  --color-bg: #F5F7FB;
+  --color-bg-alt: #EBF0F8;
+  --color-surface: rgba(255, 255, 255, 0.88);
+  --color-surface-2: #F0F4FA;
+  --color-surface-3: #E4ECF6;
+  --color-sidebar: rgba(248, 250, 253, 0.88);
 
   /* Borders */
-  --color-border: rgba(2, 132, 199, 0.18);
-  --color-border-subtle: rgba(2, 132, 199, 0.09);
+  --color-border: rgba(15, 23, 42, 0.08);
+  --color-border-subtle: rgba(15, 23, 42, 0.04);
 
   /* Text */
-  --color-text: #081426;
-  --color-text-main: #081426;
-  --color-text-muted: #425874;
-  --color-text-subtle: #6F85A3;
+  --color-text: #0F172A;
+  --color-text-main: #0F172A;
+  --color-text-muted: #64748B;
+  --color-text-subtle: #94A3B8;
 
   /* Status */
-  --color-danger: #E11D48;
-  --color-success: #059669;
-  --color-warning: #D97706;
-  --color-info: #0284C7;
+  --color-danger: #EF4444;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-info: #6374FF;
 
   /* Radius */
-  --radius-brand: 10px;
-  --radius-brand-lg: 14px;
+  --radius-brand: 12px;
+  --radius-brand-lg: 16px;
 
-  /* Tactical Daylight Shadows (Light) */
+  /* Pearl Frost Shadows (Light) */
   --shadow-soft:
-    0 1px 2px 0 rgba(8, 20, 38, 0.05),
-    0 4px 14px -2px rgba(2, 132, 199, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 1px 3px 0 rgba(15, 23, 42, 0.04),
+    0 6px 20px -3px rgba(99, 116, 255, 0.07);
   --shadow-warm:
-    0 8px 24px -6px rgba(2, 132, 199, 0.22),
-    0 2px 6px -1px rgba(8, 20, 38, 0.05);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 28px -6px rgba(99, 116, 255, 0.16),
+    0 2px 6px -1px rgba(15, 23, 42, 0.04);
   --shadow-elevated:
-    0 12px 32px -8px rgba(8, 20, 38, 0.12),
-    0 2px 8px -2px rgba(2, 132, 199, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 16px 40px -8px rgba(15, 23, 42, 0.10),
+    0 2px 8px -2px rgba(99, 116, 255, 0.06);
   --shadow-elev:
-    0 10px 28px -8px rgba(8, 20, 38, 0.10),
-    0 2px 6px -2px rgba(2, 132, 199, 0.06);
-  --shadow-focus: 0 0 0 3px rgba(2, 132, 199, 0.24);
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 12px 32px -8px rgba(15, 23, 42, 0.08),
+    0 2px 6px -2px rgba(99, 116, 255, 0.05);
+  --shadow-focus: 0 0 0 3px rgba(99, 116, 255, 0.22);
 
   color-scheme: light;
 }
 
 .dark {
-  /* Brand scale (Orbital Cyan) */
-  --color-brand-50: #ecfeff;
-  --color-brand-100: #cffafe;
-  --color-brand-200: #a5f3fc;
-  --color-brand-300: #67e8f9;
-  --color-brand-400: #22D3EE;
-  --color-brand-500: #06B6D4;
-  --color-brand-600: #0891B2;
-  --color-brand-700: #0e7490;
-  --color-brand-800: #155e75;
-  --color-brand-900: #164e63;
+  /* Brand scale (Sapphire Indigo) */
+  --color-brand-50: #f5f7ff;
+  --color-brand-100: #ebf0fe;
+  --color-brand-200: #ced9fd;
+  --color-brand-300: #a3b8fc;
+  --color-brand-400: #8195fb;
+  --color-brand-500: #6374ff;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+  --color-brand-800: #3730a3;
+  --color-brand-900: #312e81;
 
-  --color-primary: #06B6D4;
-  --color-primary-hover: #22D3EE;
+  --color-primary: #6374ff;
+  --color-primary-hover: #8195fb;
 
-  /* Surfaces (Dark Mode — Deep Orbital HUD) */
-  --color-bg: #050811;
-  --color-bg-alt: #090F1E;
-  --color-surface: rgba(10, 17, 32, 0.86);
-  --color-surface-2: rgba(14, 24, 46, 0.92);
-  --color-surface-3: rgba(21, 35, 64, 0.96);
-  --color-sidebar: rgba(7, 12, 24, 0.94);
+  /* Surfaces (Dark Mode — Obsidian Glass) */
+  --color-bg: #090B10;
+  --color-bg-alt: #0D1117;
+  --color-surface: rgba(17, 22, 33, 0.72);
+  --color-surface-2: rgba(23, 29, 44, 0.82);
+  --color-surface-3: rgba(30, 38, 56, 0.90);
+  --color-sidebar: rgba(13, 17, 23, 0.82);
 
-  --color-border: rgba(34, 211, 238, 0.16);
-  --color-border-subtle: rgba(34, 211, 238, 0.08);
+  --color-border: rgba(255, 255, 255, 0.10);
+  --color-border-subtle: rgba(255, 255, 255, 0.06);
 
-  --color-text: #ECF6FF;
-  --color-text-main: #ECF6FF;
-  --color-text-muted: #8BA4C4;
-  --color-text-subtle: #587294;
+  --color-text: #F3F4F6;
+  --color-text-main: #F3F4F6;
+  --color-text-muted: #9CA3AF;
+  --color-text-subtle: #6B7280;
 
   --color-danger: #F43F5E;
   --color-success: #10B981;
   --color-warning: #F59E0B;
-  --color-info: #38BDF8;
+  --color-info: #6374FF;
 
   --shadow-soft:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.08),
-    0 8px 24px -6px rgba(0, 0, 0, 0.65),
-    0 2px 6px 0 rgba(0, 0, 0, 0.40);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
+    0 8px 32px -4px rgba(0, 0, 0, 0.55),
+    0 2px 8px 0 rgba(0, 0, 0, 0.35);
   --shadow-warm:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.12),
-    0 10px 28px -6px rgba(6, 182, 212, 0.28);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
+    0 12px 36px -6px rgba(99, 116, 255, 0.22);
   --shadow-elevated:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.10),
-    0 18px 40px -10px rgba(0, 0, 0, 0.78);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
+    0 20px 48px -10px rgba(0, 0, 0, 0.75);
   --shadow-elev:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.09),
-    0 14px 32px -8px rgba(0, 0, 0, 0.72);
-  --shadow-focus: 0 0 0 3px rgba(34, 211, 238, 0.28);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 16px 40px -8px rgba(0, 0, 0, 0.68);
+  --shadow-focus: 0 0 0 3px rgba(99, 116, 255, 0.30);
 
   color-scheme: dark;
 }
@@ -196,18 +200,18 @@ select {
   --color-info: var(--color-info);
 
   /* Static fallbacks (explicit per-mode usage if needed) */
-  --color-bg-light: #F2F6FC;
-  --color-bg-dark: #050811;
+  --color-bg-light: #F5F7FB;
+  --color-bg-dark: #090B10;
   --color-surface-light: #FFFFFF;
-  --color-surface-dark: #0A1120;
-  --color-sidebar-light: #F7FAFF;
-  --color-sidebar-dark: #070C18;
-  --color-border-light: rgba(2, 132, 199, 0.18);
-  --color-border-dark: rgba(34, 211, 238, 0.16);
-  --color-text-main-light: #081426;
-  --color-text-main-dark: #ECF6FF;
-  --color-text-muted-light: #425874;
-  --color-text-muted-dark: #8BA4C4;
+  --color-surface-dark: #111621;
+  --color-sidebar-light: #F8FAFD;
+  --color-sidebar-dark: #0D1117;
+  --color-border-light: rgba(15, 23, 42, 0.08);
+  --color-border-dark: rgba(255, 255, 255, 0.10);
+  --color-text-main-light: #0F172A;
+  --color-text-main-dark: #F3F4F6;
+  --color-text-muted-light: #64748B;
+  --color-text-muted-dark: #9CA3AF;
 
   /* Radius */
   --radius-brand: var(--radius-brand);
@@ -220,8 +224,8 @@ select {
   --shadow-elev: var(--shadow-elev);
   --shadow-focus: var(--shadow-focus);
 
-  /* Fonts — Space Grotesk + JetBrains Mono */
-  --font-sans: var(--font-space-grotesk), system-ui, sans-serif;
+  /* Fonts — Plus Jakarta Sans + JetBrains Mono */
+  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
@@ -237,14 +241,14 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Selection - Orbital Cyan/Sky tinted */
+/* Selection - Sapphire Indigo tinted */
 ::selection {
-  background-color: rgba(2, 132, 199, 0.22);
+  background-color: rgba(99, 116, 255, 0.22);
   color: var(--color-primary-hover);
 }
 .dark ::selection {
-  background-color: rgba(34, 211, 238, 0.24);
-  color: var(--color-brand-300);
+  background-color: rgba(99, 116, 255, 0.32);
+  color: #c7d2fe;
 }
 
 /* iOS keyboard accent */
@@ -268,10 +272,10 @@ dialog::backdrop {
 /* Scrollbar (modern standard properties first, WebKit fallback gated via @supports not) */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(2, 132, 199, 0.28) transparent;
+  scrollbar-color: rgba(99, 116, 255, 0.24) transparent;
 }
 .dark * {
-  scrollbar-color: rgba(34, 211, 238, 0.26) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
 }
 
 .custom-scrollbar {
@@ -282,10 +286,10 @@ dialog::backdrop {
 
 .scroll-thin-x {
   scrollbar-width: thin;
-  scrollbar-color: rgba(2, 132, 199, 0.45) transparent;
+  scrollbar-color: rgba(99, 116, 255, 0.35) transparent;
 }
 .dark .scroll-thin-x {
-  scrollbar-color: rgba(34, 211, 238, 0.45) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
 }
 
 @supports not (scrollbar-color: auto) {
@@ -300,19 +304,19 @@ dialog::backdrop {
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: rgba(2, 132, 199, 0.28);
+    background-color: rgba(99, 116, 255, 0.24);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(2, 132, 199, 0.5);
+    background-color: rgba(99, 116, 255, 0.45);
   }
   .dark *::-webkit-scrollbar-thumb {
-    background-color: rgba(34, 211, 238, 0.26);
+    background-color: rgba(255, 255, 255, 0.16);
   }
   .dark *::-webkit-scrollbar-thumb:hover {
-    background-color: rgba(34, 211, 238, 0.48);
+    background-color: rgba(255, 255, 255, 0.32);
   }
   .custom-scrollbar::-webkit-scrollbar {
     width: 6px;
@@ -321,7 +325,7 @@ dialog::backdrop {
     background: transparent;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    background-color: rgba(2, 132, 199, 0.28);
+    background-color: rgba(99, 116, 255, 0.24);
     border-radius: 20px;
   }
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
@@ -334,23 +338,23 @@ dialog::backdrop {
     background: transparent;
   }
   .scroll-thin-x::-webkit-scrollbar-thumb {
-    background: rgba(2, 132, 199, 0.45);
+    background: rgba(99, 116, 255, 0.35);
     border-radius: 3px;
   }
   .dark .scroll-thin-x::-webkit-scrollbar-thumb {
-    background: rgba(34, 211, 238, 0.45);
+    background: rgba(255, 255, 255, 0.25);
   }
 }
 
 /* ============================================================
-   Orbital HUD Cards & Legacy Compatibility Surfaces
+   Liquid Glass Cards & Kinetic Studio Surfaces
    ============================================================ */
 .card-soft,
 .liquid-glass-card {
   position: relative;
   background-color: var(--color-surface);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-soft);
   border-radius: var(--radius-brand-lg);
@@ -360,16 +364,16 @@ dialog::backdrop {
 .dark .liquid-glass-card {
   background-image: linear-gradient(
     180deg,
-    rgba(34, 211, 238, 0.045) 0%,
-    rgba(10, 17, 32, 0) 42%
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(17, 22, 33, 0) 50%
   );
 }
 
 .card-elev {
   position: relative;
   background-color: var(--color-surface);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-elev);
   border-radius: var(--radius-brand-lg);
@@ -378,25 +382,25 @@ dialog::backdrop {
 .dark .card-elev {
   background-image: linear-gradient(
     180deg,
-    rgba(34, 211, 238, 0.06) 0%,
-    rgba(10, 17, 32, 0) 46%
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(17, 22, 33, 0) 55%
   );
 }
 
-/* Tactical Telemetry Panel / Nested Well */
+/* Studio Telemetry Panel / Nested Well */
 .liquid-glass-panel {
   background-color: var(--color-surface-2);
   border: 1px solid var(--color-border-subtle);
   box-shadow:
     inset 0 1px 0 0 rgba(255, 255, 255, 0.72),
-    0 1px 2px 0 rgba(8, 20, 38, 0.04);
+    0 1px 2px 0 rgba(15, 23, 42, 0.04);
 }
 
 .dark .liquid-glass-panel {
   background-color: var(--color-surface-2);
   border: 1px solid var(--color-border);
   box-shadow:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.08),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
     0 4px 14px -4px rgba(0, 0, 0, 0.55);
 }
 
@@ -405,17 +409,17 @@ dialog::backdrop {
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background: rgba(2, 132, 199, 0.10);
+  background: rgba(99, 116, 255, 0.08);
   box-shadow:
-    inset 0 1px 2px rgba(8, 20, 38, 0.14),
+    inset 0 1px 2px rgba(15, 23, 42, 0.10),
     0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .dark .liquid-glass-tube {
-  background: rgba(5, 8, 17, 0.78);
+  background: rgba(9, 11, 16, 0.85);
   box-shadow:
     inset 0 1.5px 3px rgba(0, 0, 0, 0.75),
-    0 1px 0 rgba(34, 211, 238, 0.08);
+    0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .liquid-glass-fill {
@@ -431,33 +435,33 @@ dialog::backdrop {
   background: linear-gradient(180deg, var(--color-bg-alt) 0%, var(--color-bg) 100%);
 }
 
-/* Translucent Orbital Sidebar / Header Surface */
+/* Translucent Studio Sidebar / Header Surface */
 .bg-vibrancy {
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
   background-color: var(--color-sidebar);
-  box-shadow: 0 1px 3px 0 rgba(8, 20, 38, 0.05);
+  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
 }
 .dark .bg-vibrancy {
   background-color: var(--color-sidebar);
   box-shadow:
-    inset 0 1px 0 0 rgba(34, 211, 238, 0.08),
-    0 8px 28px -8px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
+    0 8px 32px -8px rgba(0, 0, 0, 0.65);
 }
 
-/* Ambient Orbital Field Canvas */
+/* Ambient Studio Field Canvas */
 .liquid-aurora-canvas {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(2, 132, 199, 0.12), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(6, 182, 212, 0.07), transparent 65%);
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99, 116, 255, 0.10), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(139, 92, 246, 0.06), transparent 65%);
 }
 
 .dark .liquid-aurora-canvas {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(6, 182, 212, 0.16), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 88% 96%, rgba(56, 189, 248, 0.08), transparent 65%);
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99, 116, 255, 0.12), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 88% 96%, rgba(129, 140, 248, 0.06), transparent 65%);
 }
 
 @property --hud-beam-angle {
@@ -479,69 +483,51 @@ dialog::backdrop {
 }
 
 /* ============================================================
-   Tactical Orbital HUD Utilities
+   Liquid Glass & HUD Frame Utilities
    ============================================================ */
 .hud-frame {
   position: relative;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .dark .hud-frame {
   background-image: linear-gradient(
     180deg,
-    rgba(34, 211, 238, 0.05) 0%,
-    rgba(10, 17, 32, 0.02) 45%
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(17, 22, 33, 0.02) 50%
   );
 }
 
 .hud-chamfer-sm {
-  clip-path: polygon(
-    0 8px,
-    8px 0,
-    calc(100% - 8px) 0,
-    100% 8px,
-    100% calc(100% - 8px),
-    calc(100% - 8px) 100%,
-    8px 100%,
-    0 calc(100% - 8px)
-  );
+  border-radius: 0.75rem;
 }
 
 .hud-chamfer-md {
-  clip-path: polygon(
-    0 12px,
-    12px 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% calc(100% - 12px),
-    calc(100% - 12px) 100%,
-    12px 100%,
-    0 calc(100% - 12px)
-  );
+  border-radius: 1rem;
 }
 
 .hud-grid-overlay {
   background-image:
-    linear-gradient(to right, rgba(2, 132, 199, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(2, 132, 199, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, rgba(99, 116, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(99, 116, 255, 0.05) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
 .dark .hud-grid-overlay {
   background-image:
-    linear-gradient(to right, rgba(34, 211, 238, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
 }
 
 .hud-scanline-subtle {
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(2, 132, 199, 0.025) 0px,
-    rgba(2, 132, 199, 0.025) 1px,
+    rgba(99, 116, 255, 0.02) 0px,
+    rgba(99, 116, 255, 0.02) 1px,
     transparent 1px,
     transparent 4px
   );
@@ -550,8 +536,8 @@ dialog::backdrop {
 .dark .hud-scanline-subtle {
   background-image: repeating-linear-gradient(
     0deg,
-    rgba(34, 211, 238, 0.03) 0px,
-    rgba(34, 211, 238, 0.03) 1px,
+    rgba(255, 255, 255, 0.02) 0px,
+    rgba(255, 255, 255, 0.02) 1px,
     transparent 1px,
     transparent 4px
   );
@@ -566,7 +552,7 @@ dialog::backdrop {
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(34, 211, 238, 0.55) 50%,
+    rgba(99, 116, 255, 0.55) 50%,
     transparent 100%
   );
   background-size: 200% 100%;
@@ -574,8 +560,8 @@ dialog::backdrop {
 
 .hud-glow-cyan {
   box-shadow:
-    0 0 0 1px rgba(34, 211, 238, 0.25),
-    0 0 22px -6px rgba(6, 182, 212, 0.45);
+    0 0 0 1px rgba(99, 116, 255, 0.25),
+    0 0 22px -6px rgba(99, 116, 255, 0.45);
 }
 
 .hud-glow-amber {
@@ -597,9 +583,9 @@ dialog::backdrop {
     from var(--hud-beam-angle, 0deg),
     transparent 0deg,
     transparent 245deg,
-    var(--hud-beam-color, rgba(34, 211, 238, 0.9)) 305deg,
+    var(--hud-beam-color, rgba(99, 116, 255, 0.9)) 305deg,
     rgba(255, 255, 255, 0.92) 330deg,
-    var(--hud-beam-color-end, rgba(56, 189, 248, 0.55)) 350deg,
+    var(--hud-beam-color-end, rgba(129, 140, 248, 0.55)) 350deg,
     transparent 360deg
   );
   -webkit-mask:
@@ -614,15 +600,15 @@ dialog::backdrop {
 
 .hud-blueprint-canvas {
   background-image:
-    radial-gradient(circle at 14% 18%, rgba(2, 132, 199, 0.08) 0%, transparent 45%),
-    radial-gradient(rgba(2, 132, 199, 0.14) 1px, transparent 1px);
+    radial-gradient(circle at 14% 18%, rgba(99, 116, 255, 0.08) 0%, transparent 45%),
+    radial-gradient(rgba(99, 116, 255, 0.12) 1px, transparent 1px);
   background-size: 100% 100%, 18px 18px;
 }
 
 .dark .hud-blueprint-canvas {
   background-image:
-    radial-gradient(circle at 14% 18%, rgba(34, 211, 238, 0.09) 0%, transparent 45%),
-    radial-gradient(rgba(34, 211, 238, 0.14) 1px, transparent 1px);
+    radial-gradient(circle at 14% 18%, rgba(99, 116, 255, 0.09) 0%, transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
   background-size: 100% 100%, 18px 18px;
 }
 
@@ -798,8 +784,8 @@ button:disabled,
     100% { transform: translateX(220%) skewX(-20deg); }
   }
   @keyframes ctaGlowPulse {
-    0%, 100% { box-shadow: 0 8px 24px -8px rgba(6, 182, 212, 0.45), 0 0 0 0 rgba(34, 211, 238, 0.48); }
-    50% { box-shadow: 0 12px 32px -8px rgba(34, 211, 238, 0.6), 0 0 0 8px rgba(34, 211, 238, 0); }
+    0%, 100% { box-shadow: 0 8px 24px -8px rgba(99, 116, 255, 0.45), 0 0 0 0 rgba(99, 116, 255, 0.48); }
+    50% { box-shadow: 0 12px 32px -8px rgba(99, 116, 255, 0.6), 0 0 0 8px rgba(99, 116, 255, 0); }
   }
   .btn-cta {
     animation: ctaGlowPulse 2.4s ease-in-out infinite;
@@ -824,7 +810,7 @@ button:disabled,
       box-shadow:
         0 0 8px #fde047,
         0 0 20px color-mix(in srgb, var(--color-primary) 65%, transparent),
-        0 0 32px rgba(34, 211, 238, 0.4),
+        0 0 32px rgba(99, 116, 255, 0.35),
         inset 0 0 10px rgba(253, 224, 71, 0.3);
     }
     50% {
@@ -832,17 +818,17 @@ button:disabled,
       box-shadow:
         0 0 14px #fef08a,
         0 0 28px #facc15,
-        0 0 44px rgba(34, 211, 238, 0.6),
+        0 0 44px rgba(99, 116, 255, 0.5),
         inset 0 0 14px rgba(255, 255, 255, 0.25);
     }
   }
   @keyframes topology-router-icon-shake {
     0%, 100% { transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 2px #fde047); }
     25% { transform: rotate(-5deg) scale(1.08); filter: drop-shadow(0 0 6px #facc15); }
-    75% { transform: rotate(5deg) scale(1.08); filter: drop-shadow(0 0 6px #22d3ee); }
+    75% { transform: rotate(5deg) scale(1.08); filter: drop-shadow(0 0 6px #8195fb); }
   }
   @keyframes topology-router-label-flicker {
-    0%, 100% { text-shadow: 0 0 6px #fde047, 0 0 12px #22d3ee; }
+    0%, 100% { text-shadow: 0 0 6px #fde047, 0 0 12px #8195fb; }
     50% { text-shadow: 0 0 10px #fff, 0 0 18px #facc15; }
   }
   @keyframes topology-edge-dash {
@@ -878,20 +864,20 @@ button:disabled,
 }
 
 .topology-router-badge {
-  box-shadow: 0 0 10px #fde047, 0 0 16px rgba(34, 211, 238, 0.6);
+  box-shadow: 0 0 10px #fde047, 0 0 16px rgba(99, 116, 255, 0.45);
 }
 
 /* Dot Grid Background Pattern */
 .dot-grid-bg {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(circle at 15% 20%, rgba(2, 132, 199, 0.10) 0%, transparent 42%),
-    radial-gradient(circle at 85% 80%, rgba(6, 182, 212, 0.08) 0%, transparent 42%);
+    radial-gradient(circle at 15% 20%, rgba(99, 116, 255, 0.08) 0%, transparent 42%),
+    radial-gradient(circle at 85% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 42%);
 }
 .dark .dot-grid-bg {
   background-image:
-    radial-gradient(circle at 15% 20%, rgba(6, 182, 212, 0.18) 0%, transparent 42%),
-    radial-gradient(circle at 85% 80%, rgba(34, 211, 238, 0.10) 0%, transparent 42%);
+    radial-gradient(circle at 15% 20%, rgba(99, 116, 255, 0.12) 0%, transparent 42%),
+    radial-gradient(circle at 85% 80%, rgba(129, 140, 248, 0.08) 0%, transparent 42%);
 }
 
 /* Landing-style faint grid overlay (use absolute pos inside relative parent) */

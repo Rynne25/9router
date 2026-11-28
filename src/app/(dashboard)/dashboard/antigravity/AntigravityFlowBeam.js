@@ -57,14 +57,14 @@ export default function AntigravityFlowBeam({
               "inline-flex size-2 shrink-0 rounded-full",
               ideBeamActive
                 ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]"
-                : "bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.8)]",
+                : "bg-brand-500 shadow-[0_0_8px_rgba(99, 116, 255,0.8)]",
               !motionPaused && "animate-pulse"
             )}
           />
           <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-text-main whitespace-nowrap">
             LUỒNG ĐỊNH TUYẾN ANTIGRAVITY
           </span>
-          <span className="hidden sm:inline-flex items-center rounded border border-cyan-500/25 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-700 dark:text-cyan-300 whitespace-nowrap">
+          <span className="hidden sm:inline-flex items-center rounded border border-brand-500/25 bg-brand-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300 whitespace-nowrap">
             KHÔNG CẦN KHỞI ĐỘNG LẠI IDE
           </span>
         </div>
@@ -92,12 +92,12 @@ export default function AntigravityFlowBeam({
               "bg-gradient-to-br from-surface-2/95 via-surface-2/80 to-surface/70 backdrop-blur-md",
               "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
               hoveredStep === 0 || hoveredStep === 1
-                ? "border-cyan-400/75 ring-1 ring-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.22)]"
+                ? "border-brand-400/75 ring-1 ring-brand-400/35 shadow-[0_0_24px_rgba(99, 116, 255,0.22)]"
                 : hoveredStep === 2
                   ? "opacity-75 border-border"
                   : ideBeamActive
                     ? "border-emerald-500/45 shadow-[0_0_22px_rgba(16,185,129,0.16),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "border-border hover:border-cyan-500/35"
+                    : "border-border hover:border-brand-500/35"
             )}
           >
             <div className="flex items-start justify-between gap-2 min-w-0">
@@ -107,7 +107,7 @@ export default function AntigravityFlowBeam({
                     "flex size-9 shrink-0 items-center justify-center rounded-lg border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
                     ideBeamActive
                       ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                      : "border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400"
+                      : "border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400"
                   )}
                 >
                   <span className="material-symbols-outlined text-[19px]">terminal</span>
@@ -143,7 +143,7 @@ export default function AntigravityFlowBeam({
                       ? "bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.9)]"
                       : dnsActive
                         ? "bg-amber-500"
-                        : "bg-cyan-500/70",
+                        : "bg-brand-500/70",
                     ideBeamActive && !motionPaused && "animate-pulse"
                   )}
                 />
@@ -177,7 +177,7 @@ export default function AntigravityFlowBeam({
                 }
                 className={cn(
                   "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors",
-                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60",
+                  "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60",
                   dnsActive
                     ? "border-emerald-500/60 bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
                     : "border-border bg-surface-3",
@@ -201,7 +201,7 @@ export default function AntigravityFlowBeam({
                   <Link
                     href="/dashboard/mitm"
                     data-cursor-target
-                    className="text-cyan-600 dark:text-cyan-400 hover:underline whitespace-nowrap"
+                    className="text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap"
                   >
                     Bật cổng :443 để gạt DNS →
                   </Link>
@@ -243,10 +243,10 @@ export default function AntigravityFlowBeam({
               "bg-gradient-to-br from-surface-2/95 via-surface-2/80 to-surface/70 backdrop-blur-md",
               "shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
               hoveredStep !== null
-                ? "border-cyan-400/75 ring-1 ring-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.22)]"
+                ? "border-brand-400/75 ring-1 ring-brand-400/35 shadow-[0_0_24px_rgba(99, 116, 255,0.22)]"
                 : mitmRunning
-                  ? "border-cyan-500/50 shadow-[0_0_24px_rgba(6,182,212,0.18),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                  : "border-border hover:border-cyan-500/35"
+                  ? "border-brand-500/50 shadow-[0_0_24px_rgba(99, 116, 255,0.18),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  : "border-border hover:border-brand-500/35"
             )}
           >
             <div className="flex items-start justify-between gap-2 min-w-0">
@@ -255,7 +255,7 @@ export default function AntigravityFlowBeam({
                   className={cn(
                     "flex size-9 shrink-0 items-center justify-center rounded-lg border shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]",
                     mitmRunning
-                      ? "border-cyan-500/45 bg-cyan-500/15 text-cyan-600 dark:text-cyan-400"
+                      ? "border-brand-500/45 bg-brand-500/15 text-brand-600 dark:text-brand-400"
                       : "border-border bg-surface-3 text-text-muted"
                   )}
                 >
@@ -285,7 +285,7 @@ export default function AntigravityFlowBeam({
                       {mitmRunning ? ":443 ĐANG CHẠY" : ":443 ĐANG DỪNG"}
                     </span>
                     {certTrusted && (
-                      <span className="font-mono text-[9.5px] font-semibold text-cyan-600 dark:text-cyan-400 whitespace-nowrap">
+                      <span className="font-mono text-[9.5px] font-semibold text-brand-600 dark:text-brand-400 whitespace-nowrap">
                         CA OK
                       </span>
                     )}
@@ -304,7 +304,7 @@ export default function AntigravityFlowBeam({
                   type="button"
                   data-cursor-target
                   onClick={handleCopyGateway}
-                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/15 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
+                  className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-500/15 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
                   title="Sao chép URL Gateway"
                 >
                   <span className="material-symbols-outlined text-[13px]">
@@ -324,7 +324,7 @@ export default function AntigravityFlowBeam({
                   href="/dashboard/mitm"
                   data-cursor-target
                   onClick={() => playHudSound("click")}
-                  className="inline-flex items-center gap-0.5 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-0.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap shrink-0"
                 >
                   <span>Bảng MITM</span>
                   <span className="material-symbols-outlined text-[12px]">arrow_forward</span>
@@ -351,17 +351,17 @@ export default function AntigravityFlowBeam({
               "bg-gradient-to-br from-surface-2/95 via-surface-2/80 to-surface/70 backdrop-blur-md",
               "shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
               hoveredStep === 2 || hoveredStep === 1
-                ? "border-cyan-400/75 ring-1 ring-cyan-400/35 shadow-[0_0_24px_rgba(34,211,238,0.22)]"
+                ? "border-brand-400/75 ring-1 ring-brand-400/35 shadow-[0_0_24px_rgba(99, 116, 255,0.22)]"
                 : hoveredStep === 0
                   ? "opacity-75 border-border"
                   : poolOnline
-                    ? "border-cyan-500/40 shadow-[0_0_20px_rgba(6,182,212,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
-                    : "border-border hover:border-cyan-500/35"
+                    ? "border-brand-500/40 shadow-[0_0_20px_rgba(99, 116, 255,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]"
+                    : "border-border hover:border-brand-500/35"
             )}
           >
             <div className="flex items-start justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-500/35 bg-cyan-500/12 text-cyan-600 dark:text-cyan-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-brand-500/35 bg-brand-500/12 text-brand-600 dark:text-brand-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                   <span className="material-symbols-outlined text-[19px]">layers</span>
                 </div>
                 <div className="min-w-0">
@@ -412,14 +412,14 @@ export default function AntigravityFlowBeam({
 
             <div className="flex items-center justify-between gap-2 text-[10px] font-mono min-w-0">
               <span className="text-text-subtle truncate min-w-0" title="Mô-đun tiết kiệm token đang bật">
-                Nén Token: <strong className="text-cyan-600 dark:text-cyan-400">{tokenSaversCount}/4</strong>
+                Nén Token: <strong className="text-brand-600 dark:text-brand-400">{tokenSaversCount}/4</strong>
               </span>
               <MagneticButton strength={3} className="shrink-0">
                 <Link
                   href="/dashboard/quota?provider=antigravity"
                   data-cursor-target
                   onClick={() => playHudSound("click")}
-                  className="inline-flex items-center gap-0.5 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-0.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap shrink-0"
                 >
                   <span>Bảng Quota</span>
                   <span className="material-symbols-outlined text-[12px]">arrow_forward</span>

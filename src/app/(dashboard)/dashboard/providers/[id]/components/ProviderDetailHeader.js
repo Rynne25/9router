@@ -64,7 +64,7 @@ export default function ProviderDetailHeader({
         <Link
           href="/dashboard/providers"
           data-cursor-target
-          className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-cyan-500/40 hover:text-cyan-600 dark:border-white/10 dark:bg-white/[0.03] dark:hover:text-cyan-300"
+          className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-black/10 bg-black/[0.02] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-brand-500/40 hover:text-brand-600 dark:border-white/10 dark:bg-white/[0.03] dark:hover:text-brand-300"
         >
           <span className="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>
@@ -88,7 +88,7 @@ export default function ProviderDetailHeader({
           <div className="relative z-10 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               <div
-                className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-cyan-500/30 bg-black/[0.03] shadow-inner dark:bg-slate-950/60"
+                className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-black/[0.03] shadow-inner dark:bg-slate-950/60"
                 style={{
                   backgroundColor: `${providerInfo.color}18`,
                   boxShadow: `0 0 24px -8px ${providerInfo.color}66`,
@@ -127,7 +127,7 @@ export default function ProviderDetailHeader({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-cursor-target
-                      className="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-xs font-medium text-cyan-700 transition-colors hover:bg-cyan-500/20 dark:text-cyan-300"
+                      className="inline-flex items-center gap-1 rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 text-xs font-medium text-brand-700 transition-colors hover:bg-brand-500/20 dark:text-brand-300"
                     >
                       <span className="material-symbols-outlined text-[14px]">open_in_new</span>
                       <span>{providerInfo.notice?.apiKeyUrl ? "Lấy API Key" : "Đăng ký / Tìm hiểu thêm"}</span>
@@ -137,8 +137,8 @@ export default function ProviderDetailHeader({
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 rounded-md border border-black/10 bg-black/[0.03] px-2.5 py-1 font-mono text-text-main dark:border-white/10 dark:bg-white/[0.04]">
-                    <span className="size-1.5 rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(34,211,238,0.8)]" />
-                    <NumberTicker value={connectionsCount} className="font-bold text-cyan-600 dark:text-cyan-300" />
+                    <span className="size-1.5 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(99, 116, 255,0.8)]" />
+                    <NumberTicker value={connectionsCount} className="font-bold text-brand-600 dark:text-brand-300" />
                     <span className="text-text-muted">kết nối</span>
                   </span>
 
@@ -177,7 +177,7 @@ export default function ProviderDetailHeader({
                   <Link
                     href="/dashboard/mitm"
                     data-cursor-target
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-cyan-500/40 bg-cyan-500/15 px-3.5 font-mono text-xs font-semibold text-cyan-700 shadow-[0_0_18px_-6px_rgba(34,211,238,0.5)] transition-colors hover:bg-cyan-500/25 dark:text-cyan-200"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-brand-500/40 bg-brand-500/15 px-3.5 font-mono text-xs font-semibold text-brand-700 shadow-[0_0_18px_-6px_rgba(99, 116, 255,0.5)] transition-colors hover:bg-brand-500/25 dark:text-brand-200"
                   >
                     <span className="material-symbols-outlined text-[16px]">security</span>
                     <span>Proxy MITM</span>
@@ -197,9 +197,9 @@ export default function ProviderDetailHeader({
       )}
 
       {providerInfo.notice?.text && !providerInfo.deprecated && (
-        <div className="flex flex-col gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/[0.08] px-3.5 py-2.5 backdrop-blur-md sm:flex-row sm:items-center">
-          <span className="material-symbols-outlined shrink-0 text-[16px] text-cyan-500">info</span>
-          <p className="min-w-0 flex-1 text-xs leading-relaxed text-cyan-700 dark:text-cyan-300">
+        <div className="flex flex-col gap-2 rounded-xl border border-brand-500/30 bg-brand-500/[0.08] px-3.5 py-2.5 backdrop-blur-md sm:flex-row sm:items-center">
+          <span className="material-symbols-outlined shrink-0 text-[16px] text-brand-500">info</span>
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-brand-700 dark:text-brand-300">
             {providerInfo.notice.text}
           </p>
           {providerInfo.notice.apiKeyUrl && (
@@ -208,7 +208,7 @@ export default function ProviderDetailHeader({
               target="_blank"
               rel="noopener noreferrer"
               data-cursor-target
-              className="inline-flex justify-center rounded-md bg-cyan-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-cyan-500 sm:py-0.5"
+              className="inline-flex justify-center rounded-md bg-brand-600 px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-brand-500 sm:py-0.5"
             >
               Lấy API Key →
             </a>

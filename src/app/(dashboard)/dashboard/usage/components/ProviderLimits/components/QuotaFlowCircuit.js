@@ -60,7 +60,7 @@ export default function QuotaFlowCircuit({
               playHudSound("click");
               onSelectHealthFilter?.("all");
             }}
-            className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/25 transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1 rounded border border-brand-500/40 bg-brand-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-brand-700 dark:text-brand-300 hover:bg-brand-500/25 transition-colors cursor-pointer whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[12px]">filter_alt_off</span>
             <span>Xóa lọc</span>
@@ -92,7 +92,7 @@ export default function QuotaFlowCircuit({
                 onSelectHealthFilter?.("all");
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {healthFilter === "all" ? "Đang hiển thị tất cả" : "Nhấp để xem tất cả"}
                 </span>
               }

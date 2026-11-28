@@ -168,13 +168,13 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
       >
         <div className="flex flex-col gap-2.5">
           {/* Top Header Row — Orbital Telemetry & Server Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/15 pb-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-500/15 pb-2.5">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <div
                 className={`size-7 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
                   isRunning
                     ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-500"
-                    : "bg-cyan-500/12 border-cyan-500/30 text-cyan-600 dark:text-cyan-400"
+                    : "bg-brand-500/12 border-brand-500/30 text-brand-600 dark:text-brand-400"
                 }`}
               >
                 <span className="material-symbols-outlined text-[16px]">security</span>
@@ -214,7 +214,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                   <span>{certTrusted ? "CHỨNG CHỈ TIN CẬY" : "CHƯA TIN CẬY CA"}</span>
                 </span>
 
-                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-cyan-700 dark:text-cyan-300">
+                <span className="hidden sm:inline-flex items-center gap-1 rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300">
                   <span className="material-symbols-outlined text-[12px]">alt_route</span>
                   <span>CHUYỂN TIẾP THÔNG MINH</span>
                 </span>
@@ -222,7 +222,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
 
               {/* Glassmorphic Pipeline Telemetry (1.CA -> 2.TLS:443 -> 3.DNS) */}
               <div
-                className="hidden lg:flex items-center gap-1.5 ml-1 rounded-lg border border-cyan-500/20 bg-white/60 dark:bg-[#070D1B]/75 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] shadow-2xs"
+                className="hidden lg:flex items-center gap-1.5 ml-1 rounded-lg border border-brand-500/20 bg-white/60 dark:bg-[#070D1B]/75 backdrop-blur-md px-2.5 py-1 font-mono text-[10px] shadow-2xs"
                 data-i18n-skip="true"
               >
                 <span
@@ -239,7 +239,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                   />
                   <span>1.CA</span>
                 </span>
-                <span className="text-cyan-500/50">→</span>
+                <span className="text-brand-500/50">→</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1 py-0.5 ${
                     isRunning
@@ -254,17 +254,17 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                   />
                   <span>2.TLS:443</span>
                 </span>
-                <span className="text-cyan-500/50">→</span>
+                <span className="text-brand-500/50">→</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1 py-0.5 hud-telemetry-num ${
                     activeDnsToolsCount > 0
-                      ? "text-cyan-600 dark:text-cyan-400 font-bold"
+                      ? "text-brand-600 dark:text-brand-400 font-bold"
                       : "text-text-muted"
                   }`}
                 >
                   <span
                     className={`size-1.5 rounded-full ${
-                      activeDnsToolsCount > 0 ? "bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]" : "bg-slate-400/60"
+                      activeDnsToolsCount > 0 ? "bg-brand-400 shadow-[0_0_6px_rgba(99, 116, 255,0.8)]" : "bg-slate-400/60"
                     }`}
                   />
                   <span>3.DNS({activeDnsToolsCount})</span>
@@ -283,7 +283,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                 }}
                 disabled={loading}
                 title="Làm mới trạng thái MITM"
-                className="flex size-7 items-center justify-center rounded-lg border border-cyan-500/20 bg-white/60 text-text-muted transition-all hover:border-cyan-500/45 hover:text-cyan-600 dark:bg-white/[0.04] dark:hover:text-cyan-300 disabled:opacity-50 cursor-pointer"
+                className="flex size-7 items-center justify-center rounded-lg border border-brand-500/20 bg-white/60 text-text-muted transition-all hover:border-brand-500/45 hover:text-brand-600 dark:bg-white/[0.04] dark:hover:text-brand-300 disabled:opacity-50 cursor-pointer"
               >
                 <span className={`material-symbols-outlined text-[15px] ${loading ? "animate-spin" : ""}`}>
                   refresh
@@ -326,7 +326,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                     onClick={() => handleAction("start")}
                     disabled={loading || !status || noPrivilege}
                     title={serverIsWindows && !isAdmin ? "Cần quyền Administrator" : undefined}
-                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-cyan-500/50 bg-primary text-white px-3 text-[11px] font-bold shadow-[0_0_12px_-3px_rgba(6,182,212,0.5)] transition-all hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex h-7 items-center justify-center gap-1 rounded-lg border border-brand-500/50 bg-primary text-white px-3 text-[11px] font-bold shadow-[0_0_12px_-3px_rgba(99, 116, 255,0.5)] transition-all hover:bg-primary-hover active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[14px]">play_circle</span>
                     <span>Khởi động Server</span>
@@ -338,8 +338,8 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
 
           {/* Crisp Inline DNS/Router Config Inputs */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            <div className="flex items-center gap-2 rounded-lg border border-cyan-500/20 bg-white/55 dark:bg-[#070D1B]/75 px-2.5 py-1.5 transition-colors focus-within:border-cyan-500/50">
-              <span className="material-symbols-outlined text-[14px] text-cyan-600 dark:text-cyan-400 shrink-0">lan</span>
+            <div className="flex items-center gap-2 rounded-lg border border-brand-500/20 bg-white/55 dark:bg-[#070D1B]/75 px-2.5 py-1.5 transition-colors focus-within:border-brand-500/50">
+              <span className="material-symbols-outlined text-[14px] text-brand-600 dark:text-brand-400 shrink-0">lan</span>
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted shrink-0">
                 URL Router
               </span>
@@ -349,12 +349,12 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                 onChange={(e) => setMitmRouterBaseUrl(e.target.value)}
                 placeholder={DEFAULT_MITM_ROUTER_BASE}
                 disabled={isRunning}
-                className="flex-1 min-w-0 h-6 px-2 bg-white/80 dark:bg-black/40 rounded border border-black/10 dark:border-cyan-500/20 text-[11px] font-mono text-text-main focus:outline-none focus:border-cyan-500 disabled:opacity-60"
+                className="flex-1 min-w-0 h-6 px-2 bg-white/80 dark:bg-black/40 rounded border border-black/10 dark:border-brand-500/20 text-[11px] font-mono text-text-main focus:outline-none focus:border-brand-500 disabled:opacity-60"
               />
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg border border-cyan-500/20 bg-white/55 dark:bg-[#070D1B]/75 px-2.5 py-1.5 transition-colors focus-within:border-cyan-500/50">
-              <span className="material-symbols-outlined text-[14px] text-cyan-600 dark:text-cyan-400 shrink-0">vpn_key</span>
+            <div className="flex items-center gap-2 rounded-lg border border-brand-500/20 bg-white/55 dark:bg-[#070D1B]/75 px-2.5 py-1.5 transition-colors focus-within:border-brand-500/50">
+              <span className="material-symbols-outlined text-[14px] text-brand-600 dark:text-brand-400 shrink-0">vpn_key</span>
               <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted shrink-0">
                 Khóa API
               </span>
@@ -365,7 +365,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                 onChange={(e) => setSelectedApiKey(e.target.value)}
                 disabled={isRunning}
                 placeholder={cloudEnabled ? "Nhập hoặc chọn API key" : "sk_9router (mặc định)"}
-                className="flex-1 min-w-0 h-6 px-2 bg-white/80 dark:bg-black/40 rounded border border-black/10 dark:border-cyan-500/20 text-[11px] font-mono text-text-main focus:outline-none focus:border-cyan-500 disabled:opacity-60"
+                className="flex-1 min-w-0 h-6 px-2 bg-white/80 dark:bg-black/40 rounded border border-black/10 dark:border-brand-500/20 text-[11px] font-mono text-text-main focus:outline-none focus:border-brand-500 disabled:opacity-60"
               />
               {apiKeys?.length > 0 && (
                 <datalist id="mitm-api-keys">
@@ -398,7 +398,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
       {/* Password Modal */}
       {showPasswordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm">
-          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-xl border border-cyan-500/30 bg-surface p-5 shadow-xl sm:p-6">
+          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-xl border border-brand-500/30 bg-surface p-5 shadow-xl sm:p-6">
             <h3 className="font-semibold text-text-main">Yêu cầu mật khẩu Sudo</h3>
             <div className="flex items-start gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
               <span className="material-symbols-outlined text-amber-500 text-[20px]">warning</span>
@@ -432,7 +432,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
       {/* Port 443 Conflict Modal */}
       {port443Conflict && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-sm">
-          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-xl border border-cyan-500/30 bg-surface p-5 shadow-xl sm:p-6">
+          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-xl border border-brand-500/30 bg-surface p-5 shadow-xl sm:p-6">
             <h3 className="font-semibold text-text-main">Cổng 443 đang bị chiếm dụng</h3>
             <div className="flex items-start gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
               <span className="material-symbols-outlined text-amber-500 text-[20px]">warning</span>

@@ -264,7 +264,7 @@ export function formatMetaChips(meta) {
     chips.push({
       key: "proto",
       label: String(meta.proto).toUpperCase(),
-      tone: "bg-cyan-500/15 text-cyan-300 border-cyan-500/35 font-mono",
+      tone: "bg-brand-500/15 text-brand-300 border-brand-500/35 font-mono",
     });
   }
   if (meta.originalModel) {

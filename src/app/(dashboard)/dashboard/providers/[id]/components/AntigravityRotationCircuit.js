@@ -100,7 +100,7 @@ export default function AntigravityRotationCircuit({
                 onToggleRoundRobin?.();
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {isRoundRobin ? "Nhấp để về mặc định" : "Nhấp để bật Round-Robin"}
                 </span>
               }
@@ -144,8 +144,8 @@ export default function AntigravityRotationCircuit({
                       className={cn(
                         "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap",
                         active
-                          ? "border-cyan-500/60 bg-cyan-500/20 text-cyan-700 dark:text-cyan-200"
-                          : "border-border-subtle bg-surface/70 text-text-muted hover:text-text-main hover:border-cyan-500/35"
+                          ? "border-brand-500/60 bg-brand-500/20 text-brand-700 dark:text-brand-200"
+                          : "border-border-subtle bg-surface/70 text-text-muted hover:text-text-main hover:border-brand-500/35"
                       )}
                     >
                       <span>{tier.label}</span>
@@ -183,7 +183,7 @@ export default function AntigravityRotationCircuit({
                     href="/dashboard/quota?provider=antigravity"
                     data-cursor-target
                     onClick={() => playHudSound("click")}
-                    className="inline-flex items-center gap-0.5 font-semibold text-cyan-600 dark:text-cyan-400 hover:underline whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-0.5 font-semibold text-brand-600 dark:text-brand-400 hover:underline whitespace-nowrap shrink-0"
                   >
                     <span>Bảng Quota</span>
                     <span className="material-symbols-outlined text-[12px]">arrow_forward</span>

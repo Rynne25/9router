@@ -274,14 +274,14 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
   return (
     <>
       {/* Mobile-only top bar (< lg) */}
-      <header className="lg:hidden shrink-0 h-11 flex items-center justify-between gap-2 px-3 border-b border-cyan-500/15 bg-sidebar/85 backdrop-blur-xl z-20">
+      <header className="lg:hidden shrink-0 h-11 flex items-center justify-between gap-2 px-3 border-b border-border bg-sidebar/85 backdrop-blur-xl z-20">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {showMenuButton && (
             <button
               type="button"
               onClick={onMenuClick}
               aria-label="Open navigation"
-              className="flex items-center justify-center size-7 rounded-lg text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors shrink-0"
+              className="flex items-center justify-center size-7 rounded-lg text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors shrink-0"
             >
               <span className="material-symbols-outlined text-[18px]">menu</span>
             </button>
@@ -289,7 +289,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
           {title && (
             <div className="flex items-center gap-1.5 min-w-0">
               {icon && (
-                <span className="material-symbols-outlined text-cyan-600 dark:text-cyan-400 text-[16px] shrink-0">
+                <span className="material-symbols-outlined text-brand-600 dark:text-brand-400 text-[16px] shrink-0">
                   {icon}
                 </span>
               )}
@@ -308,19 +308,19 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
               openCommandPalette();
             }}
             aria-label="Open Command Palette"
-            className="flex items-center justify-center size-7 rounded-lg border border-border bg-surface/60 text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:border-cyan-500/35 transition-colors"
+            className="flex items-center justify-center size-7 rounded-lg border border-border bg-surface/60 text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:border-brand-500/35 transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">terminal</span>
           </button>
         </div>
       </header>
 
-      {/* Ultra-slim Desktop Orbital Telemetry Bar (lg+) */}
-      <header className="hidden lg:flex shrink-0 h-11 items-center justify-between gap-3 px-5 border-b border-cyan-500/15 dark:border-cyan-400/15 bg-sidebar/75 backdrop-blur-xl z-20">
+      {/* Ultra-slim Desktop Frosted Studio Bar (lg+) */}
+      <header className="hidden lg:flex shrink-0 h-12 items-center justify-between gap-3 px-5 border-b border-black/[0.06] dark:border-white/[0.08] bg-sidebar/75 backdrop-blur-2xl z-20">
         {/* Left: Route Icon + Title / Breadcrumbs */}
         <div className="flex items-center gap-2.5 min-w-0">
           {icon && (
-            <div className="flex items-center justify-center size-6 rounded-md bg-cyan-500/10 border border-cyan-500/25 text-cyan-600 dark:text-cyan-400 shrink-0">
+            <div className="flex items-center justify-center size-6 rounded-md bg-brand-500/10 border border-brand-500/25 text-brand-600 dark:text-brand-400 shrink-0">
               <span className="material-symbols-outlined text-[15px]">{icon}</span>
             </div>
           )}
@@ -337,7 +337,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
                       <Link
                         href={crumb.href}
                         onClick={() => playHudSound("click")}
-                        className="text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors truncate"
+                        className="text-text-muted hover:text-brand-600 dark:hover:text-brand-300 transition-colors truncate"
                       >
                         {translate(crumb.label)}
                       </Link>
@@ -356,8 +356,8 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
                 {translate(title || "Antigravity Command Center")}
               </h1>
               {pathname === "/dashboard" && (
-                <span className="px-1.5 py-0.5 rounded bg-cyan-500/10 border border-cyan-500/25 text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-300 shrink-0">
-                  HUD
+                <span className="px-1.5 py-0.5 rounded bg-brand-500/10 border border-brand-500/25 text-[10px] font-mono font-semibold uppercase tracking-wider text-brand-700 dark:text-brand-300 shrink-0">
+                  STUDIO
                 </span>
               )}
             </div>
@@ -377,7 +377,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
               "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-mono font-semibold tracking-tight transition-all",
               mitmLive
                 ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(16,185,129,0.45)]"
-                : "border-border bg-surface-2/80 text-text-muted hover:text-text-main hover:border-cyan-500/35"
+                : "border-border bg-surface-2/80 text-text-muted hover:text-text-main hover:border-brand-500/35"
             )}
           >
             <span
@@ -409,7 +409,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
                 headroomLive
                   ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(16,185,129,0.45)]"
                   : headroomStarting
-                    ? "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:border-cyan-400/55"
+                    ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300 hover:border-brand-400/55"
                     : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:border-amber-400/55"
               )}
             >
@@ -419,7 +419,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
                   headroomLive
                     ? cn("bg-emerald-500", !motionPaused && "animate-pulse")
                     : headroomStarting
-                      ? cn("bg-cyan-500", !motionPaused && "animate-pulse")
+                      ? cn("bg-brand-500", !motionPaused && "animate-pulse")
                       : "bg-amber-500/80"
                 )}
                 aria-hidden="true"
@@ -443,7 +443,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
             }}
             aria-label="Mở bảng lệnh nhanh"
             title="Bảng lệnh nhanh (Ctrl+K / Cmd+K)"
-            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-border bg-surface-2/80 text-xs text-text-muted hover:text-cyan-700 dark:hover:text-cyan-300 hover:border-cyan-500/40 hover:bg-cyan-500/[0.08] transition-all"
+            className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-border bg-surface-2/80 text-xs text-text-muted hover:text-brand-700 dark:hover:text-brand-300 hover:border-brand-500/40 hover:bg-brand-500/[0.08] transition-all"
           >
             <span className="material-symbols-outlined text-[15px]">search</span>
             <span className="text-[11px] font-medium">Lệnh nhanh</span>
@@ -464,8 +464,8 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
             className={cn(
               "inline-flex items-center gap-1 h-7 px-2 rounded-lg border text-[11px] font-mono transition-all",
               cursorPreset !== "off" && !motionPaused
-                ? "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:border-cyan-400/60"
-                : "border-border bg-surface-2/80 text-text-muted hover:text-cyan-700 dark:hover:text-cyan-300 hover:border-cyan-500/35"
+                ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300 hover:border-brand-400/60"
+                : "border-border bg-surface-2/80 text-text-muted hover:text-brand-700 dark:hover:text-brand-300 hover:border-brand-500/35"
             )}
           >
             <span className="material-symbols-outlined text-[15px]">
@@ -487,7 +487,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
               "inline-flex items-center gap-1 h-7 px-2 rounded-lg border text-[11px] font-mono transition-all",
               motionPaused
                 ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:border-amber-400/60"
-                : "border-border bg-surface-2/80 text-text-muted hover:text-cyan-700 dark:hover:text-cyan-300 hover:border-cyan-500/35"
+                : "border-border bg-surface-2/80 text-text-muted hover:text-brand-700 dark:hover:text-brand-300 hover:border-brand-500/35"
             )}
           >
             <span className="material-symbols-outlined text-[15px]">
@@ -508,8 +508,8 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
             className={cn(
               "inline-flex items-center justify-center size-7 rounded-lg border transition-all",
               soundEnabled
-                ? "border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 shadow-[0_0_10px_-3px_rgba(6,182,212,0.45)]"
-                : "border-border bg-surface-2/80 text-text-muted hover:text-text-main hover:border-cyan-500/35"
+                ? "border-brand-500/35 bg-brand-500/12 text-brand-700 dark:text-brand-300 shadow-[0_0_10px_-3px_rgba(99,116,255,0.45)]"
+                : "border-border bg-surface-2/80 text-text-muted hover:text-text-main hover:border-brand-500/35"
             )}
           >
             <span className="material-symbols-outlined text-[16px]">
@@ -540,7 +540,7 @@ function HeaderSearch() {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-7 pl-7 pr-7 rounded-lg border border-border bg-surface/70 text-xs focus:outline-none focus:border-cyan-500/60 focus:ring-2 focus:ring-cyan-500/20 transition-all"
+        className="w-full h-7 pl-7 pr-7 rounded-lg border border-border bg-surface/70 text-xs focus:outline-none focus:border-brand-500/60 focus:ring-2 focus:ring-brand-500/20 transition-all"
       />
       {query && (
         <button

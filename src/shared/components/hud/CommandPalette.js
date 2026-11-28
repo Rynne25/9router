@@ -594,14 +594,20 @@ export function CommandPalette() {
       onKeyDown={handleKeyDown}
       className={cn(
         "hud-command-dialog m-auto w-[min(92vw,620px)] max-h-[78vh] rounded-2xl p-0",
-        "bg-[var(--color-surface)] text-[var(--color-text-main)] border border-[var(--color-border)]",
-        "shadow-[var(--shadow-elevated)] backdrop-blur-xl overflow-hidden",
+        "bg-[var(--color-surface)]/95 text-[var(--color-text-main)] border border-black/10 dark:border-white/12",
+        "shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl overflow-hidden",
         "backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm"
       )}
     >
+      {/* Top specular hairline */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent z-10"
+      />
+
       {/* Search bar */}
       <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-surface-2)]">
-        <span className="material-symbols-outlined text-[20px] text-[var(--color-primary)]">
+        <span className="material-symbols-outlined text-[20px] text-brand-500">
           terminal
         </span>
         <input
@@ -663,7 +669,7 @@ export function CommandPalette() {
                 className={cn(
                   "w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors",
                   isActive
-                    ? "bg-[var(--color-primary)]/12 border border-[var(--color-primary)]/35 text-[var(--color-text-main)]"
+                    ? "bg-brand-500/12 border border-brand-500/30 text-[var(--color-text-main)]"
                     : "border border-transparent hover:bg-[var(--color-surface-2)] text-[var(--color-text-main)]"
                 )}
               >
@@ -671,7 +677,7 @@ export function CommandPalette() {
                   <span
                     className={cn(
                       "material-symbols-outlined text-[18px] shrink-0",
-                      isActive ? "text-[var(--color-primary)]" : "text-[var(--color-text-muted)]",
+                      isActive ? "text-brand-500" : "text-[var(--color-text-muted)]",
                       isBusy && "animate-spin"
                     )}
                   >

@@ -681,10 +681,10 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-2 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <span className="inline-flex items-center gap-2 rounded-md border border-brand-500/35 bg-brand-500/10 px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-brand-700 dark:text-brand-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <span
                 className={cn(
-                  "size-2 rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.9)]",
+                  "size-2 rounded-full bg-brand-500 shadow-[0_0_8px_rgba(99, 116, 255,0.9)]",
                   !motionPaused && "animate-pulse"
                 )}
               />
@@ -723,7 +723,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
               <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 Tài khoản AG đang bật
               </span>
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <span className="material-symbols-outlined text-[15px]">groups</span>
               </span>
             </div>
@@ -737,7 +737,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
             </div>
             <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-sky-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-sky-400 transition-all duration-500"
                 style={{ width: `${activeRatioPct}%` }}
               />
             </div>
@@ -795,7 +795,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   telemetrySummary.avgQuotaPct === null
-                    ? "bg-cyan-500/40"
+                    ? "bg-brand-500/40"
                     : telemetrySummary.avgQuotaPct > 70
                       ? "bg-gradient-to-r from-emerald-500 to-teal-400"
                       : telemetrySummary.avgQuotaPct >= 30
@@ -853,7 +853,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 className={cn(
                   "h-full rounded-full transition-all duration-500",
                   mitmStatus?.running
-                    ? "bg-gradient-to-r from-emerald-500 to-cyan-400"
+                    ? "bg-gradient-to-r from-emerald-500 to-brand-400"
                     : "bg-amber-500/55"
                 )}
                 style={{ width: mitmStatus?.running ? "100%" : "28%" }}
@@ -866,12 +866,12 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
               <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-text-muted">
                 Tiết kiệm Token
               </span>
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <span className="material-symbols-outlined text-[15px]">bolt</span>
               </span>
             </div>
             <div className="mt-2 flex items-baseline gap-2">
-              <span className="font-mono text-2xl font-bold text-cyan-600 dark:text-cyan-400 hud-telemetry-num">
+              <span className="font-mono text-2xl font-bold text-brand-600 dark:text-brand-400 hud-telemetry-num">
                 <NumberTicker value={telemetrySummary.armedSaversCount} suffix="/6" />
               </span>
               <span className="font-mono text-xs text-text-muted">
@@ -880,7 +880,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
             </div>
             <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-surface-3/80">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-indigo-400 transition-all duration-500"
+                className="h-full rounded-full bg-gradient-to-r from-brand-500 to-indigo-400 transition-all duration-500"
                 style={{ width: `${saverRatioPct}%` }}
               />
             </div>
@@ -951,15 +951,15 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 href="/dashboard/mitm"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-cyan-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(6,182,212,0.2)] transition-all duration-200"
+                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
               >
                 <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
                     <span className="material-symbols-outlined text-[14px]">tune</span>
                   </span>
                   <span>Ánh xạ Model MITM</span>
                 </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-cyan-500 transition-colors">
+                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
                   /mitm →
                 </span>
               </Link>
@@ -968,15 +968,15 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 href="/dashboard/endpoint"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-cyan-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(6,182,212,0.2)] transition-all duration-200"
+                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
               >
                 <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
                     <span className="material-symbols-outlined text-[14px]">api</span>
                   </span>
                   <span>Endpoint &amp; Khóa API</span>
                 </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-cyan-500 transition-colors">
+                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
                   /v1 →
                 </span>
               </Link>
@@ -985,15 +985,15 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 href="/dashboard/console-log"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-cyan-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(6,182,212,0.2)] transition-all duration-200"
+                className="group flex items-center justify-between rounded-lg border border-border-subtle bg-gradient-to-r from-surface-2/80 to-surface/60 px-3 py-2 text-xs font-medium text-text-main hover:border-brand-500/45 hover:bg-surface-3/70 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.2)] transition-all duration-200"
               >
                 <span className="flex items-center gap-2">
-                  <span className="flex size-6 items-center justify-center rounded-md border border-cyan-500/25 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+                  <span className="flex size-6 items-center justify-center rounded-md border border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400">
                     <span className="material-symbols-outlined text-[14px]">monitoring</span>
                   </span>
                   <span>Nhật ký Console trực tiếp</span>
                 </span>
-                <span className="font-mono text-[10px] text-text-muted group-hover:text-cyan-500 transition-colors">
+                <span className="font-mono text-[10px] text-text-muted group-hover:text-brand-500 transition-colors">
                   SSE →
                 </span>
               </Link>
@@ -1009,7 +1009,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 actionBanner.tone === "error" &&
                   "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300",
                 actionBanner.tone === "info" &&
-                  "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+                  "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
               )}
             >
               <span className="truncate">{actionBanner.text}</span>
@@ -1044,7 +1044,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
         <HudFrame className="lg:col-span-7" accent="cyan" padding="md" chamfer="md">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3.5 border-b border-border-subtle">
             <div className="flex items-center gap-2.5">
-              <div className="flex size-8 items-center justify-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+              <div className="flex size-8 items-center justify-center rounded-lg border border-brand-500/30 bg-brand-500/10 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
                 <Image
                   src="/providers/antigravity.png"
                   alt="Antigravity"
@@ -1068,7 +1068,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 href="/dashboard/quota?provider=antigravity"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-text-main hover:border-cyan-500/45 hover:shadow-[0_0_12px_rgba(6,182,212,0.14)] transition-all"
+                className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-2 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-text-main hover:border-brand-500/45 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.14)] transition-all"
               >
                 <span>Bảng Quota</span>
                 <span className="material-symbols-outlined text-[13px]">open_in_new</span>
@@ -1077,7 +1077,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 href="/dashboard/providers/antigravity"
                 data-cursor-target
                 onClick={() => playHudSound("click")}
-                className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all"
+                className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-brand-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/20 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.18)] transition-all"
               >
                 <span>Quản lý</span>
                 <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
@@ -1095,8 +1095,8 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
               ))}
             </div>
           ) : agConnections.length === 0 ? (
-            <div className="flex flex-col items-center justify-center text-center py-8 px-4 rounded-xl border border-dashed border-cyan-500/30 bg-surface-2/40 gap-3">
-              <div className="flex size-12 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-400">
+            <div className="flex flex-col items-center justify-center text-center py-8 px-4 rounded-xl border border-dashed border-brand-500/30 bg-surface-2/40 gap-3">
+              <div className="flex size-12 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-400">
                 <span className="material-symbols-outlined text-[26px]">rocket_launch</span>
               </div>
               <div className="max-w-sm">
@@ -1150,7 +1150,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                           ? "border-amber-500/35 hover:border-amber-500/55 hover:shadow-[0_6px_20px_-6px_rgba(245,158,11,0.22)]"
                           : conn.isActive === false
                             ? "border-border opacity-70"
-                            : "border-border hover:border-cyan-500/45 hover:shadow-[0_6px_20px_-6px_rgba(6,182,212,0.2)]"
+                            : "border-border hover:border-brand-500/45 hover:shadow-[0_6px_20px_-6px_rgba(99, 116, 255,0.2)]"
                     )}
                   >
                     <OrbitalQuotaRing
@@ -1234,7 +1234,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
               href="/dashboard/token-saver"
               data-cursor-target
               onClick={() => playHudSound("click")}
-              className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-cyan-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 hover:shadow-[0_0_12px_rgba(6,182,212,0.18)] transition-all"
+              className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-brand-500/10 px-2.5 py-1 font-mono text-[10.5px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/20 hover:shadow-[0_0_12px_rgba(99, 116, 255,0.18)] transition-all"
             >
               <span>Xem tất cả</span>
               <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
@@ -1252,8 +1252,8 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                   className={cn(
                     "flex items-center justify-between gap-3.5 rounded-xl border p-3.5 transition-all duration-200",
                     checked
-                      ? "border-cyan-500/35 bg-gradient-to-r from-cyan-500/[0.08] via-surface-2/75 to-surface/60 hover:border-cyan-500/55 hover:shadow-[0_4px_18px_-6px_rgba(6,182,212,0.22)]"
-                      : "border-border-subtle bg-gradient-to-r from-surface-2/70 to-surface/55 hover:border-cyan-500/30 hover:shadow-[0_4px_14px_-6px_rgba(6,182,212,0.12)]"
+                      ? "border-brand-500/35 bg-gradient-to-r from-brand-500/[0.08] via-surface-2/75 to-surface/60 hover:border-brand-500/55 hover:shadow-[0_4px_18px_-6px_rgba(99, 116, 255,0.22)]"
+                      : "border-border-subtle bg-gradient-to-r from-surface-2/70 to-surface/55 hover:border-brand-500/30 hover:shadow-[0_4px_14px_-6px_rgba(99, 116, 255,0.12)]"
                   )}
                 >
                   <div className="min-w-0 flex-1">
@@ -1265,7 +1265,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                         className={cn(
                           "inline-flex items-center gap-1 rounded border px-1.5 py-0.2 font-mono text-[9.5px] font-bold uppercase",
                           item.statusLive || checked
-                            ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+                            ? "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
                             : "border-border bg-surface text-text-muted"
                         )}
                       >
@@ -1287,9 +1287,9 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                     onClick={() => handleToggleSaver(item.key, item.label)}
                     className={cn(
                       "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer",
-                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60",
+                      "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/60",
                       checked
-                        ? "border-cyan-500/60 bg-cyan-500 shadow-[0_0_10px_rgba(6,182,212,0.35)]"
+                        ? "border-brand-500/60 bg-brand-500 shadow-[0_0_10px_rgba(99, 116, 255,0.35)]"
                         : "border-border bg-surface-3",
                       busy && "opacity-60 cursor-wait"
                     )}
@@ -1308,16 +1308,16 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
 
           {/* Compact Layer-2 Antigravity Plugin Pack Bar */}
           <div className="mt-3.5 pt-3.5 border-t border-border-subtle">
-            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.06] px-3 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-brand-500/25 bg-brand-500/[0.06] px-3 py-2.5">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[15px] text-cyan-600 dark:text-cyan-400">
+                  <span className="material-symbols-outlined text-[15px] text-brand-600 dark:text-brand-400">
                     extension
                   </span>
                   <span className="text-xs font-bold text-text-main">
                     Gói Plugin Antigravity
                   </span>
-                  <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.2 font-mono text-[9.5px] font-bold text-cyan-700 dark:text-cyan-300">
+                  <span className="rounded border border-brand-500/30 bg-brand-500/10 px-1.5 py-0.2 font-mono text-[9.5px] font-bold text-brand-700 dark:text-brand-300">
                     {pluginSummary.loading
                       ? "ĐANG QUÉT…"
                       : `${installedPluginsCount}/${totalPluginsCount || 6} ĐÃ CÀI`}
@@ -1351,7 +1351,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                   href="/dashboard/token-saver#antigravity-plugins"
                   data-cursor-target
                   onClick={() => playHudSound("click")}
-                  className="inline-flex items-center gap-1 rounded-md border border-cyan-500/35 bg-surface/80 px-2 py-1 font-mono text-[10px] font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15 transition-colors"
+                  className="inline-flex items-center gap-1 rounded-md border border-brand-500/35 bg-surface/80 px-2 py-1 font-mono text-[10px] font-semibold text-brand-700 dark:text-brand-300 hover:bg-brand-500/15 transition-colors"
                 >
                   <span>Chi tiết</span>
                   <span className="material-symbols-outlined text-[12px]">arrow_forward</span>

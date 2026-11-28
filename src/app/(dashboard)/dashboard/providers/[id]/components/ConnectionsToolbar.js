@@ -112,7 +112,7 @@ export default function ConnectionsToolbar({
                   onClick={onRunOneByOneTest}
                   disabled={oneByOneRunning}
                   data-cursor-target
-                  className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-cyan-500/10 hover:text-cyan-600 dark:hover:text-cyan-300"
+                  className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
                   title="Kiểm tra kết nối tuần tự từng tài khoản (One-by-One)"
                 >
                   {oneByOneRunning ? "Đang test..." : "Test All"}
@@ -144,7 +144,7 @@ export default function ConnectionsToolbar({
                     onClick={onRefreshAllAntigravity}
                     disabled={antigravityRefreshingAll}
                     data-cursor-target
-                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-cyan-500/10 hover:text-cyan-600 dark:hover:text-cyan-300"
+                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
                     title="Làm mới tất cả Quota và thông tin tài khoản"
                   >
                     {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới"}
@@ -172,7 +172,7 @@ export default function ConnectionsToolbar({
                     onClick={onExportAntigravity}
                     disabled={antigravityExporting}
                     data-cursor-target
-                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-cyan-500/10 hover:text-cyan-600 dark:hover:text-cyan-300"
+                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
                     title="Xuất toàn bộ Token ra file JSON"
                   >
                     {antigravityExporting ? "Đang xuất..." : "Xuất Token"}
@@ -185,7 +185,7 @@ export default function ConnectionsToolbar({
                       icon="playlist_add"
                       onClick={onOpenBulkImportAntigravity}
                       data-cursor-target
-                      className="h-7 whitespace-nowrap px-2.5 text-xs text-cyan-700 hover:bg-cyan-500/15 hover:text-cyan-600 dark:text-cyan-300 dark:hover:text-cyan-200"
+                      className="h-7 whitespace-nowrap px-2.5 text-xs text-brand-700 hover:bg-brand-500/15 hover:text-brand-600 dark:text-brand-300 dark:hover:text-brand-200"
                       title="Nhập hàng loạt tài khoản từ JSON hoặc DB IDE"
                     >
                       Bulk Import
@@ -218,7 +218,7 @@ export default function ConnectionsToolbar({
                 value={providerStickyLimit}
                 onChange={(e) => onStickyLimitChange(e.target.value)}
                 placeholder="1"
-                className="w-14 rounded-md border border-border bg-background px-2 py-1 font-mono text-xs focus:border-cyan-500 focus:outline-none"
+                className="w-14 rounded-md border border-border bg-background px-2 py-1 font-mono text-xs focus:border-brand-500 focus:outline-none"
               />
             </div>
           )}

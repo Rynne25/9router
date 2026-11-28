@@ -145,22 +145,22 @@ export function CursorEngine() {
     };
 
     const spawnFluidParticles = (x, y, vx, vy, count, isBurst = false) => {
-      const colors = ["#22d3ee", "#38bdf8", "#818cf8"];
+      const colors = ["#6374ff", "#8195fb", "#a78bfa"];
       for (let i = 0; i < count; i++) {
-        if (particles.length >= 96) particles.shift();
+        if (particles.length >= 48) particles.shift();
         const angle = isBurst
           ? (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.35
           : Math.random() * Math.PI * 2;
-        const speedScale = isBurst ? 75 + Math.random() * 110 : 12 + Math.random() * 32;
+        const speedScale = isBurst ? 45 + Math.random() * 60 : 8 + Math.random() * 18;
         particles.push({
           x,
           y,
-          vx: vx * 0.16 + Math.cos(angle) * speedScale,
-          vy: vy * 0.16 + Math.sin(angle) * speedScale,
-          radius: isBurst ? 4 + Math.random() * 6 : 6 + Math.random() * 10,
-          maxRadius: isBurst ? 18 + Math.random() * 16 : 22 + Math.random() * 20,
+          vx: vx * 0.12 + Math.cos(angle) * speedScale,
+          vy: vy * 0.12 + Math.sin(angle) * speedScale,
+          radius: isBurst ? 2 + Math.random() * 3 : 2 + Math.random() * 4,
+          maxRadius: isBurst ? 6 + Math.random() * 6 : 6 + Math.random() * 8,
           life: 0,
-          maxLife: isBurst ? 0.55 + Math.random() * 0.25 : 0.45 + Math.random() * 0.35,
+          maxLife: isBurst ? 0.35 + Math.random() * 0.15 : 0.25 + Math.random() * 0.20,
           color: colors[i % colors.length],
         });
       }
@@ -252,18 +252,18 @@ export function CursorEngine() {
           const p0 = trail[i - 1];
           const p1 = trail[i];
           const progress = i / trail.length;
-          const ageAlpha = Math.max(0, 1 - (now - p1.t) / 340);
-          const alpha = progress * ageAlpha * (isDarkMode ? 0.55 : 0.42);
+          const ageAlpha = Math.max(0, 1 - (now - p1.t) / 280);
+          const alpha = progress * ageAlpha * (isDarkMode ? 0.35 : 0.28);
           if (alpha <= 0.01) continue;
 
           const grad = ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
-          grad.addColorStop(0, `rgba(34, 211, 238, ${alpha})`);
-          grad.addColorStop(0.5, `rgba(56, 189, 248, ${alpha})`);
-          grad.addColorStop(1, `rgba(129, 140, 248, ${alpha})`);
+          grad.addColorStop(0, `rgba(99, 116, 255, ${alpha})`);
+          grad.addColorStop(0.5, `rgba(129, 140, 248, ${alpha})`);
+          grad.addColorStop(1, `rgba(167, 139, 250, ${alpha})`);
 
           ctx.strokeStyle = grad;
           ctx.lineCap = "round";
-          ctx.lineWidth = Math.max(2, Math.min(18, (4 + p1.speed * 0.018) * progress));
+          ctx.lineWidth = Math.max(1.5, Math.min(8, (2.5 + p1.speed * 0.012) * progress));
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.lineTo(p1.x, p1.y);
@@ -285,7 +285,7 @@ export function CursorEngine() {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         const r = p.radius + (p.maxRadius - p.radius) * t;
-        const alpha = (1 - t) * (1 - t) * (isDarkMode ? 0.24 : 0.18);
+        const alpha = (1 - t) * (1 - t) * (isDarkMode ? 0.12 : 0.09);
 
         const rg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
         rg.addColorStop(0, `${p.color}${Math.round(alpha * 255).toString(16).padStart(2, "0")}`);
@@ -306,20 +306,20 @@ export function CursorEngine() {
           continue;
         }
         const t = rp.life / rp.maxLife;
-        const radius = 8 + t * 54;
-        const alpha = (1 - t) * (isDarkMode ? 0.72 : 0.55);
+        const radius = 6 + t * 40;
+        const alpha = (1 - t) * (isDarkMode ? 0.45 : 0.35);
 
         const rg = ctx.createRadialGradient(rp.x, rp.y, radius * 0.35, rp.x, rp.y, radius);
-        rg.addColorStop(0, "rgba(34, 211, 238, 0)");
-        rg.addColorStop(0.7, `rgba(56, 189, 248, ${alpha * 0.45})`);
-        rg.addColorStop(1, `rgba(129, 140, 248, 0)`);
+        rg.addColorStop(0, "rgba(99, 116, 255, 0)");
+        rg.addColorStop(0.7, `rgba(129, 140, 248, ${alpha * 0.45})`);
+        rg.addColorStop(1, `rgba(167, 139, 250, 0)`);
         ctx.fillStyle = rg;
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.strokeStyle = `rgba(34, 211, 238, ${alpha})`;
-        ctx.lineWidth = 1.6 * (1 - t * 0.5);
+        ctx.strokeStyle = `rgba(99, 116, 255, ${alpha})`;
+        ctx.lineWidth = 1.2 * (1 - t * 0.5);
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, radius, 0, Math.PI * 2);
         ctx.stroke();
@@ -327,13 +327,13 @@ export function CursorEngine() {
 
       // Crisp core glow at pointer
       if (pointerVisible) {
-        const coreGrad = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 14);
-        coreGrad.addColorStop(0, "rgba(34, 211, 238, 0.75)");
-        coreGrad.addColorStop(0.45, "rgba(56, 189, 248, 0.25)");
-        coreGrad.addColorStop(1, "rgba(129, 140, 248, 0)");
+        const coreGrad = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 8);
+        coreGrad.addColorStop(0, "rgba(99, 116, 255, 0.55)");
+        coreGrad.addColorStop(0.5, "rgba(129, 140, 248, 0.20)");
+        coreGrad.addColorStop(1, "rgba(167, 139, 250, 0)");
         ctx.fillStyle = coreGrad;
         ctx.beginPath();
-        ctx.arc(pointerX, pointerY, 14, 0, Math.PI * 2);
+        ctx.arc(pointerX, pointerY, 8, 0, Math.PI * 2);
         ctx.fill();
       }
 
@@ -391,22 +391,22 @@ export function CursorEngine() {
         drawRoundedRectPath(ctx, x, y, magW, magH, magRadius);
         ctx.fillStyle = locked
           ? isDarkMode
-            ? "rgba(34, 211, 238, 0.11)"
-            : "rgba(2, 132, 199, 0.08)"
+            ? "rgba(99, 116, 255, 0.10)"
+            : "rgba(99, 116, 255, 0.08)"
           : isDarkMode
-            ? "rgba(34, 211, 238, 0.06)"
-            : "rgba(2, 132, 199, 0.05)";
+            ? "rgba(99, 116, 255, 0.05)"
+            : "rgba(99, 116, 255, 0.04)";
         ctx.fill();
 
-        ctx.shadowColor = "rgba(34, 211, 238, 0.45)";
-        ctx.shadowBlur = locked ? 14 : 10;
+        ctx.shadowColor = "rgba(99, 116, 255, 0.35)";
+        ctx.shadowBlur = locked ? 12 : 8;
         ctx.strokeStyle = locked
           ? isDarkMode
-            ? "rgba(34, 211, 238, 0.8)"
-            : "rgba(2, 132, 199, 0.72)"
+            ? "rgba(99, 116, 255, 0.75)"
+            : "rgba(79, 70, 229, 0.65)"
           : isDarkMode
-            ? "rgba(34, 211, 238, 0.55)"
-            : "rgba(2, 132, 199, 0.48)";
+            ? "rgba(99, 116, 255, 0.45)"
+            : "rgba(79, 70, 229, 0.40)";
         ctx.lineWidth = locked ? 1.5 : 1.25;
         ctx.stroke();
         ctx.restore();
@@ -414,10 +414,10 @@ export function CursorEngine() {
         // Crisp spring-tracked center dot
         ctx.save();
         ctx.beginPath();
-        ctx.arc(dotX, dotY, isPressed ? 2 : 2.6, 0, Math.PI * 2);
-        ctx.fillStyle = isDarkMode ? "rgba(103, 232, 249, 0.95)" : "rgba(2, 132, 199, 0.92)";
-        ctx.shadowColor = "rgba(34, 211, 238, 0.75)";
-        ctx.shadowBlur = 8;
+        ctx.arc(dotX, dotY, isPressed ? 2 : 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = isDarkMode ? "rgba(165, 180, 252, 0.95)" : "rgba(79, 70, 229, 0.92)";
+        ctx.shadowColor = "rgba(99, 116, 255, 0.6)";
+        ctx.shadowBlur = 6;
         ctx.fill();
         ctx.restore();
       }
@@ -622,27 +622,27 @@ export function CursorEngine() {
         <>
           <span
             ref={tlRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-cyan-500 dark:border-cyan-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={trRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-r-2 border-cyan-500 dark:border-cyan-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-r-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={blRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-cyan-500 dark:border-cyan-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={brRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-r-2 border-cyan-500 dark:border-cyan-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-r-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={dotRef}
-            className="absolute top-0 left-0 w-1 h-1 rounded-full bg-cyan-500 dark:bg-cyan-300 shadow-[0_0_8px_rgba(34,211,238,0.85)] will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-1 h-1 rounded-full bg-brand-500 dark:bg-brand-300 shadow-[0_0_8px_rgba(99,116,255,0.85)] will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
         </>

@@ -52,7 +52,7 @@ function computeTrendPct(series) {
   return Math.round(((secondHalf - firstHalf) / firstHalf) * 100);
 }
 
-function MiniSparkline({ values = [], color = "#38bdf8", height = 34, width = 92 }) {
+function MiniSparkline({ values = [], color = "#A5B4FC", height = 34, width = 92 }) {
   const rawId = useId();
   const gradId = `spark-${rawId.replace(/:/g, "")}`;
 
@@ -252,7 +252,7 @@ export default function OverviewCards({ stats, telemetry }) {
         tilt={true}
         spotlight={true}
         borderBeam={true}
-        className="group min-w-0 border-cyan-500/35 dark:border-cyan-400/30"
+        className="group min-w-0 border-brand-500/35 dark:border-brand-400/30"
       >
         <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
           <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-500/12 blur-2xl transition-opacity group-hover:opacity-100 opacity-70" />
@@ -260,7 +260,7 @@ export default function OverviewCards({ stats, telemetry }) {
             <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
               Tổng Requests
             </span>
-            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/20 to-cyan-500/10 text-sky-500 dark:text-cyan-300 border border-cyan-500/30 shadow-xs">
+            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/20 to-brand-500/10 text-sky-500 dark:text-brand-300 border border-brand-500/30 shadow-xs">
               <span className="material-symbols-outlined text-[18px]">swap_horiz</span>
             </span>
           </div>
@@ -289,7 +289,7 @@ export default function OverviewCards({ stats, telemetry }) {
                 <span className="text-[11px] text-text-muted">10p gần nhất</span>
               </div>
             </div>
-            <MiniSparkline values={reqSeries} color="#38bdf8" />
+            <MiniSparkline values={reqSeries} color="#A5B4FC" />
           </div>
         </div>
       </HudFrame>
@@ -336,7 +336,7 @@ export default function OverviewCards({ stats, telemetry }) {
                 </span>
                 {cacheHitPct > 0 && (
                   <span
-                    className="rounded-md border border-cyan-500/25 bg-cyan-500/12 px-1.5 py-0.2 text-[10px] font-semibold text-cyan-600 dark:text-cyan-300"
+                    className="rounded-md border border-brand-500/25 bg-brand-500/12 px-1.5 py-0.2 text-[10px] font-semibold text-brand-600 dark:text-brand-300"
                     title={`Đã lưu cache: ${fmtFull(totalCachedTokens)} tokens`}
                   >
                     {cacheHitPct}% cache

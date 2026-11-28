@@ -44,10 +44,10 @@ export default function Toggle({
         className={cn(
           "relative inline-flex shrink-0 cursor-pointer rounded-full border",
           "transition-all duration-200 ease-in-out",
-          "focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/45",
+          "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/45",
           checked
-            ? "bg-cyan-500 border-cyan-400/70 shadow-[0_0_12px_rgba(6,182,212,0.5)]"
-            : "bg-surface-3 border-border hover:border-cyan-500/35",
+            ? "bg-brand-500 border-brand-400/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_rgba(99,116,255,0.45)]"
+            : "bg-surface-3 border-border hover:border-brand-500/35",
           sizeConfig.track,
           disabled && "cursor-not-allowed"
         )}

@@ -153,10 +153,15 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-bg p-4 relative overflow-hidden">
       {/* Faint grid background */}
       <div className="landing-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
+      {/* Ambient Sapphire orb */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-brand-500/[0.08] blur-[100px] pointer-events-none" />
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary mb-2">9Router</h1>
-          <p className="text-text-muted">
+          <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-gradient-to-br from-brand-500 to-indigo-600 shadow-[0_0_24px_rgba(99,116,255,0.45)] mb-4 text-white">
+            <span className="material-symbols-outlined text-[24px]">radar</span>
+          </div>
+          <h1 className="text-3xl font-bold text-text-main tracking-tight mb-2">9Router</h1>
+          <p className="text-sm text-text-muted">
             {samlAvailable
               ? "Sign in with SAML 2.0 Single Sign-On"
               : oidcAvailable
@@ -165,7 +170,7 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <Card>
+        <Card elev>
           {mustChange ? (
             <form onSubmit={handleSetNewPassword} className="flex flex-col gap-4">
               <p className="text-sm text-amber-600 dark:text-amber-400 text-center">

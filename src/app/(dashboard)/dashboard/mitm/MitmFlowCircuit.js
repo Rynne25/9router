@@ -80,7 +80,7 @@ export default function MitmFlowCircuit({
                 onFocusTool?.("antigravity");
               }}
               footer={
-                <span className="text-cyan-600 dark:text-cyan-400 font-semibold whitespace-nowrap">
+                <span className="text-brand-600 dark:text-brand-400 font-semibold whitespace-nowrap">
                   {activeDnsToolsCount > 0 ? "Nhấp để chỉnh DNS Antigravity" : "Passthrough thông minh"}
                 </span>
               }
@@ -142,7 +142,7 @@ export default function MitmFlowCircuit({
                     href="/dashboard/combos"
                     data-cursor-target
                     onClick={() => playHudSound("click")}
-                    className="text-cyan-600 dark:text-cyan-400 font-semibold hover:underline whitespace-nowrap shrink-0"
+                    className="text-brand-600 dark:text-brand-400 font-semibold hover:underline whitespace-nowrap shrink-0"
                   >
                     Combo →
                   </Link>

@@ -225,7 +225,7 @@ function CompatibilityBadge({ type }) {
   }
   return (
     <span
-      className="inline-flex items-center gap-1 rounded border border-cyan-500/40 bg-cyan-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300"
+      className="inline-flex items-center gap-1 rounded border border-brand-500/40 bg-brand-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300"
       data-i18n-skip="true"
     >
       <span className="material-symbols-outlined text-[12px]">rocket_launch</span>
@@ -238,7 +238,7 @@ function SavingsBadge({ label, active, emerald = false }) {
   const toneClass = active
     ? emerald
       ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-      : "border-cyan-500/45 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
+      : "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
     : "border-black/10 dark:border-white/15 bg-black/[0.03] dark:bg-white/[0.04] text-text-muted";
 
   return (
@@ -256,7 +256,7 @@ function LevelSelectorPills({ levels, value, onChange, compact = false }) {
 
   return (
     <div className="space-y-1.5">
-      <div className="inline-flex flex-wrap items-center rounded-lg border border-cyan-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
+      <div className="inline-flex flex-wrap items-center rounded-lg border border-brand-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
         {levels.map((lvl) => (
           <button
             key={lvl.id}
@@ -275,7 +275,7 @@ function LevelSelectorPills({ levels, value, onChange, compact = false }) {
         ))}
       </div>
       {activeDesc && (
-        <p className="text-xs text-cyan-700 dark:text-cyan-300 leading-snug">
+        <p className="text-xs text-brand-700 dark:text-brand-300 leading-snug">
           {activeDesc}
         </p>
       )}
@@ -1164,7 +1164,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
     if (!headroomStatus.installed) return null;
 
     return (
-      <div className="rounded-xl border border-cyan-500/18 bg-black/[0.025] dark:bg-[#050A15]/70 p-3 space-y-2.5">
+      <div className="rounded-xl border border-brand-500/18 bg-black/[0.025] dark:bg-[#050A15]/70 p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
@@ -1214,7 +1214,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   key={extra}
                   className={`inline-flex items-center gap-1.5 text-xs px-2 py-0.5 rounded-md border cursor-pointer transition-colors ${
                     pending
-                      ? "border-cyan-500 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300"
+                      ? "border-brand-500 bg-brand-500/12 text-brand-700 dark:text-brand-300"
                       : "border-border text-text-muted hover:bg-surface-2"
                   }`}
                   title={extraTitle}
@@ -1246,12 +1246,12 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-cyan-500/10">
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-2 border-t border-brand-500/10">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-text-muted">
               Chế độ
             </span>
-            <div className="inline-flex items-center rounded-md border border-cyan-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
+            <div className="inline-flex items-center rounded-md border border-brand-500/25 bg-black/[0.03] dark:bg-black/35 p-0.5 gap-0.5">
               {[
                 { id: "cache", label: "Cache (mặc định)", title: "Giữ prefix-cache tối đa cho lượt trước" },
                 { id: "token", label: "Token (nén sâu)", title: "Nén lại các lượt trước để giảm tối đa token (--mode token)" },
@@ -1274,7 +1274,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               ))}
             </div>
             {headroomTargetRatio && (
-              <span className="font-mono text-[11px] text-cyan-700 dark:text-cyan-300">
+              <span className="font-mono text-[11px] text-brand-700 dark:text-brand-300">
                 ratio {headroomTargetRatio}
               </span>
             )}
@@ -1294,20 +1294,20 @@ export default function TokenSaverClient({ initialSettings = null }) {
           </p>
         )}
         {restartingProxy && (
-          <p className="font-mono text-xs text-cyan-600 dark:text-cyan-400">
+          <p className="font-mono text-xs text-brand-600 dark:text-brand-400">
             Đang khởi động lại proxy…
           </p>
         )}
         {installLog && (
-          <div className="overflow-hidden rounded-lg border border-cyan-500/30 bg-[#050A15] shadow-inner">
-            <div className="flex items-center justify-between border-b border-cyan-500/20 bg-[#0A1326] px-3 py-1 font-mono text-[10px] text-cyan-300">
+          <div className="overflow-hidden rounded-xl border border-brand-500/30 bg-[#090B10] shadow-inner">
+            <div className="flex items-center justify-between border-b border-brand-500/20 bg-[#0D1117] px-3 py-1 font-mono text-[10px] text-brand-300">
               <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
-                <span className="size-1.5 rounded-full bg-cyan-400" />
+                <span className="size-1.5 rounded-full bg-brand-400" />
                 HEADROOM // LUỒNG CÀI ĐẶT PIPX
               </span>
-              <span className="text-cyan-400/70">LOG TRỰC TIẾP</span>
+              <span className="text-brand-400/70">LOG TRỰC TIẾP</span>
             </div>
-            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-cyan-100/90 whitespace-pre-wrap">
+            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-brand-100/90 whitespace-pre-wrap">
               {installLog}
             </pre>
           </div>
@@ -1335,7 +1335,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           <span
             className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded border ${
               headroomStatus.loading || headroomStarting
-                ? "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+                ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300"
                 : headroomRunning
                   ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                   : "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300"
@@ -1408,7 +1408,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               isActive
                 ? isEmerald
                   ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
-                  : "border-cyan-500/40 bg-cyan-500/12 text-cyan-600 dark:text-cyan-300"
+                  : "border-brand-500/40 bg-brand-500/12 text-brand-600 dark:text-brand-300"
                 : "border-border bg-surface-2 text-text-muted"
             }`}
           >
@@ -1500,7 +1500,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           </div>
 
           {moduleId === "rtk" && (
-            <div className="pt-2.5 border-t border-cyan-500/12 space-y-1.5">
+            <div className="pt-2.5 border-t border-brand-500/12 space-y-1.5">
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
                 Bộ lọc đang bật (20)
               </div>
@@ -1508,7 +1508,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 {["Git", "Pytest / Cargo / Go", "TS / Mypy / Ruff", "Logs"].map((tag) => (
                   <span
                     key={tag}
-                    className="rounded border border-cyan-500/20 bg-cyan-500/[0.06] px-2 py-0.5 text-cyan-700 dark:text-cyan-300"
+                    className="rounded border border-brand-500/20 bg-brand-500/[0.06] px-2 py-0.5 text-brand-700 dark:text-brand-300"
                   >
                     {tag}
                   </span>
@@ -1518,7 +1518,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
 
           {moduleId === "toon" && (
-            <div className="pt-2.5 border-t border-cyan-500/12 space-y-1.5">
+            <div className="pt-2.5 border-t border-brand-500/12 space-y-1.5">
               <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
                 Cơ chế nén bảng TOON
               </div>
@@ -1526,7 +1526,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 {["Mảng JSON ≥ 3 phần tử", "≥ 400 ký tự", "Fail-open an toàn"].map((tag) => (
                   <span
                     key={tag}
-                    className="rounded border border-cyan-500/20 bg-cyan-500/[0.06] px-2 py-0.5 text-cyan-700 dark:text-cyan-300"
+                    className="rounded border border-brand-500/20 bg-brand-500/[0.06] px-2 py-0.5 text-brand-700 dark:text-brand-300"
                   >
                     {tag}
                   </span>
@@ -1536,7 +1536,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
 
           {moduleId === "toolDedup" && (
-            <div className="pt-2.5 border-t border-cyan-500/12">
+            <div className="pt-2.5 border-t border-brand-500/12">
               <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
                 Chế độ khử trùng lặp
               </div>
@@ -1550,14 +1550,14 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
 
           {moduleId === "headroom" && (
-            <div className="pt-2.5 border-t border-cyan-500/12 space-y-2">
+            <div className="pt-2.5 border-t border-brand-500/12 space-y-2">
               {renderHeadroomControls()}
               {renderHeadroomExtras()}
             </div>
           )}
 
           {moduleId === "caveman" && (
-            <div className="pt-2.5 border-t border-cyan-500/12">
+            <div className="pt-2.5 border-t border-brand-500/12">
               <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
                 Mức độ nén đầu ra
               </div>
@@ -1571,7 +1571,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
 
           {moduleId === "ponytail" && (
-            <div className="pt-2.5 border-t border-cyan-500/12">
+            <div className="pt-2.5 border-t border-brand-500/12">
               <div className="mb-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-text-muted">
                 Mức độ tối giản code
               </div>
@@ -1585,7 +1585,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           )}
 
           {moduleId === "customPrompt" && (
-            <div className="space-y-1.5 pt-2.5 border-t border-cyan-500/12">
+            <div className="space-y-1.5 pt-2.5 border-t border-brand-500/12">
               <div className="flex items-center justify-between gap-2">
                 <label
                   htmlFor={`custom-prompt-${isActive ? "active" : "idle"}`}
@@ -1619,7 +1619,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 onBlur={handleCustomPromptSave}
                 rows={isActive ? 4 : 3}
                 placeholder="Ví dụ: Ưu tiên sửa trực tiếp file hiện có thay vì tạo file mới."
-                className="w-full rounded-lg border border-cyan-500/25 bg-white/60 dark:bg-[#060C19]/80 p-2.5 font-mono text-xs text-text-main focus:outline-none focus:border-cyan-500"
+                className="w-full rounded-lg border border-brand-500/25 bg-white/60 dark:bg-[#060C19]/80 p-2.5 font-mono text-xs text-text-main focus:outline-none focus:border-brand-500"
               />
               <p className="text-[11.5px] text-text-muted">
                 Áp dụng cho mọi nhà cung cấp và model. Tự động lưu khi rời ô
@@ -1667,15 +1667,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       >
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="size-9 rounded-lg border border-cyan-500/35 bg-cyan-500/12 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
+            <div className="size-9 rounded-lg border border-brand-500/35 bg-brand-500/12 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
               <span className="material-symbols-outlined text-[20px]">bolt</span>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-cyan-600 dark:text-cyan-400">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-600 dark:text-brand-400">
                   MA TRẬN TIẾT KIỆM TOKEN
                 </span>
-                <span className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-cyan-700 dark:text-cyan-300">
+                <span className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-brand-500/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-brand-700 dark:text-brand-300">
                   {MODULE_ORDER.length} MÔ-ĐUN ANTIGRAVITY
                 </span>
               </div>
@@ -1690,11 +1690,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
             className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]"
             data-i18n-skip="true"
           >
-            <div className="rounded-lg border border-cyan-500/25 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
+            <div className="rounded-lg border border-brand-500/25 bg-white/55 dark:bg-[#070D1B]/75 px-3 py-1.5">
               <div className="text-[9.5px] uppercase tracking-wider text-text-muted">
                 Mô-đun đang bật
               </div>
-              <div className="text-sm font-bold text-cyan-700 dark:text-cyan-300 hud-telemetry-num">
+              <div className="text-sm font-bold text-brand-700 dark:text-brand-300 hud-telemetry-num">
                 <NumberTicker value={armedAgSaversCount} /> / {MODULE_ORDER.length}
               </div>
             </div>
@@ -1707,7 +1707,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 <span
                   className={`size-1.5 rounded-full shrink-0 ${
                     headroomStatus.loading || headroomStarting
-                      ? "bg-cyan-500 animate-pulse"
+                      ? "bg-brand-500 animate-pulse"
                       : headroomRunning
                         ? `bg-emerald-500 ${motionPaused ? "" : "animate-pulse"}`
                         : "bg-amber-500"
@@ -1716,7 +1716,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 <span
                   className={
                     headroomStatus.loading || headroomStarting
-                      ? "text-cyan-600 dark:text-cyan-400"
+                      ? "text-brand-600 dark:text-brand-400"
                       : headroomRunning
                         ? "text-emerald-600 dark:text-emerald-400"
                         : "text-amber-600 dark:text-amber-400"
@@ -1783,15 +1783,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 onClick={() => handleApplyPreset(preset)}
                 className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
                   active
-                    ? "border-cyan-500/60 bg-cyan-500/10 shadow-[0_0_18px_rgba(6,182,212,0.16)]"
-                    : "border-border bg-surface-2/60 hover:border-cyan-500/35 hover:bg-surface-2"
+                    ? "border-brand-500/60 bg-brand-500/10 shadow-[0_0_18px_rgba(99, 116, 255,0.16)]"
+                    : "border-border bg-surface-2/60 hover:border-brand-500/35 hover:bg-surface-2"
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <span
                       className={`material-symbols-outlined text-[18px] ${
-                        active ? "text-cyan-600 dark:text-cyan-300" : "text-text-muted"
+                        active ? "text-brand-600 dark:text-brand-300" : "text-text-muted"
                       }`}
                     >
                       {preset.icon}
@@ -1858,7 +1858,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             >
               Đang kích hoạt
             </h2>
-            <span className="rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-300">
+            <span className="rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-700 dark:text-brand-300">
               {armedAgSaversCount} / {MODULE_ORDER.length} mô-đun
             </span>
           </div>
@@ -1907,7 +1907,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
       <section aria-labelledby="inactive-bento-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5">
-            <span className="size-2 rounded-full bg-cyan-500/60" />
+            <span className="size-2 rounded-full bg-brand-500/60" />
             <h2
               id="inactive-bento-heading"
               className="text-sm sm:text-base font-bold uppercase tracking-wider font-mono text-text-main"
@@ -1996,10 +1996,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
       >
         <HudFrame chamfer="md" accent="cyan" padding="md">
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-cyan-500/15">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-brand-500/15">
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="size-2 rounded-full bg-cyan-500" />
+                  <span className="size-2 rounded-full bg-brand-500" />
                   <h2
                     id="antigravity-plugins-heading"
                     className="text-sm sm:text-base font-bold uppercase tracking-wider font-mono text-text-main"
@@ -2013,7 +2013,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
                 {/* Runtime & Smart Pack recommendation badges */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10.5px]">
-                  <span className="inline-flex items-center gap-1 rounded border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-semibold text-cyan-700 dark:text-cyan-300">
+                  <span className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-semibold text-brand-700 dark:text-brand-300">
                     <span className="material-symbols-outlined text-[13px]">memory</span>
                     {nodeVersionLabel ? `Node v${String(nodeVersionLabel).replace(/^v/i, "")}` : "Đang dò Node…"}
                   </span>
@@ -2138,7 +2138,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                         plugin.installed
                           ? "border-emerald-500/40 bg-emerald-500/[0.05]"
                           : isSmart
-                            ? "border-cyan-500/35 bg-cyan-500/[0.04]"
+                            ? "border-brand-500/35 bg-brand-500/[0.04]"
                             : "border-border bg-surface-2/50"
                       }`}
                     >
@@ -2155,7 +2155,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                                 </span>
                               )}
                               {isSmart && !plugin.installed && (
-                                <span className="rounded border border-cyan-500/40 bg-cyan-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-cyan-700 dark:text-cyan-300">
+                                <span className="rounded border border-brand-500/40 bg-brand-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-brand-700 dark:text-brand-300">
                                   Smart Pack
                                 </span>
                               )}
@@ -2244,7 +2244,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   playHudSound("click");
                   setShowPluginLog((v) => !v);
                 }}
-                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300 hover:underline cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[15px]">
                   {showPluginLog ? "expand_less" : "terminal"}
@@ -2255,21 +2255,21 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </button>
 
               {showPluginLog && (
-                <div className="mt-2 overflow-hidden rounded-lg border border-cyan-500/30 bg-[#050A15] shadow-inner">
-                  <div className="flex items-center justify-between border-b border-cyan-500/20 bg-[#0A1326] px-3 py-1 font-mono text-[10px] text-cyan-300">
+                <div className="mt-2 overflow-hidden rounded-lg border border-brand-500/30 bg-[#050A15] shadow-inner">
+                  <div className="flex items-center justify-between border-b border-brand-500/20 bg-[#0A1326] px-3 py-1 font-mono text-[10px] text-brand-300">
                     <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider">
                       <span
                         className={`size-1.5 rounded-full ${
-                          isPluginActionRunning ? "bg-emerald-400 animate-pulse" : "bg-cyan-400"
+                          isPluginActionRunning ? "bg-emerald-400 animate-pulse" : "bg-brand-400"
                         }`}
                       />
                       ANTIGRAVITY PLUGINS // INSTALL LOG
                     </span>
-                    <span className="text-cyan-400/70">
+                    <span className="text-brand-400/70">
                       {isPluginActionRunning ? "ĐANG CHẠY…" : "LOG TAIL"}
                     </span>
                   </div>
-                  <pre className="max-h-48 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-cyan-100/90 whitespace-pre-wrap">
+                  <pre className="max-h-48 overflow-auto p-2.5 font-mono text-[10.5px] leading-relaxed text-brand-100/90 whitespace-pre-wrap">
                     {pluginState.logTail || "Chưa có nhật ký cài đặt nào."}
                   </pre>
                 </div>
@@ -2293,7 +2293,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 headroomRunning
                   ? "text-emerald-600 dark:text-emerald-400"
                   : headroomStarting
-                    ? "text-cyan-600 dark:text-cyan-400"
+                    ? "text-brand-600 dark:text-brand-400"
                     : "text-amber-600 dark:text-amber-400"
               }`}
             >
@@ -2351,7 +2351,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </p>
           </div>
           {headroomStatus.loading ? (
-            <p className="text-sm text-cyan-600 dark:text-cyan-400">
+            <p className="text-sm text-brand-600 dark:text-brand-400">
               Đang kiểm tra môi trường Python &amp; Headroom…
             </p>
           ) : headroomRunning && headroomManaged ? (
@@ -2365,7 +2365,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </Button>
           ) : headroomStarting ? (
             <div className="space-y-2">
-              <p className="text-sm text-cyan-600 dark:text-cyan-400">
+              <p className="text-sm text-brand-600 dark:text-brand-400">
                 Proxy đang nạp mô hình và mở cổng {headroomPortLabel}…
               </p>
               <Button

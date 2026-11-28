@@ -125,7 +125,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
         accent="cyan"
         padding="sm"
         spotlight={true}
-        className="border-cyan-500/35 dark:border-cyan-400/25 bg-gradient-to-r from-cyan-500/[0.08] via-sky-500/[0.03] to-transparent"
+        className="border-brand-500/35 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
@@ -133,7 +133,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
               <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
               /v1 ĐANG MỞ
             </span>
-            <code className="truncate rounded-md border border-cyan-500/25 bg-black/[0.04] dark:bg-white/[0.05] px-2 py-0.5 font-mono text-xs font-semibold text-cyan-800 dark:text-cyan-200 max-w-full sm:max-w-[340px]">
+            <code className="truncate rounded-md border border-brand-500/25 bg-black/[0.04] dark:bg-white/[0.05] px-2 py-0.5 font-mono text-xs font-semibold text-brand-800 dark:text-brand-200 max-w-full sm:max-w-[340px]">
               {baseUrl}
             </code>
             <span className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] tabular-nums text-text-muted">
@@ -143,7 +143,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
             <span
               className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${
                 requireApiKey
-                  ? "border-cyan-500/35 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
+                  ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300"
                   : "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
               }`}
             >
@@ -158,7 +158,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
 
           <Link
             href="/dashboard"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-cyan-500/45 bg-cyan-500/15 px-3 font-mono text-xs font-semibold text-cyan-700 dark:text-cyan-200 hover:bg-cyan-500/25 transition-colors"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-brand-500/45 bg-brand-500/15 px-3 font-mono text-xs font-semibold text-brand-700 dark:text-brand-200 hover:bg-brand-500/25 transition-colors"
           >
             <span className="material-symbols-outlined text-[15px]">rocket_launch</span>
             <span>Trung tâm Antigravity</span>

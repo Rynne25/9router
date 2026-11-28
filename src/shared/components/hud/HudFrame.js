@@ -6,12 +6,12 @@ import { cn } from "@/shared/utils/cn";
 
 const ACCENT_MAP = {
   cyan: {
-    bracket: "border-cyan-500/50 dark:border-cyan-400/55",
-    dot: "bg-cyan-500 dark:bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.65)]",
-    glow: "rgba(34, 211, 238, 0.14)",
-    borderHover: "group-hover/hud:border-cyan-500/35 dark:group-hover/hud:border-cyan-400/35",
-    beamStart: "rgba(34, 211, 238, 0.92)",
-    beamEnd: "rgba(56, 189, 248, 0.55)",
+    bracket: "border-brand-500/35 dark:border-brand-400/35",
+    dot: "bg-brand-500 dark:bg-brand-400 shadow-[0_0_8px_rgba(99,116,255,0.65)]",
+    glow: "rgba(99, 116, 255, 0.12)",
+    borderHover: "group-hover/hud:border-brand-500/30 dark:group-hover/hud:border-brand-400/30",
+    beamStart: "rgba(99, 116, 255, 0.92)",
+    beamEnd: "rgba(129, 140, 248, 0.55)",
   },
   amber: {
     bracket: "border-amber-500/55 dark:border-amber-400/55",
@@ -48,8 +48,8 @@ const PADDING_MAP = {
 
 const CHAMFER_CLASS = {
   none: "rounded-xl",
-  sm: "hud-chamfer-sm",
-  md: "hud-chamfer-md",
+  sm: "rounded-xl",
+  md: "rounded-2xl",
 };
 
 export function HudFrame({
@@ -167,7 +167,7 @@ export function HudFrame({
             style={{
               opacity: "var(--hud-spotlight-opacity, 0)",
               background:
-                "radial-gradient(280px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(224, 247, 255, 0.11), transparent 62%)",
+                "radial-gradient(240px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(255, 255, 255, 0.08), transparent 65%)",
             }}
           />
         )}
@@ -182,22 +182,10 @@ export function HudFrame({
         )}
       </div>
 
-      {/* Subtle corner HUD brackets */}
-      <span
+      {/* Top specular hairline */}
+      <div
         aria-hidden="true"
-        className={cn("pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t border-l", palette.bracket)}
-      />
-      <span
-        aria-hidden="true"
-        className={cn("pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t border-r", palette.bracket)}
-      />
-      <span
-        aria-hidden="true"
-        className={cn("pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b border-l", palette.bracket)}
-      />
-      <span
-        aria-hidden="true"
-        className={cn("pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b border-r", palette.bracket)}
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 dark:via-white/15 to-transparent z-10"
       />
 
       {/* Content layer */}

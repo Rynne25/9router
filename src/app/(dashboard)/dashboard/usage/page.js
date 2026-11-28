@@ -63,7 +63,7 @@ function UsageContent() {
         padding="md"
         spotlight={true}
         borderBeam={activeTab === "overview"}
-        className="border-cyan-500/30 dark:border-cyan-400/25 bg-gradient-to-r from-cyan-500/[0.08] via-sky-500/[0.03] to-transparent"
+        className="border-brand-500/30 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -72,7 +72,7 @@ function UsageContent() {
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.85)]" />
                 Telemetry Trực tiếp
               </span>
-              <span className="hidden sm:inline-flex rounded border border-cyan-500/35 bg-cyan-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+              <span className="hidden sm:inline-flex rounded border border-brand-500/35 bg-brand-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
                 GIÁM SÁT LƯU LƯỢNG
               </span>
             </div>
@@ -86,7 +86,7 @@ function UsageContent() {
 
           {/* Global Period Selector when in Overview tab */}
           {activeTab === "overview" && (
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-cyan-500/25 bg-surface-2/70 p-1 backdrop-blur-md self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-brand-500/25 bg-surface-2/70 p-1 backdrop-blur-md self-start sm:self-auto">
               {PERIODS.map((p) => {
                 const isActive = period === p.value;
                 return (

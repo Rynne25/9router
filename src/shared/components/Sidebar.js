@@ -238,13 +238,13 @@ function Sidebar({ onClose }) {
           "relative flex items-center rounded-lg transition-all duration-150 group",
           isCollapsed ? "justify-center h-8.5 w-full px-0" : "gap-2.5 h-8 px-2.5",
           active
-            ? "bg-cyan-500/12 dark:bg-cyan-400/12 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 shadow-[0_0_14px_-5px_rgba(6,182,212,0.5)] font-semibold"
-            : "text-text-muted hover:bg-cyan-500/[0.06] dark:hover:bg-cyan-400/[0.06] hover:text-text-main border border-transparent hover:border-cyan-500/15"
+            ? "bg-brand-500/12 dark:bg-brand-500/16 text-brand-700 dark:text-brand-300 border border-brand-500/25 shadow-[0_0_14px_-5px_rgba(99,116,255,0.35)] font-semibold"
+            : "text-text-muted hover:bg-brand-500/[0.06] dark:hover:bg-brand-500/[0.06] hover:text-text-main border border-transparent hover:border-brand-500/15"
         )}
       >
         {active && !isCollapsed && (
           <span
-            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-cyan-500 dark:bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)]"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.8)]"
             aria-hidden="true"
           />
         )}
@@ -252,8 +252,8 @@ function Sidebar({ onClose }) {
           className={cn(
             "material-symbols-outlined text-[16px] shrink-0 transition-colors",
             active
-              ? "fill-1 text-cyan-600 dark:text-cyan-400"
-              : "text-text-muted group-hover:text-cyan-600 dark:group-hover:text-cyan-300"
+              ? "fill-1 text-brand-600 dark:text-brand-400"
+              : "text-text-muted group-hover:text-brand-600 dark:group-hover:text-brand-300"
           )}
         >
           {item.icon}
@@ -267,13 +267,13 @@ function Sidebar({ onClose }) {
     <>
       <aside
         className={cn(
-          "relative flex flex-col border-r border-cyan-500/15 dark:border-cyan-400/15 bg-sidebar/95 backdrop-blur-2xl transition-all duration-200 ease-out min-h-full select-none",
+          "relative flex flex-col lg:rounded-2xl lg:border lg:border-black/[0.08] lg:dark:border-white/[0.10] bg-vibrancy shadow-elev transition-all duration-200 ease-out min-h-full select-none overflow-hidden",
           isCollapsed ? "w-[62px]" : "w-[220px]"
         )}
       >
         {/* Subtle right rail orbital edge sheen */}
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-cyan-400/25 via-transparent to-cyan-400/15"
+          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-brand-400/25 via-transparent to-brand-400/15"
           aria-hidden="true"
         />
 
@@ -291,8 +291,8 @@ function Sidebar({ onClose }) {
             title={isCollapsed ? `${APP_CONFIG.name} v${APP_CONFIG.version}` : undefined}
             className={cn("flex items-center gap-2 min-w-0", isCollapsed && "justify-center")}
           >
-            <div className="relative flex items-center justify-center size-7 shrink-0 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-600 dark:from-cyan-400 dark:to-cyan-600 border border-cyan-300/40 shadow-[0_0_14px_-2px_rgba(6,182,212,0.55)]">
-              <span className="material-symbols-outlined text-white dark:text-slate-950 text-[16px]">
+            <div className="relative flex items-center justify-center size-7 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-indigo-600 border border-brand-400/40 shadow-[0_0_14px_-2px_rgba(99,116,255,0.45)]">
+              <span className="material-symbols-outlined text-white text-[16px]">
                 radar
               </span>
             </div>
@@ -301,7 +301,7 @@ function Sidebar({ onClose }) {
                 <span className="text-xs font-bold tracking-tight text-text-main truncate">
                   {APP_CONFIG.name}
                 </span>
-                <span className="text-[10px] font-mono text-cyan-600 dark:text-cyan-400/85 shrink-0">
+                <span className="text-[10px] font-mono text-brand-600 dark:text-brand-400/85 shrink-0">
                   v{APP_CONFIG.version}
                 </span>
               </div>
@@ -323,7 +323,7 @@ function Sidebar({ onClose }) {
               onClick={toggleCollapse}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="p-1.5 rounded-lg text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors"
+              className="p-1.5 rounded-lg text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">left_panel_close</span>
             </button>
@@ -338,7 +338,7 @@ function Sidebar({ onClose }) {
               onClick={toggleCollapse}
               aria-label="Expand sidebar"
               title="Expand sidebar"
-              className="p-1.5 rounded-lg text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors"
+              className="p-1.5 rounded-lg text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">left_panel_open</span>
             </button>
@@ -387,8 +387,8 @@ function Sidebar({ onClose }) {
           <div className="space-y-0.5">
             {!isCollapsed && (
               <div className="flex items-center gap-1.5 px-2.5 pb-1">
-                <span className="size-1.5 rounded-full bg-cyan-500 dark:bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
-                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-cyan-700 dark:text-cyan-400">
+                <span className="size-1.5 rounded-full bg-brand-500 shadow-[0_0_6px_rgba(99,116,255,0.8)]" />
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-400">
                   Antigravity
                 </span>
               </div>
@@ -418,7 +418,7 @@ function Sidebar({ onClose }) {
                   playHudSound("toggle");
                   setSystemOpenState((v) => !v);
                 }}
-                className="w-full flex items-center justify-between px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-text-subtle hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors"
+                className="w-full flex items-center justify-between px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-text-subtle hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
               >
                 <span className="truncate">Hệ thống</span>
                 <span
@@ -442,8 +442,8 @@ function Sidebar({ onClose }) {
                     className={cn(
                       "flex items-center justify-center h-8.5 w-full rounded-lg transition-colors duration-150 group",
                       pathname?.startsWith("/dashboard/media-providers")
-                        ? "bg-cyan-500/12 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30"
-                        : "text-text-muted hover:bg-cyan-500/[0.06] hover:text-text-main"
+                        ? "bg-brand-500/12 text-brand-600 dark:text-brand-300 border border-brand-500/30"
+                        : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main"
                     )}
                   >
                     <span className="material-symbols-outlined text-[17px]">perm_media</span>
@@ -459,8 +459,8 @@ function Sidebar({ onClose }) {
                       className={cn(
                         "w-full flex items-center gap-2.5 h-8 px-2.5 rounded-lg transition-colors duration-150 group border border-transparent",
                         pathname?.startsWith("/dashboard/media-providers")
-                          ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border-cyan-500/25 font-semibold"
-                          : "text-text-muted hover:bg-cyan-500/[0.06] hover:text-text-main"
+                          ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 border-brand-500/25 font-semibold"
+                          : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main"
                       )}
                     >
                       <span className="material-symbols-outlined text-[16px] shrink-0">perm_media</span>
@@ -473,7 +473,7 @@ function Sidebar({ onClose }) {
                       </span>
                     </button>
                     {mediaOpen && (
-                      <div className="ml-4 pl-2.5 border-l border-cyan-500/20 space-y-0.5 py-0.5">
+                      <div className="ml-4 pl-2.5 border-l border-brand-500/20 space-y-0.5 py-0.5">
                         {MEDIA_PROVIDER_KINDS.filter((k) => VISIBLE_MEDIA_KINDS.includes(k.id)).map((kind) => {
                           const active = pathname?.startsWith(`/dashboard/media-providers/${kind.id}`);
                           return (
@@ -485,7 +485,7 @@ function Sidebar({ onClose }) {
                               className={cn(
                                 "flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors",
                                 active
-                                  ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 font-medium"
+                                  ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-medium"
                                   : "text-text-muted hover:bg-surface-2 hover:text-text-main"
                               )}
                             >
@@ -502,7 +502,7 @@ function Sidebar({ onClose }) {
                           className={cn(
                             "flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors",
                             pathname?.startsWith(COMBINED_WEB_ITEM.href)
-                              ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 font-medium"
+                              ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-medium"
                               : "text-text-muted hover:bg-surface-2 hover:text-text-main"
                           )}
                         >
@@ -539,15 +539,15 @@ function Sidebar({ onClose }) {
               "flex items-center rounded-lg transition-colors duration-150 group",
               isCollapsed ? "justify-center size-8 px-0" : "gap-2 h-7.5 px-2 w-full",
               isActive("/dashboard/profile")
-                ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 font-semibold border border-cyan-500/25"
-                : "text-text-muted hover:bg-cyan-500/[0.06] hover:text-text-main border border-transparent"
+                ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-semibold border border-brand-500/25"
+                : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main border border-transparent"
             )}
           >
             <span
               className={cn(
                 "material-symbols-outlined text-[16px] shrink-0",
                 isActive("/dashboard/profile")
-                  ? "fill-1 text-cyan-600 dark:text-cyan-400"
+                  ? "fill-1 text-brand-600 dark:text-brand-400"
                   : "text-text-muted group-hover:text-text-main"
               )}
             >
@@ -569,7 +569,7 @@ function Sidebar({ onClose }) {
               </span>
             )}
             <div className={cn("flex items-center", isCollapsed ? "flex-col gap-1" : "gap-1")}>
-              <ThemeToggle className="size-7 rounded-lg p-1 text-text-muted hover:text-cyan-600 dark:hover:text-cyan-300 hover:bg-cyan-500/10 transition-colors" />
+              <ThemeToggle className="size-7 rounded-lg p-1 text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors" />
               <HeaderLanguage />
               <HeaderMenu onLogout={handleLogout} direction="up" />
             </div>
@@ -631,7 +631,7 @@ function ManualUpdatePanel({
 }) {
   const isCountingDown = countdown > 0;
   return (
-    <div className="w-full max-w-lg rounded-2xl bg-slate-950/95 border border-cyan-500/25 p-6 text-white shadow-2xl">
+    <div className="w-full max-w-lg rounded-2xl bg-slate-950/95 border border-brand-500/25 p-6 text-white shadow-2xl">
       <div className="flex items-center gap-3 mb-4">
         <div className="flex items-center justify-center size-11 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-400">
           <span className="material-symbols-outlined text-[24px]">content_copy</span>

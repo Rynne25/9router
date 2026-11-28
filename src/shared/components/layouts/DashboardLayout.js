@@ -53,8 +53,8 @@ function getToastStyle(type) {
   }
   return {
     wrapper:
-      "border-cyan-500/35 bg-surface/95 text-cyan-700 dark:text-cyan-300 shadow-[0_12px_32px_-8px_rgba(6,182,212,0.25)]",
-    rail: "bg-cyan-500 shadow-[0_0_8px_rgba(6,182,212,0.75)]",
+      "border-brand-500/35 bg-surface/95 text-brand-700 dark:text-brand-300 shadow-[0_12px_32px_-8px_rgba(99,116,255,0.25)]",
+    rail: "bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.75)]",
     icon: "info",
   };
 }
@@ -117,7 +117,7 @@ export default function DashboardLayout({ children }) {
 
       {/* Ambient Orbital Top Spotlight */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[340px] w-[780px] rounded-full bg-cyan-500/[0.06] dark:bg-cyan-400/[0.09] blur-[120px]" />
+        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[340px] w-[780px] rounded-full bg-brand-500/[0.06] dark:bg-brand-500/[0.09] blur-[120px]" />
       </div>
 
       {/* Chamfered HUD Toast Stack */}
@@ -164,7 +164,7 @@ export default function DashboardLayout({ children }) {
       )}
 
       {/* Sidebar - Desktop */}
-      <div className="hidden lg:flex shrink-0 relative z-20">
+      <div className="hidden lg:flex shrink-0 relative z-20 p-3 pr-0">
         <Sidebar />
       </div>
 

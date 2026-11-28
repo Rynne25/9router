@@ -31,9 +31,9 @@ export default function Select({
           disabled={disabled}
           className={cn(
             "w-full py-2.5 px-3 pr-10 text-sm text-text-main",
-            "bg-surface-2 border border-border rounded-[10px] appearance-none",
-            "hover:border-cyan-500/35",
-            "focus:outline-none focus:ring-2 focus:ring-cyan-500/25 focus:border-cyan-500 focus:shadow-[0_0_14px_-4px_rgba(6,182,212,0.35)]",
+            "bg-surface-2 border border-border rounded-xl appearance-none",
+            "hover:border-brand-500/35",
+            "focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 focus:shadow-[0_0_14px_-4px_rgba(99,116,255,0.30)]",
             "transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed",
             "text-[16px] sm:text-sm",
             error &&

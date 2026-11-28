@@ -23,7 +23,7 @@ function ProviderCard({
   return (
     <Link
       href={`/dashboard/providers/${providerId}`}
-      className="group min-w-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+      className="group min-w-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
     >
       <HudFrame
         chamfer="sm"
@@ -33,8 +33,8 @@ function ProviderCard({
         className={cn(
           "h-full cursor-pointer transition-all duration-200 [&>div:last-child]:h-full",
           isAntigravity
-            ? "[&>.hud-frame]:border-cyan-500/45 hover:[&>.hud-frame]:border-cyan-400/80 dark:[&>.hud-frame]:border-cyan-400/40 dark:hover:[&>.hud-frame]:border-cyan-300/80"
-            : "[&>.hud-frame]:border-black/10 dark:[&>.hud-frame]:border-white/10 hover:[&>.hud-frame]:border-cyan-500/60 dark:hover:[&>.hud-frame]:border-cyan-400/60",
+            ? "[&>.hud-frame]:border-brand-500/45 hover:[&>.hud-frame]:border-brand-400/80 dark:[&>.hud-frame]:border-brand-400/40 dark:hover:[&>.hud-frame]:border-brand-300/80"
+            : "[&>.hud-frame]:border-black/10 dark:[&>.hud-frame]:border-white/10 hover:[&>.hud-frame]:border-brand-500/60 dark:hover:[&>.hud-frame]:border-brand-400/60",
           allDisabled && "opacity-55",
         )}
       >
@@ -44,7 +44,7 @@ function ProviderCard({
               className={cn(
                 "size-9 shrink-0 rounded-xl flex items-center justify-center border",
                 isAntigravity
-                  ? "border-cyan-500/35"
+                  ? "border-brand-500/35"
                   : "border-black/10 dark:border-white/10",
               )}
               style={{
@@ -64,11 +64,11 @@ function ProviderCard({
             </div>
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h3 className="truncate font-semibold text-text-main group-hover:text-cyan-700 dark:group-hover:text-cyan-300 transition-colors">
+                <h3 className="truncate font-semibold text-text-main group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
                   {provider.name}
                 </h3>
                 {isAntigravity && (
-                  <span className="shrink-0 rounded border border-cyan-500/40 bg-cyan-500/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                  <span className="shrink-0 rounded border border-brand-500/40 bg-brand-500/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
                     ƯU TIÊN
                   </span>
                 )}

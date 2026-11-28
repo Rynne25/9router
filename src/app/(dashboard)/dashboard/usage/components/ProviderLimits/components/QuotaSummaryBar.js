@@ -25,7 +25,7 @@ function getSegmentActiveClass(avgPct) {
 }
 
 function getGaugeShellClass(avgPct) {
-  if (avgPct === null || avgPct === undefined) return "border-cyan-500/20 bg-black/[0.025] dark:bg-white/[0.03]";
+  if (avgPct === null || avgPct === undefined) return "border-brand-500/20 bg-black/[0.025] dark:bg-white/[0.03]";
   if (avgPct > 70) return "border-emerald-500/30 bg-emerald-500/[0.06] shadow-[0_0_16px_-8px_rgba(16,185,129,0.55)]";
   if (avgPct >= 30) return "border-amber-500/30 bg-amber-500/[0.06] shadow-[0_0_16px_-8px_rgba(245,158,11,0.5)]";
   return "border-rose-500/35 bg-rose-500/[0.07] shadow-[0_0_16px_-8px_rgba(244,63,94,0.55)]";
@@ -59,9 +59,9 @@ export default function QuotaSummaryBar({
     return (
       <HudFrame chamfer="sm" accent="cyan" padding="none" spotlight={false} borderBeam={true}>
         <div className="px-3.5 py-2.5 flex items-center justify-between gap-3 animate-pulse">
-          <div className="h-4 w-44 rounded bg-cyan-500/15" />
-          <div className="h-4 w-52 rounded bg-cyan-500/10" />
-          <div className="h-4 w-32 rounded bg-cyan-500/15" />
+          <div className="h-4 w-44 rounded bg-brand-500/15" />
+          <div className="h-4 w-52 rounded bg-brand-500/10" />
+          <div className="h-4 w-32 rounded bg-brand-500/15" />
         </div>
       </HudFrame>
     );
@@ -96,13 +96,13 @@ export default function QuotaSummaryBar({
       padding="none"
       spotlight={true}
       borderBeam={true}
-      className="[&>.hud-frame]:border-cyan-500/30 dark:[&>.hud-frame]:border-cyan-400/30"
+      className="[&>.hud-frame]:border-brand-500/30 dark:[&>.hud-frame]:border-brand-400/30"
     >
       <div className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         {/* Quick Priority Filter Pills (All + Antigravity) & Monospace Telemetry Counters */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 min-w-0">
           {showAntigravityQuickPill && (
-            <div className="inline-flex items-center gap-1 rounded-lg border border-cyan-500/25 bg-cyan-500/[0.07] p-0.5 backdrop-blur-xs">
+            <div className="inline-flex items-center gap-1 rounded-lg border border-brand-500/25 bg-brand-500/[0.07] p-0.5 backdrop-blur-xs">
               <MagneticButton strength={4}>
                 <button
                   type="button"
@@ -111,8 +111,8 @@ export default function QuotaSummaryBar({
                   className={cn(
                     "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider transition-all cursor-pointer",
                     providerFilter === "all"
-                      ? "bg-cyan-500 text-slate-950 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
-                      : "text-text-muted hover:text-text-main hover:bg-cyan-500/12",
+                      ? "bg-brand-500 text-slate-950 shadow-[0_0_10px_rgba(99, 116, 255,0.4)]"
+                      : "text-text-muted hover:text-text-main hover:bg-brand-500/12",
                   )}
                 >
                   <span>Tất cả</span>
@@ -126,8 +126,8 @@ export default function QuotaSummaryBar({
                   className={cn(
                     "inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider transition-all cursor-pointer",
                     providerFilter === "antigravity"
-                      ? "bg-cyan-500 text-slate-950 shadow-[0_0_12px_rgba(6,182,212,0.55)]"
-                      : "text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/15",
+                      ? "bg-brand-500 text-slate-950 shadow-[0_0_12px_rgba(99, 116, 255,0.55)]"
+                      : "text-brand-700 dark:text-brand-300 hover:bg-brand-500/15",
                   )}
                   title="Ưu tiên lọc nhanh tài khoản Antigravity"
                 >
@@ -151,7 +151,7 @@ export default function QuotaSummaryBar({
 
           {/* Total & Active */}
           <div className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.03] px-2 py-0.5 font-mono">
-            <span className="size-1.5 rounded-full bg-cyan-500 shadow-[0_0_6px_rgba(6,182,212,0.75)]" />
+            <span className="size-1.5 rounded-full bg-brand-500 shadow-[0_0_6px_rgba(99, 116, 255,0.75)]" />
             <span className="text-[10.5px] uppercase tracking-wider text-text-muted">Tổng</span>
             <NumberTicker
               value={totalAccounts}
@@ -254,7 +254,7 @@ export default function QuotaSummaryBar({
                     className={cn(
                       "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10.5px] transition-all cursor-pointer",
                       providerFilter === item.provider
-                        ? "bg-cyan-500/20 border border-cyan-500/40 font-bold text-cyan-700 dark:text-cyan-300"
+                        ? "bg-brand-500/20 border border-brand-500/40 font-bold text-brand-700 dark:text-brand-300"
                         : "border border-transparent text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5",
                     )}
                     title={`Xem ${count} tài khoản ${item.provider}`}
@@ -279,7 +279,7 @@ export default function QuotaSummaryBar({
                 className={cn(
                   "size-1.5 rounded-full",
                   isRevalidating
-                    ? "bg-cyan-400 animate-ping"
+                    ? "bg-brand-400 animate-ping"
                     : "bg-emerald-500/70",
                 )}
               />
