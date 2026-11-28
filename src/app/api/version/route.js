@@ -76,15 +76,6 @@ async function fetchLatestVersion() {
     };
   }
 
-  // 3. Fallback to npm registry
-  const npmData = await fetchJson(`https://registry.npmjs.org/9router/latest`);
-  if (npmData?.version) {
-    return {
-      version: npmData.version,
-      source: "npm",
-    };
-  }
-
   return null;
 }
 
@@ -117,6 +108,6 @@ export async function GET() {
     source: cached.details?.source || "unknown",
     downloadUrl: tarballUrl,
     releaseUrl: `https://github.com/${GITHUB_REPO}/releases`,
-    installCmd: tarballUrl ? `npm install -g ${tarballUrl}` : `npm install -g 9router`,
+    installCmd: tarballUrl ? `npm install -g ${tarballUrl}` : `npm install -g ${GITHUB_CONFIG.latestReleaseTarballUrl}`,
   });
 }

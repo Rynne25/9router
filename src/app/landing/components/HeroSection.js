@@ -31,7 +31,7 @@ export default function HeroSection() {
             Get Started
           </button>
           <a 
-            href="https://github.com/decolua/9router" 
+            href="https://github.com/Rynne25/9router" 
             target="_blank" 
             rel="noopener noreferrer"
             className="h-12 px-8 rounded-lg border border-white/12 bg-[#111621] hover:bg-[rgba(255,255,255,0.12)] text-white text-base font-bold transition-all flex items-center gap-2"

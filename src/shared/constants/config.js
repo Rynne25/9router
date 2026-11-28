@@ -21,7 +21,7 @@ export const GITHUB_CONFIG = {
 export const UPDATER_CONFIG = {
   githubRepo: "Rynne25/9router",
   npmPackageName: "9router",
-  installCmd: "npm i -g 9router",
+  installCmd: "npm i -g https://github.com/Rynne25/9router/releases/latest/download/9router.tgz",
   installCmdLatest: "npm i -g https://github.com/Rynne25/9router/releases/latest/download/9router.tgz",
   shutdownCountdownSec: 3,
   exitDelayMs: 500,

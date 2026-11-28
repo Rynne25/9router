@@ -63,7 +63,7 @@ export default function LandingPage() {
                 Start Free
               </button>
               <button 
-                onClick={() => window.open("https://github.com/decolua/9router#readme", "_blank")}
+                onClick={() => window.open("https://github.com/Rynne25/9router#readme", "_blank")}
                 className="w-full sm:w-auto h-14 px-10 rounded-xl border border-white/12 hover:bg-white/[0.06] text-white text-lg font-bold transition-all cursor-pointer"
               >
                 Read Documentation

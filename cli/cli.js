@@ -679,14 +679,7 @@ function checkForUpdate() {
           }
         }
 
-        // 3. Fallback to npm registry
-        fetchJson(`https://registry.npmjs.org/${pkg.name}/latest`, (npmData) => {
-          if (npmData?.version && compareVersions(npmData.version, pkg.version) > 0) {
-            done(npmData.version);
-          } else {
-            done(null);
-          }
-        });
+        done(null);
       });
     });
   });
