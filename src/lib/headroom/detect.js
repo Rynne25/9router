@@ -36,13 +36,21 @@ const WHICH_CMD = IS_WIN ? "where" : "which";
 const EXTRA_BINS = IS_WIN
   ? [
       `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python314\\Scripts`,
+      `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python314`,
       `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python313\\Scripts`,
+      `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python313`,
       `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python312\\Scripts`,
+      `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python312`,
       `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python311\\Scripts`,
+      `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python311`,
       `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python310\\Scripts`,
+      `${process.env.LOCALAPPDATA || ""}\\Programs\\Python\\Python310`,
       `${process.env.APPDATA || ""}\\Python\\Python314\\Scripts`,
+      `${process.env.APPDATA || ""}\\Python\\Python314`,
       `${process.env.APPDATA || ""}\\Python\\Python313\\Scripts`,
+      `${process.env.APPDATA || ""}\\Python\\Python313`,
       "C:\\Python314\\Scripts",
+      "C:\\Python314",
     ]
   : [
       "/usr/local/bin",
@@ -57,7 +65,7 @@ const EXTRA_BINS = IS_WIN
       "/bin",
     ];
 
-const EXTENDED_PATH = [...EXTRA_BINS, process.env.PATH || ""].filter(Boolean).join(path.delimiter);
+export const EXTENDED_PATH = [...EXTRA_BINS, process.env.PATH || ""].filter(Boolean).join(path.delimiter);
 const PYTHON_CANDIDATES = ["python3.14", "python3.13", "python3.12", "python3.11", "python3.10", "python3", "python"];
 const MIN_VERSION = [3, 10];
 const HEADROOM_HEALTH_TIMEOUT_MS = 1500;

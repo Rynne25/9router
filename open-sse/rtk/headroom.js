@@ -373,10 +373,32 @@ function applyProjectedHeadroomMessages(projection, compressedMessages, diagnost
   return true;
 }
 
+const DEFAULT_HEADROOM_CIRCUIT_TTL_MS = 15_000;
+const headroomUnreachableUntil = new Map();
+
+export function resetHeadroomCircuitForTests() {
+  headroomUnreachableUntil.clear();
+}
+
+function isConnectionRefusedError(error) {
+  const code = error?.cause?.code || error?.code || "";
+  const msg = String(error?.cause?.message || error?.message || "");
+  return code === "ECONNREFUSED" || /ECONNREFUSED/i.test(msg);
+}
+
 // POST messages to Headroom /v1/compress; returns compressed messages + stats or null.
-async function callCompress(url, messages, model, timeoutMs, compressUserMessages, diagnostics) {
+async function callCompress(url, messages, model, timeoutMs, compressUserMessages, diagnostics, enableCircuitBreaker = false) {
   const endpoint = buildCompressEndpoint(url);
   diagnostics.endpoint = maskEndpoint(endpoint);
+  const useCircuit = !process.env.VITEST || enableCircuitBreaker;
+  if (useCircuit) {
+    const blockedUntil = headroomUnreachableUntil.get(endpoint) || 0;
+    if (blockedUntil > Date.now()) {
+      diagnostics.circuitOpen = true;
+      setDiagnostic(diagnostics, "circuit open (ECONNREFUSED cooldown)");
+      return null;
+    }
+  }
   const payload = { messages, model };
   if (compressUserMessages) payload.config = { compress_user_messages: true };
   let res;
@@ -387,7 +409,11 @@ async function callCompress(url, messages, model, timeoutMs, compressUserMessage
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });
+    if (useCircuit) headroomUnreachableUntil.delete(endpoint);
   } catch (error) {
+    if (useCircuit && isConnectionRefusedError(error)) {
+      headroomUnreachableUntil.set(endpoint, Date.now() + DEFAULT_HEADROOM_CIRCUIT_TTL_MS);
+    }
     setDiagnostic(diagnostics, `request failed: ${describeFetchError(error)}`);
     return null;
   }
@@ -406,7 +432,7 @@ async function callCompress(url, messages, model, timeoutMs, compressUserMessage
 // Compress request body via Headroom proxy. Fail-open: returns null on any error.
 // /v1/compress only understands OpenAI shape, so Claude bodies are translated
 // to OpenAI, compressed, then translated back using 9Router's own translators.
-export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, minToolHistoryBytes = 0, minMessageBytes = 0, diagnostics = null } = {}) {
+export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, minToolHistoryBytes = 0, minMessageBytes = 0, enableCircuitBreaker = false, diagnostics = null } = {}) {
   timeoutMs = normalizeTimeout(timeoutMs);
   if (!enabled) {
     setDiagnostic(diagnostics, "disabled");
@@ -435,7 +461,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         setDiagnostic(diagnostics, "no eligible plain-text tool output");
         return null;
       }
-      const data = await callCompress(url, toolOutputs.messages, model, timeoutMs, compressUserMessages, diagnostics || {});
+      const data = await callCompress(url, toolOutputs.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data || !applyToolOutputText(toolOutputs, data.messages, diagnostics)) return null;
       if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
       return data;
@@ -449,7 +475,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         setDiagnostic(diagnostics, "Claude request has no eligible text content");
         return null;
       }
-      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {});
+      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "Claude")) return null;
       if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
@@ -469,7 +495,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         setDiagnostic(diagnostics, "openai-responses request did not translate to messages[]");
         return null;
       }
-      const data = await callCompress(url, oai.messages, model, timeoutMs, compressUserMessages, diagnostics || {});
+      const data = await callCompress(url, oai.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       // input: undefined so the translator rebuilds input from the compressed
       // messages instead of returning the original input unchanged.
@@ -492,7 +518,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         setDiagnostic(diagnostics, "Kiro request did not project to messages[]");
         return null;
       }
-      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {});
+      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "Kiro")) return null;
       if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
@@ -507,7 +533,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         setDiagnostic(diagnostics, "CommandCode request did not project to messages[]");
         return null;
       }
-      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {});
+      const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "CommandCode")) return null;
       if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
@@ -522,7 +548,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
       setDiagnostic(diagnostics, `unsupported ${format || "unknown"} request shape`);
       return null;
     }
-    const data = await callCompress(url, body[key], model, timeoutMs, compressUserMessages, diagnostics || {});
+    const data = await callCompress(url, body[key], model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
     if (!data) return null;
     body[key] = data.messages;
     if (diagnostics) diagnostics.after = captureSizeSnapshot(body);

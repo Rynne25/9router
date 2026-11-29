@@ -10,6 +10,7 @@ import { buildRequestDetail, extractRequestConfig, saveUsageStats, formatDoneLin
 import { saveRequestDetail } from "@/lib/usageDb.js";
 import { SSE_HEADERS_CORS as SSE_HEADERS } from "../../utils/sseConstants.js";
 import { upstreamResponseHeaders } from "../../utils/upstreamHeaders.js";
+import { extractPayloadError, outcomeErrorResult, OUTCOME_ERROR } from "../../utils/upstreamOutcome.js";
 
 // Codex returns Responses API SSE → which client format to translate INTO, by request sourceFormat.
 // Gemini-family all map to ANTIGRAVITY decoder; unknown sources fall back to OPENAI.
@@ -49,14 +50,6 @@ function buildTransformStream({ provider, sourceFormat, targetFormat, userAgent,
  * Handle streaming response — pipe provider SSE through transform stream to client.
  */
 export async function handleStreamingResponse({ providerResponse, provider, model, sourceFormat, targetFormat, userAgent, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, reqLogger, toolNameMap, customToolNames, streamController, onStreamComplete, streamDetailId, pxpipe, reqTag, log, credentials, routerMeta, spans }) {
-  if (onRequestSuccess) {
-    Promise.resolve()
-      .then(onRequestSuccess)
-      .catch(err => {
-        console.error("[ChatCore] onRequestSuccess failed:", err?.message || err);
-      });
-  }
-
   // When upstream returns HTML/text instead of SSE (e.g. Cloudflare 5xx error
   // page), piping it through the SSE transform stream causes Next.js
   // "failed to pipe response" and crashes the chat router. Read the body,
@@ -75,13 +68,36 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
     if (log?.errorLine) log.errorLine(reqTag, "✗", `BLOCKED ${status} · ${provider}/${model} · non-SSE (${upstreamContentType})\n    ${shortMsg}`);
     else console.warn(`[STREAM] ${provider} | ${model} | blocked pipe: ${shortMsg} [${status}]`);
     streamController?.handleError?.(new Error(`upstream non-SSE: ${status}`));
-    return {
-      success: false,
-      response: new Response(JSON.stringify({ error: { message: `[${status}]: ${shortMsg}` } }), {
-        status,
-        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
-      }),
-    };
+    return outcomeErrorResult(HTTP_STATUS.BAD_GATEWAY, `[${status}]: ${shortMsg}`, OUTCOME_ERROR.INVALID_CONTENT_TYPE);
+  }
+
+  // #5864: Upstream HTTP 200 carrying an application/json error envelope (not ndjson)
+  // must be rejected as a routable error before marking the account healthy or piping.
+  if (upstreamContentType.includes('application/json') && !upstreamContentType.includes('ndjson')) {
+    const rawText = await providerResponse.text().catch(() => '');
+    let parsedJson = null;
+    try { parsedJson = JSON.parse(rawText); } catch { /* pass through non-JSON text */ }
+    const payloadErr = extractPayloadError(parsedJson);
+    if (payloadErr) {
+      const errStatus = payloadErr.status || HTTP_STATUS.BAD_GATEWAY;
+      if (log?.errorLine) log.errorLine(reqTag, "✗", `BLOCKED ${errStatus} · ${provider}/${model} · HTTP 200 error payload\n    ${payloadErr.message}`);
+      else console.warn(`[STREAM] ${provider} | ${model} | HTTP 200 error payload: ${payloadErr.message} [${errStatus}]`);
+      streamController?.handleError?.(new Error(`upstream 200 error payload: ${payloadErr.message}`));
+      return outcomeErrorResult(errStatus, payloadErr.message, payloadErr.errorKind || OUTCOME_ERROR.PAYLOAD_ERROR);
+    }
+    providerResponse = new Response(rawText, {
+      status: providerResponse.status,
+      statusText: providerResponse.statusText,
+      headers: providerResponse.headers,
+    });
+  }
+
+  if (onRequestSuccess) {
+    Promise.resolve()
+      .then(onRequestSuccess)
+      .catch(err => {
+        console.error("[ChatCore] onRequestSuccess failed:", err?.message || err);
+      });
   }
 
   let streamFinalized = false;

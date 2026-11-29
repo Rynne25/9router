@@ -3,7 +3,7 @@ import net from "net";
 import path from "path";
 import { execFileSync, spawn } from "child_process";
 import { DATA_DIR } from "@/lib/dataDir.js";
-import { findHeadroomBinary, findPython310, HEADROOM_COMPRESSION_EXTRAS, EXTRA_MARKERS, getInstalledHeadroomExtras, invalidateHeadroomEnvCache, probeProxyRunning } from "./detect.js";
+import { findHeadroomBinary, findPython310, HEADROOM_COMPRESSION_EXTRAS, EXTRA_MARKERS, getInstalledHeadroomExtras, invalidateHeadroomEnvCache, probeProxyRunning, EXTENDED_PATH } from "./detect.js";
 
 const HEADROOM_DIR = path.join(DATA_DIR, "headroom");
 const PID_FILE = path.join(HEADROOM_DIR, "proxy.pid");
@@ -71,7 +71,12 @@ function validateProxyOptions(binary, flags) {
   } else {
     let help;
     try {
-      help = execFileSync(binary, ["proxy", "--help"], { encoding: "utf8", timeout: PROXY_HELP_TIMEOUT_MS, windowsHide: true });
+      help = execFileSync(binary, ["proxy", "--help"], {
+        encoding: "utf8",
+        timeout: PROXY_HELP_TIMEOUT_MS,
+        windowsHide: true,
+        env: { ...process.env, PATH: EXTENDED_PATH },
+      });
     } catch {
       throw new Error("Could not check which proxy options the installed Headroom CLI supports");
     }
@@ -189,8 +194,8 @@ async function startProxy({ url, port = DEFAULT_PORT, ...options }, command) {
   const args = ["proxy", "--port", String(safePort), ...flags];
   // Opt out of anonymous session beacon upload unless caller explicitly enables telemetry
   const childEnv = options.telemetry === true
-    ? { ...process.env }
-    : { HEADROOM_BEACON: "off", HEADROOM_TELEMETRY: "off", ...process.env };
+    ? { ...process.env, PATH: EXTENDED_PATH }
+    : { HEADROOM_BEACON: "off", HEADROOM_TELEMETRY: "off", ...process.env, PATH: EXTENDED_PATH };
   const child = spawn(binary, args, {
     stdio: ["ignore", outFd, outFd],
     detached: true,

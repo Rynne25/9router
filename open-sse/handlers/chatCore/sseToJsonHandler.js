@@ -13,6 +13,7 @@ import { extractReasoningText } from "../../translator/concerns/reasoning.js";
 // Responses-API providers (e.g. codex) may emit SSE without content-type + use Responses output shape
 const isResponsesProvider = (p) => PROVIDERS[p]?.format === FORMATS.OPENAI_RESPONSES;
 import { saveRequestDetail, appendRequestLog } from "@/lib/usageDb.js";
+import { evaluateChatJson, outcomeErrorResult, OUTCOME_ERROR } from "../../utils/upstreamOutcome.js";
 
 function textFromResponsesMessageItem(item) {
   if (!item?.content || !Array.isArray(item.content)) return "";
@@ -261,6 +262,11 @@ export async function handleForcedSSEToJson({ providerResponse, sourceFormat, ta
   if (isCodexResponsesApi) {
     try {
       const jsonResponse = await convertResponsesStreamToJson(providerResponse.body);
+      const outcome = evaluateChatJson(jsonResponse);
+      if (!outcome.ok) {
+        appendLog({ status: `FAILED ${outcome.status || HTTP_STATUS.BAD_GATEWAY}` });
+        return outcomeErrorResult(outcome.status || HTTP_STATUS.BAD_GATEWAY, outcome.message, outcome.errorKind);
+      }
       if (onRequestSuccess) await onRequestSuccess();
 
       const usage = jsonResponse.usage || {};
@@ -367,10 +373,17 @@ export async function handleForcedSSEToJson({ providerResponse, sourceFormat, ta
       const status = Number.isInteger(upstreamStatus) && upstreamStatus >= 400 && upstreamStatus <= 599
         ? upstreamStatus
         : HTTP_STATUS.BAD_GATEWAY;
-      return createErrorResult(
+      return outcomeErrorResult(
         status,
-        parsed.error.message || "Upstream SSE stream failed"
+        parsed.error.message || "Upstream SSE stream failed",
+        parsed.errorKind || OUTCOME_ERROR.PAYLOAD_ERROR
       );
+    }
+
+    const chatOutcome = evaluateChatJson(parsed);
+    if (!chatOutcome.ok) {
+      appendLog({ status: `FAILED ${chatOutcome.status || HTTP_STATUS.BAD_GATEWAY}` });
+      return outcomeErrorResult(chatOutcome.status || HTTP_STATUS.BAD_GATEWAY, chatOutcome.message, chatOutcome.errorKind);
     }
 
     if (onRequestSuccess) await onRequestSuccess();

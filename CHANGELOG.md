@@ -1,3 +1,10 @@
+# v0.5.141 (2026-11-29)
+
+## Fixes & Features
+- **PR #5864 Upstream Outcome Guard**: detect HTTP 200 upstream error envelopes (`error`, `errors[]`, `response.error`) and empty/failed chat bodies across `nonStreamingHandler`, `sseToJsonHandler`, `streamToJsonConverter`, and JSON `application/json` replies in `streamingHandler`, returning routable error results before triggering `onRequestSuccess`; forward `requestSignal` from `chat.js` into `handleChatCore`.
+- **Headroom Auto-Start & Log Hygiene**: auto-start managed local Headroom `:8787` on startup when `headroomEnabled` is active (`initializeApp.js`), add a `15s` `ECONNREFUSED` circuit breaker in `open-sse/rtk/headroom.js` with debug logging while tripped, and downgrade routine per-request `[AG_QUOTA]` filter lines in `src/sse/services/auth.js` to `debug`.
+- **AntigravityFlowBeam UI Alignment**: move the `CA OK` badge into `TRẠM 03` header, enforce uniform `h-9` control rows with `truncate` / `shrink-0` across all 5 optical stations, and align the optical fiber conduit spine behind station icons (`top-[78px]`).
+
 # v0.5.140 (2026-11-29)
 
 ## Features

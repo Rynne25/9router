@@ -120,6 +120,10 @@ async function runHeavyStartup() {
     autoStartMitm(settings);
   }
 
+  if (settings.headroomEnabled) {
+    autoStartHeadroom(settings).catch((e) => console.log("[InitApp] Headroom auto-start failed:", e.message));
+  }
+
   configureTunnelMonitoring(settings);
 
   if (hasQuotaAutoPingEnabled(settings)) {
@@ -189,6 +193,26 @@ async function autoStartMitm(settings) {
     console.log("[InitApp] MITM auto-start failed:", err.message);
   } finally {
     g.mitmStartInProgress = false;
+  }
+}
+
+async function autoStartHeadroom(settings) {
+  try {
+    const rawUrl = (settings?.headroomUrl || "http://localhost:8787").trim();
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== "localhost" && host !== "127.0.0.1" && host !== "::1") return;
+    const { startHeadroomProxy } = await import("@/lib/headroom/process.js");
+    const res = await startHeadroomProxy({
+      url: rawUrl,
+      codeAware: settings.headroomCodeAware,
+      kompress: settings.headroomKompress,
+      mode: settings.headroomMode,
+      targetRatio: settings.headroomTargetRatio,
+    });
+    console.log(`[InitApp] Headroom proxy active (${res.alreadyRunning ? "reused" : `pid=${res.pid}`})`);
+  } catch (err) {
+    console.log(`[InitApp] Headroom auto-start skipped: ${err.message}`);
   }
 }
 

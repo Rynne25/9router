@@ -206,6 +206,9 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     const checkEligibility = Boolean(targetModel && !isSyntheticLockKey(targetModel));
     let ineligibleCount = 0;
 
+    let skippedUnsupported = 0;
+    let skippedExhausted = 0;
+
     // Filter out model-locked, excluded, unsupported, and quota-exhausted connections
     // WITHOUT disabling the account toggle (other models on the same account still work).
     const availableConnections = connections.filter(c => {
@@ -218,12 +221,9 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
         });
         if (!eligibility.eligible) {
           ineligibleCount++;
+          skippedUnsupported++;
           const account = c.id?.slice(0, 8) || "unknown";
-          if (isAntigravity) {
-            log.info("AG_QUOTA", `${account} | UNSUPPORTED ${targetModel} (${eligibility.reason}) — skip account for this model`);
-          } else {
-            log.debug("AUTH", `${account} | skip ${targetModel} (${eligibility.reason}) — model not eligible for this account`);
-          }
+          log.debug("AG_QUOTA", `${account} | UNSUPPORTED ${targetModel} (${eligibility.reason}) — skip account for this model`);
           return false;
         }
       }
@@ -231,13 +231,18 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       if (isAntigravity && model && !isSyntheticLockKey(model)) {
         const { exhausted, resetAt } = isAntigravityQuotaExhausted(c.id, model, c);
         if (exhausted) {
+          skippedExhausted++;
           const account = c.id?.slice(0, 8) || "unknown";
-          log.info("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream${resetAt ? ` until ${resetAt}` : " (0% quota)"}`);
+          log.debug("AG_QUOTA", `${account} | CACHE_BLOCK ${model} — skip upstream${resetAt ? ` until ${resetAt}` : " (0% quota)"}`);
           return false;
         }
       }
       return true;
     });
+
+    if (isAntigravity && (skippedUnsupported > 0 || skippedExhausted > 0)) {
+      log.debug("AG_QUOTA", `${targetModel || model} | filtered ${skippedUnsupported} unsupported, ${skippedExhausted} cache-blocked (${availableConnections.length}/${connections.length} ready)`);
+    }
 
     log.debug("AUTH", `${provider} | available: ${availableConnections.length}/${connections.length}`);
     connections.forEach(c => {

@@ -13,6 +13,7 @@ import { appendRequestLog, saveRequestDetail } from "@/lib/usageDb.js";
 import { decloakToolNames } from "../../utils/claudeCloaking.js";
 import { restoreToolNames } from "../../utils/opencodeFingerprint.js";
 import { ROLE, RESPONSES_ITEM } from "../../translator/schema/index.js";
+import { evaluateChatJson, outcomeErrorResult, OUTCOME_ERROR } from "../../utils/upstreamOutcome.js";
 
 /**
  * Convert an OpenAI Chat Completions non-streaming response body into the
@@ -304,6 +305,29 @@ export async function handleNonStreamingResponse({ providerResponse, provider, m
   responseBody = unwrapClineEnvelope(responseBody, provider);
 
   reqLogger.logProviderResponse(providerResponse.status, providerResponse.statusText, providerResponse.headers, responseBody);
+
+  // #5864: HTTP 200 is not success on its own: an error envelope or a reply with no
+  // output is routed like an upstream error so the account loop and combos can fall back.
+  const outcome = evaluateChatJson(responseBody, contentType.includes("text/event-stream") ? FORMATS.OPENAI : targetFormat);
+  if (!outcome.ok) {
+    const errStatus = outcome.status || HTTP_STATUS.BAD_GATEWAY;
+    appendLog({ status: `FAILED ${errStatus}` });
+    return outcomeErrorResult(errStatus, outcome.message, outcome.errorKind || OUTCOME_ERROR.PAYLOAD_ERROR);
+  }
+
+  // Decloak tool_use names once on raw Claude body, before any translation (INPUT side)
+  responseBody = decloakToolNames(responseBody, toolNameMap);
+
+  let translatedResponse;
+  try {
+    translatedResponse = needsTranslation(targetFormat, sourceFormat)
+      ? translateNonStreamingResponse(responseBody, targetFormat, sourceFormat, customToolNames)
+      : responseBody;
+  } catch (err) {
+    appendLog({ status: `FAILED ${HTTP_STATUS.BAD_GATEWAY}` });
+    return outcomeErrorResult(HTTP_STATUS.BAD_GATEWAY, err?.message || "Failed to translate upstream response", OUTCOME_ERROR.INVALID);
+  }
+
   if (onRequestSuccess) {
     Promise.resolve()
       .then(onRequestSuccess)
@@ -312,17 +336,11 @@ export async function handleNonStreamingResponse({ providerResponse, provider, m
       });
   }
 
-  // Decloak tool_use names once on raw Claude body, before any translation (INPUT side)
-  responseBody = decloakToolNames(responseBody, toolNameMap);
-
   const usage = extractUsageFromResponse(responseBody);
   appendLog({ tokens: usage, status: "200 OK" });
   saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, silent: true });
   if (log?.line) log.line(reqTag, "📊", formatDoneLine({ usage, latency: { total: Date.now() - requestStartTime } }));
 
-  const translatedResponse = needsTranslation(targetFormat, sourceFormat)
-    ? translateNonStreamingResponse(responseBody, targetFormat, sourceFormat, customToolNames)
-    : responseBody;
   const isClaudeMessageResponse = sourceFormat === FORMATS.CLAUDE && translatedResponse?.type === "message";
   // Responses-format translation produces a `object:"response"` body with no
   // `choices`; skip the Chat-Completions-specific post-processing below for it.
