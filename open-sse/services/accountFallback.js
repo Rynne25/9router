@@ -98,10 +98,24 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     return { shouldFallback: false, cooldownMs: 0, requestScoped: true, classifiedAs: "detailFreeQuota" };
   }
 
+  // 4-state 429 burst handling: reset in 0s means transient concurrency burst, not quota exhaustion
+  if (Number(status) === 429 && /\breset(?:s)?\s+(?:in|after)\s+0s\b/i.test(lowerError)) {
+    return {
+      shouldFallback: false,
+      cooldownMs: 0,
+      requestScoped: true,
+      burstRetry: true,
+      classifiedAs: "burstZeroReset",
+    };
+  }
+
   // 1. Text-based rules first (rate limit, quota, credit, provider-specific text)
   for (const rule of ERROR_RULES) {
     if (rule.provider && rule.provider !== provider) continue;
     if (rule.text && lowerError && lowerError.includes(rule.text)) {
+      if (rule.requestScoped) {
+        return { shouldFallback: false, cooldownMs: 0, requestScoped: true };
+      }
       if (rule.backoff) {
         const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
         return { shouldFallback: true, cooldownMs: getQuotaCooldown(newLevel), newBackoffLevel: newLevel };
@@ -159,8 +173,19 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
   // same limit. Hand the upstream error back for this request instead.
   // Account-scoped statuses keep their rules above (401/402/403/404/429), and the
   // text rules still win for rate-limit / quota / capacity wording.
-  if (status >= 400 && status < 500 && status !== 401 && status !== 402 && status !== 403 && status !== 429) {
+  if (status >= 400 && status < 500 && status !== 401 && status !== 402 && status !== 403 && status !== 404 && status !== 429) {
     return { shouldFallback: false, cooldownMs: 0, requestScoped: true };
+  }
+
+  // 503 / 529 overloaded: brief transient cooldown on rotation after in-place retries
+  if (Number(status) === 503 || Number(status) === 529) {
+    const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
+    return {
+      shouldFallback: true,
+      cooldownMs: Math.min(getQuotaCooldown(newLevel), TRANSIENT_COOLDOWN_MS),
+      newBackoffLevel: newLevel,
+      classifiedAs: "overloaded",
+    };
   }
 
   // Default: transient cooldown for any unmatched error

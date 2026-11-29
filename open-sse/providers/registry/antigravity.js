@@ -37,6 +37,10 @@ const antigravityRegistry = {
       "503": {
         attempts: 3,
       },
+      "529": {
+        attempts: 3,
+        delayMs: 1500,
+      },
     },
     usage: {
       quotaApiUrl: `${ANTIGRAVITY_IDE_BASE_URL}/v1internal:fetchAvailableModels`,
@@ -56,6 +60,7 @@ const antigravityRegistry = {
     { id: "gemini-4-neon", name: "Gemini 4 Neon", upstreamModelId: "gemini-3.8-flash-high" },
     { id: "gemini-pro-orchestrator-neon", name: "Orchestrator (Gemini 4 Neon)", upstreamModelId: "gemini-3.8-flash-high", capabilities: ["thinking", "vision"] },
     { id: "gemini-pro-orchestrator-argon", name: "Orchestrator (Gemini 4 Argon)", upstreamModelId: "gemini-3.8-flash-high", capabilities: ["thinking", "vision"] },
+    { id: "gemini-pro-orchestrator-carbon", name: "Orchestrator (Gemini 4 Carbon)", upstreamModelId: "gemini-4-carbon-medium(medium)", capabilities: ["thinking", "vision"] },
     { id: "claude-opus-5-5-orchestrator", name: "Orchestrator (Claude Opus 5.5)", upstreamModelId: "claude-opus-4-6-thinking", capabilities: ["thinking", "vision"] },
     { id: "gemini-4-argon-extra", name: "Gemini 4 Argon (Extra)", upstreamModelId: "gemini-4-argon-extra(extra)" },
     { id: "gemini-4-hydrogen-extra", name: "Gemini 4 Hydrogen (Extra)", upstreamModelId: "gemini-3.8-flash-high(extra)" },
@@ -69,6 +74,7 @@ const antigravityRegistry = {
     { id: "gemini-4-argon", name: "Gemini 4 Argon", upstreamModelId: "gemini-3.8-flash-high" },
     { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", upstreamModelId: "gemini-3.8-flash-high" },
     { id: "gemini-4-carbon-extra", name: "Gemini 4 Carbon (Extra)", upstreamModelId: "gemini-4-carbon-extra(extra)" },
+    { id: "gemini-4-carbon-xhigh", name: "Gemini 4 Carbon (X-High)", upstreamModelId: "gemini-4-carbon-extra(extra)" },
     { id: "gemini-4-carbon-high", name: "Gemini 4 Carbon (High)", upstreamModelId: "gemini-4-carbon-high(high)" },
     { id: "gemini-4-carbon-medium", name: "Gemini 4 Carbon (Medium)", upstreamModelId: "gemini-4-carbon-medium(medium)" },
     { id: "gemini-4-carbon-low", name: "Gemini 4 Carbon (Low)", upstreamModelId: "gemini-4-carbon-low(low)" },

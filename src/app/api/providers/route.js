@@ -47,9 +47,67 @@ async function normalizeProxyPoolId(proxyPoolId) {
   return { proxyPoolId: normalizedId };
 }
 
-// GET /api/providers - List all connections
-export async function GET() {
+const SUMMARY_PSD_ALLOWLIST = [
+  "prefix",
+  "nodeName",
+  "baseUrl",
+  "apiType",
+  "tier",
+  "subscriptionTier",
+  "validationUrl",
+  "appealUrl",
+  "email",
+  "username",
+  "proxyPoolId",
+  "connectionProxyEnabled",
+  "connectionProxyUrl",
+];
+
+function toSummaryConnection(safeConn, name) {
+  const psd = safeConn.providerSpecificData;
+  let compactPsd;
+  if (psd && typeof psd === "object") {
+    compactPsd = {};
+    for (const k of SUMMARY_PSD_ALLOWLIST) {
+      if (psd[k] !== undefined && psd[k] !== null) compactPsd[k] = psd[k];
+    }
+    if (Object.keys(compactPsd).length === 0) compactPsd = undefined;
+  }
+  return {
+    id: safeConn.id,
+    provider: safeConn.provider,
+    authType: safeConn.authType,
+    name,
+    displayName: safeConn.displayName,
+    email: safeConn.email,
+    priority: safeConn.priority,
+    globalPriority: safeConn.globalPriority,
+    defaultModel: safeConn.defaultModel,
+    isActive: safeConn.isActive,
+    testStatus: safeConn.testStatus,
+    lastError: safeConn.lastError ? String(safeConn.lastError).slice(0, 160) : null,
+    lastErrorAt: safeConn.lastErrorAt || null,
+    errorCode: safeConn.errorCode ?? null,
+    rateLimitedUntil: safeConn.rateLimitedUntil || null,
+    createdAt: safeConn.createdAt,
+    updatedAt: safeConn.updatedAt,
+    ...(compactPsd ? { providerSpecificData: compactPsd } : {}),
+  };
+}
+
+// GET /api/providers - List all connections (supports ?summary=true for slim payload < 15 KB)
+export async function GET(request) {
   try {
+    let summary = false;
+    try {
+      if (request?.url) {
+        const { searchParams } = new URL(request.url);
+        summary = searchParams.get("summary") === "true" || searchParams.get("summary") === "1";
+      }
+    } catch {
+      summary = false;
+    }
+
     const connections = await getProviderConnections();
 
     // Build nodeNameMap for compatible providers (id → name)
@@ -67,8 +125,12 @@ export async function GET() {
       const name = isCompatible
         ? (c.name || nodeNameMap[c.provider] || c.providerSpecificData?.nodeName || c.provider)
         : c.name;
+      const safe = toProviderConnectionResponse(c);
+      if (summary) {
+        return toSummaryConnection(safe, name);
+      }
       return {
-        ...toProviderConnectionResponse(c),
+        ...safe,
         name,
       };
     });

@@ -10,7 +10,8 @@ export const ERROR_TYPES = {
   500: { type: "server_error", code: "internal_server_error" },
   502: { type: "server_error", code: "bad_gateway" },
   503: { type: "server_error", code: "service_unavailable" },
-  504: { type: "server_error", code: "gateway_timeout" }
+  504: { type: "server_error", code: "gateway_timeout" },
+  529: { type: "server_error", code: "overloaded" }
 };
 
 // Default error messages per status code (client-facing)
@@ -25,7 +26,8 @@ export const DEFAULT_ERROR_MESSAGES = {
   500: "Internal server error",
   502: "Bad gateway - upstream provider error",
   503: "Service temporarily unavailable",
-  504: "Gateway timeout"
+  504: "Gateway timeout",
+  529: "Upstream service overloaded"
 };
 
 // Exponential backoff config for rate limits
@@ -77,7 +79,8 @@ export const ERROR_RULES = [
   { provider: "nvidia", text: "degraded", cooldownMs: 15 * 60 * 1000, modelScoped: true },
   { text: "no credentials",           cooldownMs: COOLDOWN.long },
   { text: "request not allowed",      cooldownMs: COOLDOWN.short },
-  { text: "improperly formed request", cooldownMs: COOLDOWN.long },
+  // P1 (#4958+#5054+#4879): malformed request payload is client/request-scoped, never lock the account
+  { text: "improperly formed request", requestScoped: true },
   { text: "rate limit",               backoff: true },
   { text: "too many requests",        backoff: true },
   { text: "quota exceeded",           backoff: true },
@@ -92,6 +95,8 @@ export const ERROR_RULES = [
   { status: 403, cooldownMs: COOLDOWN.long },
   { status: 404, cooldownMs: COOLDOWN.long },
   { status: 429, backoff: true },
+  { status: 503, backoff: true },
+  { status: 529, backoff: true },
 ];
 
 // Backward compat: COOLDOWN_MS object (used by index.js re-export)

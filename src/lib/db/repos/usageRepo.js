@@ -240,75 +240,173 @@ export async function getActiveRequests() {
   return { activeRequests, recentRequests, errorProvider };
 }
 
+const USAGE_BATCH_SIZE = 25;
+const USAGE_FLUSH_INTERVAL_MS = 1500;
+let usageWriteBuffer = [];
+let usageFlushTimer = null;
+let usageFlushPromise = null;
+let usageFlushHook = null;
+
+export function setUsageFlushHook(hookFn) {
+  usageFlushHook = typeof hookFn === "function" ? hookFn : null;
+}
+
+export function getUsageBufferSize() {
+  return usageWriteBuffer.length;
+}
+
+function scheduleUsageFlush() {
+  if (usageFlushTimer) return;
+  usageFlushTimer = setTimeout(() => {
+    usageFlushTimer = null;
+    flushUsageBuffer().catch(() => {});
+  }, USAGE_FLUSH_INTERVAL_MS);
+  if (usageFlushTimer.unref) usageFlushTimer.unref();
+}
+
+export async function flushUsageBuffer() {
+  if (usageFlushTimer) {
+    clearTimeout(usageFlushTimer);
+    usageFlushTimer = null;
+  }
+  if (usageFlushPromise) {
+    await usageFlushPromise;
+    if (usageWriteBuffer.length === 0) return 0;
+  }
+  if (usageWriteBuffer.length === 0) return 0;
+
+  let totalFlushed = 0;
+  usageFlushPromise = (async () => {
+    try {
+      while (usageWriteBuffer.length > 0) {
+        const batch = usageWriteBuffer.splice(0, usageWriteBuffer.length);
+        const db = await getAdapter();
+        let insertedCount = 0;
+
+        db.transaction(() => {
+          const dayCache = new Map();
+          const dirtyDays = new Set();
+
+          for (const entry of batch) {
+            const tokens = entry.tokens || {};
+            const promptTokens = tokens.prompt_tokens || tokens.input_tokens || 0;
+            const completionTokens = tokens.completion_tokens || tokens.output_tokens || 0;
+
+            const existing = db.get(
+              `SELECT id, endpoint FROM usageHistory
+               WHERE timestamp = ?
+                 AND COALESCE(provider, '') = COALESCE(?, '')
+                 AND COALESCE(model, '') = COALESCE(?, '')
+                 AND COALESCE(connectionId, '') = COALESCE(?, '')
+                 AND COALESCE(apiKey, '') = COALESCE(?, '')
+                 AND promptTokens = ?
+                 AND completionTokens = ?
+               ORDER BY id DESC LIMIT 1`,
+              [
+                entry.timestamp, entry.provider || null, entry.model || null,
+                entry.connectionId || null, entry.apiKey || null,
+                promptTokens, completionTokens,
+              ]
+            );
+
+            if (existing) {
+              if (!existing.endpoint && entry.endpoint) {
+                db.run(`UPDATE usageHistory SET endpoint = ? WHERE id = ?`, [entry.endpoint, existing.id]);
+              }
+              continue;
+            }
+
+            db.run(
+              `INSERT INTO usageHistory(timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, status, tokens, meta) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              [
+                entry.timestamp, entry.provider || null, entry.model || null,
+                entry.connectionId || null, entry.apiKey || null, entry.endpoint || null,
+                promptTokens, completionTokens, entry.cost || 0, entry.status || "ok",
+                stringifyJson(tokens), stringifyJson({}),
+              ]
+            );
+
+            const dateKey = getLocalDateKey(entry.timestamp);
+            let day = dayCache.get(dateKey);
+            if (!day) {
+              const row = db.get(`SELECT data FROM usageDaily WHERE dateKey = ?`, [dateKey]);
+              day = row ? parseJson(row.data, {}) : {
+                requests: 0, promptTokens: 0, completionTokens: 0, cost: 0,
+                byProvider: {}, byModel: {}, byAccount: {}, byApiKey: {}, byEndpoint: {},
+              };
+              dayCache.set(dateKey, day);
+            }
+            aggregateEntryToDay(day, entry);
+            dirtyDays.add(dateKey);
+            insertedCount++;
+          }
+
+          for (const dateKey of dirtyDays) {
+            db.run(
+              `INSERT INTO usageDaily(dateKey, data) VALUES(?, ?) ON CONFLICT(dateKey) DO UPDATE SET data = excluded.data`,
+              [dateKey, stringifyJson(dayCache.get(dateKey))]
+            );
+          }
+
+          if (insertedCount > 0) {
+            const cur = db.get(`SELECT value FROM _meta WHERE key = 'totalRequestsLifetime'`);
+            const next = (cur ? parseInt(cur.value, 10) : 0) + insertedCount;
+            db.run(
+              `INSERT INTO _meta(key, value) VALUES('totalRequestsLifetime', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+              [String(next)]
+            );
+          }
+        });
+
+        totalFlushed += insertedCount;
+        if (usageFlushHook && insertedCount > 0) {
+          try { usageFlushHook(insertedCount); } catch {}
+        }
+      }
+    } catch (e) {
+      console.error("Failed to flush usage stats batch:", e);
+    } finally {
+      usageFlushPromise = null;
+    }
+  })();
+
+  await usageFlushPromise;
+  return totalFlushed;
+}
+
+const _usageShutdownHandler = async () => {
+  if (usageWriteBuffer.length > 0) {
+    await flushUsageBuffer();
+  }
+};
+
+function ensureUsageShutdownHandler() {
+  if (global._usageShutdownHandler) {
+    process.off("beforeExit", global._usageShutdownHandler);
+    process.off("SIGINT", global._usageShutdownHandler);
+    process.off("SIGTERM", global._usageShutdownHandler);
+  }
+  global._usageShutdownHandler = _usageShutdownHandler;
+  process.on("beforeExit", _usageShutdownHandler);
+  process.on("SIGINT", _usageShutdownHandler);
+  process.on("SIGTERM", _usageShutdownHandler);
+}
+ensureUsageShutdownHandler();
+
 export async function saveRequestUsage(entry) {
   try {
-    const db = await getAdapter();
-
     if (!entry.timestamp) entry.timestamp = new Date().toISOString();
     entry.cost = await calculateCost(entry.provider, entry.model, entry.tokens);
 
-    const tokens = entry.tokens || {};
-    const promptTokens = tokens.prompt_tokens || tokens.input_tokens || 0;
-    const completionTokens = tokens.completion_tokens || tokens.output_tokens || 0;
+    // Realtime UI ring buffer & SSE notification (zero wait on SQLite transaction)
+    pushToRing(entry);
+    scheduleStatsEvent("update", 250);
 
-    let inserted = false;
-
-    // All 3 writes (history insert, daily upsert, lifetime counter) in ONE transaction.
-    // better-sqlite3 is sync → no JS yield mid-transaction → no race in same process.
-    db.transaction(() => {
-      const existing = db.get(
-        `SELECT id, endpoint FROM usageHistory
-         WHERE timestamp = ?
-           AND COALESCE(provider, '') = COALESCE(?, '')
-           AND COALESCE(model, '') = COALESCE(?, '')
-           AND COALESCE(connectionId, '') = COALESCE(?, '')
-           AND COALESCE(apiKey, '') = COALESCE(?, '')
-           AND promptTokens = ?
-           AND completionTokens = ?
-         ORDER BY id DESC LIMIT 1`,
-        [
-          entry.timestamp, entry.provider || null, entry.model || null,
-          entry.connectionId || null, entry.apiKey || null,
-          promptTokens, completionTokens,
-        ]
-      );
-
-      if (existing) {
-        if (!existing.endpoint && entry.endpoint) {
-          db.run(`UPDATE usageHistory SET endpoint = ? WHERE id = ?`, [entry.endpoint, existing.id]);
-        }
-        return;
-      }
-
-      db.run(
-        `INSERT INTO usageHistory(timestamp, provider, model, connectionId, apiKey, endpoint, promptTokens, completionTokens, cost, status, tokens, meta) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          entry.timestamp, entry.provider || null, entry.model || null,
-          entry.connectionId || null, entry.apiKey || null, entry.endpoint || null,
-          promptTokens, completionTokens, entry.cost || 0, entry.status || "ok",
-          stringifyJson(tokens), stringifyJson({}),
-        ]
-      );
-
-      const dateKey = getLocalDateKey(entry.timestamp);
-      const row = db.get(`SELECT data FROM usageDaily WHERE dateKey = ?`, [dateKey]);
-      const day = row ? parseJson(row.data, {}) : {
-        requests: 0, promptTokens: 0, completionTokens: 0, cost: 0,
-        byProvider: {}, byModel: {}, byAccount: {}, byApiKey: {}, byEndpoint: {},
-      };
-      aggregateEntryToDay(day, entry);
-      db.run(`INSERT INTO usageDaily(dateKey, data) VALUES(?, ?) ON CONFLICT(dateKey) DO UPDATE SET data = excluded.data`, [dateKey, stringifyJson(day)]);
-
-      // Atomic counter increment in same transaction
-      const cur = db.get(`SELECT value FROM _meta WHERE key = 'totalRequestsLifetime'`);
-      const next = (cur ? parseInt(cur.value, 10) : 0) + 1;
-      db.run(`INSERT INTO _meta(key, value) VALUES('totalRequestsLifetime', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, [String(next)]);
-      inserted = true;
-    });
-
-    if (inserted) {
-      pushToRing(entry);
-      scheduleStatsEvent("update", 250);
+    usageWriteBuffer.push(entry);
+    if (usageWriteBuffer.length >= USAGE_BATCH_SIZE) {
+      await flushUsageBuffer();
+    } else {
+      scheduleUsageFlush();
     }
   } catch (e) {
     console.error("Failed to save usage stats:", e);
@@ -316,6 +414,7 @@ export async function saveRequestUsage(entry) {
 }
 
 export async function getUsageHistory(filter = {}) {
+  await flushUsageBuffer();
   const db = await getAdapter();
   const conds = [];
   const params = [];
@@ -346,6 +445,7 @@ function loadDaysInRange(adapter, maxDays) {
 }
 
 export async function getUsageStats(period = "all") {
+  await flushUsageBuffer();
   const db = await getAdapter();
 
   const [{ getProviderConnections }, { getApiKeys }, { getProviderNodes }] = await Promise.all([
@@ -673,6 +773,7 @@ export async function getUsageStats(period = "all") {
 }
 
 export async function getChartData(period = "7d") {
+  await flushUsageBuffer();
   const db = await getAdapter();
   const now = Date.now();
 

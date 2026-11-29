@@ -5,10 +5,21 @@ const DEFAULT_MAX_RECORDS = 200;
 const DEFAULT_BATCH_SIZE = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 5000;
 const DEFAULT_MAX_JSON_SIZE = 5 * 1024;
+const MAX_JSON_SIZE_CAP = 32768;
+const BASE64_STRIP_THRESHOLD = 1024;
+const INCREMENTAL_VACUUM_PAGES = 2000;
+const VACUUM_INTERVAL_MS = 60 * 1000;
 const CONFIG_CACHE_TTL_MS = 5000;
 
 let cachedConfig = null;
 let cachedConfigTs = 0;
+let lastVacuumTs = 0;
+
+function clampMaxJsonSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return DEFAULT_MAX_JSON_SIZE;
+  return Math.min(n, MAX_JSON_SIZE_CAP);
+}
 
 async function getObservabilityConfig() {
   if (cachedConfig && (Date.now() - cachedConfigTs) < CONFIG_CACHE_TTL_MS) return cachedConfig;
@@ -23,7 +34,7 @@ async function getObservabilityConfig() {
         maxRecords: settings.observabilityMaxRecords || parseInt(process.env.OBSERVABILITY_MAX_RECORDS || String(DEFAULT_MAX_RECORDS), 10),
         batchSize: settings.observabilityBatchSize || parseInt(process.env.OBSERVABILITY_BATCH_SIZE || String(DEFAULT_BATCH_SIZE), 10),
         flushIntervalMs: settings.observabilityFlushIntervalMs || parseInt(process.env.OBSERVABILITY_FLUSH_INTERVAL_MS || String(DEFAULT_FLUSH_INTERVAL_MS), 10),
-        maxJsonSize: (settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024,
+        maxJsonSize: clampMaxJsonSize((settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024),
       };
       cachedConfigTs = Date.now();
       return cachedConfig;
@@ -39,7 +50,7 @@ async function getObservabilityConfig() {
       maxRecords: settings.observabilityMaxRecords || parseInt(process.env.OBSERVABILITY_MAX_RECORDS || String(DEFAULT_MAX_RECORDS), 10),
       batchSize: settings.observabilityBatchSize || parseInt(process.env.OBSERVABILITY_BATCH_SIZE || String(DEFAULT_BATCH_SIZE), 10),
       flushIntervalMs: settings.observabilityFlushIntervalMs || parseInt(process.env.OBSERVABILITY_FLUSH_INTERVAL_MS || String(DEFAULT_FLUSH_INTERVAL_MS), 10),
-      maxJsonSize: (settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024,
+      maxJsonSize: clampMaxJsonSize((settings.observabilityMaxJsonSize || parseInt(process.env.OBSERVABILITY_MAX_JSON_SIZE || "5", 10)) * 1024),
     };
   } catch {
     cachedConfig = {
@@ -68,7 +79,35 @@ function sanitizeHeaders(headers) {
   return sanitized;
 }
 
-export const __test__ = { sanitizeHeaders };
+const DATA_URI_BASE64_RE = /data:[^;\s"']+?;base64,[A-Za-z0-9+/=_-]{1024,}/g;
+const RAW_BASE64_RE = /^[A-Za-z0-9+/=\r\n_-]{1025,}$/;
+
+function stripLargeBase64(value, depth = 0) {
+  if (value === null || value === undefined || depth > 16) return value;
+  if (typeof value === "string") {
+    if (value.length <= BASE64_STRIP_THRESHOLD) return value;
+    const cleaned = value.replace(DATA_URI_BASE64_RE, (m) => `[base64-stripped:${m.length}]`);
+    if (cleaned !== value) return cleaned;
+    const trimmed = value.trim();
+    if (trimmed.length > BASE64_STRIP_THRESHOLD && RAW_BASE64_RE.test(trimmed)) {
+      return `[base64-stripped:${trimmed.length}]`;
+    }
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => stripLargeBase64(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = stripLargeBase64(v, depth + 1);
+    }
+    return out;
+  }
+  return value;
+}
+
+export const __test__ = { sanitizeHeaders, stripLargeBase64, clampMaxJsonSize };
 
 function generateDetailId(model) {
   const timestamp = new Date().toISOString();
@@ -78,11 +117,13 @@ function generateDetailId(model) {
 }
 
 function truncateField(obj, maxSize) {
-  const str = JSON.stringify(obj || {});
-  if (str.length > maxSize) {
+  const sanitized = stripLargeBase64(obj || {});
+  const cappedSize = clampMaxJsonSize(maxSize);
+  const str = JSON.stringify(sanitized);
+  if (str.length > cappedSize) {
     return { _truncated: true, _originalSize: str.length, _preview: str.substring(0, 200) };
   }
-  return obj || {};
+  return sanitized;
 }
 
 async function flushToDatabase() {
@@ -95,6 +136,7 @@ async function flushToDatabase() {
       const items = writeBuffer.splice(0, writeBuffer.length);
       const db = await getAdapter();
       const config = await getObservabilityConfig();
+      let prunedRows = 0;
 
       db.transaction(() => {
         for (const item of items) {
@@ -111,6 +153,7 @@ async function flushToDatabase() {
             status: item.status || null,
             latency: item.latency || {},
             tokens: item.tokens || {},
+            spans: item.spans || undefined,
             request: truncateField(item.request, config.maxJsonSize),
             providerRequest: truncateField(item.providerRequest, config.maxJsonSize),
             providerResponse: truncateField(item.providerResponse, config.maxJsonSize),
@@ -126,12 +169,23 @@ async function flushToDatabase() {
 
         const cnt = db.get(`SELECT COUNT(*) as c FROM requestDetails`);
         if (cnt && cnt.c > config.maxRecords) {
+          const toDelete = cnt.c - config.maxRecords;
           db.run(
             `DELETE FROM requestDetails WHERE id IN (SELECT id FROM requestDetails ORDER BY timestamp ASC LIMIT ?)`,
-            [cnt.c - config.maxRecords]
+            [toDelete]
           );
+          prunedRows = toDelete;
         }
       });
+
+      if (prunedRows > 0 && (Date.now() - lastVacuumTs) >= VACUUM_INTERVAL_MS) {
+        lastVacuumTs = Date.now();
+        try {
+          db.exec(`PRAGMA incremental_vacuum(${INCREMENTAL_VACUUM_PAGES})`);
+        } catch {
+          // Ignore vacuum errors on adapters/modes that don't support incremental_vacuum
+        }
+      }
     }
   } catch (e) {
     console.error("[requestDetailsRepo] Batch write failed:", e);

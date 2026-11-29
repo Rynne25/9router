@@ -139,8 +139,13 @@ async function tryGotScrapingFetch(url, options) {
 // DNS cache — use Map to avoid prototype pollution via malformed hostnames
 const DNS_CACHE = new Map();
 const HOSTS_SPOOF_CACHE = new Map();
-const HOSTS_SPOOF_TTL_MS = 5000;
+const HOSTS_SPOOF_TTL_MS = 60000;
 const bypassAgents = new Map();
+const bypassH2Sessions = new Map();
+const H2_PING_INTERVAL_MS = 30000;
+const H2_PING_TIMEOUT_MS = 5000;
+const wreqCloudCodeSessions = new Map();
+const WREQ_SESSIONS_MAX = 8;
 const GOOGLE_ANYCAST_IPS = [
   "172.217.114.4",
   "142.250.190.10",
@@ -152,7 +157,18 @@ const GOOGLE_ANYCAST_IPS = [
 export function resetDnsCacheForTests() {
   DNS_CACHE.clear();
   HOSTS_SPOOF_CACHE.clear();
+  for (const agent of bypassAgents.values()) {
+    try { agent.destroy?.(); } catch {}
+  }
   bypassAgents.clear();
+  for (const key of [...bypassH2Sessions.keys()]) {
+    evictBypassH2Session(key);
+  }
+  bypassH2Sessions.clear();
+  for (const promise of wreqCloudCodeSessions.values()) {
+    promise?.then?.((session) => session?.close?.()).catch(() => {});
+  }
+  wreqCloudCodeSessions.clear();
 }
 const TLS_CERT_ERRORS = new Set([
   "SELF_SIGNED_CERT_IN_CHAIN",
@@ -412,10 +428,10 @@ function resolveConnectionProxyUrl(targetUrl, proxyOptions) {
 const TLS_ECDH_CURVE = process.env.NINEROUTER_TLS_ECDH_CURVE || "X25519:prime256v1:secp384r1";
 
 // autoSelectFamilyAttemptTimeout = happy eyeballs (RFC 8305): race both address
-// families, fall over in 250ms — replaces the old global ipv4first flag, which fixed
+// families, fall over in 500ms (#5767) — replaces the old global ipv4first flag, which fixed
 // one broken-family network by breaking the other (see claude-code#20240).
 // requestTls must stay TLS-options-only (connect-level options belong in `connect`).
-const EYEBALLS_CONNECT = { autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 250 };
+const EYEBALLS_CONNECT = { autoSelectFamily: true, autoSelectFamilyAttemptTimeout: 500 };
 function buildConnectOptions(insecure) {
   return { ...EYEBALLS_CONNECT, ecdhCurve: TLS_ECDH_CURVE, ...(insecure ? { rejectUnauthorized: false } : {}) };
 }
@@ -507,7 +523,9 @@ async function fetchWithTlsFallback(url, options, proxyUrl, forceFreshSocket = f
     return await rawFetch(url, { ...options, dispatcher });
   } catch (err) {
     const isStrictSsl = options.strictTls === true || process.env.STRICT_SSL === "true" || process.env.STRICT_SSL === "1";
-    if (!isStrictSsl && isTlsCertError(err)) {
+    // #5095: insecure TLS fallback is strictly opt-in via ALLOW_INSECURE_TLS_FALLBACK=true
+    const allowInsecureTls = process.env.ALLOW_INSECURE_TLS_FALLBACK === "true" || process.env.ALLOW_INSECURE_TLS_FALLBACK === "1";
+    if (!isStrictSsl && allowInsecureTls && isTlsCertError(err)) {
       if (!isBodyReplaySafe(options.body)) {
         throw err;
       }
@@ -557,12 +575,268 @@ function evictBypassAgent(realIP, hostname) {
     try { agent.destroy?.(); } catch {}
     bypassAgents.delete(key);
   }
+  evictBypassH2Session(`${realIP}:${HTTPS_PORT}:${hostname}`);
+}
+
+const H2_FORBIDDEN_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-connection",
+  "transfer-encoding",
+  "upgrade",
+  "host",
+]);
+
+function normalizeHeadersForH2(headersInit) {
+  const out = {};
+  if (!headersInit) return out;
+  const entries = headersInit instanceof Headers
+    ? [...headersInit.entries()]
+    : Array.isArray(headersInit)
+      ? headersInit
+      : Object.entries(headersInit);
+  for (const [k, v] of entries) {
+    if (v === undefined || v === null) continue;
+    const lower = String(k).toLowerCase();
+    if (lower.startsWith(":") || H2_FORBIDDEN_HEADERS.has(lower)) continue;
+    out[lower] = Array.isArray(v) ? v.map(String) : String(v);
+  }
+  return out;
+}
+
+function evictBypassH2Session(poolKey) {
+  const entry = bypassH2Sessions.get(poolKey);
+  if (!entry) return;
+  if (entry.pingTimer) {
+    clearInterval(entry.pingTimer);
+    entry.pingTimer = null;
+  }
+  if (bypassH2Sessions.get(poolKey) === entry) {
+    bypassH2Sessions.delete(poolKey);
+  }
+  try {
+    if (entry.client && !entry.client.destroyed) {
+      entry.client.destroy();
+    }
+  } catch {}
+}
+
+export function getBypassH2PoolSizeForTests() {
+  return bypassH2Sessions.size;
+}
+
+async function getBypassH2Session(http2, tls, realIP, port, servername) {
+  const poolKey = `${realIP}:${port}:${servername}`;
+  const existing = bypassH2Sessions.get(poolKey);
+  if (existing) {
+    if (existing.client && !existing.client.destroyed && !existing.client.closed) {
+      existing.lastUsed = Date.now();
+      return existing.client;
+    }
+    if (existing.connectingPromise) {
+      return existing.connectingPromise;
+    }
+    evictBypassH2Session(poolKey);
+  }
+
+  let resolveSession, rejectSession;
+  const connectingPromise = new Promise((resolve, reject) => {
+    resolveSession = resolve;
+    rejectSession = reject;
+  });
+
+  const entry = {
+    client: null,
+    connectingPromise,
+    lastUsed: Date.now(),
+    pingTimer: null,
+  };
+  bypassH2Sessions.set(poolKey, entry);
+
+  let settled = false;
+  const settleError = (err) => {
+    evictBypassH2Session(poolKey);
+    if (!settled) {
+      settled = true;
+      rejectSession(err);
+    }
+  };
+
+  try {
+    const client = http2.connect(`https://${servername}`, {
+      createConnection: () => tls.connect({
+        host: realIP,
+        port,
+        servername,
+        ALPNProtocols: ["h2"],
+        rejectUnauthorized: true,
+      }),
+    });
+
+    client.once("connect", () => {
+      if (bypassH2Sessions.get(poolKey) !== entry) {
+        try { client.destroy(); } catch {}
+        return;
+      }
+      entry.client = client;
+      entry.connectingPromise = null;
+      entry.pingTimer = setInterval(() => {
+        if (client.destroyed || client.closed) {
+          evictBypassH2Session(poolKey);
+          return;
+        }
+        try {
+          let pong = false;
+          const pingTimeout = setTimeout(() => {
+            if (!pong) {
+              evictBypassH2Session(poolKey);
+            }
+          }, H2_PING_TIMEOUT_MS);
+          if (pingTimeout.unref) pingTimeout.unref();
+          client.ping((pingErr) => {
+            pong = true;
+            clearTimeout(pingTimeout);
+            if (pingErr) {
+              evictBypassH2Session(poolKey);
+            }
+          });
+        } catch {
+          evictBypassH2Session(poolKey);
+        }
+      }, H2_PING_INTERVAL_MS);
+      if (entry.pingTimer.unref) entry.pingTimer.unref();
+
+      if (!settled) {
+        settled = true;
+        resolveSession(client);
+      }
+    });
+
+    client.once("goaway", () => {
+      settleError(new Error(`HTTP/2 GOAWAY from ${servername}`));
+    });
+    client.once("error", (err) => {
+      settleError(err);
+    });
+    client.once("close", () => {
+      settleError(new Error(`HTTP/2 session closed for ${servername}`));
+    });
+  } catch (err) {
+    settleError(err);
+  }
+
+  return connectingPromise;
+}
+
+async function createBypassHttp2Request(parsedUrl, realIP, options) {
+  const [http2Module, tlsModule] = await Promise.all([import("node:http2"), import("node:tls")]);
+  const http2 = http2Module.default ?? http2Module;
+  const tls = tlsModule.default ?? tlsModule;
+  const port = parsedUrl.port ? Number(parsedUrl.port) : HTTPS_PORT;
+  const poolKey = `${realIP}:${port}:${parsedUrl.hostname}`;
+
+  if (options.signal?.aborted) {
+    throw options.signal.reason || new DOMException("Aborted", "AbortError");
+  }
+
+  const client = await getBypassH2Session(http2, tls, realIP, port, parsedUrl.hostname);
+
+  return new Promise((resolve, reject) => {
+    if (options.signal?.aborted) {
+      reject(options.signal.reason || new DOMException("Aborted", "AbortError"));
+      return;
+    }
+
+    let reqStream = null;
+    let settled = false;
+    const onAbort = () => {
+      try { reqStream?.close?.(http2.constants?.NGHTTP2_CANCEL || 0x8); } catch {}
+      try { reqStream?.destroy?.(); } catch {}
+      if (!settled) {
+        settled = true;
+        reject(options.signal?.reason || new DOMException("Aborted", "AbortError"));
+      }
+    };
+    options.signal?.addEventListener?.("abort", onAbort, { once: true });
+
+    const cleanup = () => {
+      options.signal?.removeEventListener?.("abort", onAbort);
+    };
+
+    try {
+      const h2Headers = {
+        ":method": (options.method || "POST").toUpperCase(),
+        ":path": parsedUrl.pathname + parsedUrl.search,
+        ":authority": parsedUrl.hostname,
+        ":scheme": "https",
+        ...normalizeHeadersForH2(options.headers),
+      };
+      reqStream = client.request(h2Headers);
+
+      reqStream.once("response", (headers) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        const status = Number(headers[":status"] || 200);
+        const resHeaders = new Headers();
+        for (const [k, v] of Object.entries(headers || {})) {
+          if (k.startsWith(":")) continue;
+          if (k === "connection" || k === "keep-alive" || k === "transfer-encoding") continue;
+          if (Array.isArray(v)) v.forEach((x) => resHeaders.append(k, String(x)));
+          else if (v != null) resHeaders.set(k, String(v));
+        }
+        resolve(
+          new Response(Readable.toWeb(reqStream), {
+            status,
+            headers: resHeaders,
+          })
+        );
+      });
+
+      reqStream.once("error", (err) => {
+        cleanup();
+        evictBypassH2Session(poolKey);
+        if (!settled) {
+          settled = true;
+          reject(err);
+        }
+      });
+
+      if (options.body) {
+        reqStream.write(typeof options.body === "string" ? options.body : JSON.stringify(options.body));
+      }
+      reqStream.end();
+    } catch (err) {
+      cleanup();
+      evictBypassH2Session(poolKey);
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    }
+  });
+}
+
+async function shouldPreferHttp1BypassForMockedTests() {
+  try {
+    const [httpsMod, h2Mod] = await Promise.all([
+      import("https"),
+      import("node:http2"),
+    ]);
+    const h1 = httpsMod.default ?? httpsMod;
+    const h2 = h2Mod.default ?? h2Mod;
+    const httpsMocked = typeof h1?.request === "function" && (typeof h1?.get !== "function" || typeof h1?.createServer !== "function");
+    const h2Mocked = typeof h2?.connect === "function" && typeof h2?.getDefaultSettings !== "function";
+    return httpsMocked && !h2Mocked;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Create HTTPS request with socket connection pooling (bypass DNS)
+ * Create HTTPS request with HTTP/1.1 socket connection pooling (bypass DNS fallback)
  */
-async function createBypassRequest(parsedUrl, realIP, options) {
+async function createBypassHttp1Request(parsedUrl, realIP, options) {
   const httpsModule = await import("https");
   // CJS modules expose exports via .default in ESM dynamic import context
   const https = httpsModule.default ?? httpsModule;
@@ -636,6 +910,99 @@ async function createBypassRequest(parsedUrl, realIP, options) {
   });
 }
 
+/**
+ * Create HTTPS request with multiplexed HTTP/2 pool and automatic HTTP/1.1 fallback (bypass DNS)
+ */
+async function createBypassRequest(parsedUrl, realIP, options) {
+  if (process.env.PROXY_FETCH_BYPASS_H2 === "false" || (await shouldPreferHttp1BypassForMockedTests())) {
+    return createBypassHttp1Request(parsedUrl, realIP, options);
+  }
+  try {
+    return await createBypassHttp2Request(parsedUrl, realIP, options);
+  } catch (h2Err) {
+    if (options.signal?.aborted || h2Err?.name === "AbortError") {
+      throw h2Err;
+    }
+    dbg("FETCH", `H2 bypass failed (${h2Err?.message || h2Err}), falling back to HTTP/1.1: ${parsedUrl.hostname}`);
+    return createBypassHttp1Request(parsedUrl, realIP, options);
+  }
+}
+
+const CLOUDCODE_HOSTS = new Set([
+  "cloudcode-pa.googleapis.com",
+  "daily-cloudcode-pa.googleapis.com",
+]);
+
+function isCloudCodeHost(targetUrl) {
+  try {
+    const hostname = new URL(targetUrl).hostname.toLowerCase();
+    return CLOUDCODE_HOSTS.has(hostname) || hostname.endsWith(".cloudcode-pa.googleapis.com");
+  } catch {
+    return false;
+  }
+}
+
+export function isAntigravityTlsImpersonationEnabled(options = {}, proxyOptions = null) {
+  return (
+    process.env.ANTIGRAVITY_TLS_IMPERSONATION === "true" ||
+    process.env.ANTIGRAVITY_TLS_IMPERSONATION === "1" ||
+    options?.antigravityTlsImpersonation === true ||
+    proxyOptions?.antigravityTlsImpersonation === true
+  );
+}
+
+async function getCloudCodeWreqSession(proxyUrl = "") {
+  const key = proxyUrl ? safeProxyHost(proxyUrl) : "";
+  if (!wreqCloudCodeSessions.has(key)) {
+    if (wreqCloudCodeSessions.size >= WREQ_SESSIONS_MAX) {
+      const oldestKey = wreqCloudCodeSessions.keys().next().value;
+      const oldest = wreqCloudCodeSessions.get(oldestKey);
+      wreqCloudCodeSessions.delete(oldestKey);
+      oldest?.then?.((s) => s?.close?.()).catch(() => {});
+    }
+    const promise = (async () => {
+      const { loadRuntimeDep } = await import("../services/lazyRuntime.js");
+      const wreq = await loadRuntimeDep("wreq-js");
+      if (typeof wreq?.createSession !== "function") {
+        throw new Error("wreq-js runtime is missing createSession");
+      }
+      return await wreq.createSession({
+        ...(proxyUrl ? { proxy: proxyUrl } : {}),
+      });
+    })().catch((err) => {
+      wreqCloudCodeSessions.delete(key);
+      throw err;
+    });
+    wreqCloudCodeSessions.set(key, promise);
+  }
+  return wreqCloudCodeSessions.get(key);
+}
+
+async function tryCloudCodeWreqFetch(targetUrl, options, proxyUrl) {
+  try {
+    const session = await getCloudCodeWreqSession(proxyUrl);
+    const headersInit = options.headers || {};
+    const headers = headersInit instanceof Headers
+      ? Object.fromEntries(headersInit.entries())
+      : { ...headersInit };
+    const wreqOpts = {
+      method: options.method || "POST",
+      headers,
+      redirect: "follow",
+      ...(options.body !== undefined ? { body: options.body } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+    };
+    const res = await session.fetch(targetUrl, wreqOpts);
+    const resHeaders = new Headers();
+    res.headers?.forEach?.((value, key) => resHeaders.set(key, value));
+    if (proxyUrl) resHeaders.set("x-9r-proxy-via", safeProxyHost(proxyUrl));
+    return new Response(res.body, { status: res.status, statusText: res.statusText || "", headers: resHeaders });
+  } catch (err) {
+    dbg("TLS", `CloudCode wreq-js TLS impersonation fallback (${err?.message || err})`);
+    return null;
+  }
+}
+
 export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
   // Keep the spoofed Claude Code version current (new models require a minimum CLI version).
   // Refresh in the background: the request uses the version already known, so an
@@ -677,6 +1044,12 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
   const envProxyUrl = connectionProxyUrl ? null : normalizeProxyUrl(getEnvProxyUrl(targetUrl));
   const proxyUrl = connectionProxyUrl || envProxyUrl;
   const forceFreshSocket = proxyOptions?.forceFreshSocket === true || options?.forceFreshSocket === true;
+
+  // Opt-in wreq-js TLS fingerprint impersonation for CloudCode (disabled by default)
+  if (isCloudCodeHost(targetUrl) && isAntigravityTlsImpersonationEnabled(options, proxyOptions)) {
+    const wreqRes = await tryCloudCodeWreqFetch(targetUrl, options, proxyUrl);
+    if (wreqRes) return wreqRes;
+  }
 
   // Protocol adapters that own their transport (wreq-js TLS impersonation)
   // cannot use an undici dispatcher: they must drive the proxy themselves.

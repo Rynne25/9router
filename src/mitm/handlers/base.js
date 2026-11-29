@@ -2,7 +2,7 @@ const { log, err } = require("../logger");
 const { isAutoFailSafeEnabled } = require("../dbReader");
 const { isRouterTransportError } = require("../routerMonitor");
 
-const DEFAULT_LOCAL_ROUTER = "http://localhost:20128";
+const DEFAULT_LOCAL_ROUTER = "http://127.0.0.1:20128";
 const ROUTER_BASE = String(process.env.MITM_ROUTER_BASE || DEFAULT_LOCAL_ROUTER)
   .trim()
   .replace(/\/+$/, "") || DEFAULT_LOCAL_ROUTER;

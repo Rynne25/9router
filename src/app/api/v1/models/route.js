@@ -23,6 +23,7 @@ import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
+import { stripThinkingSuffix } from "open-sse/translator/concerns/thinkingUnified.js";
 
 // Qoder shares one live resolver across intl (qoder) and CN (qoder-cn); the
 // credentials carry the provider id so qoderModels picks the right region's
@@ -58,7 +59,9 @@ function comboSeatCapabilities(seat) {
   const slash = seat.indexOf("/");
   if (slash <= 0) return null;
   const alias = seat.slice(0, slash);
-  return getCapabilitiesForModel(ALIAS_TO_PROVIDER_ID[alias] || alias, seat.slice(slash + 1));
+  const rawModel = seat.slice(slash + 1);
+  // #5662 + #5853: strip thinking suffix like "(high)"/"(extra)" before capability lookup
+  return getCapabilitiesForModel(ALIAS_TO_PROVIDER_ID[alias] || alias, stripThinkingSuffix(rawModel));
 }
 
 // Per-provider live model resolvers. Each receives a connection record and
@@ -670,6 +673,61 @@ export async function OPTIONS() {
   });
 }
 
+const MODELS_SWR_FRESH_MS = 15_000;
+const MODELS_SWR_STALE_MS = 60_000;
+const modelsSwrCache = new Map(); // key -> { data, updatedAt, inflight }
+
+export function clearModelsSwrCacheForTests() {
+  modelsSwrCache.clear();
+}
+
+export async function getModelsListSwr(kindFilter, options = {}) {
+  const key = `${kindFilter.join(",")}|skip=${options.skipDynamicFetch === true}`;
+  const now = Date.now();
+  const entry = modelsSwrCache.get(key);
+
+  if (entry && entry.data) {
+    const age = now - entry.updatedAt;
+    if (age < MODELS_SWR_FRESH_MS) {
+      return entry.data;
+    }
+    if (age < MODELS_SWR_STALE_MS) {
+      // Stale-while-revalidate (#3866): serve stale immediately and refresh in background
+      if (!entry.inflight) {
+        entry.inflight = buildModelsList(kindFilter, options)
+          .then((freshData) => {
+            modelsSwrCache.set(key, { data: freshData, updatedAt: Date.now(), inflight: null });
+            return freshData;
+          })
+          .catch(() => {
+            if (entry) entry.inflight = null;
+            return entry.data;
+          });
+      }
+      return entry.data;
+    }
+  }
+
+  if (entry?.inflight) {
+    return entry.inflight;
+  }
+
+  const inflight = buildModelsList(kindFilter, options)
+    .then((freshData) => {
+      modelsSwrCache.set(key, { data: freshData, updatedAt: Date.now(), inflight: null });
+      return freshData;
+    })
+    .catch((err) => {
+      if (modelsSwrCache.get(key)?.inflight === inflight) {
+        modelsSwrCache.delete(key);
+      }
+      throw err;
+    });
+
+  modelsSwrCache.set(key, { data: entry?.data || null, updatedAt: entry?.updatedAt || 0, inflight });
+  return inflight;
+}
+
 /**
  * GET /v1/models - OpenAI compatible models list (LLM/chat models only by default).
  * For other capabilities use /v1/models/{kind} (image, tts, stt, embedding, image-to-text, web).
@@ -680,7 +738,7 @@ export async function GET(request) {
     const skipDynamicFetch = request?.headers?.get(INTERNAL_MODELS_FETCH_HEADER) === "1";
     const data = await filterModelsListForKey(
       await getKeyAccessContext(request),
-      await buildModelsList([LLM_KIND], { skipDynamicFetch })
+      await getModelsListSwr([LLM_KIND], { skipDynamicFetch })
     );
     return Response.json({ object: "list", data }, {
       headers: { "Access-Control-Allow-Origin": "*" },

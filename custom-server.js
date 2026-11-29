@@ -74,6 +74,8 @@ http.createServer = (...args) => {
     return handler(req, res);
   };
   const server = origCreate(...rest, wrapped);
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
   server.once("listening", () => {
     startBackgroundTokenRefreshFromCustomServer();
   });

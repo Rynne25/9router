@@ -25,8 +25,17 @@ function resetHealthStateOnActivation(existing, patch) {
     backoffLevel: 0,
   };
 
+  // P0-7 (#4389): preserve active (unexpired) modelLock_* cooldowns on token refresh/activation
+  const now = Date.now();
   for (const key of Object.keys(existing || {})) {
-    if (key.startsWith(MODEL_LOCK_PREFIX)) normalized[key] = null;
+    if (key.startsWith(MODEL_LOCK_PREFIX)) {
+      const val = existing[key];
+      const expiresAt = val ? new Date(val).getTime() : 0;
+      const isStillActive = Number.isFinite(expiresAt) && expiresAt > now;
+      if (!isStillActive && !Object.hasOwn(patch, key)) {
+        normalized[key] = null;
+      }
+    }
   }
 
   return normalized;

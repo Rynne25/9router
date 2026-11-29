@@ -24,10 +24,99 @@ import {
   markModelUnsupportedForConnection,
   clearModelUnsupportedForConnection,
 } from "./modelEligibility.js";
+import {
+  getPinnedConnection,
+  pinConnection,
+  unpinConnection,
+  unpinConnectionById,
+  getAccountEwmaLatency,
+} from "./cacheAffinity.js";
 import * as log from "../utils/logger.js";
 
 // Mutex to prevent race conditions during account selection
 let selectionMutex = Promise.resolve();
+
+// In-memory tracking for round-robin recency/counts (avoids blocking SQLite writes on hot path)
+const ramSelectionState = new Map();
+
+export function resetRamSelectionStateForTests() {
+  ramSelectionState.clear();
+}
+
+function getEffectiveSelectionMeta(conn) {
+  const ram = ramSelectionState.get(conn.id);
+  if (!ram) {
+    return {
+      lastUsedAt: conn.lastUsedAt || null,
+      consecutiveUseCount: conn.consecutiveUseCount || 0,
+    };
+  }
+  const dbTs = conn.lastUsedAt ? new Date(conn.lastUsedAt).getTime() : 0;
+  const ramTs = ram.lastUsedAt ? new Date(ram.lastUsedAt).getTime() : 0;
+  return ramTs >= dbTs
+    ? { lastUsedAt: ram.lastUsedAt, consecutiveUseCount: ram.consecutiveUseCount }
+    : { lastUsedAt: conn.lastUsedAt || null, consecutiveUseCount: conn.consecutiveUseCount || 0 };
+}
+
+function getPendingAccountLoad(connectionId) {
+  const entry = global._pendingRequests?.byAccount?.[connectionId];
+  if (typeof entry === "number") return entry;
+  if (entry && typeof entry === "object") {
+    let total = 0;
+    for (const count of Object.values(entry)) {
+      if (typeof count === "number" && count > 0) total += count;
+    }
+    return total;
+  }
+  return 0;
+}
+
+function sortByLeastBusyAndEwma(connections) {
+  return [...connections].sort((a, b) => {
+    const busyDiff = getPendingAccountLoad(a.id) - getPendingAccountLoad(b.id);
+    if (busyDiff !== 0) return busyDiff;
+    const ewmaA = getAccountEwmaLatency(a.id) ?? 0;
+    const ewmaB = getAccountEwmaLatency(b.id) ?? 0;
+    if (ewmaA !== ewmaB) return ewmaA - ewmaB;
+    return (a.priority || 999) - (b.priority || 999);
+  });
+}
+
+export function extractValidationUrl(errorText, meta = {}) {
+  if (meta?.validationUrl && typeof meta.validationUrl === "string") {
+    return meta.validationUrl;
+  }
+  if (!errorText) return null;
+  const raw = typeof errorText === "string" ? errorText : JSON.stringify(errorText);
+  try {
+    const parsed = JSON.parse(raw);
+    const direct =
+      parsed?.validation_url ||
+      parsed?.validationUrl ||
+      parsed?.error?.validation_url ||
+      parsed?.error?.validationUrl ||
+      parsed?.context?.verificationUrl;
+    if (typeof direct === "string" && direct) return direct;
+    const details = parsed?.error?.details;
+    if (Array.isArray(details)) {
+      for (const d of details) {
+        const u =
+          d?.validation_url ||
+          d?.validationUrl ||
+          d?.metadata?.validation_url ||
+          d?.metadata?.validationUrl ||
+          d?.metadata?.verification_url;
+        if (typeof u === "string" && u) return u;
+      }
+    }
+  } catch {
+    // Fall back to regex extraction below
+  }
+  const match =
+    raw.match(/https:\/\/(?:accounts\.google\.com|support\.google\.com)[^\s"'<>)]*(?:verify|validation|challenge|signin)[^\s"'<>)]*/i) ||
+    raw.match(/https:\/\/[^\s"'<>)]*(?:verify|validation|challenge)[^\s"'<>)]*/i);
+  return match ? match[0] : null;
+}
 
 const GITHUB_MONTHLY_USAGE_LIMIT = "you've reached your additional usage limit for your plan";
 
@@ -196,6 +285,11 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     // Per-provider strategy overrides global setting
     const providerOverride = (settings.providerStrategies || {})[providerId] || {};
     const strategy = providerOverride.fallbackStrategy || settings.fallbackStrategy || "fill-first";
+    const sessionId = options?.sessionId || null;
+    const cacheAffinityEnabled =
+      providerOverride.sessionCacheAffinity !== false &&
+      settings.sessionCacheAffinity !== false &&
+      strategy !== "soonest-reset";
 
     let connection;
     // Pin to preferred connection if specified and available
@@ -205,52 +299,84 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
         log.info("AUTH", `${provider} | pinned to ${connection.id?.slice(0, 8)} (${connection.name || connection.email || "unnamed"})`);
       }
     }
+    // Session Cache-Affinity: keep conversation on pinned connection until 429/disabled/exhausted
+    if (!connection && sessionId && cacheAffinityEnabled) {
+      const pinnedId = getPinnedConnection(sessionId);
+      if (pinnedId) {
+        const pinnedConn = availableConnections.find((c) => c.id === pinnedId);
+        if (pinnedConn) {
+          connection = pinnedConn;
+          log.debug("AUTH", `${provider} | session affinity hit ${connection.id?.slice(0, 8)}`);
+        } else if (connections.some((c) => c.id === pinnedId)) {
+          // Pinned account for this provider is excluded/locked/exhausted/disabled -> release pin
+          unpinConnection(sessionId);
+        }
+      }
+    }
+
     if (connection) {
-      // skip strategy
-    } else if (strategy === "round-robin") {
+      // Already selected via preferredConnectionId or session cache-affinity; update RAM recency
+      const meta = getEffectiveSelectionMeta(connection);
+      ramSelectionState.set(connection.id, {
+        lastUsedAt: new Date().toISOString(),
+        consecutiveUseCount: (meta.consecutiveUseCount || 0) + 1,
+      });
+    } else if (strategy === "round-robin" || strategy === "cache-affinity") {
       const stickyLimit = providerOverride.stickyRoundRobinLimit || settings.stickyRoundRobinLimit || 3;
 
-      // Sort by lastUsed (most recent first) to find current candidate
+      // Sort by RAM+DB lastUsed (most recent first) to find current candidate
       const byRecency = [...availableConnections].sort((a, b) => {
-        if (!a.lastUsedAt && !b.lastUsedAt) return (a.priority || 999) - (b.priority || 999);
-        if (!a.lastUsedAt) return 1;
-        if (!b.lastUsedAt) return -1;
-        return new Date(b.lastUsedAt) - new Date(a.lastUsedAt);
+        const metaA = getEffectiveSelectionMeta(a);
+        const metaB = getEffectiveSelectionMeta(b);
+        if (!metaA.lastUsedAt && !metaB.lastUsedAt) return (a.priority || 999) - (b.priority || 999);
+        if (!metaA.lastUsedAt) return 1;
+        if (!metaB.lastUsedAt) return -1;
+        return new Date(metaB.lastUsedAt) - new Date(metaA.lastUsedAt);
       });
 
       const current = byRecency[0];
-      const currentCount = current?.consecutiveUseCount || 0;
+      const currentMeta = current ? getEffectiveSelectionMeta(current) : null;
+      const currentCount = currentMeta?.consecutiveUseCount || 0;
 
-      if (current && current.lastUsedAt && currentCount < stickyLimit) {
-        // Stay with current account
+      if (!sessionId && current && currentMeta?.lastUsedAt && currentCount < stickyLimit) {
+        // Stay with current account (tracked in RAM without blocking DB write)
         connection = current;
-        // Update lastUsedAt and increment count (await to ensure persistence)
-        await updateProviderConnection(connection.id, {
+        ramSelectionState.set(connection.id, {
           lastUsedAt: new Date().toISOString(),
-          consecutiveUseCount: (connection.consecutiveUseCount || 0) + 1
+          consecutiveUseCount: currentCount + 1,
         });
       } else {
-        // Pick the least recently used (excluding current if possible)
-        const sortedByOldest = [...availableConnections].sort((a, b) => {
-          if (!a.lastUsedAt && !b.lastUsedAt) return (a.priority || 999) - (b.priority || 999);
-          if (!a.lastUsedAt) return -1;
-          if (!b.lastUsedAt) return 1;
-          return new Date(a.lastUsedAt) - new Date(b.lastUsedAt);
+        // New session or sticky limit reached: prefer Least-Busy + lowest EWMA TTFT, then oldest used
+        const leastBusySorted = sortByLeastBusyAndEwma(availableConnections);
+        const topLoad = getPendingAccountLoad(leastBusySorted[0].id);
+        const topEwma = getAccountEwmaLatency(leastBusySorted[0].id) ?? 0;
+        const tied = leastBusySorted.filter(
+          (c) => getPendingAccountLoad(c.id) === topLoad && (getAccountEwmaLatency(c.id) ?? 0) === topEwma
+        );
+        tied.sort((a, b) => {
+          const metaA = getEffectiveSelectionMeta(a);
+          const metaB = getEffectiveSelectionMeta(b);
+          if (!metaA.lastUsedAt && !metaB.lastUsedAt) return (a.priority || 999) - (b.priority || 999);
+          if (!metaA.lastUsedAt) return -1;
+          if (!metaB.lastUsedAt) return 1;
+          return new Date(metaA.lastUsedAt) - new Date(metaB.lastUsedAt);
         });
 
-        connection = sortedByOldest[0];
-
-        // Update lastUsedAt and reset count to 1 (await to ensure persistence)
-        await updateProviderConnection(connection.id, {
+        connection = tied[0];
+        ramSelectionState.set(connection.id, {
           lastUsedAt: new Date().toISOString(),
-          consecutiveUseCount: 1
+          consecutiveUseCount: 1,
         });
       }
     } else if (strategy === "soonest-reset") {
       connection = orderBySoonestReset(availableConnections, getQuotaSnapshot(availableConnections))[0];
     } else {
-      // Default: fill-first (already sorted by priority in getProviderConnections)
-      connection = availableConnections[0];
+      // Default (fill-first): Least-Busy + EWMA TTFT first, falling back to priority order on ties
+      connection = sortByLeastBusyAndEwma(availableConnections)[0];
+    }
+
+    if (connection && sessionId && cacheAffinityEnabled) {
+      pinConnection(sessionId, connection.id);
     }
 
     const resolvedProxy = await resolveConnectionProxyConfig(connection.providerSpecificData || {});
@@ -327,49 +453,81 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
 
   const reason = typeof errorText === "string" ? errorText.slice(0, 200) : "Provider error";
   const isUnsupported = Boolean(model && !isSyntheticLockKey(model) && (modelUnsupported || isModelUnsupportedError(status, errorText)));
+  const isModelScoped404 = Number(status) === 404 && Boolean(model && !isSyntheticLockKey(model));
+
+  let updatedProviderSpecificData = null;
+  const loadLatestPsd = async () => {
+    if (updatedProviderSpecificData) return updatedProviderSpecificData;
+    let baseConn = conn;
+    if (typeof getProviderConnectionById === "function") {
+      try {
+        const fetched = await getProviderConnectionById(connectionId);
+        if (fetched) baseConn = fetched;
+      } catch {
+        // fallback to conn from getProviderConnections
+      }
+    }
+    updatedProviderSpecificData = { ...(baseConn?.providerSpecificData || {}) };
+    return updatedProviderSpecificData;
+  };
+
   if (isUnsupported) {
     markModelUnsupportedForConnection(connectionId, model, {
       status,
       reason,
       ttlMs: cooldownMs,
     });
-    // Auto-persist into connection.providerSpecificData.disabledModels
+    // Auto-persist into connection.providerSpecificData.disabledModels cleanly (awaited)
     const cleanModel = normalizeEligibilityModelId(model);
-    if (cleanModel && typeof getProviderConnectionById === "function") {
-      try {
-        const maybePromise = getProviderConnectionById(connectionId);
-        if (maybePromise && typeof maybePromise.then === "function") {
-          maybePromise.then((existingConn) => {
-            if (!existingConn) return;
-            const psd = existingConn.providerSpecificData || {};
-            const currentDisabled = Array.isArray(psd.disabledModels) ? psd.disabledModels : [];
-            if (!currentDisabled.includes(cleanModel)) {
-              const updatedDisabled = [...currentDisabled, cleanModel];
-              updateProviderConnection(connectionId, {
-                providerSpecificData: {
-                  ...psd,
-                  disabledModels: updatedDisabled,
-                },
-              }).catch(() => {});
-            }
-          }).catch(() => {});
-        }
-      } catch {
-        // non-blocking
+    if (cleanModel) {
+      const psd = await loadLatestPsd();
+      const currentDisabled = Array.isArray(psd.disabledModels) ? psd.disabledModels : [];
+      if (!currentDisabled.includes(cleanModel)) {
+        updatedProviderSpecificData = {
+          ...psd,
+          disabledModels: [...currentDisabled, cleanModel],
+        };
       }
     }
   }
 
+  // #3635: Extract validationUrl on 403 VALIDATION_REQUIRED and store in providerSpecificData.validationUrl
+  const lowerReason = String(errorText || "").toLowerCase();
+  if (
+    Number(status) === 403 &&
+    (lowerReason.includes("validation_required") || lowerReason.includes("verify your account") || lowerReason.includes("validation_url"))
+  ) {
+    const validationUrl = extractValidationUrl(errorText, meta);
+    if (validationUrl) {
+      const psd = await loadLatestPsd();
+      updatedProviderSpecificData = {
+        ...psd,
+        validationUrl,
+      };
+    }
+  }
+
+  // Release cache affinity pin when account is rate-limited, unauthorized, forbidden, or exhausted
+  if ([401, 402, 403, 409, 429].includes(Number(status)) || githubResetAtMs) {
+    unpinConnectionById(connectionId);
+  }
+
   const lockUpdate = buildModelLockUpdate(githubResetAtMs ? null : model, cooldownMs);
 
-  await updateProviderConnection(connectionId, {
+  const connectionPatch = {
     ...lockUpdate,
-    testStatus: "unavailable",
+    ...(updatedProviderSpecificData ? { providerSpecificData: updatedProviderSpecificData } : {}),
     lastError: reason,
     errorCode: status,
     lastErrorAt: new Date().toISOString(),
-    backoffLevel: newBackoffLevel ?? backoffLevel
-  });
+    backoffLevel: newBackoffLevel ?? backoffLevel,
+  };
+  // For model-specific 404 (or unsupported model), NEVER mark the whole account testStatus = "unavailable"
+  if (!isModelScoped404 && !isUnsupported) {
+    connectionPatch.testStatus = "unavailable";
+  }
+
+  await updateProviderConnection(connectionId, connectionPatch);
 
   const lockKey = Object.keys(lockUpdate)[0];
   const connName = conn?.displayName || conn?.name || conn?.email || connectionId.slice(0, 8);

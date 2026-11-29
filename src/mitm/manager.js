@@ -195,6 +195,8 @@ function initDbHooks(getSettingsFn, updateSettingsFn) {
 }
 
 async function restoreToolDNS(sudoPassword) {
+  const status = await getMitmStatus();
+  if (!status?.running) return;
   const state = await loadDnsToolState();
   const password = sudoPassword || getCachedPassword() || await loadEncryptedPassword();
   for (const [tool, enabled] of Object.entries(state)) {

@@ -14,6 +14,20 @@ import { getDuePingSlot, normalizePingSchedule } from "@/shared/services/quotaPi
 
 const C = QUOTA_AUTOPING_CONFIG;
 const CLAUDE_PING_URL = "https://api.anthropic.com/v1/messages?beta=true";
+const ANTIGRAVITY_DEFAULT_CONFIG = {
+  settingsKey: "antigravityAutoPing",
+  quotaKey: "gemini_session",
+  pingModel: "gemini-3.5-flash-lite",
+  pingText: "hi",
+  pingMaxTokens: 1,
+};
+
+function getAutoPingProviders() {
+  return {
+    antigravity: ANTIGRAVITY_DEFAULT_CONFIG,
+    ...(C?.providers || {}),
+  };
+}
 
 const providerHandlers = {
   claude: {
@@ -23,6 +37,13 @@ const providerHandlers = {
   codex: {
     getUsage: getCodexUsage,
     sendPing: sendCodexPing,
+  },
+  antigravity: {
+    getUsage: async (accessToken, proxyOptions, connection) => {
+      const { getAntigravityUsage } = await import("open-sse/services/usage/google.js");
+      return getAntigravityUsage(accessToken, connection?.providerSpecificData, proxyOptions);
+    },
+    sendPing: sendAntigravityPing,
   },
 };
 
@@ -186,6 +207,34 @@ async function sendCodexPing(connection, providerConfig, proxyOptions, deps) {
   return true;
 }
 
+async function sendAntigravityPing(connection, providerConfig, proxyOptions, deps) {
+  const executor = deps.getExecutor("antigravity");
+  const { response } = await executor.execute({
+    model: providerConfig.pingModel,
+    stream: false,
+    credentials: {
+      accessToken: connection.accessToken,
+      projectId: connection.projectId,
+      connectionId: connection.id,
+      providerSpecificData: connection.providerSpecificData,
+    },
+    proxyOptions,
+    log: console,
+    body: {
+      request: {
+        contents: [{ role: "user", parts: [{ text: providerConfig.pingText || "hi" }] }],
+        generationConfig: { maxOutputTokens: providerConfig.pingMaxTokens || 1 },
+      },
+    },
+  });
+  if (!response?.ok) {
+    try { await response?.body?.cancel?.(); } catch { /* noop */ }
+    return false;
+  }
+  await drainResponseBody(response);
+  return true;
+}
+
 function shouldSkipAfterFailure(state, key, nowMs = Date.now()) {
   const failedAt = state.failureCache[key];
   return failedAt && nowMs - failedAt < C.failureCooldownMs;
@@ -215,9 +264,9 @@ async function pingConnection(conn, provider, providerConfig, handler, deps, sta
     return;
   }
 
-  const usage = await handler.getUsage(connection.accessToken, proxyOptions);
+  const usage = await handler.getUsage(connection.accessToken, proxyOptions, connection);
   const quotas = usage?.quotas || {};
-  const quota = quotas?.[providerConfig.quotaKey];
+  const quota = quotas?.[providerConfig.quotaKey] || (provider === "antigravity" ? quotas?.gemini_argon_session : undefined);
   let resetAt = quota?.resetAt;
   if (resetAt) state.resetCache[key] = resetAt;
 
@@ -297,7 +346,7 @@ export async function runQuotaAutoPingTick(deps = createDefaultDeps(), state = g
   try {
     const settings = await deps.getSettings();
 
-    for (const [provider, providerConfig] of Object.entries(C.providers)) {
+    for (const [provider, providerConfig] of Object.entries(getAutoPingProviders())) {
       const handler = providerHandlers[provider];
       if (!handler) continue;
 
@@ -347,7 +396,7 @@ export function stopQuotaAutoPing() {
 
 // An opted-in account or a single enabled schedule is enough to need the scheduler.
 export function hasAnyAutoPingEnabled(settings) {
-  return Object.values(C.providers).some((providerConfig) => {
+  return Object.values(getAutoPingProviders()).some((providerConfig) => {
     const config = settings?.[providerConfig.settingsKey];
     return Object.values(config?.connections || {}).some(Boolean)
       || Object.values(config?.schedules || {}).some((schedule) => normalizePingSchedule(schedule) !== null);

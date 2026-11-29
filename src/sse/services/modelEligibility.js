@@ -152,6 +152,41 @@ export function checkModelLimitsEligibility(modelLimits, candidates, authoritati
   return { eligible: true };
 }
 
+const ULTRA_OR_EXPLICIT_MODELS = new Set([
+  "gemini-4-neon-xhigh",
+  "gemini-4-neon-extra",
+  "gemini-4-carbon-xhigh",
+  "gemini-4-carbon-extra",
+]);
+
+function resolveSimpleConnectionTier(connection) {
+  const psd = connection?.providerSpecificData;
+  const subTier = (
+    psd?.subscriptionInfo?.paidTier?.id ||
+    psd?.subscriptionInfo?.paidTier?.name ||
+    psd?.subscriptionInfo?.currentTier?.id ||
+    psd?.subscriptionInfo?.currentTier?.name ||
+    psd?.subscriptionTier ||
+    psd?.tier ||
+    connection?.subscriptionTier ||
+    connection?.tier ||
+    ""
+  ).toLowerCase().trim();
+  if (!subTier) return null;
+  if (subTier === "pro_jiro" || subTier === "pro jiro" || subTier === "pro-jiro") return "pro_jiro";
+  if (subTier.includes("enterprise")) return "enterprise";
+  if (subTier.includes("ultra")) return "ultra";
+  if (subTier.includes("plus") || subTier.includes("g1-plus")) return "plus";
+  if (subTier.includes("pro") || subTier.includes("g1-pro")) return "pro";
+  if (subTier === "free" || subTier.includes("legacy")) return "free";
+  return null;
+}
+
+export function isUltraOrXhighRestrictedModel(model) {
+  if (!model || typeof model !== "string") return false;
+  return ULTRA_OR_EXPLICIT_MODELS.has(normalizeEligibilityModelId(model).toLowerCase());
+}
+
 /**
  * Check whether a connection is eligible to serve `model` before dispatching upstream.
  * Fail-open on cold start when no capability / tier / unsupported info is cached.
@@ -202,6 +237,22 @@ export function isConnectionEligibleForModel(connection, model, options = {}) {
     );
     if (!limitsCheck.eligible) {
       return limitsCheck;
+    }
+  }
+
+  // 4.5 Tier gate for neon/carbon xhigh & extra: prevent 404 storms on standard pro/pro_jiro/free accounts
+  if (isUltraOrXhighRestrictedModel(clean)) {
+    const knownTier = resolveSimpleConnectionTier(connection);
+    const explicitAvailable = extractModelIdSet(
+      (Array.isArray(psd?.availableModels) && psd.availableModels.length > 0 && psd.availableModels) ||
+      (Array.isArray(psd?.enabledModels) && psd.enabledModels.length > 0 && psd.enabledModels) ||
+      (Array.isArray(psd?.models) && psd.models.length > 0 && psd.models) ||
+      (Array.isArray(connection?.models) && connection.models.length > 0 && connection.models) ||
+      null
+    );
+    const hasExplicitMatch = explicitAvailable ? matchesAnyCandidate(explicitAvailable, candidates) : false;
+    if (!hasExplicitMatch && knownTier && knownTier !== "ultra" && knownTier !== "enterprise") {
+      return { eligible: false, reason: "tier_requires_ultra" };
     }
   }
 

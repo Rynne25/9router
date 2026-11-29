@@ -176,6 +176,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         'gemini-4-neon',
         'gemini-pro-orchestrator-neon',
         'gemini-pro-orchestrator-argon',
+        'gemini-pro-orchestrator-carbon',
         'claude-opus-5-5-orchestrator',
         'gemini-4-argon-extra',
         'gemini-4-argon-high',
@@ -189,6 +190,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         'gemini-4-hydrogen-low',
         'gemini-4-hydrogen',
         'gemini-4-carbon-extra',
+        'gemini-4-carbon-xhigh',
         'gemini-4-carbon-high',
         'gemini-4-carbon-medium',
         'gemini-4-carbon-low',
@@ -232,6 +234,7 @@ export async function getAntigravityUsage(accessToken, providerSpecificData, pro
         const isOrchestrator =
           modelKey === "gemini-pro-orchestrator-neon" ||
           modelKey === "gemini-pro-orchestrator-argon" ||
+          modelKey === "gemini-pro-orchestrator-carbon" ||
           modelKey === "claude-opus-5-5-orchestrator";
         if ((info.isInternal && !isOrchestrator) || !importantModels.includes(modelKey)) {
           continue;

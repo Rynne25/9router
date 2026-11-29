@@ -75,6 +75,9 @@ export function getAntigravityModelFamily(model) {
   if (clean.startsWith("claude-") || clean.startsWith("gpt-") || clean === "claude") {
     return "claude_gpt";
   }
+  if (clean.includes("argon") || clean.includes("neon") || clean.includes("carbon")) {
+    return "gemini_argon";
+  }
   if ((clean.startsWith("gemini-") && !clean.includes("image")) || clean.startsWith("gemini") || clean === "gemini_argon") {
     return "gemini";
   }
@@ -85,10 +88,13 @@ const ANTIGRAVITY_MODEL_ALIASES = {
   "gemini-4-neon": "gemini-4-argon-high",
   "gemini-pro-orchestrator-neon": "gemini-4-argon-high",
   "gemini-pro-orchestrator-argon": "gemini-4-argon-high",
+  "gemini-pro-orchestrator-carbon": "gemini-4-carbon-medium",
   "claude-opus-5-5-orchestrator": "claude-opus-5-5-high",
   "gemini-4-argon": "gemini-4-argon-high",
   "gemini-4-hydrogen": "gemini-4-hydrogen-high",
   "gemini-4-carbon": "gemini-4-carbon-high",
+  "gemini-4-carbon-xhigh": "gemini-4-carbon-extra",
+  "gemini-4-neon-xhigh": "gemini-4-neon-extra",
   "gpt-oss-120b": "gpt-oss-120b-medium",
   "claude-sonnet-5-5": "claude-sonnet-5-5-high",
   "claude-opus-5-5": "claude-opus-5-5-high",
@@ -121,6 +127,17 @@ export function getAntigravityModelCandidates(model) {
   if (cleanModel === "gemini-pro-orchestrator-g1-pro") {
     push("gemini-4-argon-high");
     push("gemini-4-hydrogen-high");
+  }
+  if (cleanModel === "gemini-pro-orchestrator-carbon") {
+    push("gemini-4-carbon-medium");
+    push("gemini-4-carbon-high");
+  }
+  if (cleanModel === "gemini-4-carbon-xhigh") {
+    push("gemini-4-carbon-extra");
+    push("gemini-4-carbon-high");
+  }
+  if (cleanModel === "gemini-4-neon-xhigh") {
+    push("gemini-4-neon-extra");
   }
   if (/^gemini-3\.1-flash-image-\d+x\d+$/i.test(cleanModel)) {
     push("gemini-3.1-flash-image");
@@ -257,12 +274,23 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
   const knownTier = resolveKnownAntigravityTier(connectionId, connection, availableSet, quotasSnapshot);
   const isArgonModel = isArgonOrHydrogenModel(cleanModel);
   const isClaudeModel = cleanModel.toLowerCase().startsWith("claude-") || cleanModel.toLowerCase() === "claude";
+  const lowerClean = cleanModel.toLowerCase();
+  const isXhighOrExtraNeonCarbon =
+    lowerClean === "gemini-4-neon-xhigh" ||
+    lowerClean === "gemini-4-neon-extra" ||
+    lowerClean === "gemini-4-carbon-xhigh" ||
+    lowerClean === "gemini-4-carbon-extra";
 
   if ((knownTier === "free" || knownTier === "plus") && (isArgonModel || isClaudeModel)) {
     return false;
   }
   if (knownTier === "pro_jiro" && isArgonModel) {
     return false;
+  }
+  if (isXhighOrExtraNeonCarbon && knownTier && knownTier !== "ultra" && knownTier !== "enterprise") {
+    if (!availableSet || !matchesAnyCandidate(availableSet, candidates)) {
+      return false;
+    }
   }
 
   // 5. Fetched availableModels allowlist check
@@ -346,8 +374,15 @@ export function getAntigravityModelQuota(quotas, model) {
   if (cleanModel === "gemini-4-hydrogen" && quotas["gemini-4-hydrogen-high"]) {
     candidates.push(quotas["gemini-4-hydrogen-high"]);
   }
-  if (cleanModel === "gemini-4-carbon" && quotas["gemini-4-carbon-high"]) {
-    candidates.push(quotas["gemini-4-carbon-high"]);
+  if ((cleanModel === "gemini-4-carbon" || cleanModel === "gemini-pro-orchestrator-carbon") && (quotas["gemini-4-carbon-medium"] || quotas["gemini-4-carbon-high"])) {
+    if (quotas["gemini-4-carbon-medium"]) candidates.push(quotas["gemini-4-carbon-medium"]);
+    if (quotas["gemini-4-carbon-high"]) candidates.push(quotas["gemini-4-carbon-high"]);
+  }
+  if (cleanModel === "gemini-4-carbon-xhigh" && quotas["gemini-4-carbon-extra"]) {
+    candidates.push(quotas["gemini-4-carbon-extra"]);
+  }
+  if (cleanModel === "gemini-4-neon-xhigh" && quotas["gemini-4-neon-extra"]) {
+    candidates.push(quotas["gemini-4-neon-extra"]);
   }
   if ((cleanModel === "claude-opus-5-5" || cleanModel === "claude-opus-5-5-orchestrator") && quotas["claude-opus-5-5-high"]) {
     candidates.push(quotas["claude-opus-5-5-high"]);

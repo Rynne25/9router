@@ -44,12 +44,17 @@ function readJsonSafe(file) {
 }
 
 function isFreshDb(adapter) {
-  // Table _meta may not exist yet on truly fresh DB
+  // #3862: only treat DB as fresh when _meta is genuinely missing ("no such table: _meta")
+  // or empty; never swallow transient I/O or lock errors as "fresh".
   try {
     const row = adapter.get(`SELECT COUNT(*) as c FROM _meta`);
     return !row || row.c === 0;
-  } catch {
-    return true;
+  } catch (err) {
+    const msg = String(err?.message || "").toLowerCase();
+    if (msg.includes("no such table") && msg.includes("_meta")) {
+      return true;
+    }
+    throw err;
   }
 }
 
@@ -217,9 +222,29 @@ export async function runMigrationOnce(adapter) {
   if (_migratedAdapters.has(adapter)) return;
   _migratedAdapters.add(adapter);
 
+  // #3822: quick integrity check on boot before touching schema/data
+  try {
+    const qc = adapter.get(`PRAGMA quick_check`);
+    const status = qc ? Object.values(qc)[0] : null;
+    if (status && status !== "ok") {
+      console.warn(`[DB][migrate] PRAGMA quick_check warning: ${status}`);
+    }
+  } catch (e) {
+    console.warn(`[DB][migrate] PRAGMA quick_check failed: ${e.message}`);
+  }
+
   // Capture freshness BEFORE migrations stamp _meta (otherwise we'd misclassify
   // a brand-new DB as non-fresh once schemaVersion is written).
   const fresh = isFreshDb(adapter);
+
+  // Enable incremental auto_vacuum on brand-new DBs before creating any tables
+  if (fresh) {
+    try {
+      adapter.exec(`PRAGMA auto_vacuum = INCREMENTAL`);
+    } catch (e) {
+      console.warn(`[DB][migrate] PRAGMA auto_vacuum = INCREMENTAL failed: ${e.message}`);
+    }
+  }
 
   // Prune stale backups every boot so old oversized backups shrink to KEEP.
   pruneOldBackups();

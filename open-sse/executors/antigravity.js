@@ -35,6 +35,7 @@ const ANTIGRAVITY_TRANSIENT_STATUSES = new Set([
   HTTP_STATUS.BAD_GATEWAY,
   HTTP_STATUS.SERVICE_UNAVAILABLE,
   HTTP_STATUS.GATEWAY_TIMEOUT,
+  529,
 ]);
 
 // Fields Google generateContent rejects (Claude/OpenAI/Qwen thinking fields set at body root by thinkingUnified.js)
@@ -137,12 +138,77 @@ export function moveSystemInstructionToContents(body) {
   return { ...body, request: { ...request, contents: [{ role: GEMINI_ROLE.USER, parts }, ...(request.contents || [])] } };
 }
 
+export function classify429State(status, bodyText, headers = null) {
+  if (Number(status) !== 429 && Number(status) !== 409) {
+    return { state: "other", retryable: false };
+  }
+  if (isAntigravityPromptRejection(Number(status), bodyText)) {
+    return { state: "detail_free", retryable: false, noQuotaMetadata: true };
+  }
+  let parsed = null;
+  try { parsed = bodyText ? JSON.parse(bodyText) : null; } catch { parsed = null; }
+  const err = parsed?.error || {};
+  const details = Array.isArray(err?.details) ? err.details : [];
+  const msg = String(err?.message || bodyText || "");
+
+  const isZeroResetText =
+    /\breset(?:s)?\s+(?:in|after)\s+0s\b/i.test(msg) ||
+    details.some((d) => String(d?.retryDelay || d?.metadata?.quotaResetDelay || "").trim() === "0s");
+  if (isZeroResetText) {
+    return { state: "burst_zero_reset", retryable: true, delayMs: 500 };
+  }
+
+  for (const d of details) {
+    if (d?.metadata?.quotaResetTimeStamp) {
+      const ms = new Date(d.metadata.quotaResetTimeStamp).getTime();
+      if (!Number.isNaN(ms) && ms > Date.now()) {
+        return { state: "quota_exhausted", retryable: ms - Date.now() <= MAX_RETRY_AFTER_MS, resetsAtMs: ms };
+      }
+    }
+    if (typeof d?.retryDelay === "string") {
+      const sec = parseFloat(d.retryDelay);
+      if (!Number.isNaN(sec) && sec > 0) {
+        const delayMs = Math.round(sec * 1000);
+        return {
+          state: "rate_limited_backoff",
+          retryable: delayMs <= MAX_RETRY_AFTER_MS,
+          delayMs,
+          resetsAtMs: Date.now() + delayMs,
+        };
+      }
+    }
+  }
+
+  const retryHeader = headers?.get?.("retry-after");
+  if (retryHeader) {
+    const sec = parseInt(retryHeader, 10);
+    if (!Number.isNaN(sec) && sec === 0) {
+      return { state: "burst_zero_reset", retryable: true, delayMs: 500 };
+    }
+    if (!Number.isNaN(sec) && sec > 0) {
+      const delayMs = sec * 1000;
+      return { state: "rate_limited_backoff", retryable: delayMs <= MAX_RETRY_AFTER_MS, delayMs, resetsAtMs: Date.now() + delayMs };
+    }
+  }
+
+  return { state: "detail_free", retryable: false, noQuotaMetadata: details.length === 0 };
+}
+
 export class AntigravityExecutor extends BaseExecutor {
   constructor() {
     super("antigravity", PROVIDERS.antigravity);
   }
 
   async execute(args) {
+    if (args?.credentials?.providerSpecificData?.antigravityTlsImpersonation === true) {
+      args = {
+        ...args,
+        proxyOptions: {
+          ...(args.proxyOptions || {}),
+          antigravityTlsImpersonation: true,
+        },
+      };
+    }
     const contents = args.body?.request?.contents;
     if (Array.isArray(contents) && !isImageModel(args.model)) {
       const sessionId = args.credentials?._clientSessionId || args.body.request.sessionId;
@@ -598,8 +664,8 @@ export class AntigravityExecutor extends BaseExecutor {
   }
 
   // Hook called by BaseExecutor.tryRetry: derive delay from Retry-After (header → body),
-  // cap at MAX_RETRY_AFTER_MS, else retry transient Antigravity failures with backoff.
-  // Return false to veto (fallback URL / final error).
+  // handle 4-state 429 (including `reset in 0s` burst retry on the spot) and 503/529 overload
+  // same-key retry before rotating. Return false to veto (fallback URL / final error).
   async computeRetryDelay(response, attempt) {
     let bodyText = "";
     let errorJson = null;
@@ -614,7 +680,20 @@ export class AntigravityExecutor extends BaseExecutor {
 
     if (isAntigravityPromptRejection(response.status, bodyText)) return false;
 
+    if (response.status === HTTP_STATUS.RATE_LIMITED) {
+      const classified = classify429State(response.status, bodyText, response.headers);
+      if (classified.state === "burst_zero_reset") {
+        return Math.min(classified.delayMs * attempt, 2000);
+      }
+      if (classified.state === "quota_exhausted" && !classified.retryable) {
+        return false;
+      }
+    }
+
     const errorMessage = this.extractErrorMessage(errorJson, bodyText);
+    if (response.status === HTTP_STATUS.RATE_LIMITED && /\breset(?:s)?\s+(?:in|after)\s+0s\b/i.test(errorMessage)) {
+      return Math.min(500 * attempt, 2000);
+    }
 
     if (!retryMs) {
       retryMs = this.parseRetryFromErrorMessage(errorMessage);
