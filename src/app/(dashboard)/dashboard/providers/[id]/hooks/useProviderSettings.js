@@ -115,6 +115,26 @@ export function useProviderSettings({ providerId }) {
     }
   }, [providerId, autoPing]);
 
+  const handleToggleAutoPingEnabled = useCallback(async (enabled) => {
+    const autoPingSettingsKey = AUTO_PING_SETTINGS_KEYS[providerId];
+    if (!autoPingSettingsKey) return;
+
+    const next = {
+      ...autoPing,
+      enabled: Boolean(enabled),
+    };
+    setAutoPing(next);
+    try {
+      await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [autoPingSettingsKey]: next }),
+      });
+    } catch (error) {
+      console.log("Error toggling auto-ping:", error);
+    }
+  }, [providerId, autoPing]);
+
   return {
     providerStrategy,
     providerStickyLimit,
@@ -126,5 +146,6 @@ export function useProviderSettings({ providerId }) {
     handleSoonestResetToggle,
     handleStickyLimitChange,
     handleSaveAutoPing,
+    handleToggleAutoPingEnabled,
   };
 }

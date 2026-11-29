@@ -10,22 +10,14 @@ import CommandPalette from "../hud/CommandPalette";
 import CursorEngine from "../hud/CursorEngine";
 import Sidebar from "../Sidebar";
 import TopHardwareRail from "../TopHardwareRail";
-import FloatingBottomDock from "../FloatingBottomDock";
 import LiveConsoleDrawer from "../LiveConsoleDrawer";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
-const PREFETCH_ROUTES = [
-  "/dashboard/endpoint",
-  "/dashboard/providers",
+const CORE_PREFETCH_ROUTES = [
   "/dashboard/providers/antigravity",
-  "/dashboard/combos",
-  "/dashboard/quota",
-  "/dashboard/mitm",
-  "/dashboard/token-saver",
-  "/dashboard/console-log",
   "/dashboard/usage",
-  "/dashboard/cli-tools",
+  "/dashboard/mitm",
 ];
 
 function getToastStyle(type) {
@@ -68,43 +60,46 @@ export default function DashboardLayout({ children }) {
   const notifications = useNotificationStore((state) => state.notifications);
   const removeNotification = useNotificationStore((state) => state.removeNotification);
 
-  // Preload heavy usage charts, route chunks, and shared API data in background when browser is idle
+  // Lightly prefetch at most 2-3 core pages in staggered order after idle, plus slim summary status
   useEffect(() => {
-    const preload = () => {
-      // Avoid queuing 10+ synchronous Webpack compiles during dev; keep prod 0ms prefetch intact
-      if (!IS_DEV) {
-        for (const route of PREFETCH_ROUTES) {
-          try {
-            router.prefetch(route);
-          } catch {
-            /* ignore prefetch error */
-          }
-        }
-        import("@/shared/components/UsageStats").catch(() => {});
-        import("@/app/(dashboard)/dashboard/usage/components/UsageChart").catch(() => {});
-        import("@/app/(dashboard)/dashboard/usage/components/ProviderBarChart").catch(() => {});
-        import("@/app/(dashboard)/dashboard/usage/components/TopModelsChart").catch(() => {});
-        fetchWithCache("/api/settings", () => fetchJson("/api/settings"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/provider-nodes", () => fetchJson("/api/provider-nodes"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/proxy-pools?isActive=true", () => fetchJson("/api/proxy-pools?isActive=true"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/keys", () => fetchJson("/api/keys"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/combos", () => fetchJson("/api/combos"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/cli-tools/all-statuses", () => fetchJson("/api/cli-tools/all-statuses"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/proxy-pools?includeUsage=true", () => fetchJson("/api/proxy-pools?includeUsage=true"), { ttlMs: 30000 }).catch(() => {});
-        fetchWithCache("/api/headroom/status", () => fetchJson("/api/headroom/status"), { ttlMs: 60000 }).catch(() => {});
-      }
+    if (typeof window === "undefined") return undefined;
+    const timers = [];
+    let idleId = null;
+
+    const startPrefetch = () => {
       useSettingsStore.getState().fetchSettings().catch(() => {});
-      fetchWithCache("/api/providers", () => fetchJson("/api/providers"), { ttlMs: 30000 }).catch(() => {});
-    };
-    if (typeof window !== "undefined") {
-      if ("requestIdleCallback" in window) {
-        const id = window.requestIdleCallback(preload, { timeout: 2500 });
-        return () => window.cancelIdleCallback(id);
+      fetchWithCache("/api/providers?summary=true", () => fetchJson("/api/providers?summary=true"), {
+        ttlMs: 30000,
+      }).catch(() => {});
+
+      if (!IS_DEV) {
+        const targets = CORE_PREFETCH_ROUTES.filter((r) => r !== pathname).slice(0, 3);
+        targets.forEach((route, idx) => {
+          const t = setTimeout(() => {
+            try {
+              router.prefetch(route);
+            } catch {
+              /* ignore prefetch error */
+            }
+          }, (idx + 1) * 500);
+          timers.push(t);
+        });
       }
-      const timer = setTimeout(preload, 1200);
-      return () => clearTimeout(timer);
+    };
+
+    if ("requestIdleCallback" in window) {
+      idleId = window.requestIdleCallback(startPrefetch, { timeout: 2500 });
+    } else {
+      timers.push(setTimeout(startPrefetch, 1200));
     }
-  }, [router]);
+
+    return () => {
+      if (idleId !== null && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [router, pathname]);
 
   const isBasicChat = pathname === "/dashboard/basic-chat";
   const isConsoleLog = pathname?.startsWith("/dashboard/console-log");
@@ -203,7 +198,6 @@ export default function DashboardLayout({ children }) {
         </div>
       </main>
 
-      <FloatingBottomDock />
       <LiveConsoleDrawer />
     </div>
   );

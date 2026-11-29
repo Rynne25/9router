@@ -38,12 +38,18 @@ const ANTIGRAVITY_FAMILY_ORDER = {
   gemini_neon: 10,
   gemini_neon_session: 11,
   gemini_neon_weekly: 12,
+  gemini_carbon: 10,
+  gemini_carbon_session: 11,
+  gemini_carbon_weekly: 12,
   claude: 20,
   claude_gpt_session: 21,
   claude_gpt_weekly: 22,
 };
 
 const ANTIGRAVITY_ORDER_ANCHORS = {
+  gemini_carbon: "gemini-4-carbon-extra",
+  gemini_carbon_session: "gemini-4-carbon-extra",
+  gemini_carbon_weekly: "gemini-4-carbon-extra",
   gemini_neon: "gemini-4-neon-extra",
   gemini_neon_session: "gemini-4-neon-extra",
   gemini_neon_weekly: "gemini-4-neon-extra",

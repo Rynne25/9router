@@ -38,6 +38,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
               onClick={onTest || undefined}
               disabled={isTesting || !onTest}
               title={onTest ? "Test model này" : "Cần kết nối ít nhất 1 tài khoản để test"}
+              aria-label={`Kiểm tra model ${displayModel}`}
               className={`rounded-lg p-1 transition-colors ${
                 onTest
                   ? "text-text-muted hover:bg-white/10 hover:text-sky-300 cursor-pointer"
@@ -56,6 +57,8 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
             <button
               type="button"
               onClick={() => onCopy(displayModel, `model-${model.id}`)}
+              title="Sao chép mã model"
+              aria-label={`Sao chép model ${displayModel}`}
               className="rounded-lg p-1 text-text-muted hover:bg-white/10 hover:text-sky-300"
             >
               <span className="material-symbols-outlined text-sm">
@@ -63,13 +66,14 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
               </span>
             </button>
           </div>
-          {isFree && <span className="text-[10px] font-medium text-emerald-300 bg-emerald-400/12 border border-emerald-400/25 px-1.5 py-0.5 rounded-full">Miễn phí</span>}
+          {isFree && <span className="text-[11px] font-medium text-emerald-300 bg-emerald-400/12 border border-emerald-400/25 px-1.5 py-0.5 rounded-full">Miễn phí</span>}
           {isCustom ? (
             <button
               type="button"
               onClick={onDeleteAlias}
               className="rounded-lg p-1 text-text-muted opacity-100 transition-opacity hover:bg-rose-500/15 hover:text-rose-400 sm:opacity-0 sm:group-hover:opacity-100"
               title="Xóa model tùy chỉnh"
+              aria-label={`Xóa model tùy chỉnh ${displayModel}`}
             >
               <span className="material-symbols-outlined text-sm">close</span>
             </button>
@@ -79,6 +83,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
               onClick={onDisable}
               className="rounded-lg p-1 text-text-muted opacity-100 transition-opacity hover:bg-rose-500/15 hover:text-rose-400 sm:opacity-0 sm:group-hover:opacity-100"
               title="Tắt model này"
+              aria-label={`Tắt model ${displayModel}`}
             >
               <span className="material-symbols-outlined text-sm">close</span>
             </button>

@@ -1,5 +1,5 @@
-const WEEKLY_KEYS = new Set(["gemini_weekly", "claude_gpt_weekly", "gemini_argon_weekly"]);
-const SESSION_KEYS = new Set(["gemini_session", "claude_gpt_session", "gemini_argon_session"]);
+const WEEKLY_KEYS = new Set(["gemini_weekly", "claude_gpt_weekly", "gemini_argon_weekly", "gemini_carbon_weekly"]);
+const SESSION_KEYS = new Set(["gemini_session", "claude_gpt_session", "gemini_argon_session", "gemini_carbon_session"]);
 const SUMMARY_KEYS = new Set([...WEEKLY_KEYS, ...SESSION_KEYS]);
 
 function toQuotaRow(name, modelKey, quota) {
@@ -30,7 +30,9 @@ export function parseAntigravityQuotas(quotas) {
   const normalizedQuotas = [];
   const entries = Object.entries(quotas);
   const argonModels = entries.filter(
-    ([k]) => k.startsWith("gemini-") && (k.includes("argon") || k.includes("neon")),
+    ([k]) =>
+      k.startsWith("gemini-") &&
+      (k.includes("argon") || k.includes("neon") || k.includes("carbon") || k.includes("hydrogen")),
   );
   const geminiModels = entries.filter(
     ([k]) =>
@@ -38,6 +40,8 @@ export function parseAntigravityQuotas(quotas) {
       !k.includes("image") &&
       !k.includes("argon") &&
       !k.includes("neon") &&
+      !k.includes("carbon") &&
+      !k.includes("hydrogen") &&
       !k.includes("orchestrator"),
   );
   const claudeModels = entries.filter(([k]) => k.startsWith("claude-"));
@@ -60,8 +64,8 @@ export function parseAntigravityQuotas(quotas) {
   const hasClaudeSession = Boolean(quotas.claude_gpt_session);
 
   // 1. Gemini Family (Argon, Neon, Hydrogen, Carbon & Gemini Pro all merged into Gemini)
-  const effectiveGeminiSession = quotas.gemini_session || quotas.gemini_argon_session;
-  const effectiveGeminiWeekly = quotas.gemini_weekly || quotas.gemini_argon_weekly;
+  const effectiveGeminiSession = quotas.gemini_session || quotas.gemini_argon_session || quotas.gemini_carbon_session;
+  const effectiveGeminiWeekly = quotas.gemini_weekly || quotas.gemini_argon_weekly || quotas.gemini_carbon_weekly;
 
   if (effectiveGeminiSession) {
     normalizedQuotas.push(toQuotaRow("Gemini", "gemini_session", effectiveGeminiSession));

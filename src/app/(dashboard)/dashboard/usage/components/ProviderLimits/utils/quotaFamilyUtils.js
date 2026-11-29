@@ -29,7 +29,8 @@ export function getQuotaWindowGroup(quota) {
     key === "gemini" ||
     key === "claude" ||
     key === "gemini_argon" ||
-    /\(5h\)|\b5h\b|session\s*\(5h\)|five.?hour|\bdaily\b|theo ngày|gemini \(flash \/ pro\)|gemini 4 argon|claude \(sonnet \/ opus\)/i.test(name)
+    key === "gemini_carbon" ||
+    /\(5h\)|\b5h\b|session\s*\(5h\)|five.?hour|\bdaily\b|theo ngày|gemini \(flash \/ pro\)|gemini 4 (argon|carbon|neon|hydrogen)|claude \(sonnet \/ opus\)/i.test(name)
   ) {
     return "daily_5h";
   }
@@ -67,12 +68,16 @@ export function getQuotaFamilyInfo(quota) {
     key === "gemini_weekly" ||
     key === "gemini_argon" ||
     key.startsWith("gemini_argon_") ||
+    key === "gemini_carbon" ||
+    key.startsWith("gemini_carbon_") ||
     key === "gemini_neon" ||
     key.startsWith("gemini_neon_") ||
     key.startsWith("g1pro_argon") ||
     key.includes("orchestrator") ||
     lowerName.includes("orchestrator") ||
     lowerName.includes("argon") ||
+    lowerName.includes("carbon") ||
+    lowerName.includes("hydrogen") ||
     lowerName.includes("neon") ||
     lowerName.includes("g1 pro") ||
     lowerName.includes("g1-pro") ||

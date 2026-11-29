@@ -56,6 +56,13 @@ function getProviderName(providerId, cache) {
   return providerConfig?.name || providerId;
 }
 
+function formatSpanDuration(ms) {
+  const val = Number(ms);
+  if (!Number.isFinite(val) || val <= 0) return "0ms";
+  if (val < 1000) return `${Math.round(val)}ms`;
+  return `${(val / 1000).toFixed(2)}s`;
+}
+
 function CollapsibleSection({ title, children, defaultOpen = false, icon = null }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
@@ -466,6 +473,68 @@ export default function RequestDetailsTab() {
                 </span>
               </div>
             </div>
+
+            {selectedDetail.spans && typeof selectedDetail.spans === "object" && (() => {
+              const spanDefs = [
+                { key: "compressMs", label: "Compress", barClass: "bg-sky-400", dotClass: "bg-sky-400 text-sky-300" },
+                { key: "authMs", label: "Auth", barClass: "bg-amber-400", dotClass: "bg-amber-400 text-amber-300" },
+                { key: "connectMs", label: "Connect", barClass: "bg-cyan-400", dotClass: "bg-cyan-400 text-cyan-300" },
+                { key: "ttftMs", label: "TTFT", barClass: "bg-indigo-400", dotClass: "bg-indigo-400 text-indigo-300" },
+                { key: "streamMs", label: "Stream", barClass: "bg-emerald-400", dotClass: "bg-emerald-400 text-emerald-300" },
+              ];
+              const segments = spanDefs
+                .map((def) => ({
+                  ...def,
+                  ms: Number(selectedDetail.spans[def.key] || 0),
+                }))
+                .filter((seg) => Number.isFinite(seg.ms) && seg.ms > 0);
+              const totalSpanMs = segments.reduce((acc, seg) => acc + seg.ms, 0);
+              if (segments.length === 0 || totalSpanMs <= 0) return null;
+
+              return (
+                <div className="glass-well rounded-xl p-4 min-w-0">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="material-symbols-outlined text-[18px] text-indigo-400">
+                        waterfall_chart
+                      </span>
+                      <span className="font-semibold text-sm text-slate-100">
+                        Waterfall Span Breakdown
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs text-slate-300 tabular-nums">
+                      Tổng: {formatSpanDuration(totalSpanMs)}
+                    </span>
+                  </div>
+
+                  <div className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.06] ring-1 ring-white/10">
+                    {segments.map((seg) => {
+                      const pct = Math.max(2, (seg.ms / totalSpanMs) * 100);
+                      return (
+                        <div
+                          key={seg.key}
+                          style={{ width: `${pct}%` }}
+                          title={`${seg.label}: ${formatSpanDuration(seg.ms)} (${Math.round((seg.ms / totalSpanMs) * 100)}%)`}
+                          className={`${seg.barClass} h-full border-r border-slate-950/60 last:border-r-0 transition-all`}
+                        />
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                    {segments.map((seg) => (
+                      <div key={seg.key} className="inline-flex items-center gap-1.5">
+                        <span className={`size-2 rounded-full ${seg.dotClass.split(" ")[0]}`} />
+                        <span className="text-slate-400">{seg.label}:</span>
+                        <span className="font-mono font-semibold text-slate-200 tabular-nums">
+                          {formatSpanDuration(seg.ms)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {selectedDetail.pxpipe && (
               <div className="glass-well rounded-xl p-4">

@@ -146,7 +146,7 @@ function TrendBadge({ pct, invert = false }) {
   const icon = isNeutral ? "remove" : pct > 0 ? "trending_up" : "trending_down";
 
   return (
-    <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
+    <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${cls}`}>
       <span className="material-symbols-outlined text-[12px]">{icon}</span>
       {pct > 0 ? `+${pct}%` : `${pct}%`}
     </span>
@@ -246,7 +246,7 @@ export default function OverviewCards({ stats, telemetry }) {
       <div className="glass-panel-elevated group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-sky-400/35">
         <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-400/15 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
         <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Tổng Request
           </span>
           <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.18)]">
@@ -268,7 +268,7 @@ export default function OverviewCards({ stats, telemetry }) {
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
               {activeCount > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
                   <span className="size-1.5 rounded-full bg-sky-400 animate-pulse" />
                   {activeCount} đang chạy
                 </span>
@@ -278,7 +278,7 @@ export default function OverviewCards({ stats, telemetry }) {
               <span className="text-[11px] text-slate-400 whitespace-nowrap">10p gần nhất</span>
             </div>
           </div>
-          <MiniSparkline values={reqSeries} color="#38BDF8" />
+          <MiniSparkline values={reqSeries} color="#38BDF8" width={76} />
         </div>
       </div>
 
@@ -286,7 +286,7 @@ export default function OverviewCards({ stats, telemetry }) {
       <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-indigo-400/35">
         <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-indigo-500/15 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
         <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Tổng Token
           </span>
           <span className="flex size-8 items-center justify-center rounded-xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/20 to-sky-400/10 text-indigo-300">
@@ -316,7 +316,7 @@ export default function OverviewCards({ stats, telemetry }) {
               </span>
               {cacheHitPct > 0 ? (
                 <span
-                  className="rounded-full border border-sky-400/30 bg-sky-400/12 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300"
+                  className="rounded-full border border-sky-400/30 bg-sky-400/12 px-1.5 py-0.5 text-[11px] font-semibold text-sky-300"
                   title={`Đã lưu Cache: ${fmtFull(totalCachedTokens)} tokens`}
                 >
                   {cacheHitPct}% Cache
@@ -326,7 +326,7 @@ export default function OverviewCards({ stats, telemetry }) {
               )}
             </div>
           </div>
-          <MiniSparkline values={tokenSeries} color="#6366F1" />
+          <MiniSparkline values={tokenSeries} color="#6366F1" width={76} />
         </div>
       </div>
 
@@ -334,7 +334,7 @@ export default function OverviewCards({ stats, telemetry }) {
       <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-emerald-400/30">
         <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-emerald-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
         <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Tỷ lệ thành công
           </span>
           <span
@@ -365,7 +365,7 @@ export default function OverviewCards({ stats, telemetry }) {
             </div>
             <div className="mt-1.5 flex items-center gap-1.5">
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                   isHealthy
                     ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
                     : "border-amber-400/30 bg-amber-400/12 text-amber-300"
@@ -376,7 +376,7 @@ export default function OverviewCards({ stats, telemetry }) {
               </span>
             </div>
           </div>
-          <MiniSparkline values={successSeries} color={isHealthy ? "#34D399" : "#FBBF24"} />
+          <MiniSparkline values={successSeries} color={isHealthy ? "#34D399" : "#FBBF24"} width={76} />
         </div>
       </div>
 
@@ -384,7 +384,7 @@ export default function OverviewCards({ stats, telemetry }) {
       <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-amber-400/30">
         <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-amber-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
         <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Latency trung bình
           </span>
           <span className="flex size-8 items-center justify-center rounded-xl border border-amber-400/30 bg-gradient-to-br from-amber-400/20 to-orange-500/10 text-amber-300">
@@ -396,7 +396,11 @@ export default function OverviewCards({ stats, telemetry }) {
           <div className="min-w-0">
             <div
               className="truncate font-mono text-2xl font-extrabold tracking-tight text-slate-50 tabular-nums"
-              title={avgTtftMs ? `TTFT trung bình: ${Math.round(avgTtftMs)}ms` : "Thời gian phản hồi trung bình"}
+              title={
+                avgTtftMs
+                  ? `TTFT (Stream): ${Math.round(avgTtftMs)}ms trên ${telemetry?.streamSampleCount || 0} mẫu`
+                  : "Thời gian phản hồi trung bình (các request có latency > 0)"
+              }
             >
               {avgLatencyMs === null ? (
                 "—"
@@ -407,17 +411,20 @@ export default function OverviewCards({ stats, telemetry }) {
               )}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${latencyBadgeCls}`}>
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${latencyBadgeCls}`}>
                 {latencyLabel}
               </span>
               {avgTtftMs !== null && avgTtftMs > 0 && (
-                <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
-                  TTFT {fmtLatency(avgTtftMs)}
+                <span
+                  className="font-mono text-[11px] text-slate-400 tabular-nums whitespace-nowrap"
+                  title={`TTFT (Stream) trung bình: ${fmtLatency(avgTtftMs)}`}
+                >
+                  TTFT (Stream) {fmtLatency(avgTtftMs)}
                 </span>
               )}
             </div>
           </div>
-          <MiniSparkline values={latencySeries} color="#FBBF24" />
+          <MiniSparkline values={latencySeries} color="#FBBF24" width={72} />
         </div>
       </div>
 
@@ -425,7 +432,7 @@ export default function OverviewCards({ stats, telemetry }) {
       <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-sky-400/35 sm:col-span-2 lg:col-span-2 xl:col-span-1">
         <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-400/14 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
         <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
             Chi phí ước tính
           </span>
           <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300">
@@ -447,16 +454,16 @@ export default function OverviewCards({ stats, telemetry }) {
             </div>
             <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
               <span
-                className="truncate text-[11px] text-slate-400"
-                title={totalCachedTokens > 0 ? `Đã lưu cache ${fmtCompact(totalCachedTokens)} Token` : "Theo bảng giá API gốc"}
+                className="text-[11px] font-mono text-slate-400 tabular-nums"
+                title={totalCachedTokens > 0 ? `Đã lưu cache ${fmtFull(totalCachedTokens)} Token` : "Theo bảng giá API gốc"}
               >
                 {totalCachedTokens > 0
-                  ? `Cache: ${fmtCompact(totalCachedTokens)} Token`
+                  ? `Cache: ${fmtCompact(totalCachedTokens)}`
                   : "Bảng giá gốc"}
               </span>
             </div>
           </div>
-          <MiniSparkline values={costSeries} color="#34D399" />
+          <MiniSparkline values={costSeries} color="#34D399" width={72} />
         </div>
       </div>
     </div>

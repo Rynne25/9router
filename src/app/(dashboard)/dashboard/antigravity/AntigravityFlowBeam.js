@@ -189,7 +189,7 @@ export default function AntigravityFlowBeam({
           >
             {/* Station Header */}
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Trạm 01 · Client
               </span>
               <StationBeacon active={ideBeamActive} tone="emerald" pulse={pulse} />
@@ -211,33 +211,36 @@ export default function AntigravityFlowBeam({
                 <h3 className="text-xs font-bold text-slate-100 whitespace-nowrap">
                   Antigravity IDE
                 </h3>
-                <p className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                <p className="font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   daily-cloudcode-pa
                 </p>
               </div>
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex items-center justify-between gap-1 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5">
-              <code className="font-mono text-[10.5px] text-slate-200 whitespace-nowrap overflow-x-auto scroll-thin-x">
+            <div className="flex items-center justify-between gap-1.5 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5 min-w-0">
+              <code
+                className="font-mono text-[11px] text-slate-200 whitespace-nowrap min-w-0 truncate"
+                title={gateway.fullUrl}
+              >
                 {gateway.displayUrl}
               </code>
               <button
                 type="button"
                 data-cursor-target
                 onClick={handleCopyGateway}
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-sky-300 hover:bg-sky-400/15 shrink-0 cursor-pointer transition-colors whitespace-nowrap"
-                title="Sao chép URL Gateway"
+                aria-label="Sao chép URL Gateway"
+                className="inline-flex size-6 items-center justify-center rounded-md text-sky-300 hover:bg-sky-400/15 shrink-0 cursor-pointer transition-colors"
+                title={copied === "gateway-url" ? "Đã chép URL Gateway" : "Sao chép URL Gateway"}
               >
-                <span className="material-symbols-outlined text-[13px]">
+                <span className="material-symbols-outlined text-[14px]">
                   {copied === "gateway-url" ? "check" : "content_copy"}
                 </span>
-                <span>{copied === "gateway-url" ? "Đã chép" : "Chép"}</span>
               </button>
             </div>
 
             {/* Station Footer */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] text-slate-400 pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[11px] text-slate-400 pt-0.5">
               <span className="whitespace-nowrap">
                 {ideBeamActive ? "Đang qua 9Router" : "Đi thẳng Google Cloud"}
               </span>
@@ -252,7 +255,7 @@ export default function AntigravityFlowBeam({
           >
             {/* Station Header */}
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Trạm 02 · DNS Hosts
               </span>
               <StationBeacon active={dnsActive} tone={dnsError ? "rose" : "emerald"} pulse={pulse} />
@@ -276,7 +279,7 @@ export default function AntigravityFlowBeam({
                 <h3 className="text-xs font-bold text-slate-100 whitespace-nowrap">
                   DNS :53
                 </h3>
-                <p className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                <p className="font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   Chặn tên miền IDE
                 </p>
               </div>
@@ -284,7 +287,7 @@ export default function AntigravityFlowBeam({
 
             {/* Station Control / Info */}
             <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5">
-              <span className="font-mono text-[10.5px] text-slate-200 whitespace-nowrap">
+              <span className="font-mono text-[11px] text-slate-200 whitespace-nowrap">
                 {dnsActive ? "Hosts → 127.0.0.1" : mitmRunning ? "Passthrough" : "Chờ MITM :443"}
               </span>
               <PrismPillSwitch
@@ -307,7 +310,7 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Footer */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[11px] pt-0.5">
               {dnsError ? (
                 <Link
                   href="/dashboard/mitm"
@@ -335,7 +338,7 @@ export default function AntigravityFlowBeam({
           >
             {/* Station Header */}
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Trạm 03 · Proxy TLS
               </span>
               <StationBeacon active={mitmRunning} tone={!certExists ? "rose" : "cyan"} pulse={pulse} />
@@ -357,7 +360,7 @@ export default function AntigravityFlowBeam({
                 <h3 className="text-xs font-bold text-slate-100 whitespace-nowrap">
                   Proxy MITM :443
                 </h3>
-                <p className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                <p className="font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   Proxy TLS Trung tâm
                 </p>
               </div>
@@ -366,11 +369,11 @@ export default function AntigravityFlowBeam({
             {/* Station Control / Info */}
             <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5">
               <div className="flex items-center gap-1.5 whitespace-nowrap">
-                <span className="font-mono text-[10.5px] text-slate-200">
+                <span className="font-mono text-[11px] text-slate-200">
                   {mitmLoading ? "Đang quét..." : mitmRunning ? ":443 Hoạt động" : ":443 Đang dừng"}
                 </span>
                 {certTrusted && (
-                  <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.2 font-mono text-[9px] font-semibold text-sky-300">
+                  <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.2 font-mono text-[11px] font-semibold text-sky-300">
                     CA OK
                   </span>
                 )}
@@ -388,7 +391,7 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Footer */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[11px] pt-0.5">
               <span className="text-slate-400 whitespace-nowrap">
                 {mitmRunning ? (certTrusted ? "Chứng chỉ CA tin cậy" : "Chứng chỉ chưa tin cậy") : "HTTP/2 Pool"}
               </span>
@@ -411,7 +414,7 @@ export default function AntigravityFlowBeam({
           >
             {/* Station Header */}
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Trạm 04 · Nén ngữ cảnh
               </span>
               <StationBeacon active={saversActive > 0} tone="indigo" pulse={pulse} />
@@ -433,7 +436,7 @@ export default function AntigravityFlowBeam({
                 <h3 className="text-xs font-bold text-slate-100 whitespace-nowrap">
                   Tiết kiệm Token
                 </h3>
-                <p className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                <p className="font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   6 Lớp nén ngữ cảnh
                 </p>
               </div>
@@ -441,16 +444,16 @@ export default function AntigravityFlowBeam({
 
             {/* Station Control / Info */}
             <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5">
-              <span className="font-mono text-[10.5px] text-slate-200 whitespace-nowrap">
+              <span className="font-mono text-[11px] text-slate-200 whitespace-nowrap">
                 {headroomStatus?.running ? "Headroom :8787 chạy" : "Lớp nén trực tiếp"}
               </span>
-              <span className="rounded-full border border-indigo-400/35 bg-indigo-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200 whitespace-nowrap">
+              <span className="rounded-full border border-indigo-400/35 bg-indigo-400/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-200 whitespace-nowrap">
                 {saversActive}/6 Bật
               </span>
             </div>
 
             {/* Station Footer */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[11px] pt-0.5">
               <span className="text-slate-400 whitespace-nowrap">RTK · TOON · Dedup</span>
               <Link
                 href="/dashboard/token-saver"
@@ -471,7 +474,7 @@ export default function AntigravityFlowBeam({
           >
             {/* Station Header */}
             <div className="flex items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 whitespace-nowrap">
                 Trạm 05 · Tài khoản
               </span>
               <StationBeacon active={poolOnline} tone={agAccountsCount > 0 && healthyCount === 0 ? "rose" : "cyan"} pulse={pulse} />
@@ -486,14 +489,14 @@ export default function AntigravityFlowBeam({
                 <h3 className="text-xs font-bold text-slate-100 whitespace-nowrap">
                   Cụm tài khoản
                 </h3>
-                <p className="font-mono text-[10px] text-slate-400 whitespace-nowrap">
+                <p className="font-mono text-[11px] text-slate-400 whitespace-nowrap">
                   {activeAgCount}/{agAccountsCount} tài khoản bật
                 </p>
               </div>
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5 font-mono text-[10.5px]">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 py-1.5 font-mono text-[11px]">
               <span className="text-slate-200 whitespace-nowrap">
                 {healthyCount} sẵn sàng · {exhaustedCount} cạn
               </span>
@@ -514,7 +517,7 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Footer */}
-            <div className="flex items-center justify-between gap-1 text-[10.5px] pt-0.5">
+            <div className="flex items-center justify-between gap-1 text-[11px] pt-0.5">
               <span className="text-slate-400 whitespace-nowrap">Xoay tua tải tự động</span>
               <Link
                 href="/dashboard/quota?provider=antigravity"

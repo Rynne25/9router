@@ -109,6 +109,7 @@ export default function TunnelEndpointSection({
                 }
                 className="size-8 flex items-center justify-center hover:bg-white/[0.06] rounded-lg text-text-muted hover:text-sky-300 transition-colors shrink-0 cursor-pointer"
                 title="Chép URL Tunnel"
+                aria-label="Sao chép URL Cloudflare Tunnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   {copied === "tunnel_url" ? "check" : "content_copy"}
@@ -119,6 +120,7 @@ export default function TunnelEndpointSection({
                 onClick={() => setShowDisableTunnelModal(true)}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Tắt Tunnel"
+                aria-label="Tắt Cloudflare Tunnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -140,6 +142,7 @@ export default function TunnelEndpointSection({
                 onClick={() => setShowDisableTunnelModal(true)}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Tắt Tunnel"
+                aria-label="Tắt Cloudflare Tunnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -162,6 +165,7 @@ export default function TunnelEndpointSection({
                 }}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Dừng"
+                aria-label="Dừng khởi tạo Cloudflare Tunnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -195,6 +199,7 @@ export default function TunnelEndpointSection({
                 onClick={() => setTunnelChecking(false)}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Dừng"
+                aria-label="Dừng kiểm tra Cloudflare Tunnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -246,6 +251,7 @@ export default function TunnelEndpointSection({
                 onClick={() => onCopy(`${tsUrl}/v1`, "ts_url")}
                 className="size-8 flex items-center justify-center hover:bg-white/[0.06] rounded-lg text-text-muted hover:text-indigo-300 transition-colors shrink-0 cursor-pointer"
                 title="Chép URL Tailscale"
+                aria-label="Sao chép URL Tailscale"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   {copied === "ts_url" ? "check" : "content_copy"}
@@ -256,6 +262,7 @@ export default function TunnelEndpointSection({
                 onClick={() => setShowDisableTsModal(true)}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Tắt Tailscale"
+                aria-label="Tắt Tailscale Funnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -277,6 +284,7 @@ export default function TunnelEndpointSection({
                 onClick={() => setShowDisableTsModal(true)}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Tắt Tailscale"
+                aria-label="Tắt Tailscale Funnel"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -316,6 +324,7 @@ export default function TunnelEndpointSection({
                 }}
                 className="size-8 flex items-center justify-center hover:bg-rose-500/15 rounded-lg text-rose-400 transition-colors shrink-0 cursor-pointer"
                 title="Dừng"
+                aria-label="Dừng kết nối Tailscale"
               >
                 <span className="material-symbols-outlined text-[17px]">
                   power_settings_new
@@ -380,6 +389,7 @@ export default function TunnelEndpointSection({
             checked={tunnelDashboardAccess}
             disabled={isLoginUnsafe && !tunnelDashboardAccess}
             onChange={() => onToggleDashboardAccess(!tunnelDashboardAccess)}
+            ariaLabel="Cho phép mở Dashboard qua Tunnel"
           />
           <div className="flex items-center gap-1.5">
             <p className="font-medium text-xs sm:text-sm text-text-main">Cho phép mở Dashboard qua Tunnel</p>

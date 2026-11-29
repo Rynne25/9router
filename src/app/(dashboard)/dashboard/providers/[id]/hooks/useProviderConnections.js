@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
 import { getAntigravityEffectiveTier } from "@/shared/utils/antigravityTier";
 import {
   getCachedData,
@@ -17,6 +17,39 @@ const PROVIDERS_CACHE_KEY = "/api/providers";
 const NODES_CACHE_KEY = "/api/provider-nodes";
 const PROXY_POOLS_CACHE_KEY = "/api/proxy-pools?isActive=true";
 const PROVIDER_DETAIL_TTL_MS = 15000;
+const PROVIDER_SESSION_PREFIX = "9r_provider_conns:";
+const PROVIDER_SESSION_EVENT = "9r-provider-conns-cache";
+const providerSessionMap = new Map();
+
+function readProviderSessionCache(providerId) {
+  if (!providerId) return null;
+  if (providerSessionMap.has(providerId)) return providerSessionMap.get(providerId);
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${PROVIDER_SESSION_PREFIX}${providerId}`);
+    const parsed = raw ? JSON.parse(raw) : null;
+    providerSessionMap.set(providerId, parsed);
+    return parsed;
+  } catch {
+    providerSessionMap.set(providerId, null);
+    return null;
+  }
+}
+
+function writeProviderSessionCache(providerId, list) {
+  if (!providerId || !Array.isArray(list) || typeof window === "undefined") return;
+  providerSessionMap.set(providerId, list);
+  try {
+    window.sessionStorage.setItem(`${PROVIDER_SESSION_PREFIX}${providerId}`, JSON.stringify(list));
+    window.dispatchEvent(new CustomEvent(PROVIDER_SESSION_EVENT, { detail: providerId }));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function getServerProviderSessionSnapshot() {
+  return null;
+}
 
 function patchCachedProviderConnections(providerId, transformProviderList) {
   const cached = getCachedData(PROVIDERS_CACHE_KEY);
@@ -40,10 +73,28 @@ export function useProviderConnections({ providerId }) {
   const cachedNodes = getCachedData(NODES_CACHE_KEY);
   const cachedProxyPools = getCachedData(PROXY_POOLS_CACHE_KEY);
 
-  const [connections, setConnections] = useState(() =>
+  const subscribeSession = useCallback(
+    (cb) => {
+      if (typeof window === "undefined") return () => {};
+      const handler = (e) => {
+        if (!e?.detail || e.detail === providerId) cb();
+      };
+      window.addEventListener(PROVIDER_SESSION_EVENT, handler);
+      return () => window.removeEventListener(PROVIDER_SESSION_EVENT, handler);
+    },
+    [providerId]
+  );
+  const getSessionSnapshot = useCallback(() => readProviderSessionCache(providerId), [providerId]);
+  const sessionCachedConnections = useSyncExternalStore(
+    subscribeSession,
+    getSessionSnapshot,
+    getServerProviderSessionSnapshot
+  );
+
+  const [connectionsState, setConnections] = useState(() =>
     (cachedProviders?.connections || []).filter((c) => c.provider === providerId)
   );
-  const [loading, setLoading] = useState(() => cachedProviders === undefined);
+  const [loadingState, setLoading] = useState(() => cachedProviders === undefined);
   const [providerNode, setProviderNode] = useState(() =>
     (cachedNodes?.nodes || []).find((entry) => entry.id === providerId) || null
   );
@@ -60,6 +111,10 @@ export function useProviderConnections({ providerId }) {
     [providerId, providerNode]
   );
   const { isCompatible } = providerMeta;
+
+  const useSessionFallback = loadingState && cachedProviders === undefined && Array.isArray(sessionCachedConnections);
+  const connections = useSessionFallback ? sessionCachedConnections : connectionsState;
+  const loading = loadingState && !useSessionFallback && !providerMeta.providerInfo;
 
   const fetchConnections = useCallback(async (options = {}) => {
     const force =
@@ -85,7 +140,9 @@ export function useProviderConnections({ providerId }) {
       ]);
 
       if (connectionsData?.connections) {
-        setConnections(connectionsData.connections.filter((c) => c.provider === providerId));
+        const filtered = connectionsData.connections.filter((c) => c.provider === providerId);
+        setConnections(filtered);
+        writeProviderSessionCache(providerId, filtered);
       }
       if (proxyPoolsData?.proxyPools) {
         setProxyPools(proxyPoolsData.proxyPools);

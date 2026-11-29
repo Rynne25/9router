@@ -35,6 +35,8 @@ export default function ConnectionsToolbar({
   onRoundRobinToggle,
   onSoonestResetToggle,
   onStickyLimitChange,
+  autoPingEnabled = false,
+  onToggleAutoPingEnabled,
 }) {
   const isAntigravity = providerId === "antigravity";
 
@@ -194,15 +196,36 @@ export default function ConnectionsToolbar({
         <div className="glass-well flex flex-wrap items-center gap-3 rounded-xl px-3 py-1.5">
           <div className="flex items-center gap-2">
             <span className="whitespace-nowrap text-xs font-medium text-text-muted">Round-Robin</span>
-            <Toggle checked={providerStrategy === "round-robin"} onChange={onRoundRobinToggle} />
+            <Toggle
+              checked={providerStrategy === "round-robin"}
+              onChange={onRoundRobinToggle}
+              ariaLabel="Chế độ xoay vòng Round-Robin"
+            />
           </div>
           <div
             className="flex items-center gap-2 border-l border-white/10 pl-2.5"
             title="Ưu tiên tài khoản có cửa sổ Quota reset sớm nhất; tài khoản cạn Quota xếp cuối"
           >
             <span className="whitespace-nowrap text-xs font-medium text-text-muted">Reset sớm nhất</span>
-            <Toggle checked={providerStrategy === "soonest-reset"} onChange={onSoonestResetToggle} />
+            <Toggle
+              checked={providerStrategy === "soonest-reset"}
+              onChange={onSoonestResetToggle}
+              ariaLabel="Ưu tiên tài khoản Reset sớm nhất"
+            />
           </div>
+          {isAntigravity && typeof onToggleAutoPingEnabled === "function" && (
+            <div
+              className="flex items-center gap-2 border-l border-white/10 pl-2.5"
+              title="Tự động giữ nóng cửa sổ Quota 5h cho các tài khoản Antigravity (Opt-in)"
+            >
+              <span className="whitespace-nowrap text-xs font-medium text-text-muted">Auto-Ping (5h)</span>
+              <Toggle
+                checked={autoPingEnabled}
+                onChange={onToggleAutoPingEnabled}
+                ariaLabel="Bật Antigravity Auto-Ping 5h"
+              />
+            </div>
+          )}
           {providerStrategy === "round-robin" && (
             <div className="flex items-center gap-1.5 border-l border-white/10 pl-2.5">
               <span className="text-xs text-text-muted">Sticky:</span>
@@ -211,6 +234,7 @@ export default function ConnectionsToolbar({
                 min={1}
                 value={providerStickyLimit}
                 onChange={(e) => onStickyLimitChange(e.target.value)}
+                aria-label="Số lượt Sticky Round-Robin"
                 placeholder="1"
                 className="glass-well w-14 rounded-lg px-2 py-1 font-mono text-xs tabular-nums focus:border-sky-400/50 focus:outline-none"
               />
@@ -249,4 +273,6 @@ ConnectionsToolbar.propTypes = {
   onRoundRobinToggle: PropTypes.func.isRequired,
   onSoonestResetToggle: PropTypes.func,
   onStickyLimitChange: PropTypes.func.isRequired,
+  autoPingEnabled: PropTypes.bool,
+  onToggleAutoPingEnabled: PropTypes.func,
 };

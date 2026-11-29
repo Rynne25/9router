@@ -340,14 +340,51 @@ const PERIODS = [
   { value: "all", label: "Tất cả" },
 ];
 
+const usageStreamState = {
+  es: null,
+  subscribers: new Set(),
+};
+
+function subscribeUsageStream(listener) {
+  usageStreamState.subscribers.add(listener);
+  if (!usageStreamState.es && typeof EventSource !== "undefined") {
+    const es = new EventSource("/api/usage/stream");
+    es.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        for (const cb of usageStreamState.subscribers) {
+          cb({ type: "data", data });
+        }
+      } catch (err) {
+        console.error("[SSE CLIENT] parse error:", err);
+      }
+    };
+    es.onerror = () => {
+      for (const cb of usageStreamState.subscribers) {
+        cb({ type: "error" });
+      }
+    };
+    usageStreamState.es = es;
+  }
+
+  return () => {
+    usageStreamState.subscribers.delete(listener);
+    if (usageStreamState.subscribers.size === 0 && usageStreamState.es) {
+      usageStreamState.es.close();
+      usageStreamState.es = null;
+    }
+  };
+}
+
 function computeTelemetrySummary(details = []) {
   if (!Array.isArray(details) || !details.length) return null;
 
   let okCount = 0;
   let latencySum = 0;
   let latencyCount = 0;
-  let ttftSum = 0;
-  let ttftCount = 0;
+  let pairedLatencySum = 0;
+  let pairedTtftSum = 0;
+  let pairedCount = 0;
 
   const chronological = [...details].reverse();
   const latencySeries = [];
@@ -359,23 +396,38 @@ function computeTelemetrySummary(details = []) {
     statusSeries.push(isOk ? 100 : 20);
 
     const totalLat = Number(d.latency?.total);
-    if (Number.isFinite(totalLat) && totalLat > 0) {
+    const ttft = Number(d.latency?.ttft);
+    const hasLat = Number.isFinite(totalLat) && totalLat > 0;
+    const hasTtft = Number.isFinite(ttft) && ttft > 0;
+
+    if (hasLat) {
       latencySum += totalLat;
       latencyCount++;
       latencySeries.push(totalLat);
-    }
-
-    const ttft = Number(d.latency?.ttft);
-    if (Number.isFinite(ttft) && ttft > 0) {
-      ttftSum += ttft;
-      ttftCount++;
+      if (hasTtft && ttft <= totalLat) {
+        pairedLatencySum += totalLat;
+        pairedTtftSum += ttft;
+        pairedCount++;
+      }
     }
   }
 
+  const rawAvgLatencyMs = latencyCount > 0 ? Math.round(latencySum / latencyCount) : null;
+  const pairedAvgLatencyMs = pairedCount > 0 ? Math.round(pairedLatencySum / pairedCount) : null;
+  const pairedAvgTtftMs = pairedCount > 0 ? Math.round(pairedTtftSum / pairedCount) : null;
+
+  // Keep Latency and TTFT consistent on the same sample set so TTFT never exceeds total Latency
+  const usePairedCohort =
+    pairedAvgLatencyMs !== null &&
+    pairedAvgTtftMs !== null &&
+    (rawAvgLatencyMs === null || pairedAvgTtftMs > rawAvgLatencyMs);
+
   return {
     successRate: Number(((okCount / details.length) * 100).toFixed(1)),
-    avgLatencyMs: latencyCount > 0 ? Math.round(latencySum / latencyCount) : null,
-    avgTtftMs: ttftCount > 0 ? Math.round(ttftSum / ttftCount) : null,
+    avgLatencyMs: usePairedCohort ? pairedAvgLatencyMs : rawAvgLatencyMs,
+    avgTtftMs: pairedAvgTtftMs,
+    streamSampleCount: pairedCount,
+    avgStreamLatencyMs: pairedAvgLatencyMs,
     latencySeries: latencySeries.slice(-14),
     statusSeries: statusSeries.slice(-14),
   };
@@ -499,32 +551,30 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
     };
   }, [statsCacheKey]);
 
-  // SSE connection - real-time updates for activeRequests + recentRequests only
+  // Singleton SSE connection - ensures at most 1 active /api/usage/stream across tab switches
   useEffect(() => {
-    const es = new EventSource("/api/usage/stream");
-
-    es.onmessage = (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        setStats((prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            activeRequests: data.activeRequests,
-            recentRequests: data.recentRequests,
-            errorProvider: data.errorProvider,
-            pending: data.pending,
-          };
-        });
-        if (hasLoadedStats.current) setLoading(false);
-      } catch (err) {
-        console.error("[SSE CLIENT] parse error:", err);
+    const unsubscribe = subscribeUsageStream((evt) => {
+      if (evt.type === "error") {
+        setLoading(false);
+        return;
       }
+      const data = evt.data;
+      setStats((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          activeRequests: data.activeRequests,
+          recentRequests: data.recentRequests,
+          errorProvider: data.errorProvider,
+          pending: data.pending,
+        };
+      });
+      if (hasLoadedStats.current) setLoading(false);
+    });
+
+    return () => {
+      unsubscribe();
     };
-
-    es.onerror = () => setLoading(false);
-
-    return () => es.close();
   }, []);
 
   const toggleSort = useCallback(

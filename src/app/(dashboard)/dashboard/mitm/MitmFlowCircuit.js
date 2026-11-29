@@ -178,7 +178,7 @@ export default function MitmFlowCircuit({
                     <span className="material-symbols-outlined text-[18px]">terminal</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-text-muted">
                       01 · Ứng dụng
                     </span>
                     <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
@@ -189,7 +189,7 @@ export default function MitmFlowCircuit({
 
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase",
+                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold uppercase",
                     antigravityDnsActive && isRunning
                       ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                       : "border-white/12 bg-white/[0.04] text-text-muted"
@@ -200,12 +200,12 @@ export default function MitmFlowCircuit({
               </div>
 
               <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <code className="font-mono text-[10.5px] text-sky-300 truncate">
+                <code className="font-mono text-[11px] text-sky-300 truncate">
                   daily-cloudcode-pa.googleapis.com
                 </code>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
                 <span>{toolsCount} công cụ cấu hình</span>
                 <span className="text-sky-300 font-semibold">Chi tiết →</span>
               </div>
@@ -251,7 +251,7 @@ export default function MitmFlowCircuit({
                     <span className="material-symbols-outlined text-[18px]">dns</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-text-muted">
                       02 · Định tuyến
                     </span>
                     <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
@@ -262,7 +262,7 @@ export default function MitmFlowCircuit({
 
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold tabular-nums",
+                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums",
                     activeDnsToolsCount > 0
                       ? "border-sky-400/40 bg-sky-500/15 text-sky-300"
                       : "border-white/12 bg-white/[0.04] text-text-muted"
@@ -318,7 +318,7 @@ export default function MitmFlowCircuit({
                     <span className="material-symbols-outlined text-[18px]">verified_user</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-text-muted">
                       03 · Giải mã TLS
                     </span>
                     <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
@@ -329,7 +329,7 @@ export default function MitmFlowCircuit({
 
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase",
+                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold uppercase",
                     certTrusted
                       ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                       : "border-amber-400/40 bg-amber-500/15 text-amber-300"
@@ -340,12 +340,12 @@ export default function MitmFlowCircuit({
               </div>
 
               <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="font-mono text-[10.5px] text-text-muted truncate">
+                <span className="font-mono text-[11px] text-text-muted truncate">
                   {isRunning ? "Server HTTPS đang lắng nghe" : "Cần quyền Admin bật cổng :443"}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted">
+              <div className="flex items-center justify-between gap-2 text-[11px] text-text-muted">
                 <span>Chứng chỉ Root CA</span>
                 <span className={isRunning ? "text-emerald-300 font-semibold" : "text-amber-300 font-semibold"}>
                   {isRunning ? "Đang chạy :443" : "Chờ khởi động"}
@@ -382,7 +382,7 @@ export default function MitmFlowCircuit({
                     <span className="material-symbols-outlined text-[18px]">hub</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
+                    <span className="block font-mono text-[11px] uppercase tracking-wider text-text-muted">
                       04 · Cổng lõi
                     </span>
                     <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
@@ -391,13 +391,13 @@ export default function MitmFlowCircuit({
                   </div>
                 </div>
 
-                <span className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 text-indigo-300 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase">
+                <span className="shrink-0 rounded-full border border-indigo-400/40 bg-indigo-500/15 text-indigo-300 px-2 py-0.5 font-mono text-[11px] font-bold uppercase">
                   Gateway
                 </span>
               </div>
 
               <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="font-mono text-[10.5px] text-indigo-200 truncate">
+                <span className="font-mono text-[11px] text-indigo-200 truncate">
                   {activeProvidersCount} kết nối · {combosCount} combo
                 </span>
               </div>

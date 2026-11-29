@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
+import Toggle from "@/shared/components/Toggle";
 import Modal, { ConfirmModal } from "@/shared/components/Modal";
 import NumberTicker from "@/shared/components/hud/NumberTicker";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
@@ -283,6 +284,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
   );
   const [claudeCacheTtl, setClaudeCacheTtl] = useState(() =>
     seedSettings?.claudeCacheTtl === "1h" ? "1h" : "5m"
+  );
+  const [shortCallSkipEnabled, setShortCallSkipEnabled] = useState(() =>
+    Boolean(seedSettings?.shortCallSkipEnabled)
+  );
+  const [shortCallMinChars, setShortCallMinChars] = useState(() =>
+    typeof seedSettings?.shortCallMinChars === "number" &&
+    Number.isFinite(seedSettings.shortCallMinChars)
+      ? seedSettings.shortCallMinChars
+      : 1500
   );
 
   // Active module selected into the Detail Panel
@@ -1022,6 +1032,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
           typeof data.customPrompt === "string" ? data.customPrompt : ""
         );
         setClaudeCacheTtl(data.claudeCacheTtl === "1h" ? "1h" : "5m");
+        setShortCallSkipEnabled(Boolean(data.shortCallSkipEnabled));
+        if (
+          typeof data.shortCallMinChars === "number" &&
+          Number.isFinite(data.shortCallMinChars)
+        ) {
+          setShortCallMinChars(data.shortCallMinChars);
+        }
       } catch {
         /* keep SSR defaults */
       }
@@ -1139,7 +1156,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 01 · RTK
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                       rtkEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.05] text-text-muted"
@@ -1203,7 +1220,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 02 · TOON
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                       toonEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.05] text-text-muted"
@@ -1291,7 +1308,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 03 · Tool Dedup
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                       toolDedupEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.05] text-text-muted"
@@ -1371,7 +1388,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 04 · Headroom Proxy :8787
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2.5 py-0.5 rounded-full border font-bold ${
                       headroomRunning
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : headroomStarting
@@ -1521,7 +1538,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   <span className="font-mono text-sm font-bold text-text-main tabular-nums">
                     {headroomPortLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300 border border-emerald-400/30 bg-emerald-500/12 px-2 py-0.5 rounded-full">
+                  <span className="inline-flex items-center gap-1 font-mono text-[11px] text-emerald-300 border border-emerald-400/30 bg-emerald-500/12 px-2 py-0.5 rounded-full">
                     <span className="material-symbols-outlined text-[11px]">
                       verified
                     </span>
@@ -1625,7 +1642,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 05 · Output Compressor (Caveman)
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                       cavemanEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.05] text-text-muted"
@@ -1705,7 +1722,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     Tầng 06 · Senior Code Opt (Ponytail)
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
+                    className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                       ponytailEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.05] text-text-muted"
@@ -1926,7 +1943,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                         {plugin.name || plugin.id}
                       </span>
                       {plugin.installed && (
-                        <span className="font-mono text-[9.5px] px-2 py-0.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-bold shrink-0">
+                        <span className="font-mono text-[11px] px-2 py-0.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-bold shrink-0">
                           Đã cài
                         </span>
                       )}
@@ -2002,14 +2019,14 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
           <div className="grid grid-cols-3 gap-2 font-mono text-xs">
             <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
-              <span className="text-[10px] text-text-muted">Đang bật</span>
+              <span className="text-[11px] text-text-muted">Đang bật</span>
               <span className="font-bold text-emerald-300 tabular-nums">
                 <NumberTicker value={activeCount} /> / 6
               </span>
             </div>
 
             <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
-              <span className="text-[10px] text-text-muted">Headroom</span>
+              <span className="text-[11px] text-text-muted">Headroom</span>
               <span
                 className={`font-bold tabular-nums flex items-center gap-1.5 ${
                   headroomRunning ? "text-emerald-300" : "text-text-muted"
@@ -2029,7 +2046,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </div>
 
             <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
-              <span className="text-[10px] text-text-muted">Đầu ra</span>
+              <span className="text-[11px] text-text-muted">Đầu ra</span>
               <span className="font-bold text-sky-300 truncate">
                 {cavemanEnabled ? cavemanLevel.toUpperCase() : "Chuẩn"}
               </span>
@@ -2085,7 +2102,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   </p>
                   <div className="mt-2">
                     <span
-                      className={`inline-flex font-mono text-[9.5px] px-2 py-0.5 rounded-full border font-bold ${
+                      className={`inline-flex font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
                         active
                           ? "border-emerald-400/45 bg-emerald-500/20 text-emerald-300"
                           : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -2100,6 +2117,79 @@ export default function TokenSaverClient({ initialSettings = null }) {
           </div>
         </section>
       </div>
+
+      {/* Short-Call Skip Opt-in Threshold Control */}
+      <section
+        aria-label="Ngưỡng bỏ qua cuộc gọi ngắn"
+        className="glass-panel rounded-2xl p-3.5 sm:p-4 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div
+            className={`size-9 rounded-xl border flex items-center justify-center shrink-0 ${
+              shortCallSkipEnabled
+                ? "border-sky-400/40 bg-sky-500/15 text-sky-300"
+                : "border-white/10 bg-white/[0.04] text-text-muted"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">bolt</span>
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xs sm:text-sm font-bold text-text-main">
+                Ngưỡng bỏ qua cuộc gọi ngắn
+              </h2>
+              <span
+                className={`font-mono text-[11px] px-2 py-0.5 rounded-full border font-bold ${
+                  shortCallSkipEnabled
+                    ? "border-sky-400/40 bg-sky-500/15 text-sky-300"
+                    : "border-white/10 bg-white/[0.05] text-text-muted"
+                }`}
+              >
+                {shortCallSkipEnabled ? "Đang bật" : "Tùy chọn"}
+              </span>
+            </div>
+            <p className="text-xs text-text-muted mt-0.5 leading-snug">
+              Bỏ qua các tầng nén nặng cho prompt ngắn hơn ngưỡng nhằm giảm độ trễ phản hồi (Opt-in).
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <label className="inline-flex items-center gap-2 text-xs text-text-muted">
+            <span>Ngưỡng (ký tự):</span>
+            <input
+              type="number"
+              min={200}
+              max={50000}
+              step={100}
+              value={shortCallMinChars}
+              onChange={(e) => {
+                const raw = Number(e.target.value);
+                if (Number.isFinite(raw)) {
+                  setShortCallMinChars(raw);
+                }
+              }}
+              onBlur={() => {
+                const clamped = Math.max(200, Math.min(50000, Math.round(shortCallMinChars || 1500)));
+                setShortCallMinChars(clamped);
+                patchSetting({ shortCallMinChars: clamped });
+              }}
+              aria-label="Số ký tự tối thiểu để kích hoạt nén"
+              className="glass-well w-24 rounded-lg px-2.5 py-1 font-mono text-xs tabular-nums text-text-main focus:border-sky-400/50 focus:outline-none"
+            />
+          </label>
+          <Toggle
+            checked={shortCallSkipEnabled}
+            ariaLabel="Bật ngưỡng bỏ qua cuộc gọi ngắn"
+            onChange={(next) => {
+              playHudSound("click");
+              setShortCallSkipEnabled(next);
+              const clamped = Math.max(200, Math.min(50000, Math.round(shortCallMinChars || 1500)));
+              patchSetting({ shortCallSkipEnabled: next, shortCallMinChars: clamped });
+            }}
+          />
+        </div>
+      </section>
 
       {/* Live Token Compression Flow Circuit */}
       <TokenSaverFlowCircuit
@@ -2272,7 +2362,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     />
                     <span className="truncate">{m.name}</span>
                   </span>
-                  <span className="text-[10px] opacity-70">{m.code}</span>
+                  <span className="text-[11px] opacity-70">{m.code}</span>
                 </button>
               );
             })}

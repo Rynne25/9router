@@ -46,7 +46,26 @@ function MitmToolCard({
   const isAntigravity = tool.id === "antigravity";
   const mitmHosts = TOOL_HOSTS[tool.id] ?? [];
   const canRunWithoutPassword = isWin || hasCachedPassword || needsSudoPassword === false;
-  const defaultModels = useMemo(() => tool.defaultModels || [], [tool.defaultModels]);
+  const defaultModels = useMemo(() => {
+    const list = [...(tool.defaultModels || [])];
+    if (tool.id === "antigravity") {
+      if (!list.some((m) => m.alias === "gemini-pro-orchestrator-carbon")) {
+        list.push({
+          id: "gemini-pro-orchestrator-carbon",
+          name: "Orchestrator (Gemini 4 Carbon)",
+          alias: "gemini-pro-orchestrator-carbon",
+        });
+      }
+      if (!list.some((m) => m.alias === "gemini-4-carbon-xhigh")) {
+        list.push({
+          id: "gemini-4-carbon-xhigh",
+          name: "Gemini 4 Carbon (X-High)",
+          alias: "gemini-4-carbon-xhigh",
+        });
+      }
+    }
+    return list;
+  }, [tool.defaultModels, tool.id]);
 
   const saveMappings = useCallback(async (mappings) => {
     setCachedData(aliasCacheKey, { aliases: mappings });
@@ -70,7 +89,7 @@ function MitmToolCard({
       .then((data) => {
         if (!cancelled && data?.aliases && typeof data.aliases === "object") {
           const loaded = { ...data.aliases };
-          // Auto-backfill newly added Antigravity models (e.g. gemini-pro-orchestrator-g1-pro)
+          // Auto-backfill newly added Antigravity models (excluding default passthrough)
           // when the user already has their Antigravity models mapped
           if (tool.id === "antigravity" && Object.keys(loaded).length >= 20) {
             const values = Object.values(loaded).filter(Boolean);
@@ -79,6 +98,7 @@ function MitmToolCard({
               values.every((v) => v === values[0] && !v.startsWith("ag/"));
             let backfilled = false;
             defaultModels.forEach((m) => {
+              if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") return;
               if (!loaded[m.alias]) {
                 loaded[m.alias] = allSameCombo ? values[0] : `ag/${m.alias}`;
                 backfilled = true;
@@ -199,6 +219,10 @@ function MitmToolCard({
   const fillModelsDefault = (modelsList = defaultModels) => {
     const next = { ...modelMappings };
     modelsList.forEach((m) => {
+      if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") {
+        delete next[m.alias];
+        return;
+      }
       next[m.alias] = getDefaultTargetForAlias(m.alias);
     });
     setModelMappings(next);
@@ -209,6 +233,7 @@ function MitmToolCard({
     if (!targetValue) return;
     const next = { ...modelMappings };
     modelsList.forEach((m) => {
+      if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") return;
       next[m.alias] = targetValue;
     });
     setModelMappings(next);
@@ -262,7 +287,7 @@ function MitmToolCard({
         },
         {
           key: "g4",
-          label: "Dòng Gemini 4 (Argon & Hydrogen)",
+          label: "Dòng Gemini 4 (Neon, Carbon, Argon & Hydrogen)",
           icon: "auto_awesome",
           iconColor: "text-sky-400",
           accentBorder: "border-l-4 border-l-sky-400",
@@ -401,8 +426,12 @@ function MitmToolCard({
     }
 
     let shortName = name;
-    if (alias.includes("argon")) {
+    if (alias.includes("carbon")) {
+      shortName = "Carbon";
+    } else if (alias.includes("argon")) {
       shortName = "Argon";
+    } else if (alias.includes("neon")) {
+      shortName = "Neon";
     } else if (alias.includes("hydrogen")) {
       shortName = "Hydrogen";
     } else if (alias.includes("orchestrator") || alias.includes("g1-pro")) {
@@ -439,6 +468,9 @@ function MitmToolCard({
     const displayInfo = getModelDisplayInfo(model);
     const currentVal = (modelMappings[model.alias] || "").trim();
     const isMapped = Boolean(currentVal);
+    const isPassthroughDefault = Boolean(
+      model.defaultPassthrough || model.alias === "gemini-3.5-flash-lite"
+    );
 
     return (
       <div
@@ -457,7 +489,9 @@ function MitmToolCard({
               className={`size-1.5 rounded-full shrink-0 ${
                 isMapped
                   ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
-                  : "bg-white/20"
+                  : isPassthroughDefault
+                    ? "bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.75)]"
+                    : "bg-white/20"
               }`}
             />
             <span className={`material-symbols-outlined text-[14px] shrink-0 ${theme.iconColor}`}>
@@ -466,16 +500,22 @@ function MitmToolCard({
             <span className="text-xs font-bold text-text-main truncate">
               {displayInfo.shortName}
             </span>
-            {displayInfo.badge && (
-              <span
-                className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-tight leading-none border shrink-0 ${displayInfo.badgeStyle}`}
-              >
-                {displayInfo.badge}
+            {isPassthroughDefault && !isMapped ? (
+              <span className="inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-tight leading-none border shrink-0 border-cyan-400/35 bg-cyan-500/15 text-cyan-300">
+                Passthrough mặc định
               </span>
+            ) : (
+              displayInfo.badge && (
+                <span
+                  className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-tight leading-none border shrink-0 ${displayInfo.badgeStyle}`}
+                >
+                  {displayInfo.badge}
+                </span>
+              )
             )}
           </div>
           <code
-            className="pl-3 font-mono text-[10px] text-text-muted/80 truncate"
+            className="pl-3 font-mono text-[11px] text-text-muted/80 truncate"
             data-i18n-skip="true"
           >
             {model.alias}
@@ -490,7 +530,11 @@ function MitmToolCard({
               value={modelMappings[model.alias] || ""}
               onChange={(e) => handleModelMappingChange(model.alias, e.target.value)}
               onBlur={(e) => handleMappingBlur(model.alias, e.target.value)}
-              placeholder={getDefaultTargetForAlias(model.alias)}
+              placeholder={
+                isPassthroughDefault
+                  ? "Passthrough mặc định (trống)"
+                  : getDefaultTargetForAlias(model.alias)
+              }
               className="w-full min-w-0 h-7 pl-2.5 pr-6 bg-black/40 rounded-lg border border-white/12 text-[11px] font-mono text-text-main placeholder:text-text-muted/45 focus:outline-none focus:ring-1 focus:ring-sky-400/50 focus:border-sky-400 transition-all"
             />
             {modelMappings[model.alias] && (
@@ -499,6 +543,7 @@ function MitmToolCard({
                 onClick={() => assignSingleAlias(model.alias, "")}
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-text-muted hover:text-rose-400 rounded transition-colors cursor-pointer"
                 title="Xóa ánh xạ này"
+                aria-label={`Xóa ánh xạ ${model.alias}`}
               >
                 <span className="material-symbols-outlined text-[13px]">close</span>
               </button>
@@ -511,7 +556,7 @@ function MitmToolCard({
               onClick={() => assignSingleAlias(model.alias, combos[0].name)}
               title={`Gán nhanh vào Combo "${combos[0].name}"`}
               aria-label={`Gán nhanh vào Combo ${combos[0].name}`}
-              className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2.5 text-[10px] font-mono font-bold shrink-0 transition-all cursor-pointer ${
+              className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-mono font-bold shrink-0 transition-all cursor-pointer ${
                 currentVal === combos[0].name
                   ? "bg-indigo-500/25 border-indigo-400 text-indigo-200 ring-1 ring-indigo-400/40"
                   : "bg-indigo-500/10 border-indigo-400/25 text-indigo-300 hover:bg-indigo-500/20 hover:border-indigo-400/45"
@@ -528,7 +573,7 @@ function MitmToolCard({
             disabled={!hasActiveProviders}
             title="Chọn model đích"
             aria-label="Chọn model đích"
-            className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2.5 text-[10px] font-mono font-bold shrink-0 transition-all ${
+            className={`inline-flex h-7 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-mono font-bold shrink-0 transition-all ${
               hasActiveProviders
                 ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white border-sky-400/45 hover:brightness-110 cursor-pointer active:scale-95"
                 : "opacity-50 cursor-not-allowed border-white/10 text-text-muted bg-white/[0.04]"
@@ -579,7 +624,7 @@ function MitmToolCard({
 
               {isAntigravity && (
                 <span
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold text-sky-300"
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-bold text-sky-300"
                   data-i18n-skip="true"
                 >
                   <span className="material-symbols-outlined text-[11px]">my_location</span>
@@ -588,22 +633,22 @@ function MitmToolCard({
               )}
 
               {!serverRunning ? (
-                <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-text-muted">
+                <span className="inline-flex items-center rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-text-muted">
                   Server đang tắt
                 </span>
               ) : dnsActive ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
                   <span className="size-1.5 rounded-full bg-emerald-400" />
                   <span>Đang định tuyến DNS</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <span className="inline-flex items-center rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-amber-300">
                   DNS đang tắt
                 </span>
               )}
 
               <span
-                className={`px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold border tabular-nums ${
+                className={`px-2.5 py-0.5 rounded-full font-mono text-[11px] font-bold border tabular-nums ${
                   totalMappedCount > 0
                     ? "bg-indigo-500/15 border-indigo-400/30 text-indigo-300"
                     : "bg-white/[0.04] border-white/10 text-text-muted"
@@ -614,7 +659,7 @@ function MitmToolCard({
 
               {tool.mitmDomain && (
                 <code
-                  className="hidden md:inline text-[10.5px] font-mono px-2 py-0.5 rounded-lg border border-white/[0.08] bg-black/30 text-text-muted"
+                  className="hidden md:inline text-[11px] font-mono px-2 py-0.5 rounded-lg border border-white/[0.08] bg-black/30 text-text-muted"
                   data-i18n-skip="true"
                 >
                   {tool.mitmDomain}
@@ -622,7 +667,7 @@ function MitmToolCard({
               )}
 
               {savedNotice && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300">
                   <span className="material-symbols-outlined text-[12px]">check_circle</span>
                   <span>Đã lưu</span>
                 </span>
@@ -788,12 +833,12 @@ function MitmToolCard({
                               e.stopPropagation();
                               fillModelsDefault(grp.models);
                             }}
-                            className="rounded-lg border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300 hover:bg-sky-500/25 transition-colors cursor-pointer"
+                            className="rounded-lg border border-sky-400/35 bg-sky-500/12 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition-colors cursor-pointer"
                           >
                             Gán nhóm
                           </button>
                           <span
-                            className={`px-2 py-0.5 rounded-full font-mono text-[10px] font-bold tabular-nums border ${
+                            className={`px-2 py-0.5 rounded-full font-mono text-[11px] font-bold tabular-nums border ${
                               mappedCount === grp.models.length
                                 ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
                                 : mappedCount > 0

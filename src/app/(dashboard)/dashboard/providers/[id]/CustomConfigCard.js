@@ -128,6 +128,7 @@ export default function CustomConfigCard({ providerId }) {
                   <button
                     type="button"
                     title="Xóa header"
+                    aria-label={`Xóa header ${row.name || "tùy chỉnh"}`}
                     onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : [{ name: "", value: "" }]))}
                     className="shrink-0 p-1 rounded-lg text-text-muted hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                   >

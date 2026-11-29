@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { fetchWithCache, fetchJson, subscribeCache } from "@/shared/utils/swrCache";
+import { fetchWithCache, fetchJson, getCachedData, setCachedData, subscribeCache } from "@/shared/utils/swrCache";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useConsoleDrawerStore } from "@/store/consoleDrawerStore";
@@ -11,9 +11,54 @@ import { cn } from "@/shared/utils/cn";
 
 const MITM_KEY = "/api/cli-tools/antigravity-mitm";
 const HEADROOM_KEY = "/api/headroom/status";
-const PROVIDERS_KEY = "/api/providers";
+const PROVIDERS_KEY = "/api/providers?summary=true";
+const RAIL_SESSION_PREFIX = "9r_rail_cache:";
+const RAIL_LOCAL_EVENT = "9r-rail-cache-update";
 const POLL_MS = 15000;
 const BAD_STATUS = new Set(["error", "unavailable", "expired", "failed"]);
+const railSnapshotCache = new Map();
+
+function readRailSessionCache(key) {
+  if (railSnapshotCache.has(key)) return railSnapshotCache.get(key);
+  const mem = getCachedData(key);
+  if (mem !== undefined) {
+    railSnapshotCache.set(key, mem);
+    return mem;
+  }
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(`${RAIL_SESSION_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    railSnapshotCache.set(key, parsed);
+    setCachedData(key, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeRailSessionCache(key, data) {
+  if (!data || typeof data !== "object") return;
+  const toStore = key === PROVIDERS_KEY && Array.isArray(data.connections)
+    ? {
+        connections: data.connections.map((c) => ({
+          id: c.id,
+          isActive: c.isActive,
+          testStatus: c.testStatus,
+        })),
+      }
+    : data;
+  railSnapshotCache.set(key, toStore);
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(`${RAIL_SESSION_PREFIX}${key}`, JSON.stringify(toStore));
+      window.dispatchEvent(new CustomEvent(RAIL_LOCAL_EVENT, { detail: key }));
+    } catch {
+      /* ignore storage quota errors */
+    }
+  }
+}
 
 const PAGE_META = [
   { match: (p) => p === "/dashboard", title: "Tổng quan", group: "Điều khiển", icon: "dashboard" },
@@ -46,26 +91,54 @@ function resolvePageMeta(pathname) {
 }
 
 function useCachedStatus(key, ttlMs) {
-  const [data, setData] = useState(null);
+  const subscribe = useCallback(
+    (onStoreChange) => {
+      const unsubSwr = subscribeCache(key, (d) => {
+        if (d) {
+          writeRailSessionCache(key, d);
+          onStoreChange();
+        }
+      });
+      const onLocal = (e) => {
+        if (!e?.detail || e.detail === key) onStoreChange();
+      };
+      if (typeof window !== "undefined") {
+        window.addEventListener(RAIL_LOCAL_EVENT, onLocal);
+      }
+      return () => {
+        unsubSwr();
+        if (typeof window !== "undefined") {
+          window.removeEventListener(RAIL_LOCAL_EVENT, onLocal);
+        }
+      };
+    },
+    [key]
+  );
+
+  const getSnapshot = useCallback(() => readRailSessionCache(key), [key]);
+  const getServerSnapshot = useCallback(() => null, []);
+
+  const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
   const refresh = useCallback(
     (force = false) =>
       fetchWithCache(key, () => fetchJson(key), { ttlMs, force })
-        .then((d) => d && setData(d))
+        .then((d) => {
+          if (d) writeRailSessionCache(key, d);
+        })
         .catch(() => {}),
     [key, ttlMs]
   );
 
   useEffect(() => {
     refresh(false);
-    const unsub = subscribeCache(key, (d) => setData(d));
     const timer = setInterval(() => {
       if (!document.hidden) refresh(true);
     }, POLL_MS);
     return () => {
-      unsub();
       clearInterval(timer);
     };
-  }, [key, refresh]);
+  }, [refresh]);
 
   return [data, refresh];
 }
@@ -125,6 +198,7 @@ export default function TopHardwareRail({ onMenuClick }) {
   const mitmOn = Boolean(mitm?.running);
   const headroomOn = Boolean(headroom?.running);
 
+  const providersLoaded = providers !== null && providers !== undefined;
   const connections = Array.isArray(providers?.connections) ? providers.connections : [];
   const total = connections.length;
   const healthy = connections.filter(
@@ -135,7 +209,7 @@ export default function TopHardwareRail({ onMenuClick }) {
   const pageMeta = resolvePageMeta(pathname);
 
   const healthBadgeStyle =
-    total === 0
+    !providersLoaded || total === 0
       ? "border-white/[0.10] bg-white/[0.04] text-slate-300"
       : pct >= 80
         ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
@@ -266,7 +340,7 @@ export default function TopHardwareRail({ onMenuClick }) {
             )}
           />
           <span className="whitespace-nowrap">
-            {healthy}/{total} · {pct}%
+            {providersLoaded ? `${healthy}/${total} · ${pct}%` : "—/—"}
           </span>
         </span>
 

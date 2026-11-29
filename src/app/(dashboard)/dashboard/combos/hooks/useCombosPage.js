@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import useSettingsStore from "@/store/settingsStore";
@@ -17,8 +17,44 @@ import {
 } from "../constants";
 
 const COMBOS_CACHE_KEY = "/api/combos";
-const PROVIDERS_CACHE_KEY = "/api/providers";
+const PROVIDERS_CACHE_KEY = "/api/providers?summary=true";
 const COMBOS_TTL_MS = 15000;
+const COMBOS_SESSION_KEY = "9r_combos_page_cache";
+const COMBOS_SESSION_EVENT = "9r-combos-cache-update";
+let combosSessionSnapshot = undefined;
+
+function readCombosSessionCache() {
+  if (combosSessionSnapshot !== undefined) return combosSessionSnapshot;
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(COMBOS_SESSION_KEY);
+    combosSessionSnapshot = raw ? JSON.parse(raw) : null;
+  } catch {
+    combosSessionSnapshot = null;
+  }
+  return combosSessionSnapshot;
+}
+
+function writeCombosSessionCache(payload) {
+  if (!payload || typeof window === "undefined") return;
+  combosSessionSnapshot = payload;
+  try {
+    window.sessionStorage.setItem(COMBOS_SESSION_KEY, JSON.stringify(payload));
+    window.dispatchEvent(new Event(COMBOS_SESSION_EVENT));
+  } catch {
+    /* ignore storage quota errors */
+  }
+}
+
+function subscribeCombosSession(cb) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(COMBOS_SESSION_EVENT, cb);
+  return () => window.removeEventListener(COMBOS_SESSION_EVENT, cb);
+}
+
+function getServerCombosSnapshot() {
+  return null;
+}
 
 function normalizeCapacityAdapter(rawAdapter = {}) {
   const normalized = {};
@@ -52,17 +88,22 @@ export function useCombosPage() {
   const cachedCombos = getCachedData(COMBOS_CACHE_KEY);
   const cachedProviders = getCachedData(PROVIDERS_CACHE_KEY);
   const cachedSettings = useSettingsStore.getState().settings;
+  const sessionCache = useSyncExternalStore(
+    subscribeCombosSession,
+    readCombosSessionCache,
+    getServerCombosSnapshot
+  );
   const initialData = cachedCombos
     ? formatComboPageData(cachedCombos, cachedProviders, cachedSettings)
     : null;
 
-  const [combos, setCombos] = useState(() => initialData?.combos || []);
-  const [loading, setLoading] = useState(() => initialData === null);
+  const [combosState, setCombos] = useState(() => initialData?.combos || []);
+  const [loadingState, setLoading] = useState(() => initialData === null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCombo, setEditingCombo] = useState(null);
-  const [activeProviders, setActiveProviders] = useState(() => initialData?.activeProviders || []);
-  const [comboStrategies, setComboStrategies] = useState(() => initialData?.comboStrategies || {});
-  const [capacityAdapter, setCapacityAdapter] = useState(
+  const [activeProvidersState, setActiveProviders] = useState(() => initialData?.activeProviders || []);
+  const [comboStrategiesState, setComboStrategies] = useState(() => initialData?.comboStrategies || {});
+  const [capacityAdapterState, setCapacityAdapter] = useState(
     () => initialData?.capacityAdapter || EMPTY_CAPACITY_ADAPTER
   );
   const [confirmState, setConfirmState] = useState(null);
@@ -72,6 +113,22 @@ export function useCombosPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const { getCaps } = useModelCaps();
   const { copied, copy } = useCopyToClipboard();
+
+  const useSessionFallback = loadingState && initialData === null && sessionCache !== null;
+  const combos = useMemo(
+    () => (useSessionFallback ? sessionCache?.combos || [] : combosState),
+    [useSessionFallback, sessionCache, combosState]
+  );
+  const activeProviders = useMemo(
+    () => (useSessionFallback ? sessionCache?.activeProviders || [] : activeProvidersState),
+    [useSessionFallback, sessionCache, activeProvidersState]
+  );
+  const comboStrategies = useMemo(
+    () => (useSessionFallback ? sessionCache?.comboStrategies || {} : comboStrategiesState),
+    [useSessionFallback, sessionCache, comboStrategiesState]
+  );
+  const capacityAdapter = useSessionFallback ? (sessionCache.capacityAdapter || EMPTY_CAPACITY_ADAPTER) : capacityAdapterState;
+  const loading = loadingState && !useSessionFallback;
 
   const applyPageData = useCallback((data) => {
     if (data.combos) {
@@ -84,6 +141,19 @@ export function useCombosPage() {
     }
     setComboStrategies(data.comboStrategies);
     setCapacityAdapter(data.capacityAdapter);
+    if (data.combos || data.activeProviders) {
+      writeCombosSessionCache({
+        combos: data.combos || [],
+        activeProviders: (data.activeProviders || []).map((p) => ({
+          id: p.id,
+          provider: p.provider,
+          name: p.name,
+          isActive: p.isActive,
+        })),
+        comboStrategies: data.comboStrategies || {},
+        capacityAdapter: data.capacityAdapter || EMPTY_CAPACITY_ADAPTER,
+      });
+    }
   }, []);
 
   const fetchData = useCallback(async () => {

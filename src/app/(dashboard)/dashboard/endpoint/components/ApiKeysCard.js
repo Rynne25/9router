@@ -52,6 +52,7 @@ export default function ApiKeysCard({
           <Toggle
             checked={requireApiKey}
             onChange={() => onToggleRequireApiKey(!requireApiKey)}
+            ariaLabel="Bắt buộc xác thực API Key"
           />
         </div>
 
@@ -107,6 +108,11 @@ export default function ApiKeysCard({
                         title={
                           visibleKeys.has(key.id) ? "Ẩn khóa" : "Hiện khóa"
                         }
+                        aria-label={
+                          visibleKeys.has(key.id)
+                            ? `Ẩn khóa ${key.name}`
+                            : `Hiện khóa ${key.name}`
+                        }
                       >
                         <span className="material-symbols-outlined text-[15px]">
                           {visibleKeys.has(key.id)
@@ -119,6 +125,7 @@ export default function ApiKeysCard({
                         onClick={() => copy(key.key, key.id)}
                         className="p-1 hover:bg-white/[0.06] rounded text-text-muted hover:text-sky-300 transition-all cursor-pointer"
                         title="Chép khóa"
+                        aria-label={`Sao chép khóa ${key.name}`}
                       >
                         <span className="material-symbols-outlined text-[15px]">
                           {copied === key.id ? "check" : "content_copy"}
@@ -169,12 +176,14 @@ export default function ApiKeysCard({
                       }
                     }}
                     title={key.isActive ? "Tạm dừng khóa" : "Kích hoạt lại khóa"}
+                    ariaLabel={key.isActive ? `Tạm dừng khóa ${key.name}` : `Kích hoạt khóa ${key.name}`}
                   />
                   <button
                     type="button"
                     onClick={() => handleDeleteKey(key.id)}
                     className="p-2 hover:bg-rose-500/15 rounded-lg text-rose-400 transition-all cursor-pointer"
                     title="Xóa khóa API"
+                    aria-label={`Xóa khóa ${key.name}`}
                   >
                     <span className="material-symbols-outlined text-[18px]">
                       delete

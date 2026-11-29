@@ -30,6 +30,10 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
   );
   const [port443Conflict, setPort443Conflict] = useState(null);
   const [failSafeLoading, setFailSafeLoading] = useState(false);
+  const [tlsImpersonation, setTlsImpersonation] = useState(() =>
+    Boolean(getCachedData("/api/settings")?.antigravityTlsImpersonation)
+  );
+  const [tlsImpersonationLoading, setTlsImpersonationLoading] = useState(false);
   const effectiveApiKey = selectedApiKey || apiKeys?.[0]?.key || "";
   const { motionPaused } = useHudPrefs();
 
@@ -41,17 +45,26 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
 
   const fetchStatus = useCallback(async ({ force = false } = {}) => {
     try {
-      const data = await fetchWithCache(
-        MITM_STATUS_CACHE_KEY,
-        () => fetchJson(MITM_STATUS_CACHE_KEY),
-        { ttlMs: MITM_STATUS_TTL_MS, force }
-      );
+      const [data, settingsData] = await Promise.all([
+        fetchWithCache(
+          MITM_STATUS_CACHE_KEY,
+          () => fetchJson(MITM_STATUS_CACHE_KEY),
+          { ttlMs: MITM_STATUS_TTL_MS, force }
+        ),
+        fetchWithCache("/api/settings", () => fetchJson("/api/settings"), {
+          ttlMs: 30_000,
+          force,
+        }).catch(() => null),
+      ]);
       if (data) {
         setStatus(data);
         if (data.mitmRouterBaseUrl) {
           setMitmRouterBaseUrl(data.mitmRouterBaseUrl);
         }
         onStatusChange?.(data);
+      }
+      if (settingsData && typeof settingsData === "object") {
+        setTlsImpersonation(Boolean(settingsData.antigravityTlsImpersonation));
       }
     } catch {
       setStatus({ running: false, certExists: false, dnsStatus: {} });
@@ -183,6 +196,35 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
     }
   };
 
+  const handleToggleTlsImpersonation = async () => {
+    if (tlsImpersonationLoading) return;
+    const nextEnabled = !tlsImpersonation;
+    setTlsImpersonationLoading(true);
+    setActionError(null);
+    playHudSound("click");
+    try {
+      const res = await fetch("/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ antigravityTlsImpersonation: nextEnabled }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setActionError(data.error || "Không thể cập nhật TLS Fingerprint CloudCode");
+        playHudSound("alert");
+        return;
+      }
+      setTlsImpersonation(nextEnabled);
+      invalidateCache("/api/settings");
+      playHudSound(nextEnabled ? "confirm" : "alert");
+    } catch (e) {
+      setActionError(e.message || "Lỗi kết nối mạng");
+      playHudSound("alert");
+    } finally {
+      setTlsImpersonationLoading(false);
+    }
+  };
+
   const isRunning = Boolean(status?.running);
   const certExists = Boolean(status?.certExists);
   const certTrusted = Boolean(status?.certTrusted);
@@ -215,7 +257,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
 
               <div className="flex flex-wrap items-center gap-1.5" data-i18n-skip="true">
                 {isRunning ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
                     <span
                       className={`size-1.5 rounded-full bg-emerald-400 ${
                         motionPaused ? "" : "animate-pulse"
@@ -224,14 +266,14 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                     <span>:443 ĐANG CHẠY</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold text-text-muted tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] border border-white/10 px-2.5 py-0.5 font-mono text-[11px] font-bold text-text-muted tabular-nums">
                     <span className="size-1.5 rounded-full bg-slate-400" />
                     <span>:443 ĐANG CHỜ</span>
                   </span>
                 )}
 
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold ${
                     certTrusted
                       ? "border-emerald-400/30 bg-emerald-500/12 text-emerald-300"
                       : "border-amber-400/30 bg-amber-500/12 text-amber-300"
@@ -246,7 +288,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
 
               {/* Compact Pipeline Pill */}
               <div
-                className="hidden lg:flex items-center gap-1.5 rounded-full glass-well px-2.5 py-0.5 font-mono text-[10px]"
+                className="hidden lg:flex items-center gap-1.5 rounded-full glass-well px-2.5 py-0.5 font-mono text-[11px]"
                 data-i18n-skip="true"
               >
                 <span className={certTrusted ? "text-emerald-300 font-semibold" : "text-text-muted"}>
@@ -267,13 +309,14 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
             <div className="flex items-center gap-1.5 shrink-0" data-i18n-skip="true">
               <button
                 type="button"
+                aria-label="Làm mới trạng thái MITM"
+                title="Làm mới trạng thái MITM"
                 data-cursor-target="true"
                 onClick={() => {
                   playHudSound("click");
                   fetchStatus({ force: true });
                 }}
                 disabled={loading}
-                title="Làm mới trạng thái MITM"
                 className="flex size-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-text-muted transition-all hover:border-sky-400/45 hover:text-sky-300 disabled:opacity-50 cursor-pointer"
               >
                 <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>
@@ -389,7 +432,7 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
                     Tự ngắt an toàn (Fail-Safe)
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold border ${
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold border ${
                       autoFailSafe
                         ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
                         : "border-white/15 bg-white/[0.05] text-text-muted"
@@ -420,6 +463,63 @@ export default function MitmServerCard({ apiKeys, cloudEnabled, onStatusChange }
               <span
                 className={`inline-block size-4 transform rounded-full bg-white shadow transition-transform ${
                   autoFailSafe ? "translate-x-5.5" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* Opt-in TLS Fingerprint CloudCode (wreq-js) */}
+          <div
+            className="glass-well flex flex-wrap items-center justify-between gap-3 rounded-xl px-3.5 py-2.5"
+            data-i18n-skip="true"
+          >
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div
+                className={`size-8 rounded-lg flex items-center justify-center shrink-0 border ${
+                  tlsImpersonation
+                    ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
+                    : "border-white/10 bg-white/[0.05] text-text-muted"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[17px]">fingerprint</span>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-text-main">
+                    TLS Fingerprint CloudCode (wreq-js)
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px] font-bold border ${
+                      tlsImpersonation
+                        ? "border-sky-400/35 bg-sky-500/15 text-sky-300"
+                        : "border-white/15 bg-white/[0.05] text-text-muted"
+                    }`}
+                  >
+                    {tlsImpersonation ? "ĐANG BẬT" : "TÙY CHỌN"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-text-muted leading-snug mt-0.5">
+                  Giả lập chữ ký TLS trình duyệt / Chromium cho CloudCode Antigravity (Opt-in qua wreq-js)
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={tlsImpersonation}
+              aria-label="TLS Fingerprint CloudCode (wreq-js)"
+              disabled={tlsImpersonationLoading}
+              onClick={handleToggleTlsImpersonation}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all cursor-pointer disabled:opacity-50 ${
+                tlsImpersonation
+                  ? "border-sky-400/60 bg-sky-500/80 shadow-[0_0_12px_rgba(56,189,248,0.35)]"
+                  : "border-white/20 bg-white/10"
+              }`}
+            >
+              <span
+                className={`inline-block size-4 transform rounded-full bg-white shadow transition-transform ${
+                  tlsImpersonation ? "translate-x-5.5" : "translate-x-1"
                 }`}
               />
             </button>

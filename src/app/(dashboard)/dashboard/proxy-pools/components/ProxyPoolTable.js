@@ -141,12 +141,14 @@ export default function ProxyPoolTable({
               checked={pool.isActive === true}
               onChange={() => onToggleActive?.(pool)}
               title={pool.isActive ? "Tắt proxy" : "Bật proxy"}
+              ariaLabel={pool.isActive ? `Tắt proxy ${pool.name}` : `Bật proxy ${pool.name}`}
             />
             <button
               type="button"
               onClick={() => onTest?.(pool.id)}
               className="rounded-lg p-2 text-text-muted hover:bg-white/5 hover:text-sky-300 transition-colors cursor-pointer"
               title="Kiểm tra proxy"
+              aria-label={`Kiểm tra proxy ${pool.name}`}
               disabled={testingId === pool.id}
             >
               <span
@@ -165,6 +167,7 @@ export default function ProxyPoolTable({
               onClick={() => onEdit?.(pool)}
               className="rounded-lg p-2 text-text-muted hover:bg-white/5 hover:text-sky-300 transition-colors cursor-pointer"
               title="Sửa"
+              aria-label={`Chỉnh sửa proxy ${pool.name}`}
             >
               <span className="material-symbols-outlined text-[18px]">edit</span>
             </button>
@@ -173,6 +176,7 @@ export default function ProxyPoolTable({
               onClick={() => onDelete?.(pool)}
               className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
               title="Xóa"
+              aria-label={`Xóa proxy ${pool.name}`}
             >
               <span className="material-symbols-outlined text-[18px]">delete</span>
             </button>

@@ -17,6 +17,7 @@ export const MCODE_LEASE_PROVIDERS = new Set(["minimax-code", "minimax-code-glob
 export const LIVE_MODEL_CATALOG_PROVIDERS = new Set(["cursor", "zed", "claude", "commandcode"]);
 
 export const AUTO_PING_SETTINGS_KEYS = {
+  antigravity: "antigravityAutoPing",
   claude: "claudeAutoPing",
   codex: "codexAutoPing",
 };

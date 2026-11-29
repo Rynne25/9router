@@ -1051,7 +1051,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
             </div>
             <p className="text-[11px] text-slate-400 hud-telemetry-num leading-tight">
               {streamTelemetry.totalSaved > 0
-                ? `Tiết kiệm −${streamTelemetry.totalSaved.toLocaleString()} token`
+                ? `Đã nén ${streamTelemetry.totalSaved.toLocaleString()} token`
                 : "Theo dõi SSE thời gian thực"}
             </p>
           </div>
@@ -1289,7 +1289,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                           tone={pluginSummary.loading ? "off" : isInstalled ? "emerald" : "amber"}
                         />
                         <span>{id}</span>
-                        <span className="font-sans text-[10px] opacity-85">
+                        <span className="font-sans text-[11px] opacity-85">
                           {pluginSummary.loading ? "" : isInstalled ? "· Đã cài" : "· Chưa cài"}
                         </span>
                       </span>
@@ -1408,7 +1408,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                         <div className="mt-1 flex flex-wrap items-center gap-1.5">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap",
+                              "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
                               !row.isActive
                                 ? "border-white/[0.1] bg-white/[0.04] text-slate-400"
                                 : badge.pill
@@ -1506,13 +1506,13 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full border px-2 py-0.5 text-[10px] whitespace-nowrap",
+                        "shrink-0 rounded-full border px-2 py-0.5 text-[11px] whitespace-nowrap",
                         r.saved > 0
                           ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
                           : "border-white/[0.08] bg-white/[0.03] text-slate-500"
                       )}
                     >
-                      {r.saved > 0 ? `−${r.saved}t` : "0t"}
+                      {r.saved > 0 ? `${r.saved}t` : "0t"}
                     </span>
                   </div>
                 ))
@@ -1528,9 +1528,9 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                   </strong>
                 </span>
                 <span className="whitespace-nowrap">
-                  Tiết kiệm:{" "}
+                  Đã nén:{" "}
                   <strong className="text-emerald-300">
-                    −{streamTelemetry.totalSaved.toLocaleString()} token
+                    {streamTelemetry.totalSaved.toLocaleString()} token
                   </strong>
                 </span>
               </div>

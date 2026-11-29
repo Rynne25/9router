@@ -21,6 +21,7 @@ export default function EndpointRow({ label, url, copyId, copied, onCopy, badge,
         onClick={() => onCopy(url, copyId)}
         className="size-8 flex items-center justify-center hover:bg-white/[0.06] rounded-lg text-text-muted hover:text-sky-300 transition-colors shrink-0 cursor-pointer"
         title="Sao chép URL"
+        aria-label={`Sao chép URL ${label}`}
       >
         <span className="material-symbols-outlined text-[17px]">{copied === copyId ? "check" : "content_copy"}</span>
       </button>

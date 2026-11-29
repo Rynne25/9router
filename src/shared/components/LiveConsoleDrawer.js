@@ -6,6 +6,8 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 import { cn } from "@/shared/utils/cn";
 
 const MAX_LINES = 1000;
+const INITIAL_VISIBLE_LINES = 120;
+const LOAD_MORE_STEP = 120;
 const MIN_VH = 15;
 const MAX_VH = 85;
 const DEFAULT_VH = 35;
@@ -37,6 +39,7 @@ export default function LiveConsoleDrawer() {
   const toggle = useConsoleDrawerStore((s) => s.toggle);
 
   const [lines, setLines] = useState([]);
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_LINES);
   const [paused, setPaused] = useState(false);
   const [heightVh, setHeightVh] = useState(DEFAULT_VH);
   const [connected, setConnected] = useState(false);
@@ -215,14 +218,31 @@ export default function LiveConsoleDrawer() {
         </div>
       </header>
       <div ref={scrollRef} className="custom-scrollbar glass-well m-2.5 mt-2 rounded-xl min-h-0 flex-1 overflow-auto px-3.5 py-2.5 font-mono text-[11px] tabular-nums leading-[1.6]">
-        {lines.length === 0 ? (
+        {!open ? null : lines.length === 0 ? (
           <p className="text-slate-400">{connected ? "Đang chờ nhật ký…" : "Đang kết nối luồng SSE…"}</p>
         ) : (
-          lines.map((text, i) => (
-            <div key={i} className={cn("whitespace-pre-wrap break-all", lineTone(text))}>
-              {text}
-            </div>
-          ))
+          <>
+            {lines.length > visibleLimit && (
+              <div className="mb-2 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLimit((v) => v + LOAD_MORE_STEP)}
+                  className="rounded-full border border-sky-400/30 bg-sky-400/10 px-3 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-400/20 cursor-pointer"
+                >
+                  Tải thêm ({lines.length - visibleLimit} dòng cũ hơn)
+                </button>
+              </div>
+            )}
+            {lines.slice(-visibleLimit).map((text, i) => (
+              <div
+                key={i}
+                style={{ contentVisibility: "auto", containIntrinsicSize: "auto 18px" }}
+                className={cn("whitespace-pre-wrap break-all", lineTone(text))}
+              >
+                {text}
+              </div>
+            ))}
+          </>
         )}
       </div>
     </section>

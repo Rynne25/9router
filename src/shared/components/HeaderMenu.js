@@ -70,9 +70,11 @@ export default function HeaderMenu({ onLogout, direction = "down" }) {
     <>
       <div className="relative" ref={menuRef}>
         <button
+          type="button"
           onClick={() => setIsOpen((v) => !v)}
           className="flex items-center justify-center size-7 rounded-lg text-text-muted hover:text-text-main hover:bg-black/5 dark:hover:bg-white/5 transition-all"
           title="Menu"
+          aria-label="Mở menu hệ thống"
         >
           <span className="material-symbols-outlined text-[17px]">grid_view</span>
         </button>

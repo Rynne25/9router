@@ -660,6 +660,20 @@ function ConnectionRow({
           </div>
         )}
 
+        {isAntigravity && validationUrl && (
+          <a
+            href={validationUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Mở liên kết xác minh tài khoản Antigravity"
+            aria-label={`Xác minh ${connection.name || connection.email || "tài khoản"}`}
+            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-amber-400/40 bg-amber-500/15 px-2 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400/50"
+          >
+            <span className="material-symbols-outlined text-[14px]">verified_user</span>
+            <span>Xác minh</span>
+          </a>
+        )}
+
         <div className="grid flex-1 grid-cols-3 gap-1 sm:flex sm:flex-none">
           {/* Proxy button with inline dropdown */}
           {(proxyPools || []).length > 0 && (
@@ -667,6 +681,7 @@ function ConnectionRow({
               <button
                 ref={proxyBtnRef}
                 type="button"
+                aria-label={`Chọn Proxy cho ${connection.name || connection.email || "kết nối"}`}
                 onClick={toggleProxyDropdown}
                 className={cn(
                   "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5",
@@ -677,7 +692,7 @@ function ConnectionRow({
                 <span className="material-symbols-outlined text-[18px]">
                   {updatingProxy ? "progress_activity" : "lan"}
                 </span>
-                <span className="text-[10px] leading-tight">Proxy</span>
+                <span className="text-[11px] leading-tight">Proxy</span>
               </button>
               {showProxyDropdown &&
                 createPortal(
@@ -719,6 +734,7 @@ function ConnectionRow({
             <Tooltip text={autoPingTooltip}>
               <button
                 type="button"
+                aria-label={`Cấu hình Auto-Ping cho ${connection.name || connection.email || "kết nối"}`}
                 onClick={autoPing.onConfigure}
                 className={cn(
                   "flex w-full flex-col items-center rounded px-2 py-1 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5",
@@ -726,27 +742,29 @@ function ConnectionRow({
                 )}
               >
                 <span className="material-symbols-outlined text-[18px]">bolt</span>
-                <span className="text-[10px] leading-tight">Auto-Ping</span>
+                <span className="text-[11px] leading-tight">Auto-Ping</span>
               </button>
             </Tooltip>
           )}
 
           <button
             type="button"
+            aria-label={`Sửa kết nối ${connection.name || connection.email || ""}`}
             onClick={onEdit}
             className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5 dark:hover:text-brand-300"
           >
             <span className="material-symbols-outlined text-[18px]">edit</span>
-            <span className="text-[10px] leading-tight">Sửa</span>
+            <span className="text-[11px] leading-tight">Sửa</span>
           </button>
 
           <button
             type="button"
+            aria-label={`Xóa kết nối ${connection.name || connection.email || ""}`}
             onClick={onDelete}
             className="flex flex-col items-center rounded px-2 py-1 text-rose-500 transition-colors hover:bg-rose-500/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/50"
           >
             <span className="material-symbols-outlined text-[18px]">delete</span>
-            <span className="text-[10px] leading-tight">Xóa</span>
+            <span className="text-[11px] leading-tight">Xóa</span>
           </button>
         </div>
 
@@ -755,6 +773,7 @@ function ConnectionRow({
           checked={connection.isActive ?? true}
           onChange={onToggleActive}
           title={(connection.isActive ?? true) ? "Tắt kết nối" : "Bật kết nối"}
+          ariaLabel={(connection.isActive ?? true) ? `Tắt ${connection.name || "kết nối"}` : `Bật ${connection.name || "kết nối"}`}
         />
       </div>
 

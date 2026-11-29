@@ -102,9 +102,12 @@ const HighlightedText = memo(function HighlightedText({ text, regex, queryLower 
 
 let cachedConsoleEntries = [];
 let cachedConsoleNextId = 1;
+const INITIAL_VISIBLE_ROWS = 100;
+const VISIBLE_ROWS_STEP = 100;
 
 export default function ConsoleLogClient() {
   const [entries, setEntries] = useState(() => cachedConsoleEntries);
+  const [visibleLimit, setVisibleLimit] = useState(INITIAL_VISIBLE_ROWS);
   const [connected, setConnected] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -352,7 +355,7 @@ export default function ConsoleLogClient() {
                     }`}
                   />
                 </span>
-                <span className="hidden sm:inline-flex items-center rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-sky-300">
+                <span className="hidden sm:inline-flex items-center rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
                   Console Stream
                 </span>
                 <h1 className="text-sm sm:text-base font-bold text-slate-50 tracking-tight">
@@ -361,7 +364,7 @@ export default function ConsoleLogClient() {
               </div>
 
               <span
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${
                   connected
                     ? "border-emerald-400/35 bg-emerald-400/12 text-emerald-300"
                     : "border-rose-400/35 bg-rose-400/12 text-rose-300"
@@ -509,7 +512,7 @@ export default function ConsoleLogClient() {
                       <span className="material-symbols-outlined text-[13px]">{f.icon}</span>
                       <span>{f.label}</span>
                       <span
-                        className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.2 font-mono text-[11px] tabular-nums ${
                           active
                             ? "bg-white/15 text-white"
                             : isErrorTab
@@ -566,7 +569,7 @@ export default function ConsoleLogClient() {
         </div>
 
         {/* Table Column Header */}
-        <div className="hidden md:grid md:grid-cols-[78px_58px_136px_1fr_auto] items-center gap-2 px-3.5 py-2 bg-white/[0.03] border-b border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 select-none">
+        <div className="hidden md:grid md:grid-cols-[78px_62px_136px_1fr_auto] items-center gap-2 px-3.5 py-2 bg-white/[0.03] border-b border-white/10 font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 select-none">
           <span>Thời gian</span>
           <span className="text-center">Mức độ</span>
           <span>Nguồn / Tag</span>
@@ -589,275 +592,276 @@ export default function ConsoleLogClient() {
               </span>
             </div>
           ) : (
-            filteredEntries.map((entry) => {
-              const lvl = LEVEL_STYLES[entry.level] || LEVEL_STYLES.LOG;
-              const tagTone =
-                TAG_COLORS[entry.tag] ||
-                "bg-slate-500/15 text-slate-300 border-white/15";
-              const chips = formatMetaChips(entry.meta);
-              const isExpanded = expandedKeys.has(entry.rowKey);
-              const hasDetails =
-                Boolean(entry.meta) ||
-                entry.subTags.length > 0 ||
-                entry.message.length > 90 ||
-                entry.raw.includes("\n");
-              const extraHttpMessage = entry.http
-                ? entry.message.replace(HTTP_LOG_RE, "").trim()
-                : "";
-
-              return (
-                <div
-                  key={entry.rowKey}
-                  className={`group transition-colors ${lvl.row}`}
-                  style={{ contentVisibility: "auto", containIntrinsicSize: "auto 36px" }}
-                >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={isExpanded}
-                    onClick={() => toggleExpand(entry.rowKey)}
-                    onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
-                    className="flex flex-col md:grid md:grid-cols-[78px_58px_136px_1fr_auto] md:items-center gap-1 md:gap-2 px-3.5 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/60"
+            <>
+              {filteredEntries.length > visibleLimit && (
+                <div className="flex items-center justify-center gap-2 py-2 bg-white/[0.02] border-b border-white/[0.06]">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((v) => v + VISIBLE_ROWS_STEP)}
+                    className="rounded-full border border-sky-400/35 bg-sky-400/12 px-3 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-400/20 cursor-pointer transition-colors"
                   >
-                    {/* Col 1 & 2 & 3 */}
-                    <div className="flex items-center gap-2 md:contents">
-                      {/* Timestamp */}
-                      <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums shrink-0">
-                        <span className={`size-1.5 rounded-full shrink-0 ${lvl.dot}`} />
-                        <span>{entry.time || "--:--:--"}</span>
-                      </span>
+                    Tải thêm ({filteredEntries.length - visibleLimit} dòng cũ hơn)
+                  </button>
+                  {visibleLimit > INITIAL_VISIBLE_ROWS && (
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit(INITIAL_VISIBLE_ROWS)}
+                      className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] text-slate-300 hover:bg-white/[0.08] cursor-pointer transition-colors"
+                    >
+                      Thu gọn
+                    </button>
+                  )}
+                </div>
+              )}
+              {filteredEntries.slice(-visibleLimit).map((entry) => {
+                const lvl = LEVEL_STYLES[entry.level] || LEVEL_STYLES.LOG;
+                const tagTone =
+                  TAG_COLORS[entry.tag] ||
+                  "bg-slate-500/15 text-slate-300 border-white/15";
+                const chips = formatMetaChips(entry.meta);
+                const isExpanded = expandedKeys.has(entry.rowKey);
+                const hasDetails =
+                  Boolean(entry.meta) ||
+                  entry.subTags.length > 0 ||
+                  entry.message.length > 90 ||
+                  entry.raw.includes("\n");
+                const extraHttpMessage = entry.http
+                  ? entry.message.replace(HTTP_LOG_RE, "").trim()
+                  : "";
 
-                      {/* Level Badge */}
-                      <div className="flex md:justify-center shrink-0">
-                        <span
-                          className={`inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider w-[50px] text-center leading-none ${lvl.badge}`}
-                        >
-                          {entry.level}
+                return (
+                  <div
+                    key={entry.rowKey}
+                    className={`group transition-colors ${lvl.row}`}
+                    style={{ contentVisibility: "auto", containIntrinsicSize: "auto 36px" }}
+                  >
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      aria-expanded={isExpanded}
+                      onClick={() => toggleExpand(entry.rowKey)}
+                      onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
+                      className="flex flex-col md:grid md:grid-cols-[78px_62px_136px_1fr_auto] md:items-center gap-1 md:gap-2 px-3.5 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/60"
+                    >
+                      {/* Col 1 & 2 & 3 */}
+                      <div className="flex items-center gap-2 md:contents">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums shrink-0">
+                          <span className={`size-1.5 rounded-full shrink-0 ${lvl.dot}`} />
+                          {entry.time || "--:--:--"}
                         </span>
+
+                        <div className="flex md:justify-center shrink-0">
+                          <span
+                            className={`inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider w-[56px] text-center leading-none ${lvl.badge}`}
+                          >
+                            {entry.level}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1 min-w-0">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold leading-none truncate max-w-[136px] ${tagTone}`}
+                            title={entry.tag}
+                          >
+                            {entry.tag}
+                          </span>
+                          {entry.subTags.length > 0 && (
+                            <span className="hidden lg:inline-flex items-center rounded bg-white/[0.06] px-1 py-0.5 text-[11px] text-slate-400 truncate max-w-[70px]">
+                              {entry.subTags[0]}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
-                      {/* Source Tag + SubTags */}
-                      <div className="flex items-center gap-1 min-w-0">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none truncate max-w-[136px] ${tagTone}`}
-                          title={entry.tag}
-                        >
-                          {entry.tag}
-                        </span>
-                        {entry.subTags.length > 0 && (
-                          <span className="hidden lg:inline-flex items-center rounded bg-white/[0.06] px-1 py-0.5 text-[9.5px] text-slate-400 truncate max-w-[70px]">
-                            {entry.subTags[0]}
+                      {/* Col 4: Message & Structured HTTP Pill */}
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
+                        {entry.http ? (
+                          <>
+                            <div className="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[11px] font-bold leading-none shrink-0 ${
+                                  METHOD_COLORS[entry.http.method] ||
+                                  "bg-slate-500/15 text-slate-300 border-white/15"
+                                }`}
+                              >
+                                {entry.http.method}
+                              </span>
+                              <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-slate-100 truncate max-w-[200px] sm:max-w-[260px]">
+                                <HighlightedText
+                                  text={entry.http.path}
+                                  regex={searchRegex}
+                                  queryLower={queryLower}
+                                />
+                              </code>
+                              {entry.http.status && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums shrink-0 ${getHttpStatusTone(
+                                    entry.http.status
+                                  )}`}
+                                >
+                                  {entry.http.status}
+                                </span>
+                              )}
+                              {entry.http.duration && (
+                                <span className="rounded bg-sky-400/12 border border-sky-400/30 px-1.5 py-0.5 text-[11px] text-sky-300 leading-none tabular-nums shrink-0">
+                                  {entry.http.duration}
+                                </span>
+                              )}
+                            </div>
+                            {extraHttpMessage && (
+                              <span
+                                className={`min-w-0 flex-1 ${
+                                  wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                                } ${lvl.text}`}
+                                title={entry.message}
+                              >
+                                <HighlightedText
+                                  text={extraHttpMessage}
+                                  regex={searchRegex}
+                                  queryLower={queryLower}
+                                />
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span
+                            className={`min-w-0 flex-1 ${
+                              wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                            } ${lvl.text}`}
+                            title={entry.message}
+                          >
+                            <HighlightedText
+                              text={entry.message}
+                              regex={searchRegex}
+                              queryLower={queryLower}
+                            />
+                          </span>
+                        )}
+
+                        {entry.count > 1 && (
+                          <span className="inline-flex items-center rounded-full bg-sky-400/18 border border-sky-400/40 px-1.5 py-0.5 text-[11px] font-bold text-sky-200 shrink-0 leading-none tabular-nums">
+                            ×{entry.count}
                           </span>
                         )}
                       </div>
-                    </div>
 
-                    {/* Col 4: Message & Structured HTTP Pill */}
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
-                      {entry.http ? (
-                        <>
-                          <div className="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-                            <span
-                              className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold leading-none shrink-0 ${
-                                METHOD_COLORS[entry.http.method] ||
-                                "bg-slate-500/15 text-slate-300 border-white/15"
-                              }`}
-                            >
-                              {entry.http.method}
-                            </span>
-                            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-slate-100 truncate max-w-[200px] sm:max-w-[260px]">
-                              <HighlightedText
-                                text={entry.http.path}
-                                regex={searchRegex}
-                                queryLower={queryLower}
-                              />
-                            </code>
-                            {entry.http.status && (
-                              <span
-                                className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums shrink-0 ${getHttpStatusTone(
-                                  entry.http.status
-                                )}`}
-                              >
-                                {entry.http.status}
-                              </span>
-                            )}
-                            {entry.http.duration && (
-                              <span className="rounded bg-sky-400/12 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] text-sky-300 leading-none tabular-nums shrink-0">
-                                {entry.http.duration}
-                              </span>
-                            )}
-                          </div>
-                          {extraHttpMessage && (
-                            <span
-                              className={`min-w-0 flex-1 ${
-                                wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
-                              } ${lvl.text}`}
-                              title={entry.message}
-                            >
-                              <HighlightedText
-                                text={extraHttpMessage}
-                                regex={searchRegex}
-                                queryLower={queryLower}
-                              />
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span
-                          className={`min-w-0 flex-1 ${
-                            wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
-                          } ${lvl.text}`}
-                          title={entry.message}
-                        >
-                          <HighlightedText
-                            text={entry.message}
-                            regex={searchRegex}
-                            queryLower={queryLower}
-                          />
-                        </span>
-                      )}
-
-                      {entry.count > 1 && (
-                        <span className="inline-flex items-center rounded-full bg-sky-400/18 border border-sky-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 shrink-0 leading-none tabular-nums">
-                          ×{entry.count}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Col 5: Metadata Chips + Hover Actions */}
-                    <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
-                      {chips.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-                          {chips.map((chip) => {
-                            const icon =
-                              chip.key === "model"
-                                ? "psychology"
-                                : chip.key === "email"
-                                  ? "person"
-                                  : chip.key === "provider"
-                                    ? "dns"
-                                    : chip.key === "host"
-                                      ? "language"
-                                      : chip.key === "tool"
-                                        ? "build"
-                                        : null;
-                            return (
+                      {/* Col 5: Metadata Chips + Hover Actions */}
+                      <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
+                        {chips.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                            {chips.map((chip) => (
                               <span
                                 key={chip.key}
-                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-medium leading-none truncate max-w-[170px] ${chip.tone}`}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-none truncate max-w-[170px] ${chip.tone}`}
                               >
-                                {icon && (
-                                  <span className="material-symbols-outlined text-[11px] shrink-0 opacity-80">
-                                    {icon}
-                                  </span>
-                                )}
-                                <span className="truncate">
-                                  <HighlightedText
-                                    text={chip.label}
-                                    regex={searchRegex}
-                                    queryLower={queryLower}
-                                  />
-                                </span>
+                                <HighlightedText
+                                  text={chip.label}
+                                  regex={searchRegex}
+                                  queryLower={queryLower}
+                                />
                               </span>
-                            );
-                          })}
-                        </div>
-                      )}
+                            ))}
+                          </div>
+                        )}
 
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={(e) => handleCopySingle(e, entry)}
-                          aria-label="Sao chép dòng log này"
-                          title="Sao chép dòng log này"
-                          className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-slate-100 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[13px]">
-                            {copiedId === entry.rowKey ? "check" : "content_copy"}
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopySingle(e, entry)}
+                            aria-label="Sao chép dòng log này"
+                            title="Sao chép dòng log này"
+                            className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-slate-100 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">
+                              {copiedId === entry.rowKey ? "check" : "content_copy"}
+                            </span>
+                          </button>
+                          <span
+                            className={`material-symbols-outlined text-[15px] text-slate-400 transition-transform ${
+                              isExpanded ? "rotate-180 text-sky-400" : ""
+                            } ${hasDetails ? "opacity-80" : "opacity-30"}`}
+                          >
+                            expand_more
                           </span>
-                        </button>
-                        <span
-                          className={`material-symbols-outlined text-[15px] text-slate-400 transition-transform ${
-                            isExpanded ? "rotate-180 text-sky-400" : ""
-                          } ${hasDetails ? "opacity-80" : "opacity-30"}`}
-                        >
-                          expand_more
-                        </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Expanded Detail Inspector */}
-                  {isExpanded && (
-                    <div className="bg-[#060B19]/90 border-t border-white/10 px-4 py-3 text-[11px] space-y-2.5">
-                      <div className="flex items-center justify-between gap-2 text-[10.5px] text-slate-400 font-sans">
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-semibold text-slate-200">
-                            Chi tiết dòng Log
-                          </span>
-                          {entry.subTags.length > 0 && (
+                    {/* Expanded Detail Inspector */}
+                    {isExpanded && (
+                      <div className="bg-[#060B19]/90 border-t border-white/10 px-4 py-3 text-[11px] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400 font-sans">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="font-semibold text-slate-200">
+                              Chi tiết dòng Log
+                            </span>
+                            {entry.subTags.length > 0 && (
+                              <span>
+                                Nhãn phụ:{" "}
+                                <code className="text-sky-300 font-mono">
+                                  {entry.subTags.join(" / ")}
+                                </code>
+                              </span>
+                            )}
                             <span>
-                              Nhãn phụ:{" "}
-                              <code className="text-sky-300 font-mono">
-                                {entry.subTags.join(" / ")}
+                              Phân loại:{" "}
+                              <code className="text-indigo-300 font-mono">
+                                {entry.category}
                               </code>
                             </span>
-                          )}
-                          <span>
-                            Phân loại:{" "}
-                            <code className="text-indigo-300 font-mono">
-                              {entry.category}
-                            </code>
-                          </span>
+                          </div>
+                          <button
+                            type="button"
+                            data-cursor-target="true"
+                            onClick={(e) => handleCopySingle(e, entry)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] text-slate-200 hover:bg-sky-400/15 cursor-pointer"
+                          >
+                            <span className="material-symbols-outlined text-[12px]">
+                              {copiedId === entry.rowKey ? "check" : "content_copy"}
+                            </span>
+                            <span>{copiedId === entry.rowKey ? "Đã sao chép" : "Chép Log gốc"}</span>
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          data-cursor-target="true"
-                          onClick={(e) => handleCopySingle(e, entry)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-white/[0.05] px-2.5 py-1 font-mono text-[10px] text-slate-200 hover:bg-sky-400/15 cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[12px]">
-                            {copiedId === entry.rowKey ? "check" : "content_copy"}
-                          </span>
-                          <span>{copiedId === entry.rowKey ? "Đã sao chép" : "Chép Log gốc"}</span>
-                        </button>
-                      </div>
 
-                      <div className="glass-well rounded-xl p-3 text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
-                        {entry.raw}
-                      </div>
-
-                      {entry.meta && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
-                          {Object.entries(entry.meta).map(([k, v]) => (
-                            <div
-                              key={k}
-                              className="glass-well flex items-start justify-between gap-2 rounded-lg px-2.5 py-1.5"
-                            >
-                              <span className="text-[10px] font-semibold text-slate-400 shrink-0">
-                                {k}
-                              </span>
-                              <span className="text-[10.5px] text-slate-200 break-all text-right">
-                                {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                              </span>
-                            </div>
-                          ))}
+                        <div className="glass-well rounded-xl p-3 text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
+                          {entry.raw}
                         </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })
+
+                        {entry.meta && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
+                            {Object.entries(entry.meta).map(([k, v]) => (
+                              <div
+                                key={k}
+                                className="glass-well flex items-start justify-between gap-2 rounded-lg px-2.5 py-1.5"
+                              >
+                                <span className="text-[11px] font-semibold text-slate-400 shrink-0">
+                                  {k}
+                                </span>
+                                <span className="text-[11px] text-slate-200 break-all text-right">
+                                  {typeof v === "object" ? JSON.stringify(v) : String(v)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
           )}
         </div>
 
         {/* Compact Terminal Footer */}
-        <div className="shrink-0 bg-white/[0.03] border-t border-white/10 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 font-mono">
+        <div className="shrink-0 bg-white/[0.03] border-t border-white/10 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 font-mono">
           <div className="flex items-center gap-3 tabular-nums">
             <span>
-              Hiển thị <strong className="text-slate-100">{filteredEntries.length}</strong> /{" "}
-              {entries.length} dòng
+              Hiển thị{" "}
+              <strong className="text-slate-100">
+                {Math.min(filteredEntries.length, visibleLimit)}
+              </strong>{" "}
+              / {filteredEntries.length} dòng
             </span>
             {trimmedQuery && (
               <span className="text-amber-300">
@@ -867,7 +871,7 @@ export default function ConsoleLogClient() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="text-[10.5px] text-slate-500 hidden sm:inline font-sans">
+            <span className="text-[11px] text-slate-500 hidden sm:inline font-sans">
               Nhấn vào dòng để xem chi tiết
             </span>
             {!autoScroll && (
@@ -876,7 +880,7 @@ export default function ConsoleLogClient() {
                   type="button"
                   data-cursor-target="true"
                   onClick={scrollToBottom}
-                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-400/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-400/25 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-sky-200 hover:bg-sky-400/25 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[12px]">arrow_downward</span>
                   <span>Cuộn xuống cuối</span>

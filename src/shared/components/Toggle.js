@@ -8,6 +8,9 @@ export default function Toggle({
   onChange,
   label,
   description,
+  title,
+  ariaLabel,
+  "aria-label": ariaLabelProp,
   disabled = false,
   size = "md",
   className,
@@ -26,6 +29,7 @@ export default function Toggle({
   };
 
   const sizeConfig = sizes[size] || sizes.md;
+  const resolvedAriaLabel = ariaLabelProp || ariaLabel || label || title || "Chuyển đổi";
 
   return (
     <div
@@ -39,6 +43,8 @@ export default function Toggle({
         type="button"
         role="switch"
         aria-checked={checked}
+        aria-label={resolvedAriaLabel}
+        title={title}
         disabled={disabled}
         onClick={handleClick}
         className={cn(

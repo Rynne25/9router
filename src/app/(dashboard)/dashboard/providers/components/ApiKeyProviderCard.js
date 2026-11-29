@@ -122,6 +122,7 @@ function ApiKeyProviderCard({
                   checked={!allDisabled}
                   onChange={() => {}}
                   title={allDisabled ? "Bật nhà cung cấp" : "Tắt nhà cung cấp"}
+                  ariaLabel={allDisabled ? `Bật nhà cung cấp ${provider.name}` : `Tắt nhà cung cấp ${provider.name}`}
                 />
               </div>
             )}

@@ -133,6 +133,7 @@ export default function ProviderDetailPage() {
           onRoundRobinToggle: connState.handleRoundRobinToggle,
           onSoonestResetToggle: connState.handleSoonestResetToggle,
           onStickyLimitChange: connState.handleStickyLimitChange,
+          onToggleAutoPingEnabled: connState.handleToggleAutoPingEnabled,
           onRefresh: fetchConnections,
           onTriggerOAuth: triggerOAuthConnection,
           onTriggerApiKey: triggerApiKeyConnection,

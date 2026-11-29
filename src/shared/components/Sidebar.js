@@ -267,8 +267,8 @@ function Sidebar({ onClose }) {
       <aside
         className={cn(
           "relative flex flex-col glass-panel-elevated h-full select-none overflow-hidden transition-[width] duration-200 ease-out",
-          isMobileDrawer ? "rounded-r-2xl w-[260px]" : "rounded-2xl",
-          !isMobileDrawer && (isCollapsed ? "w-[68px]" : "w-[248px]")
+          isMobileDrawer ? "rounded-r-2xl w-[264px]" : "rounded-2xl",
+          !isMobileDrawer && (isCollapsed ? "w-[68px]" : "w-[264px]")
         )}
       >
         {/* Subtle prismatic right edge sheen */}
@@ -281,7 +281,7 @@ function Sidebar({ onClose }) {
         <div
           className={cn(
             "h-13 flex items-center border-b border-white/[0.08] shrink-0",
-            isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
+            isCollapsed ? "justify-center px-2" : "justify-between px-3"
           )}
         >
           <Link
@@ -289,7 +289,7 @@ function Sidebar({ onClose }) {
             prefetch={IS_DEV ? false : undefined}
             onClick={handleNavClick}
             title={isCollapsed ? `${APP_CONFIG.name} v${APP_CONFIG.version}` : undefined}
-            className={cn("flex items-center gap-2.5 min-w-0", isCollapsed && "justify-center")}
+            className={cn("flex items-center gap-2 min-w-0", isCollapsed && "justify-center")}
           >
             <div className="relative flex items-center justify-center size-8 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-sky-500 border border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_-2px_rgba(56,189,248,0.5)]">
               <span className="material-symbols-outlined text-white text-[18px]">
@@ -299,14 +299,14 @@ function Sidebar({ onClose }) {
             {!isCollapsed && (
               <div className="flex flex-col min-w-0">
                 <div className="flex items-baseline gap-1.5 min-w-0">
-                  <span className="text-sm font-bold tracking-tight text-white truncate">
+                  <span className="text-[13.5px] font-bold tracking-tight text-white whitespace-nowrap">
                     {APP_CONFIG.name}
                   </span>
                   <span className="text-[10px] font-mono tabular-nums text-sky-300/90 shrink-0">
                     v{APP_CONFIG.version}
                   </span>
                 </div>
-                <span className="text-[10px] text-slate-400 truncate">
+                <span className="text-[10.5px] text-slate-400 truncate">
                   Obsidian Prism Router
                 </span>
               </div>

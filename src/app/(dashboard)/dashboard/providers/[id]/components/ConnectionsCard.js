@@ -83,6 +83,8 @@ export default function ConnectionsCard({
         onRoundRobinToggle={actions.onRoundRobinToggle}
         onSoonestResetToggle={actions.onSoonestResetToggle}
         onStickyLimitChange={actions.onStickyLimitChange}
+        autoPingEnabled={autoPing?.enabled === true}
+        onToggleAutoPingEnabled={actions.onToggleAutoPingEnabled}
       />
 
       {connections.length === 0 ? (

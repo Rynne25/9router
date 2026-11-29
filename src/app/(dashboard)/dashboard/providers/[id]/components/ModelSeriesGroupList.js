@@ -86,7 +86,7 @@ export default function ModelSeriesGroupList({
       (f) => !f.familyId.startsWith("gemini-4") && !f.familyId.startsWith("gemini-3") && !f.familyId.startsWith("claude")
     );
     const seriesGroups = [
-      { key: "g4", label: "Gemini 4 Series (Argon & Hydrogen)", fams: g4 },
+      { key: "g4", label: "Dòng Gemini 4 (Neon, Carbon, Argon & Hydrogen)", fams: g4 },
       { key: "g3", label: "Gemini 3.x (Flash & Lite)", fams: g3 },
       { key: "cl", label: "Claude Series (Opus & Sonnet)", fams: cl },
       { key: "other", label: "Các model khác", fams: rest },
