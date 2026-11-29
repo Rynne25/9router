@@ -40,7 +40,29 @@ function shouldExclude(name) {
   });
 }
 
-function copyRecursive(src, dest) {
+function computeDepsHash(appDir, cliDir) {
+  const crypto = require("crypto");
+  const appPkgPath = path.join(appDir, "package.json");
+  const cliPkgPath = path.join(cliDir, "package.json");
+  const lockPath = path.join(appDir, "package-lock.json");
+
+  const appPkg = fs.existsSync(appPkgPath) ? JSON.parse(fs.readFileSync(appPkgPath, "utf8")) : {};
+  const cliPkg = fs.existsSync(cliPkgPath) ? JSON.parse(fs.readFileSync(cliPkgPath, "utf8")) : {};
+  const lockContent = fs.existsSync(lockPath) ? fs.readFileSync(lockPath, "utf8") : "";
+
+  const hash = crypto.createHash("sha256");
+  hash.update(
+    JSON.stringify({
+      dependencies: appPkg.dependencies || {},
+      optionalDependencies: appPkg.optionalDependencies || {},
+      cliDependencies: cliPkg.dependencies || {},
+    }),
+  );
+  if (lockContent) hash.update(lockContent);
+  return hash.digest("hex").slice(0, 16);
+}
+
+function copyRecursive(src, dest, options = {}) {
   if (!fs.existsSync(src)) {
     console.warn(`Warning: Source ${src} does not exist`);
     return;
@@ -53,6 +75,9 @@ function copyRecursive(src, dest) {
   const entries = fs.readdirSync(src, { withFileTypes: true });
   for (const entry of entries) {
     if (shouldExclude(entry.name)) {
+      continue;
+    }
+    if (options.skipTopNodeModules && entry.name === "node_modules") {
       continue;
     }
 
@@ -115,13 +140,13 @@ function resolveStandaloneBuild(appDir, buildDistDir) {
   return { standaloneApp, standaloneRoot };
 }
 
-function copyStandaloneBuild(appDir, buildDistDir, cliAppDir) {
+function copyStandaloneBuild(appDir, buildDistDir, cliAppDir, options = {}) {
   const { standaloneApp, standaloneRoot } = resolveStandaloneBuild(appDir, buildDistDir);
-  copyRecursive(standaloneApp, cliAppDir);
+  copyRecursive(standaloneApp, cliAppDir, options);
 
   // Older nested-app layout stores traced node_modules at standalone root.
   const standaloneNodeModules = path.join(standaloneRoot, "node_modules");
-  if (standaloneApp !== standaloneRoot && fs.existsSync(standaloneNodeModules)) {
+  if (standaloneApp !== standaloneRoot && fs.existsSync(standaloneNodeModules) && !options.skipTopNodeModules) {
     copyRecursive(standaloneNodeModules, path.join(cliAppDir, "node_modules"));
   }
 }
@@ -204,18 +229,45 @@ function buildCliPackage() {
     console.log(`✅ Version already synced: ${cliPkg.version}\n`);
   }
 
+  const isIncremental = process.env.NINEROUTER_INCREMENTAL === "1";
+  const currentDepsHash = computeDepsHash(appDir, cliDir);
+  const depsHashFile = path.join(cliAppDir, ".fast-build-deps.sha256");
+  let canReuseNodeModules = false;
+  if (
+    isIncremental &&
+    fs.existsSync(path.join(cliAppDir, "node_modules")) &&
+    fs.existsSync(depsHashFile)
+  ) {
+    try {
+      const prev = fs.readFileSync(depsHashFile, "utf8").trim();
+      if (prev === currentDepsHash) {
+        canReuseNodeModules = true;
+      }
+    } catch {}
+  }
+
   // Step 1a: Clean old app/cli/app BEFORE Next.js build so Tailwind/Webpack never scans stale bundle files.
   console.log("1️⃣ a Cleaning old app/cli/app before build...");
   if (fs.existsSync(cliAppDir)) {
-    try {
-      fs.rmSync(cliAppDir, { recursive: true, force: true });
-    } catch (err) {
-      if (err.code === "EPERM" || err.code === "EBUSY") {
-        for (const entry of fs.readdirSync(cliAppDir)) {
+    if (canReuseNodeModules) {
+      console.log("⚡ Incremental mode: preserving cli/app/node_modules (dependencies unchanged)");
+      for (const entry of fs.readdirSync(cliAppDir)) {
+        if (entry === "node_modules" || entry === ".fast-build-deps.sha256") continue;
+        try {
           fs.rmSync(path.join(cliAppDir, entry), { recursive: true, force: true });
+        } catch {}
+      }
+    } else {
+      try {
+        fs.rmSync(cliAppDir, { recursive: true, force: true });
+      } catch (err) {
+        if (err.code === "EPERM" || err.code === "EBUSY") {
+          for (const entry of fs.readdirSync(cliAppDir)) {
+            fs.rmSync(path.join(cliAppDir, entry), { recursive: true, force: true });
+          }
+        } else {
+          throw err;
         }
-      } else {
-        throw err;
       }
     }
   }
@@ -249,7 +301,7 @@ function buildCliPackage() {
   // node_modules/ directly under .next/standalone. Older builds may still use a nested app/.
   console.log("3️⃣  Copying Next.js standalone build to app/cli/app...");
   try {
-    copyStandaloneBuild(appDir, buildDistDir, cliAppDir);
+    copyStandaloneBuild(appDir, buildDistDir, cliAppDir, { skipTopNodeModules: canReuseNodeModules });
   } catch (error) {
     console.error("❌ Next.js standalone build not found under .next/standalone");
     console.error("Expected either .next/standalone/server.js or .next/standalone/app/");
@@ -450,11 +502,20 @@ function buildCliPackage() {
   console.log("✨ CLI package build completed!");
   console.log(`📁 Output: ${cliAppDir}`);
 
-  // Clean intermediate .next-cli-build so subsequent builds don't scan stale artifacts
+  // Clean intermediate .next-cli-build so subsequent builds don't scan stale artifacts.
+  // In incremental mode, preserve .next-cli-build so Turbopack filesystem cache stays warm!
+  if (!isIncremental) {
+    try {
+      if (fs.existsSync(buildDistDir)) {
+        fs.rmSync(buildDistDir, { recursive: true, force: true });
+      }
+    } catch {}
+  } else {
+    console.log("⚡ Incremental mode: preserving .next-cli-build cache for next run\n");
+  }
+
   try {
-    if (fs.existsSync(buildDistDir)) {
-      fs.rmSync(buildDistDir, { recursive: true, force: true });
-    }
+    fs.writeFileSync(depsHashFile, currentDepsHash, "utf8");
   } catch {}
 
   try {
@@ -469,6 +530,7 @@ function buildCliPackage() {
 module.exports = {
   assertDeepSeekPowFiles,
   assertRequiredApiArtifacts,
+  computeDepsHash,
   copyDeepSeekPowFiles,
   copyStandaloneBuild,
   mergeServerArtifacts,
