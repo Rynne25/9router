@@ -2,7 +2,7 @@
 
 import { useId, useMemo } from "react";
 import PropTypes from "prop-types";
-import { HudFrame, NumberTicker } from "@/shared/components/hud";
+import { NumberTicker } from "@/shared/components/hud";
 
 const fmtFull = (n) => new Intl.NumberFormat("en-US").format(Math.round(n || 0));
 
@@ -52,7 +52,7 @@ function computeTrendPct(series) {
   return Math.round(((secondHalf - firstHalf) / firstHalf) * 100);
 }
 
-function MiniSparkline({ values = [], color = "#A5B4FC", height = 34, width = 92 }) {
+function MiniSparkline({ values = [], color = "#38BDF8", height = 34, width = 92 }) {
   const rawId = useId();
   const gradId = `spark-${rawId.replace(/:/g, "")}`;
 
@@ -75,7 +75,6 @@ function MiniSparkline({ values = [], color = "#A5B4FC", height = 34, width = 92
       return { x, y };
     });
 
-    // Smooth cubic bezier path
     let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
     for (let i = 1; i < coords.length; i++) {
       const prev = coords[i - 1];
@@ -100,7 +99,7 @@ function MiniSparkline({ values = [], color = "#A5B4FC", height = 34, width = 92
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={hasSignal ? 0.34 : 0.12} />
+          <stop offset="0%" stopColor={color} stopOpacity={hasSignal ? 0.36 : 0.12} />
           <stop offset="100%" stopColor={color} stopOpacity={0} />
         </linearGradient>
       </defs>
@@ -140,14 +139,14 @@ function TrendBadge({ pct, invert = false }) {
   const isNeutral = pct === 0;
   const isPositive = invert ? pct < 0 : pct > 0;
   const cls = isNeutral
-    ? "bg-surface-2/80 text-text-muted border-border-subtle"
+    ? "bg-white/[0.05] text-slate-400 border-white/10"
     : isPositive
-      ? "bg-emerald-500/12 text-emerald-500 dark:text-emerald-400 border-emerald-500/25"
-      : "bg-rose-500/12 text-rose-500 dark:text-rose-400 border-rose-500/25";
+      ? "bg-emerald-400/12 text-emerald-300 border-emerald-400/30"
+      : "bg-rose-400/12 text-rose-300 border-rose-400/30";
   const icon = isNeutral ? "remove" : pct > 0 ? "trending_up" : "trending_down";
 
   return (
-    <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${cls}`}>
+    <span className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
       <span className="material-symbols-outlined text-[12px]">{icon}</span>
       {pct > 0 ? `+${pct}%` : `${pct}%`}
     </span>
@@ -188,7 +187,6 @@ export default function OverviewCards({ stats, telemetry }) {
     [last10Minutes]
   );
 
-  // Success rate: prefer telemetry from request-details, fallback to recentRequests
   const successRate = useMemo(() => {
     if (telemetry?.successRate !== null && telemetry?.successRate !== undefined) {
       return telemetry.successRate;
@@ -231,12 +229,12 @@ export default function OverviewCards({ stats, telemetry }) {
         ? "Ổn định"
         : "Độ trễ cao";
   const latencyBadgeCls = avgLatencyMs === null
-    ? "bg-surface-2/80 text-text-muted border-border-subtle"
+    ? "bg-white/[0.05] text-slate-400 border-white/10"
     : avgLatencyMs < 600
-      ? "bg-emerald-500/12 text-emerald-500 dark:text-emerald-400 border-emerald-500/25"
+      ? "bg-emerald-400/12 text-emerald-300 border-emerald-400/30"
       : avgLatencyMs < 1800
-        ? "bg-amber-500/12 text-amber-500 dark:text-amber-400 border-amber-500/25"
-        : "bg-rose-500/12 text-rose-500 dark:text-rose-400 border-rose-500/25";
+        ? "bg-amber-400/12 text-amber-300 border-amber-400/30"
+        : "bg-rose-400/12 text-rose-300 border-rose-400/30";
 
   const reqTicker = toCompactTicker(totalRequests);
   const tokenTicker = toCompactTicker(totalTokens);
@@ -244,265 +242,223 @@ export default function OverviewCards({ stats, telemetry }) {
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-      {/* 1. Total Requests (Primary KPI Card) */}
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="none"
-        tilt={true}
-        spotlight={true}
-        borderBeam={true}
-        className="group min-w-0 border-brand-500/35 dark:border-brand-400/30"
-      >
-        <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-500/12 blur-2xl transition-opacity group-hover:opacity-100 opacity-70" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-              Tổng Requests
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500/20 to-brand-500/10 text-sky-500 dark:text-brand-300 border border-brand-500/30 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">swap_horiz</span>
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <div
-                className="truncate text-2xl font-extrabold tracking-tight text-text-main tabular-nums"
-                title={fmtFull(totalRequests)}
-              >
-                <NumberTicker
-                  value={reqTicker.value}
-                  decimals={reqTicker.decimals}
-                  suffix={reqTicker.suffix}
-                />
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                {activeCount > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-sky-500 dark:text-sky-300">
-                    <span className="size-1.5 rounded-full bg-sky-400 animate-pulse" />
-                    {activeCount} đang chạy
-                  </span>
-                ) : (
-                  <TrendBadge pct={reqTrend} />
-                )}
-                <span className="text-[11px] text-text-muted">10p gần nhất</span>
-              </div>
-            </div>
-            <MiniSparkline values={reqSeries} color="#A5B4FC" />
-          </div>
+      {/* 1. Total Requests (Primary Bento Hero KPI) */}
+      <div className="glass-panel-elevated group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-sky-400/35">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-400/15 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Tổng Request
+          </span>
+          <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300 shadow-[0_0_12px_rgba(56,189,248,0.18)]">
+            <span className="material-symbols-outlined text-[18px]">swap_horiz</span>
+          </span>
         </div>
-      </HudFrame>
+
+        <div className="relative flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div
+              className="truncate font-mono text-2xl font-extrabold tracking-tight text-slate-50 tabular-nums"
+              title={fmtFull(totalRequests)}
+            >
+              <NumberTicker
+                value={reqTicker.value}
+                decimals={reqTicker.decimals}
+                suffix={reqTicker.suffix}
+              />
+            </div>
+            <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
+              {activeCount > 0 ? (
+                <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+                  <span className="size-1.5 rounded-full bg-sky-400 animate-pulse" />
+                  {activeCount} đang chạy
+                </span>
+              ) : (
+                <TrendBadge pct={reqTrend} />
+              )}
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">10p gần nhất</span>
+            </div>
+          </div>
+          <MiniSparkline values={reqSeries} color="#38BDF8" />
+        </div>
+      </div>
 
       {/* 2. Total Tokens (In/Out + Cache) */}
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="none"
-        tilt={true}
-        spotlight={true}
-        className="group min-w-0"
-      >
-        <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-indigo-500/12 blur-2xl transition-opacity group-hover:opacity-100 opacity-70" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-              Tổng Tokens
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500/20 to-violet-500/10 text-indigo-500 dark:text-indigo-300 border border-indigo-500/25 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">token</span>
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <div
-                className="truncate text-2xl font-extrabold tracking-tight text-text-main tabular-nums"
-                title={`Đầu vào: ${fmtFull(totalPromptTokens)} | Đầu ra: ${fmtFull(totalCompletionTokens)} | Cache: ${fmtFull(totalCachedTokens)}`}
-              >
-                <NumberTicker
-                  value={tokenTicker.value}
-                  decimals={tokenTicker.decimals}
-                  suffix={tokenTicker.suffix}
-                />
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-medium tabular-nums">
-                <span className="text-indigo-500 dark:text-indigo-400" title={`Đầu vào: ${fmtFull(totalPromptTokens)}`}>
-                  ↑{fmtCompact(totalPromptTokens)}
-                </span>
-                <span className="text-text-subtle">/</span>
-                <span className="text-emerald-500 dark:text-emerald-400" title={`Đầu ra: ${fmtFull(totalCompletionTokens)}`}>
-                  ↓{fmtCompact(totalCompletionTokens)}
-                </span>
-                {cacheHitPct > 0 && (
-                  <span
-                    className="rounded-md border border-brand-500/25 bg-brand-500/12 px-1.5 py-0.2 text-[10px] font-semibold text-brand-600 dark:text-brand-300"
-                    title={`Đã lưu cache: ${fmtFull(totalCachedTokens)} tokens`}
-                  >
-                    {cacheHitPct}% cache
-                  </span>
-                )}
-                {cacheHitPct === 0 && <TrendBadge pct={tokenTrend} />}
-              </div>
-            </div>
-            <MiniSparkline values={tokenSeries} color="#818cf8" />
-          </div>
+      <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-indigo-400/35">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-indigo-500/15 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Tổng Token
+          </span>
+          <span className="flex size-8 items-center justify-center rounded-xl border border-indigo-400/30 bg-gradient-to-br from-indigo-500/20 to-sky-400/10 text-indigo-300">
+            <span className="material-symbols-outlined text-[18px]">token</span>
+          </span>
         </div>
-      </HudFrame>
+
+        <div className="relative flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div
+              className="truncate font-mono text-2xl font-extrabold tracking-tight text-slate-50 tabular-nums"
+              title={`Đầu vào: ${fmtFull(totalPromptTokens)} | Đầu ra: ${fmtFull(totalCompletionTokens)} | Cache: ${fmtFull(totalCachedTokens)}`}
+            >
+              <NumberTicker
+                value={tokenTicker.value}
+                decimals={tokenTicker.decimals}
+                suffix={tokenTicker.suffix}
+              />
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px] font-medium tabular-nums">
+              <span className="text-indigo-300" title={`Đầu vào: ${fmtFull(totalPromptTokens)}`}>
+                ↑{fmtCompact(totalPromptTokens)}
+              </span>
+              <span className="text-slate-600">/</span>
+              <span className="text-emerald-300" title={`Đầu ra: ${fmtFull(totalCompletionTokens)}`}>
+                ↓{fmtCompact(totalCompletionTokens)}
+              </span>
+              {cacheHitPct > 0 ? (
+                <span
+                  className="rounded-full border border-sky-400/30 bg-sky-400/12 px-1.5 py-0.5 text-[10px] font-semibold text-sky-300"
+                  title={`Đã lưu Cache: ${fmtFull(totalCachedTokens)} tokens`}
+                >
+                  {cacheHitPct}% Cache
+                </span>
+              ) : (
+                <TrendBadge pct={tokenTrend} />
+              )}
+            </div>
+          </div>
+          <MiniSparkline values={tokenSeries} color="#6366F1" />
+        </div>
+      </div>
 
       {/* 3. Success Rate */}
-      <HudFrame
-        chamfer="sm"
-        accent={isHealthy ? "emerald" : "amber"}
-        padding="none"
-        tilt={true}
-        spotlight={true}
-        className="group min-w-0"
-      >
-        <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-emerald-500/12 blur-2xl transition-opacity group-hover:opacity-100 opacity-70" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-              Tỷ lệ thành công
+      <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-emerald-400/30">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-emerald-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Tỷ lệ thành công
+          </span>
+          <span
+            className={`flex size-8 items-center justify-center rounded-xl border ${
+              isHealthy
+                ? "border-emerald-400/30 bg-gradient-to-br from-emerald-400/20 to-teal-500/10 text-emerald-300"
+                : "border-amber-400/30 bg-gradient-to-br from-amber-400/20 to-orange-500/10 text-amber-300"
+            }`}
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {isHealthy ? "verified" : "warning"}
             </span>
-            <span
-              className={`flex size-8 items-center justify-center rounded-xl border shadow-xs ${
-                isHealthy
-                  ? "bg-gradient-to-br from-emerald-500/20 to-teal-500/10 text-emerald-500 dark:text-emerald-300 border-emerald-500/25"
-                  : "bg-gradient-to-br from-amber-500/20 to-orange-500/10 text-amber-500 dark:text-amber-300 border-amber-500/25"
-              }`}
-            >
-              <span className="material-symbols-outlined text-[18px]">
-                {isHealthy ? "verified" : "warning"}
-              </span>
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <div className="truncate text-2xl font-extrabold tracking-tight text-text-main tabular-nums">
-                {successRate !== null ? (
-                  <NumberTicker
-                    value={successRate}
-                    decimals={Number.isInteger(successRate) ? 0 : 1}
-                    suffix="%"
-                  />
-                ) : (
-                  "—"
-                )}
-              </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${
-                    isHealthy
-                      ? "border-emerald-500/25 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-                      : "border-amber-500/25 bg-amber-500/12 text-amber-600 dark:text-amber-400"
-                  }`}
-                >
-                  <span className={`size-1.5 rounded-full ${isHealthy ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`} />
-                  {errorProvider ? `Lỗi: ${errorProvider}` : isHealthy ? "Tối ưu" : "Suy giảm"}
-                </span>
-              </div>
-            </div>
-            <MiniSparkline values={successSeries} color={isHealthy ? "#34d399" : "#fbbf24"} />
-          </div>
+          </span>
         </div>
-      </HudFrame>
+
+        <div className="relative flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div className="truncate font-mono text-2xl font-extrabold tracking-tight text-slate-50 tabular-nums">
+              {successRate !== null ? (
+                <NumberTicker
+                  value={successRate}
+                  decimals={Number.isInteger(successRate) ? 0 : 1}
+                  suffix="%"
+                />
+              ) : (
+                "—"
+              )}
+            </div>
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                  isHealthy
+                    ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
+                    : "border-amber-400/30 bg-amber-400/12 text-amber-300"
+                }`}
+              >
+                <span className={`size-1.5 rounded-full ${isHealthy ? "bg-emerald-400" : "bg-amber-400 animate-pulse"}`} />
+                {errorProvider ? `Lỗi: ${errorProvider}` : isHealthy ? "Tối ưu" : "Suy giảm"}
+              </span>
+            </div>
+          </div>
+          <MiniSparkline values={successSeries} color={isHealthy ? "#34D399" : "#FBBF24"} />
+        </div>
+      </div>
 
       {/* 4. Average Latency */}
-      <HudFrame
-        chamfer="sm"
-        accent={avgLatencyMs !== null && avgLatencyMs >= 1800 ? "rose" : "amber"}
-        padding="none"
-        tilt={true}
-        spotlight={true}
-        className="group min-w-0"
-      >
-        <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-amber-500/12 blur-2xl transition-opacity group-hover:opacity-100 opacity-70" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-              Độ trễ trung bình
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/10 text-amber-500 dark:text-amber-300 border border-amber-500/25 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">speed</span>
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <div
-                className="truncate text-2xl font-extrabold tracking-tight text-text-main tabular-nums"
-                title={avgTtftMs ? `TTFT trung bình: ${Math.round(avgTtftMs)}ms` : "Thời gian phản hồi trung bình"}
-              >
-                {avgLatencyMs === null ? (
-                  "—"
-                ) : avgLatencyMs >= 1000 ? (
-                  <NumberTicker value={avgLatencyMs / 1000} decimals={2} suffix="s" />
-                ) : (
-                  <NumberTicker value={Math.round(avgLatencyMs)} decimals={0} suffix="ms" />
-                )}
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${latencyBadgeCls}`}>
-                  {latencyLabel}
-                </span>
-                {avgTtftMs !== null && avgTtftMs > 0 && (
-                  <span className="text-[11px] text-text-muted tabular-nums">
-                    TTFT {fmtLatency(avgTtftMs)}
-                  </span>
-                )}
-              </div>
-            </div>
-            <MiniSparkline values={latencySeries} color="#fbbf24" />
-          </div>
+      <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-amber-400/30">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-amber-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Latency trung bình
+          </span>
+          <span className="flex size-8 items-center justify-center rounded-xl border border-amber-400/30 bg-gradient-to-br from-amber-400/20 to-orange-500/10 text-amber-300">
+            <span className="material-symbols-outlined text-[18px]">speed</span>
+          </span>
         </div>
-      </HudFrame>
+
+        <div className="relative flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div
+              className="truncate font-mono text-2xl font-extrabold tracking-tight text-slate-50 tabular-nums"
+              title={avgTtftMs ? `TTFT trung bình: ${Math.round(avgTtftMs)}ms` : "Thời gian phản hồi trung bình"}
+            >
+              {avgLatencyMs === null ? (
+                "—"
+              ) : avgLatencyMs >= 1000 ? (
+                <NumberTicker value={avgLatencyMs / 1000} decimals={2} suffix="s" />
+              ) : (
+                <NumberTicker value={Math.round(avgLatencyMs)} decimals={0} suffix="ms" />
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold ${latencyBadgeCls}`}>
+                {latencyLabel}
+              </span>
+              {avgTtftMs !== null && avgTtftMs > 0 && (
+                <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
+                  TTFT {fmtLatency(avgTtftMs)}
+                </span>
+              )}
+            </div>
+          </div>
+          <MiniSparkline values={latencySeries} color="#FBBF24" />
+        </div>
+      </div>
 
       {/* 5. Est. Cost Saved */}
-      <HudFrame
-        chamfer="sm"
-        accent="emerald"
-        padding="none"
-        tilt={true}
-        spotlight={true}
-        className="group min-w-0 sm:col-span-2 lg:col-span-2 xl:col-span-1"
-      >
-        <div className="relative flex h-full min-w-0 flex-col justify-between gap-3 p-4">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-brand-500/14 blur-2xl transition-opacity group-hover:opacity-100 opacity-75" />
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-text-muted">
-              Chi phí tiết kiệm
-            </span>
-            <span className="flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500/20 to-amber-500/10 text-primary border border-brand-500/25 shadow-xs">
-              <span className="material-symbols-outlined text-[18px]">savings</span>
-            </span>
-          </div>
-
-          <div className="flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              <div
-                className="truncate text-2xl font-extrabold tracking-tight text-primary tabular-nums"
-                title={`Giá trị API ước tính: ${fmtCost(totalCost)}`}
-              >
-                <NumberTicker
-                  value={costTicker.value}
-                  decimals={costTicker.decimals}
-                  prefix="~$"
-                />
-              </div>
-              <div className="mt-1 flex items-center gap-1.5">
-                <span className="truncate text-[11px] text-text-muted" title="Giá trị ước tính theo bảng giá API tiêu chuẩn">
-                  {totalCachedTokens > 0
-                    ? `Cache ${fmtCompact(totalCachedTokens)} tokens`
-                    : "Ước tính giá API gốc"}
-                </span>
-              </div>
-            </div>
-            <MiniSparkline values={costSeries} color="#ff7654" />
-          </div>
+      <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-sky-400/35 sm:col-span-2 lg:col-span-2 xl:col-span-1">
+        <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-400/14 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+            Chi phí ước tính
+          </span>
+          <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300">
+            <span className="material-symbols-outlined text-[18px]">savings</span>
+          </span>
         </div>
-      </HudFrame>
+
+        <div className="relative flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <div
+              className="truncate font-mono text-2xl font-extrabold tracking-tight text-sky-300 tabular-nums"
+              title={`Giá trị API ước tính: ${fmtCost(totalCost)}`}
+            >
+              <NumberTicker
+                value={costTicker.value}
+                decimals={costTicker.decimals}
+                prefix="$"
+              />
+            </div>
+            <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
+              <span
+                className="truncate text-[11px] text-slate-400"
+                title={totalCachedTokens > 0 ? `Đã lưu cache ${fmtCompact(totalCachedTokens)} Token` : "Theo bảng giá API gốc"}
+              >
+                {totalCachedTokens > 0
+                  ? `Cache: ${fmtCompact(totalCachedTokens)} Token`
+                  : "Bảng giá gốc"}
+              </span>
+            </div>
+          </div>
+          <MiniSparkline values={costSeries} color="#34D399" />
+        </div>
+      </div>
     </div>
   );
 }

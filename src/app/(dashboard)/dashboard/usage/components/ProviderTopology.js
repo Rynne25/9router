@@ -36,10 +36,10 @@ function ProviderNode({ data }) {
   const [imgError, setImgError] = useState(false);
   return (
     <div
-      className="flex items-center gap-2.5 px-4 py-2.5 rounded-lg border-2 transition-all duration-300 bg-bg"
+      className="glass-panel flex items-center gap-2.5 px-4 py-2.5 rounded-xl border transition-all duration-300"
       style={{
-        borderColor: active ? color : "var(--color-border)",
-        boxShadow: active ? `0 0 16px ${color}40` : "none",
+        borderColor: active ? color : "rgba(255,255,255,0.12)",
+        boxShadow: active ? `0 0 22px ${color}45` : "0 8px 24px rgba(2,6,23,0.45)",
         minWidth: "150px",
       }}
     >
@@ -50,8 +50,8 @@ function ProviderNode({ data }) {
 
       {/* Provider icon */}
       <div
-        className="w-8 h-8 rounded-md flex items-center justify-center shrink-0"
-        style={{ backgroundColor: `${color}15` }}
+        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border border-white/10"
+        style={{ backgroundColor: `${color}1f` }}
       >
         {imageUrl && !imgError ? (
           <img
@@ -73,8 +73,8 @@ function ProviderNode({ data }) {
 
       {/* Provider name */}
       <span
-        className="text-base font-medium truncate"
-        style={{ color: active ? color : "var(--color-text)" }}
+        className="text-sm font-semibold truncate"
+        style={{ color: active ? color : "#F1F5F9" }}
       >
         {label}
       </span>
@@ -99,10 +99,10 @@ function RouterNode({ data }) {
   const powering = (data.activeCount || 0) > 0;
   return (
     <div
-      className={`relative z-[1] flex items-center justify-center px-5 py-3 rounded-xl border-2 min-w-[130px] ${
+      className={`glass-panel-elevated relative z-[1] flex items-center justify-center px-5 py-3 rounded-2xl border min-w-[134px] transition-all duration-300 ${
         powering
-          ? "topology-router-core border-yellow-300 bg-gradient-to-br from-primary/30 via-yellow-400/20 to-brand-400/25"
-          : "border-primary bg-primary/5 shadow-md"
+          ? "topology-router-core border-sky-400/70 bg-gradient-to-br from-sky-500/25 via-indigo-500/20 to-sky-400/15 shadow-[0_0_28px_rgba(56,189,248,0.35)]"
+          : "border-sky-400/35 shadow-[0_0_20px_rgba(99,102,241,0.18)]"
       }`}
     >
       <Handle type="source" position={Position.Top} id="top" className="!bg-transparent !border-0 !w-0 !h-0" />
@@ -117,11 +117,11 @@ function RouterNode({ data }) {
         loading="lazy"
         decoding="async"
       />
-      <span className={`text-sm font-bold ${powering ? "topology-router-label text-yellow-300" : "text-primary"}`}>
+      <span className={`text-sm font-bold tracking-tight ${powering ? "topology-router-label text-sky-300" : "text-slate-100"}`}>
         9Router
       </span>
       {data.activeCount > 0 && (
-        <span className="ml-2 px-1.5 py-0.5 rounded-full bg-yellow-400 text-black text-xs font-bold topology-router-badge">
+        <span className="ml-2 px-1.5 py-0.5 rounded-full bg-sky-400 text-slate-950 font-mono text-xs font-bold topology-router-badge">
           {data.activeCount}
         </span>
       )}
@@ -175,7 +175,7 @@ function TopologyEdge({
       <path
         d={edgePath}
         fill="none"
-        stroke="#8195FB"
+        stroke="#6366F1"
         strokeWidth={10}
         strokeOpacity={0.35}
         strokeLinecap="round"
@@ -186,9 +186,9 @@ function TopologyEdge({
       <path
         d={edgePath}
         fill="none"
-        stroke="#4ade80"
+        stroke="#38BDF8"
         strokeWidth={5}
-        strokeOpacity={0.85}
+        strokeOpacity={0.9}
         strokeLinecap="round"
         filter={`url(#${filterId})`}
         className="topology-edge-plasma"
@@ -205,9 +205,9 @@ function TopologyEdge({
         <circle
           key={`${id}-p-${i}`}
           r={i % 2 === 0 ? 4 : 2.5}
-          fill={i % 3 === 0 ? "#fde047" : i % 3 === 1 ? "#67e8f9" : "#fff"}
+          fill={i % 3 === 0 ? "#38BDF8" : i % 3 === 1 ? "#818CF8" : "#fff"}
           opacity={0.95}
-          style={{ filter: "drop-shadow(0 0 4px #8195FB)" }}
+          style={{ filter: "drop-shadow(0 0 5px #38BDF8)" }}
         >
           <animateMotion
             dur={`${0.4 + i * 0.08}s`}
@@ -468,10 +468,10 @@ export default function ProviderTopology({ providers = [], activeRequests = [], 
   }, [nodes.length]);
 
   return (
-    <div ref={containerRef} className="h-[320px] w-full min-w-0 rounded-lg border border-border bg-bg-subtle/30 sm:h-[480px]">
+    <div ref={containerRef} className="glass-well h-[320px] w-full min-w-0 overflow-hidden rounded-xl sm:h-[480px]">
       {providers.length === 0 ? (
-        <div className="h-full flex items-center justify-center text-text-muted text-sm">
-          No providers connected
+        <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+          Chưa có nhà cung cấp nào kết nối
         </div>
       ) : (
         <ReactFlow
@@ -485,7 +485,6 @@ export default function ProviderTopology({ providers = [], activeRequests = [], 
           minZoom={0.1}
           maxZoom={2}
           onInit={onInit}
-          proOptions={{ hideAttribution: true }}
           panOnDrag
           panOnScroll
           zoomOnScroll={false}

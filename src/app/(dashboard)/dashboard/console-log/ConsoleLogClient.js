@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { HudFrame, MagneticButton, NumberTicker } from "@/shared/components/hud";
+import { MagneticButton, NumberTicker } from "@/shared/components/hud";
 import { CONSOLE_LOG_CONFIG } from "@/shared/constants/config";
 import {
   parseLogLine,
@@ -20,68 +20,68 @@ const CATEGORY_FILTERS = [
 
 const LEVEL_STYLES = {
   ERROR: {
-    badge: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/35",
-    row: "bg-red-500/[0.06] dark:bg-red-500/[0.05] hover:bg-red-500/[0.11] dark:hover:bg-red-500/[0.09] border-l-2 border-l-red-500",
-    text: "text-red-900 dark:text-red-200",
-    dot: "bg-red-500",
+    badge: "bg-rose-500/15 text-rose-300 border-rose-400/35",
+    row: "bg-rose-500/[0.06] hover:bg-rose-500/[0.11] border-l-2 border-l-rose-400",
+    text: "text-rose-200",
+    dot: "bg-rose-400",
   },
   WARN: {
-    badge: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/35",
-    row: "bg-amber-500/[0.05] dark:bg-amber-500/[0.04] hover:bg-amber-500/[0.1] dark:hover:bg-amber-500/[0.08] border-l-2 border-l-amber-500",
-    text: "text-amber-950 dark:text-amber-100",
-    dot: "bg-amber-500 dark:bg-amber-400",
+    badge: "bg-amber-500/15 text-amber-300 border-amber-400/35",
+    row: "bg-amber-500/[0.05] hover:bg-amber-500/[0.10] border-l-2 border-l-amber-400",
+    text: "text-amber-100",
+    dot: "bg-amber-400",
   },
   INFO: {
-    badge: "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/35",
-    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-brand-500/60",
-    text: "text-slate-800 dark:text-slate-200",
-    dot: "bg-brand-500 dark:bg-brand-400",
+    badge: "bg-sky-500/15 text-sky-300 border-sky-400/35",
+    row: "hover:bg-white/[0.04] border-l-2 border-l-sky-400/70",
+    text: "text-slate-200",
+    dot: "bg-sky-400",
   },
   DEBUG: {
-    badge: "bg-purple-500/15 text-purple-800 dark:text-purple-300 border-purple-500/35",
-    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-purple-500/60",
-    text: "text-slate-700 dark:text-slate-300",
-    dot: "bg-purple-500 dark:bg-purple-400",
+    badge: "bg-indigo-500/15 text-indigo-300 border-indigo-400/35",
+    row: "hover:bg-white/[0.04] border-l-2 border-l-indigo-400/70",
+    text: "text-slate-300",
+    dot: "bg-indigo-400",
   },
   LOG: {
-    badge: "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/35",
-    row: "hover:bg-brand-500/[0.05] dark:hover:bg-white/[0.035] border-l-2 border-l-emerald-500/50",
-    text: "text-slate-800 dark:text-slate-200",
-    dot: "bg-emerald-500 dark:bg-emerald-400",
+    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-400/35",
+    row: "hover:bg-white/[0.04] border-l-2 border-l-emerald-400/60",
+    text: "text-slate-200",
+    dot: "bg-emerald-400",
   },
 };
 
 const TAG_COLORS = {
-  TOKEN_REFRESH: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
-  BG_TOKEN_REFRESH: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
-  TOKEN: "bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30",
-  ProxyFetch: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  Proxy: "bg-brand-500/20 text-brand-800 dark:text-brand-300 border-brand-500/40 font-semibold",
-  MITM: "bg-purple-500/20 text-purple-800 dark:text-purple-300 border-purple-500/45 font-bold shadow-xs",
-  FAILOVER: "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/45 font-bold",
-  "Antigravity Usage": "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/30",
-  Combo: "bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/30",
-  GEMINI_NATIVE: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
-  QODER: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/30",
-  AutoPing: "bg-lime-500/15 text-lime-800 dark:text-lime-300 border-lime-500/30",
-  Tunnel: "bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/30",
-  Tailscale: "bg-brand-500/15 text-brand-800 dark:text-brand-300 border-brand-500/30",
+  TOKEN_REFRESH: "bg-indigo-500/15 text-indigo-300 border-indigo-400/30",
+  BG_TOKEN_REFRESH: "bg-violet-500/15 text-violet-300 border-violet-400/30",
+  TOKEN: "bg-teal-500/15 text-teal-300 border-teal-400/30",
+  ProxyFetch: "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  Proxy: "bg-sky-500/20 text-sky-300 border-sky-400/40 font-semibold",
+  MITM: "bg-indigo-500/20 text-indigo-200 border-indigo-400/45 font-bold",
+  FAILOVER: "bg-amber-500/20 text-amber-300 border-amber-400/45 font-bold",
+  "Antigravity Usage": "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  Combo: "bg-pink-500/15 text-pink-300 border-pink-400/30",
+  GEMINI_NATIVE: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  QODER: "bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-400/30",
+  AutoPing: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+  Tunnel: "bg-orange-500/15 text-orange-300 border-orange-400/30",
+  Tailscale: "bg-sky-500/15 text-sky-300 border-sky-400/30",
 };
 
 const METHOD_COLORS = {
-  GET: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
-  POST: "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30",
-  PUT: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  PATCH: "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30",
-  DELETE: "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30",
+  GET: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
+  POST: "bg-sky-500/15 text-sky-300 border-sky-400/30",
+  PUT: "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  PATCH: "bg-amber-500/15 text-amber-300 border-amber-400/30",
+  DELETE: "bg-rose-500/15 text-rose-300 border-rose-400/30",
 };
 
 function getHttpStatusTone(status) {
   if (!status) return "";
-  if (status >= 500) return "bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/40";
-  if (status >= 400) return "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40";
-  if (status >= 300) return "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30";
-  return "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+  if (status >= 500) return "bg-rose-500/20 text-rose-300 border-rose-400/40";
+  if (status >= 400) return "bg-amber-500/20 text-amber-300 border-amber-400/40";
+  if (status >= 300) return "bg-sky-500/15 text-sky-300 border-sky-400/30";
+  return "bg-emerald-500/15 text-emerald-300 border-emerald-400/30";
 }
 
 const HighlightedText = memo(function HighlightedText({ text, regex, queryLower }) {
@@ -91,7 +91,7 @@ const HighlightedText = memo(function HighlightedText({ text, regex, queryLower 
 
   return parts.map((part, idx) =>
     part.toLowerCase() === queryLower ? (
-      <mark key={idx} className="bg-amber-300/50 text-slate-950 dark:bg-amber-400/30 dark:text-amber-100 rounded px-0.5">
+      <mark key={idx} className="rounded bg-amber-400/30 px-0.5 text-amber-100">
         {part}
       </mark>
     ) : (
@@ -327,20 +327,18 @@ export default function ConsoleLogClient() {
   };
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden h-[calc(100vh-175px)] max-h-[880px]">
-      {/* Orbital Live Telemetry Header & Filter Controls */}
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="none"
-        spotlight={false}
-        borderBeam={connected && autoScroll}
-        className="shrink-0 border-brand-500/30 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
-      >
-        <div className="px-3 py-2 flex flex-col gap-2">
+    <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden h-[calc(100vh-140px)] max-h-[900px]">
+      {/* Frosted Obsidian Glass Telemetry Controls Header */}
+      <section className="glass-panel-elevated relative shrink-0 overflow-hidden rounded-2xl px-4 py-3">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 h-32 w-48 rounded-full bg-sky-400/12 blur-2xl"
+        />
+
+        <div className="relative flex flex-col gap-3">
           {/* Top Row: Live Beacon + Title + Quick Metrics + Primary Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div className="flex items-center gap-2">
                 <span className="relative flex size-2.5 shrink-0 items-center justify-center">
                   {connected && (
@@ -349,44 +347,44 @@ export default function ConsoleLogClient() {
                   <span
                     className={`relative inline-flex size-2 rounded-full ${
                       connected
-                        ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]"
-                        : "bg-red-500"
+                        ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                        : "bg-rose-400"
                     }`}
                   />
                 </span>
-                <span className="hidden sm:inline-flex rounded border border-brand-500/35 bg-brand-500/12 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
-                  GIÁM SÁT
+                <span className="hidden sm:inline-flex items-center rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-sky-300">
+                  Console Stream
                 </span>
-                <h2 className="text-xs sm:text-sm font-bold text-text-main tracking-tight">
+                <h1 className="text-sm sm:text-base font-bold text-slate-50 tracking-tight">
                   Nhật ký Console
-                </h2>
+                </h1>
               </div>
 
               <span
-                className={`hidden sm:inline-flex items-center rounded-md border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
+                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${
                   connected
-                    ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                    : "border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300"
+                    ? "border-emerald-400/35 bg-emerald-400/12 text-emerald-300"
+                    : "border-rose-400/35 bg-rose-400/12 text-rose-300"
                 }`}
               >
                 {connected ? "LIVE SSE" : "MẤT KẾT NỐI"}
               </span>
 
               {/* Level Summary Counters */}
-              <div className="hidden md:flex items-center gap-1.5 pl-2 border-l border-brand-500/20 font-mono text-[10.5px] tabular-nums">
-                <span className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-1.5 py-0.5 text-text-muted">
+              <div className="hidden md:flex items-center gap-1.5 pl-2.5 border-l border-white/10 font-mono text-[10.5px] tabular-nums">
+                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-slate-300">
                   Tổng
-                  <NumberTicker value={counts.all} className="font-bold text-text-main" />
+                  <NumberTicker value={counts.all} className="font-bold text-slate-50" />
                 </span>
                 {counts.error > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-red-500/12 border border-red-500/30 px-1.5 py-0.5 text-red-700 dark:text-red-300 font-semibold">
-                    <span className="size-1.5 rounded-full bg-red-500" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-400/35 px-2.5 py-0.5 text-rose-300 font-semibold">
+                    <span className="size-1.5 rounded-full bg-rose-400" />
                     <NumberTicker value={counts.error} /> Lỗi
                   </span>
                 )}
                 {counts.warn > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/12 border border-amber-500/30 px-1.5 py-0.5 text-amber-800 dark:text-amber-300 font-semibold">
-                    <span className="size-1.5 rounded-full bg-amber-500" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-400/35 px-2.5 py-0.5 text-amber-300 font-semibold">
+                    <span className="size-1.5 rounded-full bg-amber-400" />
                     <NumberTicker value={counts.warn} /> Cảnh báo
                   </span>
                 )}
@@ -403,10 +401,10 @@ export default function ConsoleLogClient() {
                   aria-pressed={wrapLines}
                   aria-label="Ngắt dòng tự động"
                   title={wrapLines ? "Đang xuống dòng tự động" : "Đang hiển thị gọn 1 dòng"}
-                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex h-7.5 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     wrapLines
-                      ? "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
-                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
+                      ? "border-sky-400/50 bg-sky-400/15 text-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.2)]"
+                      : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-slate-100 hover:border-sky-400/30"
                   }`}
                 >
                   <span className="material-symbols-outlined text-[13px]">wrap_text</span>
@@ -422,10 +420,10 @@ export default function ConsoleLogClient() {
                   aria-pressed={groupDuplicates}
                   aria-label="Gộp các dòng log trùng"
                   title="Tự động gộp các dòng log trùng nhau liên tiếp thành ×N"
-                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex h-7.5 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     groupDuplicates
-                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                      : "border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
+                      ? "border-emerald-400/45 bg-emerald-400/15 text-emerald-300"
+                      : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-slate-100 hover:border-sky-400/30"
                   }`}
                 >
                   <span className="material-symbols-outlined text-[13px]">filter_none</span>
@@ -441,10 +439,10 @@ export default function ConsoleLogClient() {
                   aria-pressed={autoScroll}
                   aria-label={autoScroll ? "Tạm dừng tự cuộn" : "Bật tự cuộn"}
                   title={autoScroll ? "Đang tự cuộn xuống dòng mới nhất" : "Đã tạm dừng tự cuộn"}
-                  className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex h-7.5 items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] font-semibold transition-all cursor-pointer ${
                     autoScroll
-                      ? "border-brand-500/45 bg-brand-500/15 text-brand-700 dark:text-brand-300"
-                      : "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                      ? "border-indigo-400/50 bg-indigo-500/18 text-indigo-200 shadow-[0_0_12px_rgba(99,102,241,0.22)]"
+                      : "border-amber-400/45 bg-amber-400/15 text-amber-300"
                   }`}
                 >
                   <span className="material-symbols-outlined text-[13px]">
@@ -460,7 +458,7 @@ export default function ConsoleLogClient() {
                   data-cursor-target="true"
                   onClick={handleCopyAll}
                   aria-label="Sao chép toàn bộ log đang hiển thị"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-black/10 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] px-2 font-mono text-[11px] font-medium text-text-muted hover:text-text-main hover:border-brand-500/30 transition-all cursor-pointer"
+                  className="inline-flex h-7.5 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 font-mono text-[11px] font-medium text-slate-300 hover:text-slate-50 hover:border-sky-400/35 transition-all cursor-pointer"
                   title="Sao chép toàn bộ log đang hiển thị"
                 >
                   <span className="material-symbols-outlined text-[13px]">
@@ -476,18 +474,18 @@ export default function ConsoleLogClient() {
                   data-cursor-target="true"
                   onClick={handleClear}
                   aria-label="Xóa toàn bộ nhật ký"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 font-mono text-[11px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-500/20 transition-all cursor-pointer"
+                  className="inline-flex h-7.5 items-center gap-1.5 rounded-full border border-rose-400/35 bg-rose-500/12 px-3 font-mono text-[11px] font-semibold text-rose-300 hover:bg-rose-500/20 transition-all cursor-pointer"
                   title="Xóa toàn bộ nhật ký"
                 >
                   <span className="material-symbols-outlined text-[13px]">delete</span>
-                  <span>Xóa</span>
+                  <span>Xóa Log</span>
                 </button>
               </MagneticButton>
             </div>
           </div>
 
-          {/* Bottom Row: Category Filter Chips + Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-1.5 border-t border-brand-500/15">
+          {/* Bottom Row: Pill Category Filters + Glass Well Search */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pt-2.5 border-t border-white/10">
             <div className="flex flex-wrap items-center gap-1.5">
               {CATEGORY_FILTERS.map((f) => {
                 const active = categoryFilter === f.id;
@@ -500,23 +498,23 @@ export default function ConsoleLogClient() {
                       data-cursor-target="true"
                       aria-pressed={active}
                       onClick={() => setCategoryFilter(f.id)}
-                      className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-all cursor-pointer ${
+                      className={`inline-flex h-7.5 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition-all cursor-pointer ${
                         active
                           ? isErrorTab
-                            ? "border-red-500/50 bg-red-500/15 text-red-700 dark:text-red-300 shadow-[0_0_10px_rgba(239,68,68,0.18)]"
-                            : "border-brand-500/50 bg-brand-500/15 text-brand-800 dark:text-brand-200 shadow-[0_0_10px_rgba(99, 116, 255,0.18)]"
-                          : "border-black/10 dark:border-white/10 bg-white/55 dark:bg-white/[0.03] text-text-muted hover:text-text-main hover:border-brand-500/30"
+                            ? "border-rose-400/55 bg-rose-500/18 text-rose-200 shadow-[0_0_14px_rgba(251,113,133,0.22)]"
+                            : "border-sky-400/55 bg-gradient-to-r from-sky-500/22 to-indigo-500/22 text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.22)]"
+                          : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-slate-100 hover:border-white/20"
                       }`}
                     >
                       <span className="material-symbols-outlined text-[13px]">{f.icon}</span>
                       <span>{f.label}</span>
                       <span
-                        className={`rounded-full px-1.5 font-mono text-[9.5px] tabular-nums ${
+                        className={`rounded-full px-1.5 py-0.2 font-mono text-[9.5px] tabular-nums ${
                           active
-                            ? "bg-black/10 dark:bg-white/15 text-current"
+                            ? "bg-white/15 text-white"
                             : isErrorTab
-                              ? "bg-red-500/20 text-red-700 dark:text-red-300"
-                              : "bg-black/5 dark:bg-white/5 text-text-muted"
+                              ? "bg-rose-500/20 text-rose-300"
+                              : "bg-white/[0.06] text-slate-400"
                         }`}
                       >
                         {count}
@@ -527,8 +525,8 @@ export default function ConsoleLogClient() {
               })}
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <span className="material-symbols-outlined text-[14px] text-brand-600 dark:text-brand-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+            <div className="relative w-full sm:w-72">
+              <span className="material-symbols-outlined text-[15px] text-sky-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">
                 search
               </span>
               <input
@@ -537,366 +535,357 @@ export default function ConsoleLogClient() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 aria-label="Tìm kiếm trong nhật ký console"
                 placeholder="Tìm email, model, endpoint, lỗi..."
-                className="w-full h-7 pl-8 pr-7 rounded-lg border border-brand-500/25 bg-white/80 dark:bg-[#050a14]/70 font-mono text-[11px] text-text-main placeholder:text-text-muted/60 focus:outline-none focus:border-brand-500"
+                className="glass-well w-full h-8 pl-9 pr-8 rounded-full font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-100 cursor-pointer"
                   aria-label="Xóa từ khóa tìm kiếm"
                 >
-                  <span className="material-symbols-outlined text-[13px]">close</span>
+                  <span className="material-symbols-outlined text-[14px]">close</span>
                 </button>
               )}
             </div>
           </div>
         </div>
-      </HudFrame>
+      </section>
 
-      {/* Orbital Live Telemetry Terminal Viewport */}
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="none"
-        spotlight={false}
-        className="flex-1 min-h-0 flex flex-col overflow-hidden shadow-sm [&>.hud-frame]:border-brand-500/30 dark:[&>.hud-frame]:border-brand-400/25 [&>div:last-child]:flex-1 [&>div:last-child]:min-h-0 [&>div:last-child]:flex [&>div:last-child]:flex-col"
-      >
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          {/* Top Glow Accent Bar & Subtle Scanline Header Strip */}
-          <div aria-hidden="true" className="relative h-[2px] w-full shrink-0 overflow-hidden bg-brand-500/15">
-            <div
-              className={`h-full w-full ${
-                connected && autoScroll
-                  ? "hud-beam-flow"
-                  : "bg-gradient-to-r from-transparent via-brand-400/55 to-transparent"
-              }`}
-            />
-          </div>
-
-          {/* Table Column Header */}
-          <div className="relative hidden md:grid md:grid-cols-[74px_58px_130px_1fr_auto] items-center gap-2 px-3 py-1.5 bg-brand-50/90 dark:bg-[#081120] border-b border-brand-500/20 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-800 dark:text-brand-300/80 shrink-0 select-none">
-            <span aria-hidden="true" className="pointer-events-none absolute inset-0 hud-scanline-subtle opacity-60" />
-            <span className="relative">Thời gian</span>
-            <span className="relative text-center">Mức độ</span>
-            <span className="relative">Nguồn / Tag</span>
-            <span className="relative">Nội dung chi tiết</span>
-            <span className="relative text-right pr-6">Thông số</span>
-          </div>
-
-          {/* Log Stream Body — crisp light & dark readable monospace well */}
+      {/* Frosted Dark Glass Log Viewport */}
+      <section className="glass-panel flex-1 min-h-0 flex flex-col overflow-hidden rounded-2xl">
+        {/* Top Prismatic Status Strip */}
+        <div aria-hidden="true" className="relative h-[2px] w-full shrink-0 overflow-hidden bg-white/[0.06]">
           <div
-            ref={logRef}
-            className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-slate-50/95 dark:bg-[#050a14]/95 text-[11px] font-mono divide-y divide-slate-900/[0.06] dark:divide-brand-400/[0.06]"
-          >
-            {filteredEntries.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full min-h-[200px] text-text-muted gap-2 font-sans">
-                <span className="material-symbols-outlined text-[36px] text-brand-500/40">terminal</span>
-                <span className="text-xs font-mono">
-                  {entries.length === 0
-                    ? "Chưa có nhật ký nào được ghi nhận."
-                    : "Không có dòng nhật ký nào khớp với bộ lọc hiện tại."}
-                </span>
-              </div>
-            ) : (
-              filteredEntries.map((entry) => {
-                const lvl = LEVEL_STYLES[entry.level] || LEVEL_STYLES.LOG;
-                const tagTone =
-                  TAG_COLORS[entry.tag] ||
-                  "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30";
-                const chips = formatMetaChips(entry.meta);
-                const isExpanded = expandedKeys.has(entry.rowKey);
-                const hasDetails =
-                  Boolean(entry.meta) ||
-                  entry.subTags.length > 0 ||
-                  entry.message.length > 90 ||
-                  entry.raw.includes("\n");
-                const extraHttpMessage = entry.http
-                  ? entry.message.replace(HTTP_LOG_RE, "").trim()
-                  : "";
+            className={`h-full w-full ${
+              connected && autoScroll
+                ? "bg-gradient-to-r from-sky-400 via-indigo-400 to-sky-400 animate-pulse"
+                : "bg-gradient-to-r from-transparent via-sky-400/50 to-transparent"
+            }`}
+          />
+        </div>
 
-                return (
+        {/* Table Column Header */}
+        <div className="hidden md:grid md:grid-cols-[78px_58px_136px_1fr_auto] items-center gap-2 px-3.5 py-2 bg-white/[0.03] border-b border-white/10 font-mono text-[10px] font-bold uppercase tracking-wider text-slate-400 shrink-0 select-none">
+          <span>Thời gian</span>
+          <span className="text-center">Mức độ</span>
+          <span>Nguồn / Tag</span>
+          <span>Nội dung chi tiết</span>
+          <span className="text-right pr-6">Thông số</span>
+        </div>
+
+        {/* Log Stream Body */}
+        <div
+          ref={logRef}
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar bg-[#040712]/75 text-[11px] font-mono divide-y divide-white/[0.05]"
+        >
+          {filteredEntries.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full min-h-[220px] text-slate-400 gap-2 font-sans">
+              <span className="material-symbols-outlined text-[38px] text-sky-400/40">terminal</span>
+              <span className="text-xs font-mono">
+                {entries.length === 0
+                  ? "Chưa có Log nào được ghi nhận."
+                  : "Không có dòng Log nào khớp với bộ lọc hiện tại."}
+              </span>
+            </div>
+          ) : (
+            filteredEntries.map((entry) => {
+              const lvl = LEVEL_STYLES[entry.level] || LEVEL_STYLES.LOG;
+              const tagTone =
+                TAG_COLORS[entry.tag] ||
+                "bg-slate-500/15 text-slate-300 border-white/15";
+              const chips = formatMetaChips(entry.meta);
+              const isExpanded = expandedKeys.has(entry.rowKey);
+              const hasDetails =
+                Boolean(entry.meta) ||
+                entry.subTags.length > 0 ||
+                entry.message.length > 90 ||
+                entry.raw.includes("\n");
+              const extraHttpMessage = entry.http
+                ? entry.message.replace(HTTP_LOG_RE, "").trim()
+                : "";
+
+              return (
+                <div
+                  key={entry.rowKey}
+                  className={`group transition-colors ${lvl.row}`}
+                  style={{ contentVisibility: "auto", containIntrinsicSize: "auto 36px" }}
+                >
                   <div
-                    key={entry.rowKey}
-                    className={`group transition-colors ${lvl.row}`}
-                    style={{ contentVisibility: "auto", containIntrinsicSize: "auto 36px" }}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={isExpanded}
+                    onClick={() => toggleExpand(entry.rowKey)}
+                    onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
+                    className="flex flex-col md:grid md:grid-cols-[78px_58px_136px_1fr_auto] md:items-center gap-1 md:gap-2 px-3.5 py-2 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/60"
                   >
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      aria-expanded={isExpanded}
-                      onClick={() => toggleExpand(entry.rowKey)}
-                      onKeyDown={(e) => handleRowKeyDown(e, entry.rowKey)}
-                      className="flex flex-col md:grid md:grid-cols-[74px_58px_130px_1fr_auto] md:items-center gap-1 md:gap-2 px-3 py-1.5 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-brand-500/60"
-                    >
-                      {/* Col 1 & 2 & 3 on mobile grouped, separate columns on md+ */}
-                      <div className="flex items-center gap-2 md:contents">
-                        {/* Timestamp */}
-                        <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-                          <span className={`size-1.5 rounded-full shrink-0 ${lvl.dot}`} />
-                          <span>{entry.time || "--:--:--"}</span>
+                    {/* Col 1 & 2 & 3 */}
+                    <div className="flex items-center gap-2 md:contents">
+                      {/* Timestamp */}
+                      <span className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums shrink-0">
+                        <span className={`size-1.5 rounded-full shrink-0 ${lvl.dot}`} />
+                        <span>{entry.time || "--:--:--"}</span>
+                      </span>
+
+                      {/* Level Badge */}
+                      <div className="flex md:justify-center shrink-0">
+                        <span
+                          className={`inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider w-[50px] text-center leading-none ${lvl.badge}`}
+                        >
+                          {entry.level}
                         </span>
-
-                        {/* Level Badge */}
-                        <div className="flex md:justify-center shrink-0">
-                          <span
-                            className={`inline-flex items-center justify-center rounded border px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider w-[48px] text-center leading-none ${lvl.badge}`}
-                          >
-                            {entry.level}
-                          </span>
-                        </div>
-
-                        {/* Source Tag + SubTags */}
-                        <div className="flex items-center gap-1 min-w-0">
-                          <span
-                            className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none truncate max-w-[136px] ${tagTone}`}
-                            title={entry.tag}
-                          >
-                            {entry.tag}
-                          </span>
-                          {entry.subTags.length > 0 && (
-                            <span className="hidden lg:inline-flex items-center rounded bg-slate-900/[0.06] dark:bg-white/[0.06] px-1 py-0.5 text-[9.5px] text-slate-600 dark:text-slate-400 truncate max-w-[70px]">
-                              {entry.subTags[0]}
-                            </span>
-                          )}
-                        </div>
                       </div>
 
-                      {/* Col 4: Message & Structured HTTP Pill */}
-                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
-                        {entry.http ? (
-                          <>
-                            <div className="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-                              <span
-                                className={`rounded border px-1 py-0.5 text-[9.5px] font-bold leading-none shrink-0 ${
-                                  METHOD_COLORS[entry.http.method] ||
-                                  "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30"
-                                }`}
-                              >
-                                {entry.http.method}
-                              </span>
-                              <code className="rounded bg-slate-900/[0.06] dark:bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-slate-900 dark:text-slate-100 truncate max-w-[200px] sm:max-w-[260px]">
-                                <HighlightedText
-                                  text={entry.http.path}
-                                  regex={searchRegex}
-                                  queryLower={queryLower}
-                                />
-                              </code>
-                              {entry.http.status && (
-                                <span
-                                  className={`rounded border px-1 py-0.5 text-[9.5px] font-bold leading-none tabular-nums shrink-0 ${getHttpStatusTone(
-                                    entry.http.status
-                                  )}`}
-                                >
-                                  {entry.http.status}
-                                </span>
-                              )}
-                              {entry.http.duration && (
-                                <span className="rounded bg-brand-500/12 border border-brand-500/30 px-1 py-0.5 text-[9.5px] text-brand-800 dark:text-brand-300 leading-none tabular-nums shrink-0">
-                                  {entry.http.duration}
-                                </span>
-                              )}
-                            </div>
-                            {extraHttpMessage && (
-                              <span
-                                className={`min-w-0 flex-1 ${
-                                  wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
-                                } ${lvl.text}`}
-                                title={entry.message}
-                              >
-                                <HighlightedText
-                                  text={extraHttpMessage}
-                                  regex={searchRegex}
-                                  queryLower={queryLower}
-                                />
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <span
-                            className={`min-w-0 flex-1 ${
-                              wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
-                            } ${lvl.text}`}
-                            title={entry.message}
-                          >
-                            <HighlightedText
-                              text={entry.message}
-                              regex={searchRegex}
-                              queryLower={queryLower}
-                            />
+                      {/* Source Tag + SubTags */}
+                      <div className="flex items-center gap-1 min-w-0">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-semibold leading-none truncate max-w-[136px] ${tagTone}`}
+                          title={entry.tag}
+                        >
+                          {entry.tag}
+                        </span>
+                        {entry.subTags.length > 0 && (
+                          <span className="hidden lg:inline-flex items-center rounded bg-white/[0.06] px-1 py-0.5 text-[9.5px] text-slate-400 truncate max-w-[70px]">
+                            {entry.subTags[0]}
                           </span>
                         )}
-
-                        {entry.count > 1 && (
-                          <span className="inline-flex items-center rounded-full bg-brand-500/20 border border-brand-500/40 px-1.5 py-0.5 text-[9.5px] font-bold text-brand-800 dark:text-brand-300 shrink-0 leading-none tabular-nums">
-                            ×{entry.count}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Col 5: Metadata Chips + Hover Actions */}
-                      <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
-                        {chips.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
-                            {chips.map((chip) => {
-                              const icon =
-                                chip.key === "model"
-                                  ? "psychology"
-                                  : chip.key === "email"
-                                    ? "person"
-                                    : chip.key === "provider"
-                                      ? "dns"
-                                      : chip.key === "host"
-                                        ? "language"
-                                        : chip.key === "tool"
-                                          ? "build"
-                                          : null;
-                              return (
-                                <span
-                                  key={chip.key}
-                                  className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[9.5px] font-medium leading-none truncate max-w-[170px] ${chip.tone}`}
-                                >
-                                  {icon && (
-                                    <span className="material-symbols-outlined text-[11px] shrink-0 opacity-80">
-                                      {icon}
-                                    </span>
-                                  )}
-                                  <span className="truncate">
-                                    <HighlightedText
-                                      text={chip.label}
-                                      regex={searchRegex}
-                                      queryLower={queryLower}
-                                    />
-                                  </span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={(e) => handleCopySingle(e, entry)}
-                            aria-label="Sao chép dòng log này"
-                            title="Sao chép dòng log này"
-                            className="p-1 rounded hover:bg-slate-900/10 dark:hover:bg-white/10 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-[13px]">
-                              {copiedId === entry.rowKey ? "check" : "content_copy"}
-                            </span>
-                          </button>
-                          <span
-                            className={`material-symbols-outlined text-[15px] text-slate-500 transition-transform ${
-                              isExpanded ? "rotate-180 text-brand-700 dark:text-brand-300" : ""
-                            } ${hasDetails ? "opacity-80" : "opacity-30"}`}
-                          >
-                            expand_more
-                          </span>
-                        </div>
                       </div>
                     </div>
 
-                    {/* Expanded Detail Inspector */}
-                    {isExpanded && (
-                      <div className="bg-slate-100/90 dark:bg-black/45 border-t border-brand-500/15 px-4 py-2.5 text-[11px] space-y-2">
-                        <div className="flex items-center justify-between gap-2 text-[10px] text-slate-600 dark:text-slate-400 font-sans">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              Chi tiết dòng log
+                    {/* Col 4: Message & Structured HTTP Pill */}
+                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 min-w-0">
+                      {entry.http ? (
+                        <>
+                          <div className="inline-flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                            <span
+                              className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold leading-none shrink-0 ${
+                                METHOD_COLORS[entry.http.method] ||
+                                "bg-slate-500/15 text-slate-300 border-white/15"
+                              }`}
+                            >
+                              {entry.http.method}
                             </span>
-                            {entry.subTags.length > 0 && (
-                              <span>
-                                Nhãn phụ:{" "}
-                                <code className="text-brand-700 dark:text-brand-300">
-                                  {entry.subTags.join(" / ")}
-                                </code>
+                            <code className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] text-slate-100 truncate max-w-[200px] sm:max-w-[260px]">
+                              <HighlightedText
+                                text={entry.http.path}
+                                regex={searchRegex}
+                                queryLower={queryLower}
+                              />
+                            </code>
+                            {entry.http.status && (
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[9.5px] font-bold leading-none tabular-nums shrink-0 ${getHttpStatusTone(
+                                  entry.http.status
+                                )}`}
+                              >
+                                {entry.http.status}
                               </span>
                             )}
+                            {entry.http.duration && (
+                              <span className="rounded bg-sky-400/12 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] text-sky-300 leading-none tabular-nums shrink-0">
+                                {entry.http.duration}
+                              </span>
+                            )}
+                          </div>
+                          {extraHttpMessage && (
+                            <span
+                              className={`min-w-0 flex-1 ${
+                                wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                              } ${lvl.text}`}
+                              title={entry.message}
+                            >
+                              <HighlightedText
+                                text={extraHttpMessage}
+                                regex={searchRegex}
+                                queryLower={queryLower}
+                              />
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span
+                          className={`min-w-0 flex-1 ${
+                            wrapLines || isExpanded ? "whitespace-pre-wrap break-words" : "truncate"
+                          } ${lvl.text}`}
+                          title={entry.message}
+                        >
+                          <HighlightedText
+                            text={entry.message}
+                            regex={searchRegex}
+                            queryLower={queryLower}
+                          />
+                        </span>
+                      )}
+
+                      {entry.count > 1 && (
+                        <span className="inline-flex items-center rounded-full bg-sky-400/18 border border-sky-400/40 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 shrink-0 leading-none tabular-nums">
+                          ×{entry.count}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Col 5: Metadata Chips + Hover Actions */}
+                    <div className="flex items-center justify-between md:justify-end gap-1.5 min-w-0 max-w-full">
+                      {chips.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 min-w-0 max-w-full">
+                          {chips.map((chip) => {
+                            const icon =
+                              chip.key === "model"
+                                ? "psychology"
+                                : chip.key === "email"
+                                  ? "person"
+                                  : chip.key === "provider"
+                                    ? "dns"
+                                    : chip.key === "host"
+                                      ? "language"
+                                      : chip.key === "tool"
+                                        ? "build"
+                                        : null;
+                            return (
+                              <span
+                                key={chip.key}
+                                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-medium leading-none truncate max-w-[170px] ${chip.tone}`}
+                              >
+                                {icon && (
+                                  <span className="material-symbols-outlined text-[11px] shrink-0 opacity-80">
+                                    {icon}
+                                  </span>
+                                )}
+                                <span className="truncate">
+                                  <HighlightedText
+                                    text={chip.label}
+                                    regex={searchRegex}
+                                    queryLower={queryLower}
+                                  />
+                                </span>
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => handleCopySingle(e, entry)}
+                          aria-label="Sao chép dòng log này"
+                          title="Sao chép dòng log này"
+                          className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-slate-100 opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[13px]">
+                            {copiedId === entry.rowKey ? "check" : "content_copy"}
+                          </span>
+                        </button>
+                        <span
+                          className={`material-symbols-outlined text-[15px] text-slate-400 transition-transform ${
+                            isExpanded ? "rotate-180 text-sky-400" : ""
+                          } ${hasDetails ? "opacity-80" : "opacity-30"}`}
+                        >
+                          expand_more
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Expanded Detail Inspector */}
+                  {isExpanded && (
+                    <div className="bg-[#060B19]/90 border-t border-white/10 px-4 py-3 text-[11px] space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-[10.5px] text-slate-400 font-sans">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <span className="font-semibold text-slate-200">
+                            Chi tiết dòng Log
+                          </span>
+                          {entry.subTags.length > 0 && (
                             <span>
-                              Phân loại:{" "}
-                              <code className="text-brand-700 dark:text-brand-300">
-                                {entry.category}
+                              Nhãn phụ:{" "}
+                              <code className="text-sky-300 font-mono">
+                                {entry.subTags.join(" / ")}
                               </code>
                             </span>
-                          </div>
-                          <button
-                            type="button"
-                            data-cursor-target="true"
-                            onClick={(e) => handleCopySingle(e, entry)}
-                            className="inline-flex items-center gap-1 rounded border border-brand-500/30 bg-white/80 dark:bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] text-slate-800 dark:text-slate-200 hover:bg-brand-500/10 cursor-pointer"
-                          >
-                            <span className="material-symbols-outlined text-[12px]">
-                              {copiedId === entry.rowKey ? "check" : "content_copy"}
-                            </span>
-                            <span>{copiedId === entry.rowKey ? "Đã sao chép" : "Chép log gốc"}</span>
-                          </button>
+                          )}
+                          <span>
+                            Phân loại:{" "}
+                            <code className="text-indigo-300 font-mono">
+                              {entry.category}
+                            </code>
+                          </span>
                         </div>
-
-                        <div className="rounded-lg bg-white dark:bg-[#04070d] border border-brand-500/20 p-2.5 text-slate-800 dark:text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
-                          {entry.raw}
-                        </div>
-
-                        {entry.meta && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
-                            {Object.entries(entry.meta).map(([k, v]) => (
-                              <div
-                                key={k}
-                                className="flex items-start justify-between gap-2 rounded-md bg-white/80 dark:bg-white/[0.03] border border-slate-900/10 dark:border-white/[0.08] px-2.5 py-1"
-                              >
-                                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 shrink-0">
-                                  {k}
-                                </span>
-                                <span className="text-[10.5px] text-slate-800 dark:text-slate-200 break-all text-right">
-                                  {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <button
+                          type="button"
+                          data-cursor-target="true"
+                          onClick={(e) => handleCopySingle(e, entry)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-sky-400/30 bg-white/[0.05] px-2.5 py-1 font-mono text-[10px] text-slate-200 hover:bg-sky-400/15 cursor-pointer"
+                        >
+                          <span className="material-symbols-outlined text-[12px]">
+                            {copiedId === entry.rowKey ? "check" : "content_copy"}
+                          </span>
+                          <span>{copiedId === entry.rowKey ? "Đã sao chép" : "Chép Log gốc"}</span>
+                        </button>
                       </div>
-                    )}
-                  </div>
-                );
-              })
+
+                      <div className="glass-well rounded-xl p-3 text-slate-200 whitespace-pre-wrap break-all select-text leading-relaxed">
+                        {entry.raw}
+                      </div>
+
+                      {entry.meta && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 pt-0.5">
+                          {Object.entries(entry.meta).map(([k, v]) => (
+                            <div
+                              key={k}
+                              className="glass-well flex items-start justify-between gap-2 rounded-lg px-2.5 py-1.5"
+                            >
+                              <span className="text-[10px] font-semibold text-slate-400 shrink-0">
+                                {k}
+                              </span>
+                              <span className="text-[10.5px] text-slate-200 break-all text-right">
+                                {typeof v === "object" ? JSON.stringify(v) : String(v)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Compact Terminal Footer */}
+        <div className="shrink-0 bg-white/[0.03] border-t border-white/10 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 font-mono">
+          <div className="flex items-center gap-3 tabular-nums">
+            <span>
+              Hiển thị <strong className="text-slate-100">{filteredEntries.length}</strong> /{" "}
+              {entries.length} dòng
+            </span>
+            {trimmedQuery && (
+              <span className="text-amber-300">
+                Lọc: &ldquo;{trimmedQuery}&rdquo;
+              </span>
             )}
           </div>
 
-          {/* Compact Terminal Footer */}
-          <div className="shrink-0 bg-brand-50/90 dark:bg-[#081120] border-t border-brand-500/20 px-3.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600 dark:text-slate-400 font-mono">
-            <div className="flex items-center gap-3 tabular-nums">
-              <span>
-                Hiển thị <strong className="text-slate-900 dark:text-slate-100">{filteredEntries.length}</strong> /{" "}
-                {entries.length} dòng
-              </span>
-              {trimmedQuery && (
-                <span className="text-amber-700 dark:text-amber-300">
-                  Lọc: &ldquo;{trimmedQuery}&rdquo;
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] text-slate-500 hidden sm:inline font-sans">
-                Nhấn vào dòng để xem chi tiết
-              </span>
-              {!autoScroll && (
-                <MagneticButton strength={4}>
-                  <button
-                    type="button"
-                    data-cursor-target="true"
-                    onClick={scrollToBottom}
-                    className="inline-flex items-center gap-1 rounded-md border border-brand-500/40 bg-brand-500/15 px-2 py-0.5 text-[10px] font-semibold text-brand-800 dark:text-brand-300 hover:bg-brand-500/25 cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-[12px]">arrow_downward</span>
-                    <span>Cuộn xuống cuối</span>
-                  </button>
-                </MagneticButton>
-              )}
-            </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-[10.5px] text-slate-500 hidden sm:inline font-sans">
+              Nhấn vào dòng để xem chi tiết
+            </span>
+            {!autoScroll && (
+              <MagneticButton strength={4}>
+                <button
+                  type="button"
+                  data-cursor-target="true"
+                  onClick={scrollToBottom}
+                  className="inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-400/15 px-2.5 py-0.5 text-[10px] font-semibold text-sky-200 hover:bg-sky-400/25 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[12px]">arrow_downward</span>
+                  <span>Cuộn xuống cuối</span>
+                </button>
+              </MagneticButton>
+            )}
           </div>
         </div>
-      </HudFrame>
+      </section>
     </div>
   );
 }

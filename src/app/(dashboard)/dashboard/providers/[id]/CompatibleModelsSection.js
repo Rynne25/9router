@@ -4,72 +4,81 @@ import { useState } from "react";
 import PropTypes from "prop-types";
 import { Button } from "@/shared/components";
 import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
+
 function CompatibleModelRow({ modelId, fullModel, copied, onCopy, onDeleteAlias, onTest, testStatus, isTesting }) {
   const borderColor = testStatus === "ok"
-    ? "border-green-500/40"
+    ? "border-emerald-400/40"
     : testStatus === "error"
-    ? "border-red-500/40"
-    : "border-border";
+      ? "border-rose-400/40"
+      : "border-white/10 hover:border-sky-400/35";
 
   const iconColor = testStatus === "ok"
-    ? "#22c55e"
+    ? "#34D399"
     : testStatus === "error"
-    ? "#ef4444"
-    : undefined;
+      ? "#FB7185"
+      : undefined;
 
   return (
-    <div className={`flex items-center gap-3 p-3 rounded-lg border ${borderColor} hover:bg-sidebar/50`}>
+    <div className={`glass-well flex items-center gap-3 p-3 rounded-xl border ${borderColor} transition-colors`}>
       <span
-        className="material-symbols-outlined text-base text-text-muted"
+        className="material-symbols-outlined text-base text-sky-400"
         style={iconColor ? { color: iconColor } : undefined}
       >
         {testStatus === "ok" ? "check_circle" : testStatus === "error" ? "cancel" : "smart_toy"}
       </span>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium truncate">{modelId}</p>
-        <div className="flex items-center gap-1 mt-1">
-          <code className="text-xs text-text-muted font-mono bg-sidebar px-1.5 py-0.5 rounded">{fullModel}</code>
+        <p className="text-sm font-medium text-text-main truncate">{modelId}</p>
+        <div className="flex items-center gap-1.5 mt-1">
+          <code className="text-xs text-text-muted font-mono rounded bg-white/[0.04] px-1.5 py-0.5">{fullModel}</code>
           <div className="relative group/btn">
             <button
+              type="button"
               onClick={() => onCopy(fullModel, `model-${modelId}`)}
-              className="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary"
+              className="p-1 rounded-lg text-text-muted hover:bg-white/10 hover:text-sky-300 transition-colors cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">
                 {copied === `model-${modelId}` ? "check" : "content_copy"}
               </span>
             </button>
-            <span className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-              {copied === `model-${modelId}` ? "Copied!" : "Copy"}
-            </span>
           </div>
           {onTest && (
             <div className="relative group/btn">
               <button
+                type="button"
                 onClick={onTest}
                 disabled={isTesting}
-                className="p-0.5 hover:bg-sidebar rounded text-text-muted hover:text-primary transition-colors"
+                className="p-1 rounded-lg text-text-muted hover:bg-white/10 hover:text-sky-300 transition-colors cursor-pointer"
               >
                 <span className="material-symbols-outlined text-sm" style={isTesting ? { animation: "spin 1s linear infinite" } : undefined}>
                   {isTesting ? "progress_activity" : "science"}
                 </span>
               </button>
-              <span className="pointer-events-none absolute top-5 left-1/2 -translate-x-1/2 text-[10px] text-text-muted whitespace-nowrap opacity-0 group-hover/btn:opacity-100 transition-opacity">
-                {isTesting ? "Testing..." : "Test"}
-              </span>
             </div>
           )}
         </div>
       </div>
       <button
+        type="button"
         onClick={onDeleteAlias}
-        className="p-1 hover:bg-red-50 rounded text-red-500"
-        title="Remove model"
+        className="p-1.5 rounded-lg text-text-muted hover:bg-rose-500/15 hover:text-rose-400 transition-colors cursor-pointer"
+        title="Xóa model"
       >
         <span className="material-symbols-outlined text-sm">delete</span>
       </button>
     </div>
   );
 }
+
+CompatibleModelRow.propTypes = {
+  modelId: PropTypes.string.isRequired,
+  fullModel: PropTypes.string.isRequired,
+  copied: PropTypes.string,
+  onCopy: PropTypes.func.isRequired,
+  onDeleteAlias: PropTypes.func.isRequired,
+  onTest: PropTypes.func,
+  testStatus: PropTypes.oneOf(["ok", "error"]),
+  isTesting: PropTypes.bool,
+};
 
 export default function CompatibleModelsSection({ providerStorageAlias, providerDisplayAlias, modelAliases, customModels, copied, onCopy, onDeleteAlias, onAddCustomModel, onDeleteCustomModel, connections, isAnthropic }) {
   const [newModel, setNewModel] = useState("");
@@ -107,7 +116,7 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
     if (!newModel.trim() || adding) return;
     const modelId = newModel.trim();
     if (allModels.some((model) => model.id === modelId)) {
-      alert("Model already exists for this provider.");
+      alert("Model đã tồn tại cho nhà cung cấp này.");
       return;
     }
 
@@ -132,12 +141,12 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
       const res = await fetch(`/api/providers/${activeConnection.id}/models`);
       const data = await res.json();
       if (!res.ok) {
-        alert(data.error || "Failed to import models");
+        alert(data.error || "Nhập model thất bại");
         return;
       }
       const models = data.models || [];
       if (models.length === 0) {
-        alert("No models returned from /models.");
+        alert("Endpoint /models không trả về model nào.");
         return;
       }
       let importedCount = 0;
@@ -149,7 +158,7 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
         importedCount += 1;
       }
       if (importedCount === 0) {
-        alert("No new models were added.");
+        alert("Không có model mới nào được thêm.");
       }
     } catch (error) {
       console.log("Error importing models:", error);
@@ -162,8 +171,8 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-text-muted">
-        Add {isAnthropic ? "Anthropic" : "OpenAI"}-compatible models manually or import them from the /models endpoint.
+      <p className="text-xs text-text-muted">
+        Thêm model tương thích {isAnthropic ? "Anthropic" : "OpenAI"} thủ công hoặc nhập tự động từ endpoint /models.
       </p>
 
       <div className="flex items-end gap-2 flex-wrap">
@@ -175,26 +184,26 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
             value={newModel}
             onChange={(e) => setNewModel(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
-            placeholder={isAnthropic ? "claude-3-opus-20240229" : "gpt-4o"}
-            className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
+            placeholder={isAnthropic ? "claude-3-5-sonnet-20241022" : "gpt-4o"}
+            className="glass-well w-full px-3 py-2 text-xs font-mono rounded-xl text-text-main focus:outline-none focus:border-sky-400/50"
           />
         </div>
         <Button size="sm" icon="add" onClick={handleAdd} disabled={!newModel.trim() || adding}>
-          {adding ? "Adding..." : "Add"}
+          {adding ? "Đang thêm..." : "Thêm"}
         </Button>
         <Button size="sm" variant="secondary" icon="download" onClick={handleImport} disabled={!canImport || importing}>
-          {importing ? "Importing..." : "Import from /models"}
+          {importing ? "Đang nạp..." : "Nhập từ /models"}
         </Button>
       </div>
 
       {!canImport && (
         <p className="text-xs text-text-muted">
-          Add a connection to enable importing models.
+          Cần ít nhất một kết nối đang bật để có thể nhập tự động.
         </p>
       )}
 
       {allModels.length > 0 && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5">
           {allModels.map(({ id, alias, source }) => (
             <CompatibleModelRow
               key={`${source}-${providerStorageAlias}/${id}`}

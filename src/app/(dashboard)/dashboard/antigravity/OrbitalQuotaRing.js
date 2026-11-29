@@ -8,41 +8,46 @@ import { cn } from "@/shared/utils/cn";
 function getQuotaTone(percentage, isBlocked) {
   if (isBlocked) {
     return {
-      stroke: "#F43F5E",
-      glow: "rgba(244, 63, 94, 0.45)",
-      text: "text-rose-600 dark:text-rose-400",
-      badge: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+      stroke: "#FB7185",
+      strokeEnd: "#F43F5E",
+      glow: "rgba(251, 113, 133, 0.48)",
+      text: "text-rose-400",
+      orbit: "rgba(251, 113, 133, 0.24)",
     };
   }
   if (percentage === null || percentage === undefined) {
     return {
-      stroke: "#6374FF",
-      glow: "rgba(99, 116, 255, 0.35)",
-      text: "text-text-muted",
-      badge: "border-brand-500/25 bg-brand-500/10 text-brand-600 dark:text-brand-400",
+      stroke: "#38BDF8",
+      strokeEnd: "#6366F1",
+      glow: "rgba(56, 189, 248, 0.36)",
+      text: "text-slate-300",
+      orbit: "rgba(56, 189, 248, 0.22)",
     };
   }
   if (percentage > 70) {
     return {
-      stroke: "#10B981",
-      glow: "rgba(16, 185, 129, 0.45)",
-      text: "text-emerald-600 dark:text-emerald-400",
-      badge: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+      stroke: "#34D399",
+      strokeEnd: "#38BDF8",
+      glow: "rgba(52, 211, 153, 0.46)",
+      text: "text-emerald-400",
+      orbit: "rgba(52, 211, 153, 0.22)",
     };
   }
   if (percentage >= 30) {
     return {
-      stroke: "#F59E0B",
-      glow: "rgba(245, 158, 11, 0.45)",
-      text: "text-amber-600 dark:text-amber-400",
-      badge: "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      stroke: "#FBBF24",
+      strokeEnd: "#F59E0B",
+      glow: "rgba(251, 191, 36, 0.44)",
+      text: "text-amber-400",
+      orbit: "rgba(251, 191, 36, 0.22)",
     };
   }
   return {
-    stroke: "#F43F5E",
-    glow: "rgba(244, 63, 94, 0.45)",
-    text: "text-rose-600 dark:text-rose-400",
-    badge: "border-rose-500/30 bg-rose-500/10 text-rose-600 dark:text-rose-400",
+    stroke: "#FB7185",
+    strokeEnd: "#F43F5E",
+    glow: "rgba(251, 113, 133, 0.46)",
+    text: "text-rose-400",
+    orbit: "rgba(251, 113, 133, 0.22)",
   };
 }
 
@@ -56,7 +61,9 @@ export default function OrbitalQuotaRing({
   className = "",
 }) {
   const { motionPaused } = useHudPrefs();
-  const filterId = useId();
+  const uid = useId();
+  const filterId = `${uid}-glow`;
+  const gradId = `${uid}-grad`;
 
   const hasValue = typeof percentage === "number" && Number.isFinite(percentage);
   const clamped = hasValue ? Math.max(0, Math.min(100, Math.round(percentage))) : 0;
@@ -83,32 +90,34 @@ export default function OrbitalQuotaRing({
           aria-hidden="true"
         >
           <defs>
+            <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor={tone.stroke} />
+              <stop offset="100%" stopColor={tone.strokeEnd} />
+            </linearGradient>
             <filter id={filterId} x="-25%" y="-25%" width="150%" height="150%">
               <feDropShadow dx="0" dy="0" stdDeviation="2.5" floodColor={tone.glow} />
             </filter>
           </defs>
 
-          {/* Outer subtle orbital telemetry track */}
+          {/* Outer crystalline orbital track */}
           <circle
             cx={center}
             cy={center}
             r={radius + strokeWidth * 0.65}
             fill="none"
-            stroke="currentColor"
+            stroke={tone.orbit}
             strokeWidth={1}
             strokeDasharray="2 4"
-            className="text-brand-500/25 dark:text-brand-400/20"
           />
 
-          {/* Base ring */}
+          {/* Recessed glass base ring */}
           <circle
             cx={center}
             cy={center}
             r={radius}
             fill="none"
-            stroke="currentColor"
+            stroke="rgba(255, 255, 255, 0.08)"
             strokeWidth={strokeWidth}
-            className="text-black/[0.08] dark:text-white/[0.08]"
           />
 
           {/* Active quota arc */}
@@ -117,7 +126,7 @@ export default function OrbitalQuotaRing({
             cy={center}
             r={radius}
             fill="none"
-            stroke={tone.stroke}
+            stroke={`url(#${gradId})`}
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -132,21 +141,21 @@ export default function OrbitalQuotaRing({
 
         <div className="absolute inset-0 flex items-center justify-center">
           {isBlocked ? (
-            <span className="font-mono text-[11px] font-bold tracking-tight text-rose-600 dark:text-rose-400 hud-telemetry-num">
+            <span className="font-mono text-[10.5px] font-bold tracking-tight text-rose-400 hud-telemetry-num">
               403
             </span>
           ) : hasValue ? (
             <span
               className={cn(
                 "font-mono font-bold tracking-tight hud-telemetry-num",
-                size >= 68 ? "text-sm" : size >= 52 ? "text-xs" : "text-[10px]",
+                size >= 68 ? "text-sm" : size >= 46 ? "text-[11px]" : "text-[10px]",
                 tone.text
               )}
             >
               <NumberTicker value={clamped} suffix="%" />
             </span>
           ) : (
-            <span className="font-mono text-[11px] font-semibold text-text-muted hud-telemetry-num">
+            <span className="font-mono text-[10.5px] font-semibold text-slate-400 hud-telemetry-num">
               {isLoading ? "..." : "--"}
             </span>
           )}
@@ -154,7 +163,7 @@ export default function OrbitalQuotaRing({
       </div>
 
       {label ? (
-        <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">
+        <span className="text-[10px] font-medium tracking-wide text-slate-400">
           {label}
         </span>
       ) : null}

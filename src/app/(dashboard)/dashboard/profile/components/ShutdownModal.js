@@ -20,10 +20,10 @@ export default function ShutdownModal({ isOpen, onClose }) {
       isOpen={isOpen}
       onClose={onClose}
       onConfirm={handleShutdown}
-      title="Close Proxy"
-      message="Are you sure you want to close the proxy server?"
-      confirmText="Close"
-      cancelText="Cancel"
+      title="Tắt máy chủ Proxy"
+      message="Bạn có chắc chắn muốn dừng máy chủ 9Router Proxy ngay bây giờ không?"
+      confirmText="Tắt máy chủ"
+      cancelText="Hủy"
       variant="danger"
       loading={isShuttingDown}
     />

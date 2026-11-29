@@ -6,7 +6,7 @@ import ModelFamilyCard, { buildModelFamilies } from "./ModelFamilyCard";
 
 /**
  * Render built-in provider models either as flat ModelRows, a 2-column grid of ModelFamilyCards,
- * or collapsible series groups (Gemini 4, Gemini 3.x, Claude, Other) for large catalogs.
+ * or collapsible series groups (Gemini 4, Gemini 3.x, Claude, Khác) for large catalogs.
  */
 export default function ModelSeriesGroupList({
   providerId,
@@ -89,28 +89,28 @@ export default function ModelSeriesGroupList({
       { key: "g4", label: "Gemini 4 Series (Argon & Hydrogen)", fams: g4 },
       { key: "g3", label: "Gemini 3.x (Flash & Lite)", fams: g3 },
       { key: "cl", label: "Claude Series (Opus & Sonnet)", fams: cl },
-      { key: "other", label: "Other Models", fams: rest },
+      { key: "other", label: "Các model khác", fams: rest },
     ].filter((g) => g.fams.length > 0);
 
     if (seriesGroups.length > 1) {
       return (
-        <div className="w-full flex flex-col gap-2.5">
+        <div className="w-full flex flex-col gap-3">
           {seriesGroups.map((sg) => {
             const totalModels = sg.fams.reduce((acc, f) => acc + f.variants.length, 0);
             return (
-              <details key={sg.key} open className="group rounded-lg border border-border bg-surface/20 overflow-hidden">
-                <summary className="flex items-center justify-between px-3 py-2 cursor-pointer select-none bg-surface/50 hover:bg-surface transition-colors">
+              <details key={sg.key} open className="group glass-panel rounded-2xl overflow-hidden border border-white/10">
+                <summary className="flex items-center justify-between px-4 py-3 cursor-pointer select-none bg-white/[0.02] hover:bg-white/[0.04] transition-colors">
                   <span className="text-xs font-semibold text-text-main">{sg.label}</span>
                   <div className="flex items-center gap-2">
-                    <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px] font-medium">
-                      {sg.fams.length} / {totalModels}
+                    <span className="px-2 py-0.5 rounded-full border border-sky-400/30 bg-sky-400/12 text-sky-300 font-mono text-[10px] tabular-nums">
+                      {sg.fams.length} họ / {totalModels} model
                     </span>
                     <span className="material-symbols-outlined text-[16px] text-text-muted transition-transform group-open:rotate-180">
                       expand_more
                     </span>
                   </div>
                 </summary>
-                <div className="p-2.5 grid grid-cols-1 lg:grid-cols-2 gap-2.5 border-t border-border/60">
+                <div className="p-3.5 grid grid-cols-1 lg:grid-cols-2 gap-3 border-t border-white/[0.08]">
                   {sg.fams.map(renderFam)}
                 </div>
               </details>
@@ -121,7 +121,7 @@ export default function ModelSeriesGroupList({
     }
   }
 
-  return <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-2.5">{families.map(renderFam)}</div>;
+  return <div className="w-full grid grid-cols-1 lg:grid-cols-2 gap-3">{families.map(renderFam)}</div>;
 }
 
 ModelSeriesGroupList.propTypes = {

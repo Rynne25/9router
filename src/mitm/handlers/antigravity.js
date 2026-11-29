@@ -1,18 +1,15 @@
 const { err, createResponseDumper } = require("../logger");
 const { IS_DEV } = require("../config");
-const { fetchRouter, pipeSSE } = require("./base");
+const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeSSE } = require("./base");
 
 /**
  * Intercept Antigravity request — forward Gemini body as-is to /v1/chat/completions.
  * Router auto-detects format via body.userAgent==="antigravity" + body.request.contents,
  * runs antigravity→openai→provider→openai→antigravity translators internally.
  */
-async function intercept(req, res, bodyBuffer, mappedModel) {
+async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
   const dumper = IS_DEV ? createResponseDumper(req, "intercept-antigravity") : null;
   const isStream = req.url.includes(":streamGenerateContent");
-  const controller = new AbortController();
-  const onClose = () => { if (!res.writableEnded) controller.abort(); };
-  res.once("close", onClose);
   try {
     const body = JSON.parse(bodyBuffer.toString());
     if (body.model) body.model = mappedModel;
@@ -29,10 +26,14 @@ async function intercept(req, res, bodyBuffer, mappedModel) {
       }
     }
 
-    const routerRes = await fetchRouter(body, "/v1/chat/completions", req.headers, controller.signal);
+    const routerRes = await fetchRouterWithFailSafe(body, "/v1/chat/completions", req.headers, res);
     await pipeSSE(routerRes, res, dumper);
   } catch (error) {
-    if (error.name === "AbortError" || controller.signal.aborted || res.destroyed) {
+    if (await tryFailSafePassthrough("antigravity", error, req, res, bodyBuffer, passthrough)) {
+      if (dumper) dumper.end();
+      return;
+    }
+    if ((error.name === "AbortError" && !error.__mitmRouterDown) || res.destroyed) {
       if (dumper) dumper.end();
       return;
     }
@@ -47,8 +48,6 @@ async function intercept(req, res, bodyBuffer, mappedModel) {
         res.end(JSON.stringify({ error: { message: error.message, type: "mitm_error" } }));
       }
     }
-  } finally {
-    res.removeListener("close", onClose);
   }
 }
 

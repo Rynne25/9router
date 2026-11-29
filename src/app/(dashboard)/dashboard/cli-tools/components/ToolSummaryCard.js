@@ -3,39 +3,97 @@
 import { memo } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Card } from "@/shared/components";
 
 // Derive simple connected/configured/not-installed status from API payload
 function getStatus(status, tool) {
-  if (tool?.configType === "guide") return { label: "Guide", cls: "bg-blue-500/10 text-blue-600 dark:text-blue-400" };
-  if (!status) return { label: "Unknown", cls: "bg-gray-500/10 text-gray-500" };
-  if (!status.installed) return { label: "Not installed", cls: "bg-gray-500/10 text-gray-500" };
-  if (status.has9Router) return { label: "Connected", cls: "bg-green-500/10 text-green-600 dark:text-green-400" };
-  return { label: "Not configured", cls: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400" };
+  if (tool?.configType === "guide") {
+    return {
+      label: "Hướng dẫn",
+      cls: "border-sky-400/35 bg-sky-500/12 text-sky-300",
+      dot: "bg-sky-400",
+    };
+  }
+  if (!status) {
+    return {
+      label: "Không xác định",
+      cls: "border-white/10 bg-white/[0.04] text-text-muted",
+      dot: "bg-slate-400",
+    };
+  }
+  if (!status.installed) {
+    return {
+      label: "Chưa cài đặt",
+      cls: "border-white/10 bg-white/[0.04] text-text-muted",
+      dot: "bg-slate-500",
+    };
+  }
+  if (status.has9Router) {
+    return {
+      label: "Đã kết nối",
+      cls: "border-emerald-400/35 bg-emerald-500/15 text-emerald-300",
+      dot: "bg-emerald-400 shadow-[0_0_6px_#34d399]",
+    };
+  }
+  return {
+    label: "Chưa cấu hình",
+    cls: "border-amber-400/35 bg-amber-500/15 text-amber-300",
+    dot: "bg-amber-400",
+  };
 }
 
 function ToolSummaryCard({ toolId, tool, status }) {
   const s = getStatus(status, tool);
+
   return (
-    <Link href={`/dashboard/cli-tools/${toolId}`} className="block">
-      <Card padding="sm" className="h-full overflow-hidden hover:border-primary/50 transition-colors cursor-pointer">
-        <div className="flex h-full flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <div className="size-8 flex items-center justify-center shrink-0">
+    <Link href={`/dashboard/cli-tools/${toolId}`} className="block group">
+      <div className="glass-panel h-full rounded-2xl p-4 overflow-hidden border border-white/10 hover:border-sky-400/45 transition-all cursor-pointer flex flex-col justify-between gap-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="size-10 rounded-xl glass-well flex items-center justify-center shrink-0 border border-white/10">
               {tool.image ? (
-                <Image src={tool.image} alt={tool.name} width={32} height={32} className="size-8 object-contain rounded-lg" sizes="32px" onError={(e) => { e.target.style.display = "none"; }} loading="lazy" decoding="async" />
+                <Image
+                  src={tool.image}
+                  alt={tool.name}
+                  width={32}
+                  height={32}
+                  className="size-7 object-contain rounded-md"
+                  sizes="32px"
+                  onError={(e) => { e.target.style.display = "none"; }}
+                  loading="lazy"
+                  decoding="async"
+                />
               ) : tool.icon ? (
-                <span className="material-symbols-outlined text-[28px]" style={{ color: tool.color }}>{tool.icon}</span>
-              ) : null}
+                <span className="material-symbols-outlined text-[24px]" style={{ color: tool.color }}>
+                  {tool.icon}
+                </span>
+              ) : (
+                <span className="material-symbols-outlined text-[24px] text-sky-400">
+                  terminal
+                </span>
+              )}
             </div>
-            <div className="min-w-0 flex-1">
-              <h3 className="font-medium text-sm truncate">{tool.name}</h3>
-              <span className={`inline-block mt-1 px-1.5 py-0.5 text-[10px] font-medium rounded-full ${s.cls}`}>{s.label}</span>
+            <div className="min-w-0">
+              <h3 className="font-bold text-sm text-text-main group-hover:text-sky-300 transition-colors whitespace-normal leading-snug">
+                {tool.name}
+              </h3>
+              <p className="text-xs text-text-muted line-clamp-1 mt-0.5">{tool.description}</p>
             </div>
-            <span className="material-symbols-outlined text-text-muted text-[18px] shrink-0">chevron_right</span>
           </div>
+          <span className="material-symbols-outlined text-text-muted group-hover:text-sky-300 group-hover:translate-x-0.5 transition-all text-[18px] shrink-0 mt-1">
+            chevron_right
+          </span>
         </div>
-      </Card>
+
+        <div className="pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2">
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-mono font-bold rounded-full border ${s.cls}`}>
+            <span className={`size-1.5 rounded-full ${s.dot}`} />
+            <span>{s.label}</span>
+          </span>
+          <span className="text-[11px] font-mono text-text-muted">
+            /{toolId}
+          </span>
+        </div>
+      </div>
     </Link>
   );
 }

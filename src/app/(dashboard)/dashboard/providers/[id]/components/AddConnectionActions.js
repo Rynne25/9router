@@ -43,11 +43,11 @@ export default function AddConnectionActions({
 
   const primaryLabel = isEmptyState
     ? isCompatible
-      ? "Add API Key"
+      ? "Thêm API Key"
       : providerId === "iflow"
         ? "OAuth"
-        : "Add Connection"
-    : "Add";
+        : "Thêm kết nối"
+    : "Thêm kết nối";
 
   return (
     <>
@@ -63,7 +63,7 @@ export default function AddConnectionActions({
           icon="cookie"
           variant="secondary"
           onClick={onOpenIFlowCookie}
-          title={isEmptyState ? undefined : "Add connection using browser cookie"}
+          title={isEmptyState ? undefined : "Thêm kết nối bằng Cookie trình duyệt"}
           className={buttonClass}
         >
           Cookie
@@ -78,7 +78,7 @@ export default function AddConnectionActions({
           title={isEmptyState ? undefined : translate("Bulk import codex accounts from JSON")}
           className={buttonClass}
         >
-          {translate("Bulk Add")}
+          Nhập hàng loạt
         </Button>
       )}
       {!isCompatible && providerId === "grok-cli" && (
@@ -90,12 +90,12 @@ export default function AddConnectionActions({
           title={isEmptyState ? undefined : translate("Bulk import Grok CLI accounts from JSON")}
           className={buttonClass}
         >
-          {translate("Bulk Add")}
+          Nhập hàng loạt
         </Button>
       )}
       {!isCompatible && isEmptyState && providerId === "antigravity" && (
         <Button size="sm" icon="playlist_add" variant="secondary" onClick={onOpenBulkAntigravity}>
-          {translate("Bulk Add")}
+          Nhập hàng loạt
         </Button>
       )}
       <Button size="sm" icon="add" onClick={onTriggerAdd} className={buttonClass}>

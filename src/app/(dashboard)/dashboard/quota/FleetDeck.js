@@ -21,32 +21,29 @@ import { useProviderLimitsData } from "../usage/components/ProviderLimits/hooks/
 import { useQuotaAutoRefresh } from "../usage/components/ProviderLimits/hooks/useQuotaAutoRefresh";
 import { useConnectionQuickActions } from "../usage/components/ProviderLimits/hooks/useConnectionQuickActions";
 
-const HAIRLINE = "border-white/[0.07]";
-const PANEL = "bg-[#111318]";
-
 const LED_CLASS = {
-  healthy: "bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.55)]",
-  low: "bg-amber-400 shadow-[0_0_8px_2px_rgba(251,191,36,0.5)]",
-  exhausted: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.55)]",
-  blocked: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.55)]",
-  error: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.55)]",
+  healthy: "bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.65)]",
+  low: "bg-amber-400 shadow-[0_0_8px_2px_rgba(251,191,36,0.6)]",
+  exhausted: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.65)]",
+  blocked: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.65)]",
+  error: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.65)]",
   disabled: "bg-zinc-600",
-  loading: "bg-cyan-400 animate-pulse shadow-[0_0_8px_2px_rgba(34,211,238,0.45)]",
+  loading: "bg-sky-400 animate-pulse shadow-[0_0_8px_2px_rgba(56,189,248,0.55)]",
 };
 
 const STATUS_LABEL = {
-  healthy: "SẴN SÀNG",
-  low: "SẮP HẾT",
-  exhausted: "HẾT HẠN MỨC",
-  blocked: "BỊ CHẶN",
-  error: "LỖI",
-  disabled: "ĐÃ TẮT",
-  loading: "ĐANG TẢI",
+  healthy: "Sẵn sàng",
+  low: "Sắp hết",
+  exhausted: "Hết hạn mức",
+  blocked: "Bị chặn",
+  error: "Lỗi",
+  disabled: "Đã tắt",
+  loading: "Đang tải",
 };
 
 const TIER_CLASS = {
   free: "border-zinc-500/30 text-zinc-400",
-  pro: "border-violet-400/40 text-violet-300",
+  pro: "border-purple-400/40 text-purple-300",
   plus: "border-sky-400/40 text-sky-300",
   pro_jiro: "border-indigo-400/40 text-indigo-300",
   ultra: "border-amber-400/45 text-amber-300",
@@ -91,7 +88,7 @@ function Led({ status, className = "" }) {
 function TierBadge({ tier }) {
   if (!tier) return null;
   return (
-    <span className={`px-1.5 py-px rounded-[3px] border font-mono text-[9.5px] leading-4 tracking-wider bg-white/[0.02] ${TIER_CLASS[tier.key] || TIER_CLASS.free}`}>
+    <span className={`px-1.5 py-0.5 rounded-md border font-mono text-[9.5px] tabular-nums tracking-wide bg-white/[0.03] ${TIER_CLASS[tier.key] || TIER_CLASS.free}`}>
       {tier.label}
     </span>
   );
@@ -105,7 +102,7 @@ function SegGauge({ pct, segments = 24 }) {
       {Array.from({ length: segments }, (_, i) => (
         <span
           key={i}
-          className={`flex-1 rounded-[1px] ${i < lit ? tone.bar : "bg-white/[0.06]"}`}
+          className={`flex-1 rounded-[1.5px] ${i < lit ? tone.bar : "bg-white/[0.08]"}`}
           style={i < lit ? { boxShadow: `0 0 5px ${tone.glow}` } : undefined}
         />
       ))}
@@ -116,12 +113,12 @@ function SegGauge({ pct, segments = 24 }) {
 function GaugeRow({ label, tag, pct, resetAt }) {
   const tone = pctTone(pct);
   return (
-    <div className="space-y-1">
+    <div className="space-y-1.5">
       <div className="flex items-baseline gap-2 font-mono text-[11px]">
-        <span className="text-zinc-200 truncate">{label}</span>
-        {tag && <span className="text-[9px] tracking-wider text-zinc-500">{tag}</span>}
-        <span className="ml-auto text-zinc-500">reset {formatResetTime(resetAt)}</span>
-        <span className={`w-10 text-right tabular-nums ${tone.text}`}>{pct}%</span>
+        <span className="text-text-main truncate">{label}</span>
+        {tag && <span className="text-[9.5px] tracking-wide text-sky-300 font-semibold">{tag}</span>}
+        <span className="ml-auto text-text-muted">reset {formatResetTime(resetAt)}</span>
+        <span className={`w-10 text-right tabular-nums font-semibold ${tone.text}`}>{pct}%</span>
       </div>
       <SegGauge pct={pct} />
     </div>
@@ -129,35 +126,35 @@ function GaugeRow({ label, tag, pct, resetAt }) {
 }
 
 function SectionTitle({ children }) {
-  return <div className="font-mono text-[10px] tracking-[0.18em] text-zinc-500 uppercase mb-2.5">{children}</div>;
+  return <div className="text-xs font-semibold tracking-wide text-sky-300 mb-2.5 flex items-center gap-1.5"><span className="size-1.5 rounded-full bg-sky-400" />{children}</div>;
 }
 
 function ActionButton({ icon, label, onClick, disabled, busy, tone = "default", title }) {
   const toneCls =
     tone === "danger"
-      ? "text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/[0.06]"
-      : "text-zinc-200 hover:border-emerald-400/40 hover:bg-emerald-400/[0.05]";
+      ? "text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/12"
+      : "text-text-main hover:border-sky-400/45 hover:bg-sky-400/10 hover:text-sky-200";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
       title={title}
-      className={`flex items-center gap-1.5 h-8 px-2.5 rounded-md border ${HAIRLINE} bg-white/[0.02] font-mono text-[11px] transition-colors disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
+      className={`glass-well flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white/10 text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
     >
-      <span className={`material-symbols-outlined text-[15px] ${busy ? "animate-spin" : ""}`}>{busy ? "progress_activity" : icon}</span>
-      {label}
+      <span suppressHydrationWarning translate="no" className={`material-symbols-outlined notranslate text-[15px] ${busy ? "animate-spin" : ""}`}>{busy ? "progress_activity" : icon}</span>
+      <span>{label}</span>
     </button>
   );
 }
 
-function Select({ value, onChange, options, label, className = "" }) {
+function SelectField({ value, onChange, options, label, className = "" }) {
   return (
     <select
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-8 rounded-md border ${HAIRLINE} bg-[#0A0B0E] px-2 font-mono text-[11px] text-zinc-300 outline-none focus:border-emerald-400/40 ${className}`}
+      className={`glass-well h-8 rounded-xl px-2.5 text-xs text-text-main outline-none focus:border-sky-400/50 ${className}`}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -178,22 +175,24 @@ function MasterRow({ conn, quota, error, active, onSelect }) {
     <button
       type="button"
       onClick={() => onSelect(conn.id)}
-      className={`w-full text-left grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 px-3 py-2 border-b ${HAIRLINE} border-l-2 transition-colors ${
-        active ? "bg-white/[0.045] border-l-emerald-400" : "border-l-transparent hover:bg-white/[0.02]"
+      className={`w-full text-left grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3.5 py-2.5 border-b border-white/[0.06] border-l-2 transition-colors cursor-pointer ${
+        active
+          ? "bg-sky-400/12 border-l-sky-400"
+          : "border-l-transparent hover:bg-white/[0.03]"
       } ${conn.isActive === false ? "opacity-60" : ""}`}
     >
       <Led status={status} />
       <div className="min-w-0">
-        <div className="truncate text-[12.5px] text-zinc-100 leading-4">{getConnectionLabel(conn) || conn.id}</div>
-        <div className="truncate font-mono text-[10px] text-zinc-500 leading-4">{secondary}</div>
+        <div className="truncate text-xs font-medium text-text-main leading-snug">{getConnectionLabel(conn) || conn.id}</div>
+        <div className="truncate font-mono text-[10.5px] text-text-muted leading-tight">{secondary}</div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <TierBadge tier={tier} />
         <div className="w-16 flex flex-col items-end gap-1">
-          <span className={`font-mono text-[10.5px] tabular-nums leading-none ${tone ? tone.text : "text-zinc-600"}`}>
+          <span className={`font-mono text-[11px] tabular-nums font-semibold leading-none ${tone ? tone.text : "text-text-muted"}`}>
             {pct === null ? "--" : `${pct}%`}
           </span>
-          <span className="block w-full h-[3px] rounded-full bg-white/[0.07] overflow-hidden">
+          <span className="block w-full h-[3.5px] rounded-full bg-white/[0.08] overflow-hidden">
             {tone && <span className={`block h-full ${tone.bar}`} style={{ width: `${pct}%` }} />}
           </span>
         </div>
@@ -242,26 +241,26 @@ function Inspector({
 
   const proxyName = proxyPools.find((p) => p.id === proxyPoolId)?.name;
   const meta = [
-    ["PROVIDER", providerLabel(conn.provider)],
-    ["PRIORITY", conn.priority ?? "-"],
-    ["LAST USED", fmtDate(conn.lastUsedAt)],
-    ["TOKEN EXPIRES", fmtDate(conn.expiresAt)],
-    ["TEST STATUS", conn.testStatus || "-"],
-    ["PROJECT", conn.providerSpecificData?.projectId || conn.projectId || "-"],
-    ["PROXY", proxyPoolId ? proxyName || proxyPoolId : conn.providerSpecificData?.connectionProxyEnabled ? "custom URL" : "direct"],
+    ["Nhà cung cấp", providerLabel(conn.provider)],
+    ["Độ ưu tiên", conn.priority ?? "-"],
+    ["Lần dùng cuối", fmtDate(conn.lastUsedAt)],
+    ["Hết hạn Token", fmtDate(conn.expiresAt)],
+    ["Trạng thái kiểm tra", conn.testStatus || "-"],
+    ["Project", conn.providerSpecificData?.projectId || conn.projectId || "-"],
+    ["Proxy", proxyPoolId ? proxyName || proxyPoolId : conn.providerSpecificData?.connectionProxyEnabled ? "custom URL" : "trực tiếp"],
     ["ID", conn.id.slice(0, 8)],
   ];
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <div className={`px-5 py-4 border-b ${HAIRLINE} flex items-start gap-3`}>
+      <div className="px-5 py-4 border-b border-white/[0.08] flex items-start gap-3.5 bg-white/[0.015]">
         <Led status={status} className="mt-1.5 !size-2.5" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-[15px] text-zinc-50 font-medium truncate">{getConnectionLabel(conn) || conn.id}</h2>
+            <h2 className="text-sm sm:text-base text-text-main font-semibold truncate">{getConnectionLabel(conn) || conn.id}</h2>
             <TierBadge tier={tier} />
           </div>
-          <div className="mt-0.5 font-mono text-[10.5px] tracking-wider text-zinc-500">
+          <div className="mt-0.5 text-xs text-text-muted">
             {STATUS_LABEL[status]} · {providerLabel(conn.provider)}
             {quota?.message ? ` · ${quota.message}` : ""}
           </div>
@@ -270,13 +269,13 @@ function Inspector({
           type="button"
           onClick={() => onRefresh(conn.id, conn.provider)}
           title="Làm mới hạn mức"
-          className={`size-8 grid place-items-center rounded-md border ${HAIRLINE} text-zinc-400 hover:text-emerald-300 hover:border-emerald-400/40`}
+          className="size-8 grid place-items-center rounded-xl glass-well text-text-muted hover:text-sky-300 hover:border-sky-400/40 cursor-pointer"
         >
-          <span className={`material-symbols-outlined text-[16px] ${isLoading ? "animate-spin" : ""}`}>refresh</span>
+          <span suppressHydrationWarning translate="no" className={`material-symbols-outlined notranslate text-[17px] ${isLoading ? "animate-spin" : ""}`}>refresh</span>
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-6">
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-6 custom-scrollbar">
         <div className="flex flex-wrap gap-2">
           <ActionButton
             icon="local_fire_department"
@@ -286,10 +285,10 @@ function Inspector({
             busy={warmingUp}
             title={isAntigravity ? "Kích hoạt hạn mức tuần" : "Chỉ hỗ trợ Antigravity"}
           />
-          <ActionButton icon="speed" label="Test Latency" onClick={() => onTest(conn)} busy={testing} />
+          <ActionButton icon="speed" label="Kiểm tra độ trễ" onClick={() => onTest(conn)} busy={testing} />
           <ActionButton
             icon={copied ? "check" : "content_copy"}
-            label={copied ? "Đã chép" : "Copy Token"}
+            label={copied ? "Đã chép" : "Sao chép Token"}
             onClick={() => onCopyToken(conn)}
             disabled={!isAntigravity}
             busy={copyBusy}
@@ -297,13 +296,13 @@ function Inspector({
           />
           <ActionButton
             icon="lan"
-            label="Assign Proxy"
+            label="Gán Proxy"
             onClick={() => setProxyOpen((v) => !v)}
             busy={assigningProxy}
           />
           <ActionButton
             icon={isActive ? "power_settings_new" : "play_arrow"}
-            label={isActive ? "Disable" : "Enable"}
+            label={isActive ? "Tắt kết nối" : "Bật kết nối"}
             tone={isActive ? "danger" : "default"}
             onClick={() => onToggle(conn.id, !isActive)}
             busy={toggling}
@@ -311,38 +310,38 @@ function Inspector({
         </div>
 
         {(proxyOpen || latency || warmupFeedback || error || conn.lastError) && (
-          <div className={`rounded-md border ${HAIRLINE} bg-[#0A0B0E] divide-y divide-white/[0.07] font-mono text-[11px]`}>
+          <div className="glass-well rounded-xl divide-y divide-white/[0.07] text-xs">
             {proxyOpen && (
-              <div className="flex items-center gap-2 px-3 py-2">
-                <span className="text-zinc-500 tracking-wider text-[10px]">PROXY</span>
-                <Select
+              <div className="flex items-center gap-2 px-3.5 py-2.5">
+                <span className="text-text-muted text-xs">Proxy pool:</span>
+                <SelectField
                   label="Proxy pool"
                   value={proxyPoolId}
                   onChange={(v) => onAssignProxy(conn, v)}
-                  options={[{ value: "", label: "Direct (không proxy)" }, ...proxyPools.map((p) => ({ value: p.id, label: p.name }))]}
+                  options={[{ value: "", label: "Trực tiếp (không proxy)" }, ...proxyPools.map((p) => ({ value: p.id, label: p.name }))]}
                   className="flex-1 min-w-0"
                 />
               </div>
             )}
             {latency && (
-              <div className="flex items-center gap-2 px-3 py-2">
+              <div className="flex items-center gap-2 px-3.5 py-2.5">
                 <Led status={latency.valid ? "healthy" : "error"} />
-                <span className="text-zinc-500 tracking-wider text-[10px]">LATENCY</span>
-                <span className={latency.valid ? "text-emerald-300" : "text-rose-300"}>
-                  {latency.ms} ms · {latency.valid ? "OK" : latency.error || "FAIL"}
-                  {latency.refreshed ? " · token refreshed" : ""}
+                <span className="text-text-muted">Độ trễ:</span>
+                <span className={latency.valid ? "text-emerald-300 font-mono" : "text-rose-300 font-mono"}>
+                  {latency.ms} ms · {latency.valid ? "OK" : latency.error || "Thất bại"}
+                  {latency.refreshed ? " · token đã làm mới" : ""}
                 </span>
               </div>
             )}
             {warmupFeedback && (
-              <div className="flex items-center gap-2 px-3 py-2">
+              <div className="flex items-center gap-2 px-3.5 py-2.5">
                 <Led status={warmupFeedback.ok ? "healthy" : "error"} />
-                <span className="text-zinc-500 tracking-wider text-[10px]">WARMUP</span>
+                <span className="text-text-muted">Warmup:</span>
                 <span className={`min-w-0 break-words ${warmupFeedback.ok ? "text-emerald-300" : "text-rose-300"}`}>{warmupFeedback.message}</span>
               </div>
             )}
             {(error || conn.lastError) && (
-              <div className="flex items-start gap-2 px-3 py-2 text-rose-300">
+              <div className="flex items-start gap-2 px-3.5 py-2.5 text-rose-300">
                 <Led status="error" className="mt-1" />
                 <span className="min-w-0 break-words">{error || conn.lastError}</span>
               </div>
@@ -351,16 +350,16 @@ function Inspector({
         )}
 
         <section>
-          <SectionTitle>Quota windows</SectionTitle>
+          <SectionTitle>Cửa sổ hạn mức (Quota windows)</SectionTitle>
           {windows.length === 0 ? (
-            <div className="font-mono text-[11px] text-zinc-600">{isLoading ? "đang tải telemetry..." : "không có dữ liệu hạn mức"}</div>
+            <div className="text-xs text-text-muted italic">{isLoading ? "Đang tải dữ liệu hạn mức..." : "Không có dữ liệu hạn mức"}</div>
           ) : (
             <div className="space-y-3.5">
               {windows.map((q) => (
                 <GaugeRow
                   key={q.modelKey || q.name}
                   label={q.name}
-                  tag={/weekly/.test(q.modelKey || "") ? "WEEK" : /session/.test(q.modelKey || "") ? "5H" : ""}
+                  tag={/weekly/.test(q.modelKey || "") ? "Tuần" : /session/.test(q.modelKey || "") ? "5 giờ" : ""}
                   pct={getRemainingPercentage(q)}
                   resetAt={q.resetAt}
                 />
@@ -371,7 +370,7 @@ function Inspector({
 
         {models.length > 0 && (
           <section>
-            <SectionTitle>Model breakdown</SectionTitle>
+            <SectionTitle>Chi tiết từng Model</SectionTitle>
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-3.5">
               {models.map((m) => (
                 <GaugeRow key={m.key} label={m.name} pct={m.pct} resetAt={m.resetAt} />
@@ -381,12 +380,12 @@ function Inspector({
         )}
 
         <section>
-          <SectionTitle>Telemetry</SectionTitle>
-          <dl className="grid grid-cols-2 xl:grid-cols-4 gap-px rounded-md overflow-hidden bg-white/[0.07] border border-white/[0.07]">
+          <SectionTitle>Thông số kỹ thuật</SectionTitle>
+          <dl className="grid grid-cols-2 xl:grid-cols-4 gap-2">
             {meta.map(([k, v]) => (
-              <div key={k} className={`${PANEL} px-3 py-2 min-w-0`}>
-                <dt className="font-mono text-[9px] tracking-[0.16em] text-zinc-500">{k}</dt>
-                <dd className="font-mono text-[11px] text-zinc-200 truncate" title={String(v)}>
+              <div key={k} className="glass-well rounded-xl px-3 py-2 min-w-0">
+                <dt className="text-[10px] text-text-muted">{k}</dt>
+                <dd className="font-mono text-xs text-text-main truncate" title={String(v)}>
                   {String(v)}
                 </dd>
               </div>
@@ -450,7 +449,7 @@ export default function FleetDeck() {
   }, [list, data.quotaData, data.errors]);
 
   const providerOptions = useMemo(
-    () => [{ value: "all", label: "Mọi provider" }, ...data.providerOptions.map((p) => ({ value: p, label: providerLabel(p) }))],
+    () => [{ value: "all", label: "Mọi nhà cung cấp" }, ...data.providerOptions.map((p) => ({ value: p, label: providerLabel(p) }))],
     [data.providerOptions],
   );
 
@@ -495,7 +494,7 @@ export default function FleetDeck() {
       } catch (err) {
         setLatency((prev) => ({
           ...prev,
-          [conn.id]: { ms: Math.round(performance.now() - started), valid: false, error: err.message || "Network error" },
+          [conn.id]: { ms: Math.round(performance.now() - started), valid: false, error: err.message || "Lỗi mạng" },
         }));
       } finally {
         setTestingId(null);
@@ -549,44 +548,46 @@ export default function FleetDeck() {
   const refreshBusy = refreshingAll || data.isRevalidating;
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-9rem)] min-h-[560px] rounded-lg border border-white/[0.07] bg-[#0A0B0E] overflow-hidden">
-      <div className={`flex flex-wrap items-center gap-2 px-3 py-2.5 border-b ${HAIRLINE} ${PANEL}`}>
+    <div className="glass-panel-elevated flex flex-col h-[calc(100dvh-9rem)] min-h-[560px] rounded-2xl overflow-hidden">
+      {/* Top Filter Rail */}
+      <div className="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-white/[0.08] bg-white/[0.015]">
         <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <span className="material-symbols-outlined absolute left-2 top-1/2 -translate-y-1/2 text-[15px] text-zinc-500">search</span>
+          <span suppressHydrationWarning translate="no" className="material-symbols-outlined notranslate absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-text-muted">search</span>
           <input
             value={data.searchQuery}
             onChange={(e) => data.setSearchQuery(e.target.value)}
             placeholder="Tìm email, tên, provider, model..."
-            className={`w-full h-8 pl-7 pr-2 rounded-md border ${HAIRLINE} bg-[#0A0B0E] font-mono text-[11px] text-zinc-200 placeholder:text-zinc-600 outline-none focus:border-emerald-400/40`}
+            className="glass-well w-full h-8 pl-8 pr-2.5 rounded-xl text-xs text-text-main placeholder:text-text-muted outline-none focus:border-sky-400/50"
           />
         </div>
-        <Select label="Gói" value={data.tierFilter} onChange={resetPageThen(data.setTierFilter)} options={TIER_FILTER_OPTIONS} />
-        <Select label="Tình trạng" value={data.healthFilter} onChange={resetPageThen(data.setHealthFilter)} options={HEALTH_FILTER_OPTIONS} />
-        <Select label="Bật/tắt" value={data.accountFilter} onChange={resetPageThen(data.setAccountFilter)} options={ACCOUNT_FILTER_OPTIONS} />
-        <Select label="Provider" value={providerFilter} onChange={resetPageThen(setProviderFilter)} options={providerOptions} />
-        <Select label="Sắp xếp" value={data.quotaSortMode} onChange={data.setQuotaSortMode} options={QUOTA_SORT_OPTIONS} />
+        <SelectField label="Gói" value={data.tierFilter} onChange={resetPageThen(data.setTierFilter)} options={TIER_FILTER_OPTIONS} />
+        <SelectField label="Tình trạng" value={data.healthFilter} onChange={resetPageThen(data.setHealthFilter)} options={HEALTH_FILTER_OPTIONS} />
+        <SelectField label="Bật/tắt" value={data.accountFilter} onChange={resetPageThen(data.setAccountFilter)} options={ACCOUNT_FILTER_OPTIONS} />
+        <SelectField label="Provider" value={providerFilter} onChange={resetPageThen(setProviderFilter)} options={providerOptions} />
+        <SelectField label="Sắp xếp" value={data.quotaSortMode} onChange={data.setQuotaSortMode} options={QUOTA_SORT_OPTIONS} />
         <div className="ml-auto flex items-center gap-2">
-          <ActionButton icon="local_fire_department" label="Warmup All" onClick={handleWarmupAll} busy={warmingAll} />
-          <ActionButton icon="refresh" label="Refresh" onClick={() => refreshAll(true)} busy={refreshBusy} />
+          <ActionButton icon="local_fire_department" label="Warmup tất cả" onClick={handleWarmupAll} busy={warmingAll} />
+          <ActionButton icon="refresh" label="Làm mới" onClick={() => refreshAll(true)} busy={refreshBusy} />
         </div>
       </div>
 
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
-        <aside className={`lg:w-[40%] lg:max-w-[560px] min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r ${HAIRLINE} ${PANEL} max-lg:max-h-[45%]`}>
-          <div className={`flex items-center gap-3 px-3 py-1.5 border-b ${HAIRLINE} font-mono text-[10px] tracking-wider text-zinc-500`}>
-            <span>{list.length}/{data.connections.length} ACC</span>
-            <span className="flex items-center gap-1"><Led status="healthy" className="!size-1.5" />{counts.healthy}</span>
-            <span className="flex items-center gap-1"><Led status="low" className="!size-1.5" />{counts.low}</span>
-            <span className="flex items-center gap-1"><Led status="error" className="!size-1.5" />{counts.down}</span>
-            <span className="flex items-center gap-1"><Led status="disabled" className="!size-1.5" />{counts.disabled}</span>
+        {/* Left Master List */}
+        <aside className="lg:w-[40%] lg:max-w-[560px] min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-white/[0.08] max-lg:max-h-[45%]">
+          <div className="flex items-center gap-3 px-4 py-2 border-b border-white/[0.06] text-xs font-mono tabular-nums text-text-muted bg-white/[0.01]">
+            <span>{list.length}/{data.connections.length} tài khoản</span>
+            <span className="flex items-center gap-1.5 ml-auto"><Led status="healthy" className="!size-1.5" />{counts.healthy}</span>
+            <span className="flex items-center gap-1.5"><Led status="low" className="!size-1.5" />{counts.low}</span>
+            <span className="flex items-center gap-1.5"><Led status="error" className="!size-1.5" />{counts.down}</span>
+            <span className="flex items-center gap-1.5"><Led status="disabled" className="!size-1.5" />{counts.disabled}</span>
           </div>
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
             {data.isInitialLoading ? (
-              Array.from({ length: 10 }, (_, i) => (
-                <div key={i} className={`h-[49px] border-b ${HAIRLINE} animate-pulse bg-white/[0.015]`} />
+              Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="h-[52px] border-b border-white/[0.05] animate-pulse bg-white/[0.015]" />
               ))
             ) : list.length === 0 ? (
-              <div className="p-6 font-mono text-[11px] text-zinc-500">Không có tài khoản khớp bộ lọc.</div>
+              <div className="p-8 text-xs text-text-muted text-center">Không có tài khoản nào khớp với bộ lọc.</div>
             ) : (
               list.map((conn) => (
                 <MasterRow
@@ -601,29 +602,30 @@ export default function FleetDeck() {
             )}
           </div>
           {data.pagination.totalPages > 1 && (
-            <div className={`flex items-center justify-between px-3 py-1.5 border-t ${HAIRLINE} font-mono text-[10px] text-zinc-500`}>
+            <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.08] text-xs text-text-muted bg-white/[0.01]">
               <button
                 type="button"
                 disabled={data.page <= 1}
                 onClick={() => data.setPage(data.page - 1)}
-                className="px-2 py-0.5 rounded border border-white/[0.07] disabled:opacity-30 hover:text-zinc-200"
+                className="glass-well px-2.5 py-1 rounded-lg text-xs disabled:opacity-30 hover:text-sky-300 cursor-pointer"
               >
-                PREV
+                Trước
               </button>
-              <span>{data.page}/{data.pagination.totalPages}</span>
+              <span className="font-mono tabular-nums">{data.page} / {data.pagination.totalPages}</span>
               <button
                 type="button"
                 disabled={data.page >= data.pagination.totalPages}
                 onClick={() => data.setPage(data.page + 1)}
-                className="px-2 py-0.5 rounded border border-white/[0.07] disabled:opacity-30 hover:text-zinc-200"
+                className="glass-well px-2.5 py-1 rounded-lg text-xs disabled:opacity-30 hover:text-sky-300 cursor-pointer"
               >
-                NEXT
+                Sau
               </button>
             </div>
           )}
         </aside>
 
-        <section className="flex-1 min-w-0 min-h-0 bg-[#0A0B0E]">
+        {/* Right Inspector Panel */}
+        <section className="flex-1 min-w-0 min-h-0 bg-white/[0.005]">
           {selected ? (
             <Inspector
               key={selected.id}
@@ -648,8 +650,8 @@ export default function FleetDeck() {
               onRefresh={data.refreshProvider}
             />
           ) : (
-            <div className="h-full grid place-items-center font-mono text-[11px] text-zinc-600">
-              {data.isInitialLoading ? "đang tải fleet..." : "chọn một tài khoản"}
+            <div className="h-full grid place-items-center text-xs text-text-muted">
+              {data.isInitialLoading ? "Đang nạp danh sách tài khoản..." : "Chọn một tài khoản để xem chi tiết"}
             </div>
           )}
         </section>

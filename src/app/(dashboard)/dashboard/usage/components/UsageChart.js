@@ -30,38 +30,38 @@ const fmtCost = (n) => {
 const fmtRequests = (n) => new Intl.NumberFormat("en-US").format(Math.round(n || 0));
 
 const VIEW_MODES = [
-  { value: "tokens", label: "Tokens", icon: "token", color: "#818cf8" },
-  { value: "requests", label: "Requests", icon: "swap_horiz", color: "#2dd4bf" },
-  { value: "cost", label: "Chi phí", icon: "attach_money", color: "#f59e0b" },
+  { value: "tokens", label: "Token", icon: "token", color: "#6366F1" },
+  { value: "requests", label: "Request", icon: "swap_horiz", color: "#38BDF8" },
+  { value: "cost", label: "Chi phí", icon: "attach_money", color: "#FBBF24" },
 ];
 
 const VIEW_CONFIG = {
   tokens: {
     dataKey: "tokens",
-    stroke: "#818cf8",
-    color: "#6366f1",
-    gradFrom: "#818cf8",
-    gradTo: "#6366f1",
+    stroke: "#818CF8",
+    color: "#6366F1",
+    gradFrom: "#818CF8",
+    gradTo: "#6366F1",
     formatter: fmtTokens,
-    label: "Tokens",
+    label: "Token",
     unit: "tokens",
   },
   requests: {
     dataKey: "requests",
-    stroke: "#2dd4bf",
-    color: "#14b8a6",
-    gradFrom: "#2dd4bf",
-    gradTo: "#0d9488",
+    stroke: "#38BDF8",
+    color: "#38BDF8",
+    gradFrom: "#38BDF8",
+    gradTo: "#0284C7",
     formatter: fmtRequests,
-    label: "Requests",
+    label: "Request",
     unit: "reqs",
   },
   cost: {
     dataKey: "cost",
-    stroke: "#fbbf24",
-    color: "#f59e0b",
-    gradFrom: "#fbbf24",
-    gradTo: "#d97706",
+    stroke: "#FBBF24",
+    color: "#F59E0B",
+    gradFrom: "#FBBF24",
+    gradTo: "#D97706",
     formatter: fmtCost,
     label: "Chi phí ước tính",
     unit: "USD",
@@ -74,10 +74,10 @@ function GlassTooltip({ active, payload, label, viewMode }) {
   const activeCfg = VIEW_CONFIG[viewMode];
 
   return (
-    <div className="liquid-glass-panel rounded-xl border border-border/80 px-3.5 py-2.5 shadow-2xl backdrop-blur-xl">
-      <div className="mb-2 flex items-center justify-between gap-3 border-b border-border/50 pb-1.5 text-[11px] font-semibold text-text-muted">
+    <div className="glass-panel-elevated rounded-xl px-3.5 py-2.5 shadow-2xl">
+      <div className="mb-2 flex items-center justify-between gap-3 border-b border-white/10 pb-1.5 text-[11px] font-semibold text-slate-300">
         <span className="flex items-center gap-1 font-mono">
-          <span className="material-symbols-outlined text-[14px]">schedule</span>
+          <span className="material-symbols-outlined text-[14px] text-sky-400">schedule</span>
           {label || item.label || "Thời điểm"}
         </span>
       </div>
@@ -88,42 +88,42 @@ function GlassTooltip({ active, payload, label, viewMode }) {
             <span className="size-2 rounded-full" style={{ backgroundColor: activeCfg.stroke }} />
             {activeCfg.label}:
           </span>
-          <span className="font-mono text-text-main tabular-nums">
+          <span className="font-mono text-slate-100 tabular-nums">
             {activeCfg.formatter(item[activeCfg.dataKey])}
           </span>
         </div>
 
         {viewMode !== "tokens" && item.tokens !== undefined && (
-          <div className="flex items-center justify-between gap-4 text-[11px] text-text-muted">
+          <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
             <span className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-indigo-400/60" />
-              Tokens:
+              <span className="size-1.5 rounded-full bg-indigo-400/70" />
+              Token:
             </span>
-            <span className="font-mono tabular-nums text-text-subtle">
+            <span className="font-mono tabular-nums text-slate-200">
               {fmtTokens(item.tokens)}
             </span>
           </div>
         )}
 
         {viewMode !== "requests" && item.requests !== undefined && (
-          <div className="flex items-center justify-between gap-4 text-[11px] text-text-muted">
+          <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
             <span className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-teal-400/60" />
-              Requests:
+              <span className="size-1.5 rounded-full bg-sky-400/70" />
+              Request:
             </span>
-            <span className="font-mono tabular-nums text-text-subtle">
+            <span className="font-mono tabular-nums text-slate-200">
               {fmtRequests(item.requests)}
             </span>
           </div>
         )}
 
         {viewMode !== "cost" && item.cost !== undefined && item.cost > 0 && (
-          <div className="flex items-center justify-between gap-4 text-[11px] text-text-muted">
+          <div className="flex items-center justify-between gap-4 text-[11px] text-slate-400">
             <span className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-amber-400/60" />
+              <span className="size-1.5 rounded-full bg-amber-400/70" />
               Chi phí:
             </span>
-            <span className="font-mono tabular-nums text-text-subtle">
+            <span className="font-mono tabular-nums text-slate-200">
               {fmtCost(item.cost)}
             </span>
           </div>
@@ -191,43 +191,46 @@ export default function UsageChart({ period = "7d" }) {
       {/* Top Header Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary border border-primary/20">
-              <span className="material-symbols-outlined text-[16px]">monitoring</span>
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300">
+              <span className="material-symbols-outlined text-[17px]">monitoring</span>
             </span>
-            <h3 className="text-sm font-bold tracking-tight text-text-main sm:text-base">
-              Lưu lượng & Xu hướng theo thời gian
-            </h3>
-          </div>
-          <p className="mt-1 flex items-center gap-2 text-xs text-text-muted">
-            <span>Tổng trong kỳ:</span>
-            <span className="font-semibold text-text-main tabular-nums">
-              {cfg.formatter(totalInPeriod)}
-            </span>
-            {peakInPeriod > 0 && (
-              <>
-                <span className="text-text-subtle">•</span>
-                <span>Đỉnh điểm:</span>
-                <span className="font-semibold text-text-subtle tabular-nums">
-                  {cfg.formatter(peakInPeriod)}
+            <div>
+              <h3 className="text-sm font-bold tracking-tight text-slate-50 sm:text-base">
+                Lưu lượng & Xu hướng theo thời gian
+              </h3>
+              <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-400">
+                <span>Tổng trong kỳ:</span>
+                <span className="font-mono font-semibold text-slate-100 tabular-nums">
+                  {cfg.formatter(totalInPeriod)}
                 </span>
-              </>
-            )}
-          </p>
+                {peakInPeriod > 0 && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span>Đỉnh điểm:</span>
+                    <span className="font-mono font-semibold text-sky-300 tabular-nums">
+                      {cfg.formatter(peakInPeriod)}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* View Switcher Pills */}
-        <div className="flex items-center rounded-xl border border-border/80 bg-surface-2/60 p-1 backdrop-blur-md">
+        <div className="glass-well flex items-center gap-1 rounded-xl p-1 self-start sm:self-auto">
           {VIEW_MODES.map((m) => {
             const isActive = viewMode === m.value;
             return (
               <button
                 key={m.value}
+                type="button"
                 onClick={() => setViewMode(m.value)}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold transition-all duration-200 ${
+                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   isActive
-                    ? "bg-primary text-white shadow-md shadow-primary/20"
-                    : "text-text-muted hover:bg-surface-3/50 hover:text-text-main"
+                    ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-[0_0_14px_rgba(56,189,248,0.3)]"
+                    : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 }`}
               >
                 <span className="material-symbols-outlined text-[14px]">{m.icon}</span>
@@ -238,18 +241,18 @@ export default function UsageChart({ period = "7d" }) {
         </div>
       </div>
 
-      {/* Chart Canvas / States */}
-      <div className="relative min-h-[240px] w-full min-w-0">
+      {/* Translucent Chart Canvas Well */}
+      <div className="glass-well relative min-h-[248px] w-full min-w-0 rounded-xl p-3">
         {loading ? (
-          <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-text-muted">
-            <span className="material-symbols-outlined animate-spin text-[28px] text-primary">
+          <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <span className="material-symbols-outlined animate-spin text-[28px] text-sky-400">
               progress_activity
             </span>
             <span className="text-xs font-medium">Đang tải biểu đồ lưu lượng...</span>
           </div>
         ) : !hasData ? (
-          <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-text-muted">
-            <span className="material-symbols-outlined text-[36px] opacity-40">
+          <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <span className="material-symbols-outlined text-[36px] text-slate-600">
               query_stats
             </span>
             <span className="text-xs font-medium">Chưa ghi nhận lưu lượng trong kỳ này</span>
@@ -260,27 +263,27 @@ export default function UsageChart({ period = "7d" }) {
               <AreaChart data={data} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
                 <defs>
                   <linearGradient id={baseGradId} x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={cfg.gradFrom} stopOpacity={0.42} />
-                    <stop offset="60%" stopColor={cfg.gradTo} stopOpacity={0.12} />
+                    <stop offset="0%" stopColor={cfg.gradFrom} stopOpacity={0.44} />
+                    <stop offset="60%" stopColor={cfg.gradTo} stopOpacity={0.14} />
                     <stop offset="100%" stopColor={cfg.gradTo} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="currentColor"
-                  strokeOpacity={0.07}
+                  stroke="#94A3B8"
+                  strokeOpacity={0.1}
                   vertical={false}
                 />
                 <XAxis
                   dataKey="label"
-                  tick={{ fontSize: 10, fill: "currentColor", fillOpacity: 0.6 }}
+                  tick={{ fontSize: 10, fill: "#94A3B8" }}
                   tickLine={false}
-                  axisLine={{ stroke: "currentColor", strokeOpacity: 0.1 }}
+                  axisLine={{ stroke: "#94A3B8", strokeOpacity: 0.14 }}
                   interval="preserveStartEnd"
                   dy={4}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: "currentColor", fillOpacity: 0.6 }}
+                  tick={{ fontSize: 10, fill: "#94A3B8" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={cfg.formatter}
@@ -288,7 +291,7 @@ export default function UsageChart({ period = "7d" }) {
                   dx={-4}
                 />
                 <Tooltip
-                  cursor={{ stroke: cfg.stroke, strokeWidth: 1.5, strokeDasharray: "3 3", strokeOpacity: 0.5 }}
+                  cursor={{ stroke: cfg.stroke, strokeWidth: 1.5, strokeDasharray: "3 3", strokeOpacity: 0.55 }}
                   content={<GlassTooltip viewMode={viewMode} />}
                 />
                 <Area
@@ -301,7 +304,7 @@ export default function UsageChart({ period = "7d" }) {
                   activeDot={{
                     r: 5,
                     fill: cfg.stroke,
-                    stroke: "var(--color-bg)",
+                    stroke: "#040712",
                     strokeWidth: 2,
                     className: "drop-shadow-[0_0_8px_currentColor]",
                   }}

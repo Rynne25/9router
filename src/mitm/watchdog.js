@@ -23,7 +23,18 @@ function pollMitmHealth(timeoutMs, port = MITM_PORT) {
           res.on("end", () => {
             try {
               const json = JSON.parse(body);
-              resolve(json.ok === true ? { ok: true, pid: json.pid || null } : null);
+              resolve(
+                json.ok === true
+                  ? {
+                      ok: true,
+                      pid: json.pid || null,
+                      parentPid: json.parentPid || null,
+                      routerHealthy: json.routerHealthy !== false,
+                      autoFailSafe: json.autoFailSafe !== false,
+                      consecutiveFailures: json.consecutiveFailures || 0,
+                    }
+                  : null
+              );
             } catch { resolve(null); }
           });
         }
@@ -45,7 +56,7 @@ function stopMitmWatchdog() {
   }
 }
 
-function startMitmWatchdog(apiKey, isRestartingFn, getSettingsFn, onUnresponsive) {
+function startMitmWatchdog(apiKey, isRestartingFn, getSettingsFn, onUnresponsive, shouldRestartFn) {
   if (apiKey) lastMitmApiKey = apiKey;
   if (mitmWatchdogTimer) return;
 
@@ -56,6 +67,10 @@ function startMitmWatchdog(apiKey, isRestartingFn, getSettingsFn, onUnresponsive
       if (settings && !settings.mitmEnabled) {
         stopMitmWatchdog();
         return;
+      }
+      if (typeof shouldRestartFn === "function") {
+        const allow = await shouldRestartFn();
+        if (!allow) return;
       }
       const health = await pollMitmHealth(2000, MITM_PORT);
       if (!health && !isRestartingFn() && !fs.existsSync(LOCK_FILE)) {

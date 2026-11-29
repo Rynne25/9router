@@ -6,7 +6,7 @@ export default function QuotaCardSkeleton({ count = 6, gridClass = "grid grid-co
       {Array.from({ length: count }).map((_, idx) => (
         <div
           key={idx}
-          className="liquid-glass-card rounded-2xl p-3.5 space-y-3 animate-pulse"
+          className="glass-panel rounded-2xl p-3.5 space-y-3 animate-pulse"
         >
           {/* Card Header Skeleton */}
           <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/[0.06] dark:border-white/[0.08]">

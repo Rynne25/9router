@@ -3,13 +3,14 @@
 import { memo } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
-import { Card, Badge, Toggle } from "@/shared/components";
+import { Badge, Toggle } from "@/shared/components";
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import { getProviderIconSrc } from "@/shared/utils/providerIcon";
 import {
   OPENAI_COMPATIBLE_PREFIX,
   ANTHROPIC_COMPATIBLE_PREFIX,
 } from "@/shared/constants/providers";
+import { cn } from "@/shared/utils/cn";
 import { getStatusDisplay } from "../utils/providerStats";
 
 function ApiKeyProviderCard({
@@ -35,32 +36,39 @@ function ApiKeyProviderCard({
   };
 
   return (
-    <Link href={`/dashboard/providers/${providerId}`} className="group min-w-0">
-      <Card
-        padding="xs"
-        className={`h-full hover:bg-black/[0.01] dark:hover:bg-white/[0.01] transition-colors cursor-pointer ${allDisabled ? "opacity-50" : ""}`}
+    <Link
+      href={`/dashboard/providers/${providerId}`}
+      className="group min-w-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+    >
+      <div
+        className={cn(
+          "glass-panel h-full rounded-2xl p-4 transition-all duration-200 cursor-pointer hover:border-sky-400/45 hover:shadow-[0_12px_28px_-10px_rgba(56,189,248,0.22)] flex flex-col justify-between gap-3",
+          allDisabled && "opacity-55",
+        )}
       >
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             <div
-              className="size-8 shrink-0 rounded-lg flex items-center justify-center"
+              className="size-10 shrink-0 rounded-xl border border-white/10 flex items-center justify-center mt-0.5"
               style={{
-                backgroundColor: `${provider.color?.length > 7 ? provider.color : provider.color + "15"}`,
+                backgroundColor: `${provider.color?.length > 7 ? provider.color : provider.color + "18"}`,
               }}
             >
               <ProviderIcon
                 src={getIconPath()}
                 alt={provider.name}
-                size={30}
-                className="object-contain rounded-lg max-w-[30px] max-h-[30px]"
+                size={28}
+                className="object-contain rounded-lg max-w-[28px] max-h-[28px]"
                 fallbackText={
                   provider.textIcon || provider.id.slice(0, 2).toUpperCase()
                 }
                 fallbackColor={provider.color}
               />
             </div>
-            <div className="min-w-0">
-              <h3 className="truncate font-semibold">{provider.name}</h3>
+            <div className="min-w-0 flex-1 space-y-1">
+              <h3 className="break-words text-sm font-semibold text-text-main group-hover:text-sky-300 transition-colors leading-snug">
+                {provider.name}
+              </h3>
               <div className="flex min-w-0 items-center gap-1.5 text-xs flex-wrap">
                 {allDisabled ? (
                   <Badge variant="default" size="sm">
@@ -68,7 +76,7 @@ function ApiKeyProviderCard({
                       <span className="material-symbols-outlined text-[12px]">
                         pause_circle
                       </span>
-                      Disabled
+                      Đang tắt
                     </span>
                   </Badge>
                 ) : (
@@ -86,18 +94,23 @@ function ApiKeyProviderCard({
                         Messages
                       </Badge>
                     )}
+                    {authType === "cookie" && (
+                      <Badge variant="default" size="sm">
+                        Cookie
+                      </Badge>
+                    )}
                     {errorTime && (
-                      <span className="text-text-muted">{errorTime}</span>
+                      <span className="font-mono text-[10.5px] tabular-nums text-text-muted">{errorTime}</span>
                     )}
                   </>
                 )}
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {stats.total > 0 && (
               <div
-                className="opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                className="opacity-100 transition-opacity"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -108,13 +121,23 @@ function ApiKeyProviderCard({
                   size="sm"
                   checked={!allDisabled}
                   onChange={() => {}}
-                  title={allDisabled ? "Enable provider" : "Disable provider"}
+                  title={allDisabled ? "Bật nhà cung cấp" : "Tắt nhà cung cấp"}
                 />
               </div>
             )}
           </div>
         </div>
-      </Card>
+
+        <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 mt-auto">
+          <span className="glass-well rounded-md px-2 py-0.5 font-mono text-[10px] text-text-muted">
+            {isCompatible ? "OpenAI / Anthropic" : authType === "cookie" ? "Cookie Web" : "API Key"}
+          </span>
+          <span className="text-[11px] text-sky-400/80 font-medium group-hover:text-sky-300 flex items-center gap-0.5">
+            <span>Chi tiết</span>
+            <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+          </span>
+        </div>
+      </div>
     </Link>
   );
 }

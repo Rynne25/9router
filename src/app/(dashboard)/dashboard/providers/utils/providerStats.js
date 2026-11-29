@@ -10,14 +10,14 @@ export function getStatusDisplay(connected, error, errorCode) {
   if (connected > 0) {
     parts.push(
       <Badge key="connected" variant="success" size="sm" dot>
-        {connected} Connected
+        {connected} Đã kết nối
       </Badge>,
     );
   }
   if (error > 0) {
     const errText = errorCode
-      ? `${error} Error (${errorCode})`
-      : `${error} Error`;
+      ? `${error} Lỗi (${errorCode})`
+      : `${error} Lỗi`;
     parts.push(
       <Badge key="error" variant="error" size="sm" dot>
         {errText}
@@ -25,7 +25,7 @@ export function getStatusDisplay(connected, error, errorCode) {
     );
   }
   if (parts.length === 0) {
-    return <span className="text-text-muted">No connections</span>;
+    return <span className="text-text-muted">Chưa có kết nối</span>;
   }
   return parts;
 }

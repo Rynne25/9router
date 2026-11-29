@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import PropTypes from "prop-types";
 import { Button } from "@/shared/components";
-import { HudFrame, NumberTicker, MagneticButton } from "@/shared/components/hud";
+import { NumberTicker } from "@/shared/components/hud";
 import { translate } from "@/i18n/runtime";
 import ModelRow from "../ModelRow";
 import CompatibleModelsSection from "../CompatibleModelsSection";
@@ -29,7 +29,7 @@ function ChinaRegionHelpLink({ error }) {
         target="_blank"
         rel="noreferrer"
         data-cursor-target
-        className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 transition-colors hover:bg-amber-500/20 dark:text-amber-400"
+        className="inline-flex items-center gap-1 rounded-lg bg-amber-400/10 border border-amber-400/25 px-2.5 py-1 text-xs font-medium text-amber-300 transition-colors hover:bg-amber-400/20"
       >
         <span>Cho phép model máy chủ Trung Quốc</span>
         <span className="material-symbols-outlined text-[13px]">open_in_new</span>
@@ -43,7 +43,7 @@ ChinaRegionHelpLink.propTypes = {
 };
 
 /**
- * Render provider available models card in Cyber-Bento surface:
+ * Render provider available models card in Obsidian Prism Glass surface:
  * thinking level selector, quick search, Disable/Active All, custom models,
  * built-in model families, Qoder/Cline importers, suggested & disabled models.
  */
@@ -134,7 +134,7 @@ export default function ProviderModelsCard({
     );
     if (notAdded.length === 0) return null;
     return (
-      <div className="mt-2 w-full">
+      <div className="mt-3 w-full">
         <p className="mb-2 text-xs text-text-muted">Model miễn phí gợi ý (≥200k context):</p>
         <div className="flex flex-wrap gap-2">
           {notAdded.map((m) => (
@@ -143,11 +143,11 @@ export default function ProviderModelsCard({
               type="button"
               onClick={() => handleAddCustomModel(m.id, "llm", providerStorageAlias)}
               data-cursor-target
-              className="flex items-center gap-1 rounded-lg border border-black/10 px-2.5 py-1.5 text-xs text-text-muted transition-colors hover:border-brand-500/40 hover:bg-brand-500/5 hover:text-brand-600 dark:border-white/10 dark:hover:text-brand-300"
+              className="glass-well flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs text-text-muted transition-colors hover:border-sky-400/40 hover:text-sky-300 cursor-pointer"
               title={`${m.name} · ${(m.contextLength / 1000).toFixed(0)}k ctx`}
             >
-              <span className="material-symbols-outlined text-[13px]">add</span>
-              {m.id.split("/").pop()}
+              <span className="material-symbols-outlined text-[13px] text-sky-400">add</span>
+              <span>{m.id.split("/").pop()}</span>
             </button>
           ))}
         </div>
@@ -156,18 +156,12 @@ export default function ProviderModelsCard({
   };
 
   return (
-    <HudFrame
-      chamfer="md"
-      accent="cyan"
-      padding="md"
-      spotlight
-      header="DANH MỤC MODEL & ALIAS // MODEL MATRIX"
-    >
+    <section className="glass-panel rounded-2xl p-4 sm:p-5">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-lg font-semibold tracking-tight">Danh sách Model</h2>
+          <h2 className="text-base sm:text-lg font-semibold tracking-tight text-text-main">Danh mục Model & Alias</h2>
           {!isCompatible && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300">
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-sky-300">
               <NumberTicker value={activeIds.length + customModelRows.length} />
               <span>khả dụng</span>
             </span>
@@ -177,7 +171,7 @@ export default function ProviderModelsCard({
               value={thinkingMode}
               onChange={(e) => handleThinkingModeChange(e.target.value)}
               title="Tự động thêm hậu tố (level) khi sao chép tên model"
-              className="rounded-lg border border-border bg-background px-2.5 py-1 font-mono text-xs focus:border-brand-500 focus:outline-none"
+              className="glass-well rounded-xl px-2.5 py-1 text-xs text-text-main focus:border-sky-400/50 focus:outline-none"
             >
               {providerThinkingLevels.map((opt) => (
                 <option key={opt} value={opt}>{`Thinking: ${opt.charAt(0).toUpperCase() + opt.slice(1)}`}</option>
@@ -198,7 +192,7 @@ export default function ProviderModelsCard({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm nhanh model..."
                 aria-label="Tìm nhanh model"
-                className="h-8 w-full rounded-lg border border-black/10 bg-black/[0.02] pl-8 pr-7 font-mono text-xs text-text-main placeholder:text-text-muted/70 focus:border-brand-500/50 focus:outline-none dark:border-white/10 dark:bg-white/[0.03] sm:w-52"
+                className="glass-well h-8 w-full rounded-xl pl-8 pr-7 text-xs text-text-main placeholder:text-text-muted focus:border-sky-400/50 focus:outline-none sm:w-52"
               />
               {searchQuery && (
                 <button
@@ -243,14 +237,14 @@ export default function ProviderModelsCard({
       </div>
 
       {!!modelsTestError && (
-        <div className="mb-3 rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5">
-          <p className="break-words text-xs text-rose-600 dark:text-rose-400">{modelsTestError}</p>
+        <div className="mb-3 rounded-xl border border-rose-400/35 bg-rose-400/10 p-3">
+          <p className="break-words text-xs text-rose-300">{modelsTestError}</p>
           <ChinaRegionHelpLink error={modelsTestError} />
         </div>
       )}
 
       {providerId === "zed" && !!liveModelsError && (
-        <p className="mb-3 break-words text-xs text-red-500">{liveModelsError}</p>
+        <p className="mb-3 break-words text-xs text-rose-400">{liveModelsError}</p>
       )}
 
       {isCompatible ? (
@@ -269,7 +263,7 @@ export default function ProviderModelsCard({
           isAnthropic={isAnthropicCompatible}
         />
       ) : (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2.5">
           {filteredCustomModelRows.map((model) => (
             <ModelRow
               key={`${model.source}-${model.fullModel}`}
@@ -320,70 +314,70 @@ export default function ProviderModelsCard({
             filteredDisplayModels.length === 0 &&
             filteredCustomModelRows.length === 0 &&
             filteredDisabledModels.length === 0 && (
-              <div className="flex w-full items-center justify-between rounded-xl border border-dashed border-black/15 bg-black/[0.015] px-4 py-4 text-xs text-text-muted dark:border-white/15 dark:bg-white/[0.02]">
+              <div className="glass-well flex w-full items-center justify-between rounded-xl px-4 py-4 text-xs text-text-muted">
                 <span>Không tìm thấy model phù hợp với từ khóa &ldquo;{searchQuery.trim()}&rdquo;.</span>
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="font-medium text-brand-600 hover:underline dark:text-brand-300"
+                  className="font-medium text-sky-300 hover:underline cursor-pointer"
                 >
                   Xóa bộ lọc
                 </button>
               </div>
             )}
 
-          <MagneticButton strength={4} className="w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full pt-1">
             <button
               type="button"
               onClick={onOpenAddCustomModel}
               data-cursor-target
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand-500/45 bg-brand-500/[0.04] px-3.5 py-2 text-xs font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-500/10 dark:text-brand-300 sm:w-auto"
+              className="glass-well inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-sky-400/40 px-3.5 py-2 text-xs font-medium text-sky-300 transition-colors hover:border-sky-400/70 hover:bg-sky-400/10 cursor-pointer"
             >
               <span className="material-symbols-outlined text-sm">add</span>
               <span>Thêm Model</span>
             </button>
-          </MagneticButton>
 
-          {(providerId === "qoder" || providerId === "qoder-cn") && hasActiveConnection && (
-            <button
-              type="button"
-              onClick={handleImportQoderModels}
-              disabled={importingQoderModels}
-              data-cursor-target
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 transition-colors hover:border-blue-500 hover:bg-blue-500/5 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 sm:w-auto"
-            >
-              <span
-                className="material-symbols-outlined text-sm"
-                style={importingQoderModels ? { animation: "spin 1s linear infinite" } : undefined}
+            {(providerId === "qoder" || providerId === "qoder-cn") && hasActiveConnection && (
+              <button
+                type="button"
+                onClick={handleImportQoderModels}
+                disabled={importingQoderModels}
+                data-cursor-target
+                className="glass-well inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-indigo-400/40 px-3.5 py-2 text-xs text-indigo-300 transition-colors hover:border-indigo-400/70 hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
-                {importingQoderModels ? "progress_activity" : "download"}
-              </span>
-              {importingQoderModels ? translate("Fetching...") : translate("Fetch Qoder Models")}
-            </button>
-          )}
+                <span
+                  className="material-symbols-outlined text-sm"
+                  style={importingQoderModels ? { animation: "spin 1s linear infinite" } : undefined}
+                >
+                  {importingQoderModels ? "progress_activity" : "download"}
+                </span>
+                <span>{importingQoderModels ? translate("Fetching...") : translate("Fetch Qoder Models")}</span>
+              </button>
+            )}
 
-          {(providerId === "cline" || providerId === "clinepass") && hasActiveConnection && (
-            <button
-              type="button"
-              onClick={handleImportClineModels}
-              disabled={importingClineModels}
-              data-cursor-target
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 transition-colors hover:border-blue-500 hover:bg-blue-500/5 disabled:cursor-not-allowed disabled:opacity-50 dark:text-blue-400 sm:w-auto"
-            >
-              <span
-                className="material-symbols-outlined text-sm"
-                style={importingClineModels ? { animation: "spin 1s linear infinite" } : undefined}
+            {(providerId === "cline" || providerId === "clinepass") && hasActiveConnection && (
+              <button
+                type="button"
+                onClick={handleImportClineModels}
+                disabled={importingClineModels}
+                data-cursor-target
+                className="glass-well inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-indigo-400/40 px-3.5 py-2 text-xs text-indigo-300 transition-colors hover:border-indigo-400/70 hover:bg-indigo-500/10 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
               >
-                {importingClineModels ? "progress_activity" : "download"}
-              </span>
-              {importingClineModels ? translate("Fetching...") : translate("Import from /models")}
-            </button>
-          )}
+                <span
+                  className="material-symbols-outlined text-sm"
+                  style={importingClineModels ? { animation: "spin 1s linear infinite" } : undefined}
+                >
+                  {importingClineModels ? "progress_activity" : "download"}
+                </span>
+                <span>{importingClineModels ? translate("Fetching...") : translate("Import from /models")}</span>
+              </button>
+            )}
+          </div>
 
           {renderSuggestedModels()}
 
           {filteredDisabledModels.length > 0 && (
-            <div className="mt-2 w-full border-t border-black/[0.05] pt-3 dark:border-white/[0.06]">
+            <div className="mt-3 w-full border-t border-white/[0.08] pt-3">
               <p className="mb-2 text-xs text-text-muted">
                 <span>Model đã tắt</span> ({filteredDisabledModels.length}):
               </p>
@@ -394,11 +388,11 @@ export default function ProviderModelsCard({
                     type="button"
                     onClick={() => handleEnableModel(m.id)}
                     data-cursor-target
-                    className="flex items-center gap-1 rounded-lg border border-dashed border-black/15 px-2.5 py-1.5 font-mono text-xs text-text-muted transition-colors hover:border-brand-500/45 hover:bg-brand-500/5 hover:text-brand-600 dark:border-white/15 dark:hover:text-brand-300"
+                    className="glass-well inline-flex items-center gap-1 rounded-xl border border-dashed border-white/15 px-2.5 py-1.5 font-mono text-xs text-text-muted transition-colors hover:border-sky-400/40 hover:text-sky-300 cursor-pointer"
                     title="Khôi phục model"
                   >
-                    <span className="material-symbols-outlined text-[13px]">add</span>
-                    {m.id}
+                    <span className="material-symbols-outlined text-[13px] text-sky-400">add</span>
+                    <span>{m.id}</span>
                   </button>
                 ))}
               </div>
@@ -406,7 +400,7 @@ export default function ProviderModelsCard({
           )}
         </div>
       )}
-    </HudFrame>
+    </section>
   );
 }
 

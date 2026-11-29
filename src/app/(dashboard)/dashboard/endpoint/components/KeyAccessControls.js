@@ -34,37 +34,39 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict 
   const remove = (value) => setAllow(access.allow.filter((e) => e !== value));
 
   return (
-    <div className="mt-2" data-testid="key-access">
+    <div className="mt-2.5" data-testid="key-access">
       <Toggle
         size="sm"
         checked={access.restricted}
-        label="Restrict access"
+        label="Giới hạn quyền truy cập"
         onChange={(checked) => (checked ? onRequestRestrict() : onChange({ restricted: false, allow: access.allow }))}
       />
       {access.restricted && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {access.allow.length === 0 && (
-            <span className="text-xs text-orange-500">No combos or models allowed — this key can call nothing.</span>
+            <span className="text-xs text-amber-400">Chưa chỉ định combo hoặc model — khóa này hiện không thể gọi API.</span>
           )}
           {access.allow.map((entry) => (
-            <span key={entry} className="flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs text-text-main">
+            <span key={entry} className="flex items-center gap-1.5 rounded-lg border border-sky-400/35 bg-sky-500/12 px-2.5 py-0.5 font-mono text-xs text-sky-200">
               {entry}
               <button
+                type="button"
                 onClick={() => remove(entry)}
-                className="rounded text-text-muted hover:text-red-500"
-                title={`Remove ${entry}`}
-                aria-label={`Remove ${entry}`}
+                className="rounded text-text-muted hover:text-rose-400 cursor-pointer"
+                title={`Xóa ${entry}`}
+                aria-label={`Xóa ${entry}`}
               >
                 <span className="material-symbols-outlined leading-none" style={{ fontSize: "12px" }}>close</span>
               </button>
             </span>
           ))}
           <button
+            type="button"
             onClick={openPicker}
-            className="flex items-center gap-0.5 rounded-xl border border-dashed border-black/10 px-2 py-0.5 text-xs font-medium text-primary hover:border-primary/50 dark:border-white/10"
+            className="flex items-center gap-1 rounded-lg border border-dashed border-white/20 px-2.5 py-0.5 text-xs font-medium text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/10 transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined leading-none" style={{ fontSize: "14px" }}>add</span>
-            Add combo or model
+            Thêm combo hoặc model
           </button>
         </div>
       )}
@@ -76,7 +78,7 @@ export default function KeyAccessControls({ apiKey, onChange, onRequestRestrict 
           onDeselect={(model) => remove(access.allow.find((e) => e.toLowerCase() === String(model?.value).toLowerCase()))}
           activeProviders={activeProviders}
           modelAliases={modelAliases}
-          title={`Allowed for "${apiKey.name}"`}
+          title={`Model được phép cho "${apiKey.name}"`}
           addedModelValues={access.allow}
           closeOnSelect={false}
         />

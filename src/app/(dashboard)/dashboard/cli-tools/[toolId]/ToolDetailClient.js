@@ -14,7 +14,7 @@ import {
 
 const CLOUD_URL = process.env.NEXT_PUBLIC_CLOUD_URL;
 
-export default function ToolDetailClient({ toolId, machineId }) {
+export default function ToolDetailClient({ toolId, machineId: _machineId }) {
   const tool = CLI_TOOLS[toolId];
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,12 +82,6 @@ export default function ToolDetailClient({ toolId, machineId }) {
         }
       });
 
-      // openai/anthropic-compatible providers are registered with a random UUID (e.g.
-      // "openai-compatible-chat-<uuid>") that has no entry in the static PROVIDER_MODELS
-      // catalog, so `getModelsByProviderId` returns []. Routing still works because the
-      // request path uses the connection's own model config, but `hasActiveProviders`
-      // below would flip to false and disable the Apply button. Fall back to the
-      // connection's own models so these providers are usable from CLI tool pages.
       if (providerModels.length === 0) {
         const prefix = conn.providerSpecificData?.prefix || alias;
         const fallbackModels = [];
@@ -96,8 +90,6 @@ export default function ToolDetailClient({ toolId, machineId }) {
           if (m?.id && !fallbackModels.some(f => f.id === m.id)) fallbackModels.push({ id: m.id, name: m.name || m.id });
         });
         if (fallbackModels.length === 0 && conn.testStatus === "active") {
-          // Provider is confirmed reachable but exposes no model info anywhere;
-          // still let the user apply so they aren't stuck on a permanently disabled button.
           fallbackModels.push({ id: "model-id", name: `${prefix}/model-id` });
         }
         fallbackModels.forEach(m => {
@@ -178,29 +170,32 @@ export default function ToolDetailClient({ toolId, machineId }) {
     }
   };
 
-  // Guard removed/unknown tools (e.g. disabled Cowork) to avoid crash on direct URL.
   if (!tool) {
     return (
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-1 sm:px-0">
-        <Link href="/dashboard/cli-tools" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary w-fit">
-          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-          Back to CLI Tools
+      <div className="flex w-full flex-col gap-4">
+        <Link href="/dashboard/cli-tools" className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-sky-300 w-fit font-medium">
+          <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Quay lại Công cụ CLI</span>
         </Link>
-        <p className="text-sm text-text-muted">Tool not found or disabled.</p>
+        <div className="glass-panel rounded-2xl p-6 text-center text-sm text-text-muted">
+          Công cụ không tồn tại hoặc đã bị vô hiệu hóa.
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-1 sm:px-0">
-      <Link href="/dashboard/cli-tools" className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary w-fit">
-        <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-        Back to CLI Tools
+    <div className="flex w-full flex-col gap-5">
+      <Link href="/dashboard/cli-tools" className="inline-flex items-center gap-1.5 text-xs text-text-muted hover:text-sky-300 w-fit font-medium">
+        <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+        <span>Quay lại Công cụ CLI</span>
       </Link>
-      <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold text-text-main sm:text-2xl">{tool.name}</h1>
-        <p className="text-sm text-text-muted">{tool.description}</p>
+
+      <div className="glass-panel-elevated rounded-2xl p-4 sm:p-5 border border-sky-400/20">
+        <h1 className="text-lg sm:text-xl font-bold text-text-main tracking-tight">{tool.name}</h1>
+        <p className="text-xs text-text-muted mt-1 leading-relaxed">{tool.description}</p>
       </div>
+
       {loading ? <CardSkeleton /> : renderToolCard()}
     </div>
   );

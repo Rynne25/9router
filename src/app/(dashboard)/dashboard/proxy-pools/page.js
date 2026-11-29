@@ -1,9 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Card from "@/shared/components/Card";
-import { CardSkeleton } from "@/shared/components/Loading";
-import { ConfirmModal } from "@/shared/components/Modal";
+import { CardSkeleton, ConfirmModal } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useProxyPools } from "./hooks/useProxyPools";
 import { useProxyHealthCheck } from "./hooks/useProxyHealthCheck";
@@ -66,7 +64,7 @@ export default function ProxyPoolsPage() {
         hasVisiblePools={pools.visiblePools.length > 0}
       />
 
-      <Card>
+      <div className="glass-panel rounded-2xl p-4 sm:p-5">
         <ProxyPoolTable
           pools={pools.visiblePools}
           allPoolsCount={pools.proxyPools.length}
@@ -81,7 +79,7 @@ export default function ProxyPoolsPage() {
           bulkBusy={pools.bulkBusy}
           healthChecking={healthCheck.healthChecking}
         />
-      </Card>
+      </div>
 
       <ProxyPoolFormModal
         isOpen={pools.showFormModal}
@@ -115,7 +113,7 @@ export default function ProxyPoolsPage() {
         isOpen={Boolean(pools.confirmState)}
         onClose={() => pools.setConfirmState(null)}
         onConfirm={pools.confirmState?.onConfirm}
-        title={pools.confirmState?.title || "Confirm"}
+        title={pools.confirmState?.title || "Xác nhận"}
         message={pools.confirmState?.message}
         variant="danger"
       />

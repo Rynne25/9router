@@ -436,15 +436,27 @@ export class AntigravityExecutor extends BaseExecutor {
       generationConfig.maxOutputTokens = outputCap;
     }
     if (generationConfig.thinkingConfig?.thinkingLevel) {
+      generationConfig.thinkingConfig = { ...generationConfig.thinkingConfig };
       const raw = generationConfig.thinkingConfig.thinkingLevel;
       const lower = String(raw).toLowerCase().trim();
       const modelLower = String(body.model || model).toLowerCase();
       const isNeon = modelLower.includes("neon");
+      const isExtra = lower === "extra" || lower === "extra_high" || lower === "extra-high" || lower === "extra high";
       const isXhigh = lower === "xhigh" || lower === "max" || lower === "100" || raw === 100;
+      const isLower = typeof raw === "string" && raw === raw.toLowerCase();
+
       if (lower === "minimal" || lower === "1" || raw === 1) {
-        generationConfig.thinkingConfig.thinkingLevel = typeof raw === "string" && raw === raw.toLowerCase() ? "low" : "LOW";
-      } else if (isXhigh && !isNeon) {
-        generationConfig.thinkingConfig.thinkingLevel = typeof raw === "string" && raw === raw.toLowerCase() ? "high" : "HIGH";
+        generationConfig.thinkingConfig.thinkingLevel = isLower ? "low" : "LOW";
+      } else if (isExtra) {
+        // Google backend accepts XHIGH/xhigh for Neon, but rejects "extra" with HTTP 400.
+        // For non-Neon models (Argon/Hydrogen/Carbon), Google also rejects XHIGH -> fallback to HIGH.
+        generationConfig.thinkingConfig.thinkingLevel = isNeon
+          ? (isLower ? "xhigh" : "XHIGH")
+          : (isLower ? "high" : "HIGH");
+      } else if (isXhigh) {
+        generationConfig.thinkingConfig.thinkingLevel = isNeon
+          ? (isLower ? "xhigh" : "XHIGH")
+          : (isLower ? "high" : "HIGH");
       }
     }
 

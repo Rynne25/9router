@@ -360,7 +360,7 @@ function ConnectionRow({
   };
 
   const statusLabelMap = {
-    active: "hoạt động",
+    active: "sẵn sàng",
     error: "lỗi",
     unavailable: "tạm khóa",
   };
@@ -417,8 +417,8 @@ function ConnectionRow({
           : undefined
       }
       className={cn(
-        "group relative flex min-w-0 flex-col gap-3 rounded-xl border border-transparent p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
-        "hover:border-brand-500/30 hover:bg-brand-500/[0.03] dark:hover:border-brand-400/30 dark:hover:bg-brand-400/[0.04]",
+        "glass-well group relative flex min-w-0 flex-col gap-3 rounded-xl border border-white/10 p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
+        "hover:border-sky-400/40 hover:bg-white/[0.03]",
         showProxyDropdown && "z-30",
         connection.isActive === false && "opacity-60"
       )}
@@ -684,14 +684,14 @@ function ConnectionRow({
                   <div
                     ref={proxyDropdownRef}
                     style={proxyDropdownStyle}
-                    className="z-50 min-w-[160px] max-w-[78vw] overflow-y-auto rounded-lg border border-border bg-bg py-1 shadow-lg"
+                    className="glass-panel-elevated z-50 min-w-[168px] max-w-[78vw] overflow-y-auto rounded-xl py-1 shadow-2xl"
                   >
                     <button
                       type="button"
                       onClick={() => handleSelectProxy("__none__")}
                       className={cn(
-                        "w-full px-3 py-1.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5",
-                        !boundProxyPoolId ? "font-medium text-primary" : "text-text-main"
+                        "w-full px-3 py-1.5 text-left text-xs hover:bg-white/5",
+                        !boundProxyPoolId ? "font-semibold text-sky-300" : "text-text-main"
                       )}
                     >
                       Không dùng Proxy
@@ -702,8 +702,8 @@ function ConnectionRow({
                         type="button"
                         onClick={() => handleSelectProxy(pool.id)}
                         className={cn(
-                          "w-full px-3 py-1.5 text-left text-sm hover:bg-black/5 dark:hover:bg-white/5",
-                          boundProxyPoolId === pool.id ? "font-medium text-primary" : "text-text-main"
+                          "w-full px-3 py-1.5 text-left text-xs hover:bg-white/5",
+                          boundProxyPoolId === pool.id ? "font-semibold text-sky-300" : "text-text-main"
                         )}
                       >
                         {pool.name}

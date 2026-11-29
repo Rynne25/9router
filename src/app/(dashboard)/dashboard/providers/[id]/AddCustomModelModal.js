@@ -11,13 +11,11 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
   const [modelId, setModelId] = useState("");
   const [caps, setCaps] = useState(defaultCaps);
   const [modelType, setModelType] = useState("llm");
-  const [testStatus, setTestStatus] = useState(null); // null | "testing" | "ok" | "error"
+  const [testStatus, setTestStatus] = useState(null);
   const [testError, setTestError] = useState("");
   const [saving, setSaving] = useState(false);
-  // Realtime dispatch marker for the transport select; "" = provider default REST.
   const [transport, setTransport] = useState("");
 
-  // Reset state when modal opens
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
@@ -35,7 +33,6 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
     };
   }, [isOpen]);
 
-  // Strip provider's own alias prefix (e.g. "cc/model" -> "model" for cc provider)
   const stripAlias = (id) => {
     const prefix = `${providerAlias}/`;
     return id.startsWith(prefix) ? id.slice(prefix.length) : id;
@@ -77,14 +74,14 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Add Custom Model">
+    <Modal isOpen={isOpen} onClose={onClose} title="Thêm Model tùy chỉnh">
       <div className="flex flex-col gap-4">
         <Select
-          label="Model type"
+          label="Loại Model"
           value={modelType}
           options={[
             { value: "llm", label: "Chat / LLM" },
-            { value: "stt", label: "Speech to text (STT)" },
+            { value: "stt", label: "Nhận dạng giọng nói (STT)" },
           ]}
           onChange={(e) => {
             setModelType(e.target.value);
@@ -95,19 +92,19 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
           }}
           disabled={saving || testStatus === "testing"}
           hint={modelType === "llm"
-            ? "Chat models appear in this provider's Available Models."
-            : "Audio transcription models use /v1/audio/transcriptions."}
+            ? "Model trò chuyện sẽ xuất hiện trong danh mục Model khả dụng."
+            : "Model phiên âm âm thanh qua /v1/audio/transcriptions."}
         />
         <div>
-          <label className="text-sm font-medium mb-1.5 block">Model ID</label>
+          <label className="text-xs text-text-muted mb-1.5 block">Model ID</label>
           <div className="flex gap-2">
             <input
               type="text"
               value={modelId}
               onChange={(e) => { setModelId(e.target.value); setTestStatus(null); setTestError(""); }}
               onKeyDown={handleKeyDown}
-              placeholder="e.g. claude-opus-4-5"
-              className="flex-1 px-3 py-2 text-sm border border-border rounded-lg bg-background focus:outline-none focus:border-primary"
+              placeholder="vd: claude-3-7-sonnet"
+              className="glass-well flex-1 px-3 py-2 text-sm font-mono rounded-xl text-text-main focus:outline-none focus:border-sky-400/50"
               autoFocus
             />
             <Button
@@ -117,18 +114,18 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
               onClick={handleTest}
               disabled={!modelId.trim() || testStatus === "testing"}
             >
-              {testStatus === "testing" ? "Testing..." : "Test"}
+              {testStatus === "testing" ? "Đang test..." : "Kiểm tra"}
             </Button>
           </div>
           <p className="text-xs text-text-muted mt-1">
-            Sent to provider as: <code className="font-mono bg-sidebar px-1 rounded">{stripAlias(modelId.trim()) || "model-id"}</code>
+            Gửi tới nhà cung cấp dưới dạng: <code className="glass-well font-mono px-1.5 py-0.5 rounded text-sky-300">{stripAlias(modelId.trim()) || "model-id"}</code>
           </p>
         </div>
 
         {modelType === "llm" && (
-          <div>
-            <label className="text-sm font-medium mb-1.5 block">Capabilities</label>
-            <div className="flex flex-wrap gap-4">
+          <div className="glass-well rounded-xl p-3.5 space-y-2">
+            <label className="text-xs font-semibold text-text-main block">Khả năng hỗ trợ (Capabilities)</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {Object.entries(CAPACITY_META).map(([key, meta]) => (
                 <Toggle
                   key={key}
@@ -145,38 +142,37 @@ export default function AddCustomModelModal({ isOpen, providerAlias, providerDis
 
         {modelType === "stt" && (
           <Select
-            label="Transport"
+            label="Giao thức truyền tải (Transport)"
             value={transport}
             onChange={(e) => setTransport(e.target.value)}
-            placeholder="Provider default (REST)"
+            placeholder="Mặc định từ provider (REST)"
             options={STT_TRANSPORTS.map((t) => ({ value: t, label: STT_TRANSPORT_META[t].label }))}
-            hint="Realtime transport marker for the STT dispatcher. Empty keeps the provider's REST format."
+            hint="Giao thức realtime cho bộ điều phối STT. Để trống sẽ dùng REST."
           />
         )}
 
-        {/* Test result */}
         {testStatus === "ok" && (
-          <div className="flex items-center gap-2 text-sm text-green-600">
+          <div className="flex items-center gap-2 text-xs font-medium text-emerald-300">
             <span className="material-symbols-outlined text-base">check_circle</span>
-            Model is reachable
+            <span>Model phản hồi tốt</span>
           </div>
         )}
         {testStatus === "error" && (
-          <div className="flex items-start gap-2 text-sm text-red-500">
+          <div className="flex items-start gap-2 text-xs font-medium text-rose-300">
             <span className="material-symbols-outlined text-base shrink-0">cancel</span>
-            <span>{testError || "Model not reachable"}</span>
+            <span>{testError || "Không thể kết nối tới model"}</span>
           </div>
         )}
 
         <div className="flex gap-2 pt-1">
-          <Button onClick={onClose} variant="ghost" fullWidth size="sm">Cancel</Button>
+          <Button onClick={onClose} variant="ghost" fullWidth size="sm">Hủy</Button>
           <Button
             onClick={handleSave}
             fullWidth
             size="sm"
             disabled={!modelId.trim() || saving}
           >
-            {saving ? "Adding..." : "Add Model"}
+            {saving ? "Đang thêm..." : "Thêm Model"}
           </Button>
         </div>
       </div>

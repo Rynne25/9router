@@ -5,16 +5,24 @@ import { Input } from "@/shared/components";
 /** Reusable endpoint row component */
 export default function EndpointRow({ label, url, copyId, copied, onCopy, badge, actions }) {
   return (
-    <div className="flex items-center gap-2">
-      <span className={`text-xs font-mono px-1.5 py-0.5 rounded shrink-0 min-w-[88px] text-center ${
-          (badge === "CF" || badge === "TS") ? "bg-primary/10 text-primary" : "bg-surface-2 text-text-muted"
-        }`}>{label}</span>
-      <Input value={url} readOnly className="flex-1 font-mono text-sm" />
-      <button
-        onClick={() => onCopy(url, copyId)}
-        className="p-2 hover:bg-black/5 dark:hover:bg-white/5 rounded text-text-muted hover:text-primary transition-colors shrink-0"
+    <div className="glass-well rounded-xl p-2.5 flex items-center gap-2">
+      <span
+        className={`text-xs font-mono px-2 py-1 rounded-lg shrink-0 min-w-[96px] text-center font-bold border ${
+          badge === "CF" || badge === "TS"
+            ? "border-sky-400/40 bg-sky-500/15 text-sky-300"
+            : "border-white/10 bg-white/[0.04] text-text-muted"
+        }`}
       >
-        <span className="material-symbols-outlined text-[18px]">{copied === copyId ? "check" : "content_copy"}</span>
+        {label}
+      </span>
+      <Input value={url} readOnly className="flex-1 font-mono text-xs bg-black/40 h-8" />
+      <button
+        type="button"
+        onClick={() => onCopy(url, copyId)}
+        className="size-8 flex items-center justify-center hover:bg-white/[0.06] rounded-lg text-text-muted hover:text-sky-300 transition-colors shrink-0 cursor-pointer"
+        title="Sao chép URL"
+      >
+        <span className="material-symbols-outlined text-[17px]">{copied === copyId ? "check" : "content_copy"}</span>
       </button>
       {actions}
     </div>

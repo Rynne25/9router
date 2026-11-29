@@ -4,9 +4,8 @@ import { resolveProviderId, AI_PROVIDERS } from "@/shared/constants/providers";
 // A request needing a capability the target model/combo lacks switches straight
 // to the first enabled model here instead of erroring or dropping the data.
 export const CAPACITY_ADAPTER_CAPS = [
-  { key: "vision", label: "Vision", icon: "visibility", desc: "images (png, jpg, webp, …)" },
-  // pdf, videoInput temporarily hidden — no translator support yet for those blocks.
-  { key: "audioInput", label: "Audio", icon: "graphic_eq", desc: "audio input" },
+  { key: "vision", label: "Vision", icon: "visibility", desc: "xử lý hình ảnh (png, jpg, webp, ...)" },
+  { key: "audioInput", label: "Audio", icon: "graphic_eq", desc: "nhận diện đầu vào âm thanh" },
 ];
 
 export const DEFAULT_FALLBACK_MODEL = "oc/mimo-v2.6-flash-free";
@@ -40,24 +39,24 @@ export function normalizeCapEntry(entry) {
 }
 
 export const STRATEGY_OPTIONS = [
-  { value: "priority-fallback", label: "Priority Fallback — #1 across accounts" },
-  { value: "fallback", label: "Fallback — try in order" },
-  { value: "round-robin", label: "Round Robin — rotate" },
-  { value: "smart", label: "Smart Router — System One" },
-  { value: "fusion", label: "Fusion — panel + judge" },
+  { value: "priority-fallback", label: "Ưu tiên Fallback — cạn hết tài khoản #1 trước" },
+  { value: "fallback", label: "Dự phòng tuần tự — thử lần lượt #1 → #2" },
+  { value: "round-robin", label: "Xoay vòng đều — luân phiên tải" },
+  { value: "smart", label: "Định tuyến Smart — System One" },
+  { value: "fusion", label: "Hợp nhất Fusion — Hội đồng + Giám khảo" },
 ];
 
 export function getPolicyBadgeLabel(strategy) {
   const safe = strategy && typeof strategy === "object" ? strategy : {};
   const policy = safe.smartPolicy || (safe.sessionSticky === false ? "per-turn" : "smart");
-  if (policy === "strict") return "Strict Lock";
-  if (policy === "per-turn") return "Per-Turn";
+  if (policy === "strict") return "Khóa chặt (Strict)";
+  if (policy === "per-turn") return "Từng lượt (Per-Turn)";
   if (policy === "custom") {
     const raw = safe.confidenceThreshold;
     const pct = Math.round((raw || 0.8) * (raw && raw <= 1 ? 100 : 1));
-    return `Custom (≥${pct || 80}%)`;
+    return `Tùy chỉnh (≥${pct || 80}%)`;
   }
-  return "Smart (≥80%)";
+  return "Thông minh (≥80%)";
 }
 
 export function fmtK(n) {
@@ -79,13 +78,13 @@ export function getRouterModelStatus(routerModel, activeProviders) {
   const isNoAuth = !!providerDef?.noAuth;
 
   if (isNoAuth) {
-    return { ready: true, label: "Ready (Free)", providerId };
+    return { ready: true, label: "Sẵn sàng (Miễn phí)", providerId };
   }
 
   const isConnected = (activeProviders || []).some((c) => c.provider === providerId && c.isActive !== false);
   if (isConnected) {
-    return { ready: true, label: "Connected", providerId };
+    return { ready: true, label: "Đã kết nối", providerId };
   }
 
-  return { ready: false, label: "Not configured", providerId };
+  return { ready: false, label: "Chưa cấu hình", providerId };
 }

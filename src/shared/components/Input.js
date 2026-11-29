@@ -38,16 +38,16 @@ export default function Input({
           onChange={onChange}
           disabled={disabled}
           className={cn(
-            "w-full py-2 px-3 text-sm text-text-main bg-surface/90 rounded-xl",
-            "border border-border placeholder-text-subtle",
-            "hover:border-brand-500/35",
-            "focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 focus:shadow-[0_0_14px_-4px_rgba(99,116,255,0.30)]",
+            "w-full py-2 px-3 text-sm text-text-main glass-well rounded-xl",
+            "placeholder-text-subtle",
+            "hover:border-white/[0.16]",
+            "focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400/60 focus:shadow-[0_0_16px_-4px_rgba(56,189,248,0.35)]",
             "transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed",
             // iOS zoom fix
             "text-[16px] sm:text-sm",
             icon && "pl-10",
             error &&
-              "border-rose-500 hover:border-rose-500 focus:ring-2 focus:ring-rose-500/25 focus:border-rose-500 focus:shadow-[0_0_14px_-4px_rgba(244,63,94,0.35)]",
+              "border-rose-400 hover:border-rose-400 focus:ring-2 focus:ring-rose-400/25 focus:border-rose-400 focus:shadow-[0_0_14px_-4px_rgba(251,113,133,0.35)]",
             inputClassName
           )}
           {...props}

@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
 import { CardSkeleton, ConfirmModal } from "@/shared/components";
-import { HudFrame, NumberTicker } from "@/shared/components/hud";
+import { NumberTicker } from "@/shared/components/hud";
 import useSettingsStore from "@/store/settingsStore";
 import { useApiKeys } from "./hooks/useApiKeys";
 import { useCloudflareTunnel } from "./hooks/useCloudflareTunnel";
@@ -102,7 +102,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
 
   if (apiKeys.loading) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         <CardSkeleton />
         <CardSkeleton />
       </div>
@@ -118,53 +118,57 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Tactical Gateway Header Strip */}
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="sm"
-        spotlight={true}
-        className="border-brand-500/35 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/12 px-2 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              /v1 ĐANG MỞ
-            </span>
-            <code className="truncate rounded-md border border-brand-500/25 bg-black/[0.04] dark:bg-white/[0.05] px-2 py-0.5 font-mono text-xs font-semibold text-brand-800 dark:text-brand-200 max-w-full sm:max-w-[340px]">
-              {baseUrl}
-            </code>
-            <span className="inline-flex items-center gap-1 rounded-md border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-2 py-0.5 font-mono text-[11px] tabular-nums text-text-muted">
-              KHÓA API
-              <NumberTicker value={activeKeysCount} className="font-bold text-text-main" />
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${
-                requireApiKey
-                  ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-                  : "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              }`}
-            >
-              {requireApiKey ? "XÁC THỰC: API KEY" : "XÁC THỰC: MỞ"}
-            </span>
-            {tunnelOnline && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                TUNNEL ĐANG BẬT
-              </span>
-            )}
+    <div className="flex w-full flex-col gap-5">
+      {/* Asymmetric Hero Bento Bar */}
+      <section className="glass-panel-elevated rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-sky-400/20">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
+          <div className="size-10 rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(56,189,248,0.25)]">
+            <span className="material-symbols-outlined text-[20px]">api</span>
           </div>
-
-          <Link
-            href="/dashboard"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-brand-500/45 bg-brand-500/15 px-3 font-mono text-xs font-semibold text-brand-700 dark:text-brand-200 hover:bg-brand-500/25 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[15px]">rocket_launch</span>
-            <span>Trung tâm Antigravity</span>
-          </Link>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
+                Endpoint &amp; Khóa API
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-300">
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                /v1 ĐANG MỞ
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 mt-1">
+              <code className="truncate rounded-lg glass-well px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-300 max-w-full sm:max-w-[340px]">
+                {baseUrl}
+              </code>
+              <span className="glass-well rounded-lg px-2 py-0.5 font-mono text-[11px] text-text-muted flex items-center gap-1">
+                <span>Khóa API:</span>
+                <NumberTicker value={activeKeysCount} className="font-bold text-text-main" />
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${
+                  requireApiKey
+                    ? "border-sky-400/35 bg-sky-500/12 text-sky-300"
+                    : "border-amber-400/35 bg-amber-500/12 text-amber-300"
+                }`}
+              >
+                {requireApiKey ? "Xác thực: Bắt buộc" : "Xác thực: Mở"}
+              </span>
+              {tunnelOnline && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300">
+                  Tunnel Online
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-      </HudFrame>
+
+        <Link
+          href="/dashboard"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 font-mono text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition-colors"
+        >
+          <span className="material-symbols-outlined text-[15px]">rocket_launch</span>
+          <span>Tổng quan</span>
+        </Link>
+      </section>
 
       {/* Live Endpoint & Tunnel Access Map */}
       <EndpointFlowCircuit
@@ -228,7 +232,7 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
         isOpen={!!apiKeys.confirmState}
         onClose={() => apiKeys.setConfirmState(null)}
         onConfirm={apiKeys.confirmState?.onConfirm}
-        title={apiKeys.confirmState?.title || "Confirm"}
+        title={apiKeys.confirmState?.title || "Xác nhận"}
         message={apiKeys.confirmState?.message}
         variant="danger"
       />

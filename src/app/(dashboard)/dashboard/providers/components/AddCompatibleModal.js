@@ -6,24 +6,24 @@ import { Badge, Button, Input, Modal, Select } from "@/shared/components";
 
 const VARIANT_CONFIG = {
   openai: {
-    title: "Add OpenAI Compatible",
+    title: "Thêm OpenAI Compatible",
     type: "openai-compatible",
     defaultBaseUrl: "https://api.openai.com/v1",
     namePlaceholder: "OpenAI Compatible (Prod)",
     prefixPlaceholder: "oc-prod",
-    baseUrlHint: "Use the base URL (ending in /v1) for your OpenAI-compatible API.",
-    modelIdPlaceholder: "e.g. gpt-4, claude-3-opus",
+    baseUrlHint: "Nhập Base URL (kết thúc bằng /v1) cho API tương thích OpenAI.",
+    modelIdPlaceholder: "vd: gpt-4o, claude-3-5-sonnet",
     errorLabel: "OpenAI Compatible",
     hasApiType: true,
   },
   anthropic: {
-    title: "Add Anthropic Compatible",
+    title: "Thêm Anthropic Compatible",
     type: "anthropic-compatible",
     defaultBaseUrl: "https://api.anthropic.com/v1",
     namePlaceholder: "Anthropic Compatible (Prod)",
     prefixPlaceholder: "ac-prod",
-    baseUrlHint: "Use the base URL (ending in /v1) for your Anthropic-compatible API. The system will append /messages.",
-    modelIdPlaceholder: "e.g. claude-3-opus",
+    baseUrlHint: "Nhập Base URL (kết thúc bằng /v1) cho API tương thích Anthropic. Hệ thống sẽ tự nối /messages.",
+    modelIdPlaceholder: "vd: claude-3-5-sonnet-20241022",
     errorLabel: "Anthropic Compatible",
     hasApiType: false,
   },
@@ -50,7 +50,6 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
   const [validating, setValidating] = useState(false);
   const [validationResult, setValidationResult] = useState(null);
 
-  // Reset checks when modal opens
   useEffect(() => {
     if (isOpen) {
       const timer = setTimeout(() => {
@@ -107,7 +106,7 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
       const data = await res.json();
       setValidationResult(data);
     } catch {
-      setValidationResult({ valid: false, error: "Network error" });
+      setValidationResult({ valid: false, error: "Lỗi kết nối mạng" });
     } finally {
       setValidating(false);
     }
@@ -118,18 +117,18 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
     const { valid, error, method } = validationResult;
     if (valid) {
       return (
-        <>
-          <Badge variant="success">Valid</Badge>
+        <div className="flex items-center gap-2">
+          <Badge variant="success">Hợp lệ</Badge>
           {method === "chat" && (
-            <span className="text-sm text-text-muted">(via inference test)</span>
+            <span className="text-xs text-text-muted">(qua kiểm tra inference)</span>
           )}
-        </>
+        </div>
       );
     }
     return (
       <div className="flex flex-col gap-1">
-        <Badge variant="error">Invalid</Badge>
-        {error && <span className="text-sm text-red-500">{error}</span>}
+        <Badge variant="error">Không hợp lệ</Badge>
+        {error && <span className="text-xs text-rose-400">{error}</span>}
       </div>
     );
   };
@@ -138,22 +137,22 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
     <Modal isOpen={isOpen} title={config.title} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <Input
-          label="Name"
+          label="Tên hiển thị"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           placeholder={config.namePlaceholder}
-          hint="Required. A friendly label for this node."
+          hint="Bắt buộc. Tên dễ nhớ cho node này."
         />
         <Input
           label="Prefix"
           value={formData.prefix}
           onChange={(e) => setFormData({ ...formData, prefix: e.target.value })}
           placeholder={config.prefixPlaceholder}
-          hint="Required. Used as the provider prefix for model IDs."
+          hint="Bắt buộc. Dùng làm tiền tố định danh cho Model ID."
         />
         {config.hasApiType && (
           <Select
-            label="API Type"
+            label="Loại API"
             options={API_TYPE_OPTIONS}
             value={formData.apiType}
             onChange={(e) =>
@@ -172,31 +171,34 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
           placeholder={config.defaultBaseUrl}
           hint={config.baseUrlHint}
         />
-        <Input
-          label="API Key (for Check)"
-          type="password"
-          value={checkKey}
-          onChange={(e) => setCheckKey(e.target.value)}
-        />
-        <Input
-          label="Model ID (optional)"
-          value={checkModelId}
-          onChange={(e) => setCheckModelId(e.target.value)}
-          placeholder={config.modelIdPlaceholder}
-          hint="If provider lacks /models endpoint, enter a model ID to validate via chat/completions instead."
-        />
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <Button
-            onClick={handleValidate}
-            disabled={!checkKey || validating || !formData.baseUrl.trim()}
-            variant="secondary"
-            className="w-full sm:w-auto"
-          >
-            {validating ? "Checking..." : "Check"}
-          </Button>
-          {renderValidationResult()}
+        <div className="glass-well rounded-xl p-3.5 flex flex-col gap-3">
+          <Input
+            label="API Key (để kiểm tra)"
+            type="password"
+            value={checkKey}
+            onChange={(e) => setCheckKey(e.target.value)}
+          />
+          <Input
+            label="Model ID (tùy chọn)"
+            value={checkModelId}
+            onChange={(e) => setCheckModelId(e.target.value)}
+            placeholder={config.modelIdPlaceholder}
+            hint="Nếu nhà cung cấp không có endpoint /models, nhập Model ID để kiểm tra qua chat/completions."
+          />
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <Button
+              onClick={handleValidate}
+              disabled={!checkKey || validating || !formData.baseUrl.trim()}
+              variant="secondary"
+              size="sm"
+              className="w-full sm:w-auto"
+            >
+              {validating ? "Đang kiểm tra..." : "Kiểm tra"}
+            </Button>
+            {renderValidationResult()}
+          </div>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row pt-1">
           <Button
             onClick={handleSubmit}
             fullWidth
@@ -207,10 +209,10 @@ function AddCompatibleModal({ variant, isOpen, onClose, onCreated }) {
               submitting
             }
           >
-            {submitting ? "Creating..." : "Create"}
+            {submitting ? "Đang tạo..." : "Tạo mới"}
           </Button>
           <Button onClick={onClose} variant="ghost" fullWidth>
-            Cancel
+            Hủy
           </Button>
         </div>
       </div>

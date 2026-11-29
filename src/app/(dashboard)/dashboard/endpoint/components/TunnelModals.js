@@ -39,57 +39,56 @@ export default function TunnelModals({ cloudflare, tailscale }) {
       {/* Enable Cloudflare Tunnel Modal */}
       <Modal
         isOpen={showEnableTunnelModal}
-        title="Enable Tunnel"
+        title="Kích hoạt Cloudflare Tunnel"
         onClose={() => setShowEnableTunnelModal(false)}
       >
-        <div className="flex flex-col gap-4">
-          <div className="bg-surface-2 border border-border-subtle rounded-lg p-4">
+        <div className="flex flex-col gap-4 text-text-main">
+          <div className="glass-well border border-white/10 rounded-xl p-4">
             <div className="flex items-start gap-3">
-              <span className="material-symbols-outlined text-primary">
+              <span className="material-symbols-outlined text-sky-400 text-[22px]">
                 cloud_upload
               </span>
               <div>
-                <p className="text-sm text-text-main font-medium mb-1">
+                <p className="text-sm font-bold text-text-main mb-1">
                   Cloudflare Tunnel
                 </p>
-                <p className="text-sm text-text-muted">
-                  Expose your local 9Router to the internet. No port forwarding,
-                  no static IP needed. Share endpoint URL with your team or use
-                  it in Cursor, Cline, and other AI tools from anywhere.
+                <p className="text-xs text-text-muted leading-relaxed">
+                  Công khai máy chủ 9Router ra ngoài internet an toàn. Không cần mở port router,
+                  không cần IP tĩnh. Sử dụng URL công khai trong Cursor, Cline và các công cụ AI khác từ bất kỳ đâu.
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
             {TUNNEL_BENEFITS.map((benefit) => (
               <div
                 key={benefit.title}
-                className="flex flex-col items-center text-center p-3 rounded-lg bg-sidebar/50"
+                className="flex flex-col items-center text-center p-3 rounded-xl glass-well border border-white/8"
               >
-                <span className="material-symbols-outlined text-xl text-primary mb-1">
+                <span className="material-symbols-outlined text-xl text-sky-300 mb-1">
                   {benefit.icon}
                 </span>
-                <p className="text-xs font-semibold">{benefit.title}</p>
-                <p className="text-xs text-text-muted">{benefit.desc}</p>
+                <p className="text-xs font-semibold text-text-main">{benefit.title}</p>
+                <p className="text-[11px] text-text-muted mt-0.5">{benefit.desc}</p>
               </div>
             ))}
           </div>
 
           <p className="text-xs text-text-muted">
-            Requires outbound port 7844 (TCP/UDP). Connection may take 10-30s.
+            Yêu cầu cổng 7844 outbound (TCP/UDP). Quá trình kết nối mất khoảng 10-30 giây.
           </p>
 
           <div className="flex gap-2">
-            <Button onClick={handleEnableTunnel} fullWidth>
-              Start Tunnel
+            <Button onClick={handleEnableTunnel} fullWidth variant="primary">
+              Bắt đầu Tunnel
             </Button>
             <Button
               onClick={() => setShowEnableTunnelModal(false)}
               variant="ghost"
               fullWidth
             >
-              Cancel
+              Hủy
             </Button>
           </div>
         </div>
@@ -98,13 +97,13 @@ export default function TunnelModals({ cloudflare, tailscale }) {
       {/* Disable Cloudflare Tunnel Modal */}
       <Modal
         isOpen={showDisableTunnelModal}
-        title="Disable Tunnel"
+        title="Tắt Cloudflare Tunnel"
         onClose={() => !tunnelLoading && setShowDisableTunnelModal(false)}
       >
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-text-muted">
-            The Cloudflare tunnel will be disconnected. Remote access via tunnel
-            URL will stop working.
+        <div className="flex flex-col gap-4 text-text-main">
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+            Cloudflare tunnel sẽ bị ngắt kết nối. Mọi truy cập từ xa thông qua
+            đường dẫn tunnel sẽ ngừng hoạt động.
           </p>
           <div className="flex gap-2">
             <Button
@@ -113,7 +112,7 @@ export default function TunnelModals({ cloudflare, tailscale }) {
               disabled={tunnelLoading}
               variant="danger"
             >
-              {tunnelLoading ? "Disabling..." : "Disable"}
+              {tunnelLoading ? "Đang ngắt kết nối..." : "Tắt Tunnel"}
             </Button>
             <Button
               onClick={() => setShowDisableTunnelModal(false)}
@@ -121,7 +120,7 @@ export default function TunnelModals({ cloudflare, tailscale }) {
               fullWidth
               disabled={tunnelLoading}
             >
-              Cancel
+              Hủy
             </Button>
           </div>
         </div>
@@ -139,33 +138,33 @@ export default function TunnelModals({ cloudflare, tailscale }) {
           }
         }}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-text-main">
           {/* Checking state */}
           {tsInstalled === null && (
-            <p className="text-sm text-text-muted flex items-center gap-2">
+            <p className="text-xs sm:text-sm text-text-muted flex items-center gap-2">
               <span className="material-symbols-outlined animate-spin text-sm">
                 progress_activity
               </span>
-              Checking...
+              Đang kiểm tra Tailscale...
             </p>
           )}
 
           {/* Not installed */}
           {tsInstalled === false && !tsInstalling && (
             <div className="flex flex-col gap-3">
-              <p className="text-sm text-text-muted">
-                Tailscale is not installed. Install it to enable Funnel.
+              <p className="text-xs sm:text-sm text-text-muted">
+                Tailscale chưa được cài đặt trên máy này. Cài đặt để kích hoạt tính năng Funnel.
               </p>
               <div className="flex gap-2">
-                <Button onClick={handleInstallTailscale} fullWidth>
-                  Install Tailscale
+                <Button onClick={handleInstallTailscale} fullWidth variant="primary">
+                  Cài đặt Tailscale
                 </Button>
                 <Button
                   onClick={() => setShowTsModal(false)}
                   variant="ghost"
                   fullWidth
                 >
-                  Cancel
+                  Hủy
                 </Button>
               </div>
             </div>
@@ -174,16 +173,16 @@ export default function TunnelModals({ cloudflare, tailscale }) {
           {/* Installing with progress log */}
           {tsInstalling && (
             <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-2 text-sm text-text-muted">
+              <div className="flex items-center gap-2 text-xs sm:text-sm text-text-muted">
                 <span className="material-symbols-outlined animate-spin text-sm">
                   progress_activity
                 </span>
-                Installing Tailscale...
+                Đang cài đặt Tailscale...
               </div>
               {tsInstallLog.length > 0 && (
                 <div
                   ref={tsLogRef}
-                  className="bg-black/5 dark:bg-white/5 rounded p-2 max-h-40 overflow-y-auto font-mono text-xs text-text-muted"
+                  className="bg-black/50 rounded-xl border border-white/10 p-2.5 max-h-40 overflow-y-auto font-mono text-xs text-text-muted"
                 >
                   {tsInstallLog.map((line, i) => (
                     <div key={i}>{line}</div>
@@ -196,22 +195,22 @@ export default function TunnelModals({ cloudflare, tailscale }) {
           {/* Installed: show Connect button */}
           {tsInstalled === true && !tsInstalling && (
             <div className="flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400">
+              <div className="flex items-center gap-2 text-xs sm:text-sm text-emerald-300 font-semibold">
                 <span className="material-symbols-outlined text-[16px]">
                   check_circle
                 </span>
-                Tailscale installed
+                Tailscale đã được cài đặt sẵn
               </div>
               <div className="flex gap-2">
-                <Button onClick={() => handleConnectTailscale()} fullWidth>
-                  Connect
+                <Button onClick={() => handleConnectTailscale()} fullWidth variant="primary">
+                  Kết nối
                 </Button>
                 <Button
                   onClick={() => setShowTsModal(false)}
                   variant="ghost"
                   fullWidth
                 >
-                  Cancel
+                  Hủy
                 </Button>
               </div>
             </div>
@@ -224,13 +223,13 @@ export default function TunnelModals({ cloudflare, tailscale }) {
       {/* Disable Tailscale Modal */}
       <Modal
         isOpen={showDisableTsModal}
-        title="Disable Tailscale"
+        title="Tắt Tailscale Funnel"
         onClose={() => !tsLoading && setShowDisableTsModal(false)}
       >
-        <div className="flex flex-col gap-4">
-          <p className="text-sm text-text-muted">
-            Tailscale Funnel will be stopped. Remote access via Tailscale URL
-            will stop working.
+        <div className="flex flex-col gap-4 text-text-main">
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+            Tailscale Funnel sẽ bị dừng. Mọi kết nối từ xa thông qua URL Tailscale
+            sẽ ngừng hoạt động.
           </p>
           <div className="flex gap-2">
             <Button
@@ -239,7 +238,7 @@ export default function TunnelModals({ cloudflare, tailscale }) {
               disabled={tsLoading}
               variant="danger"
             >
-              {tsLoading ? "Disabling..." : "Disable"}
+              {tsLoading ? "Đang tắt..." : "Tắt Tailscale"}
             </Button>
             <Button
               onClick={() => setShowDisableTsModal(false)}
@@ -247,7 +246,7 @@ export default function TunnelModals({ cloudflare, tailscale }) {
               fullWidth
               disabled={tsLoading}
             >
-              Cancel
+              Hủy
             </Button>
           </div>
         </div>

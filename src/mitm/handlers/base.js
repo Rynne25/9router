@@ -1,10 +1,22 @@
 const { log, err } = require("../logger");
+const { isAutoFailSafeEnabled } = require("../dbReader");
+const { isRouterTransportError } = require("../routerMonitor");
 
 const DEFAULT_LOCAL_ROUTER = "http://localhost:20128";
 const ROUTER_BASE = String(process.env.MITM_ROUTER_BASE || DEFAULT_LOCAL_ROUTER)
   .trim()
   .replace(/\/+$/, "") || DEFAULT_LOCAL_ROUTER;
 const API_KEY = process.env.ROUTER_API_KEY;
+
+let activeRouterMonitor = null;
+
+function setRouterMonitor(monitor) {
+  activeRouterMonitor = monitor || null;
+}
+
+function getRouterMonitor() {
+  return activeRouterMonitor;
+}
 
 // Headers that must not be forwarded to 9Router
 const STRIP_HEADERS = new Set([
@@ -35,6 +47,72 @@ async function fetchRouter(openaiBody, path = "/v1/chat/completions", clientHead
 
   // Forward response as-is (status + body). pipeSSE will propagate status.
   return response;
+}
+
+async function fetchRouterWithFailSafe(openaiBody, path = "/v1/chat/completions", clientHeaders = {}, res = null) {
+  const controller = new AbortController();
+  let clientAborted = false;
+  let routerDownReason = null;
+
+  const onClose = () => {
+    if (!res || !res.writableEnded) {
+      clientAborted = true;
+      controller.abort();
+    }
+  };
+
+  if (res && typeof res.once === "function") {
+    res.once("close", onClose);
+  }
+
+  const unregister = activeRouterMonitor
+    ? activeRouterMonitor.registerInFlight({
+        controller,
+        canFallback: () =>
+          !clientAborted && (!res || (!res.headersSent && !res.destroyed && !res.writableEnded)),
+        markRouterDown: (reason) => {
+          routerDownReason = reason;
+        },
+      })
+    : () => {};
+
+  try {
+    return await fetchRouter(openaiBody, path, clientHeaders, controller.signal);
+  } catch (error) {
+    if (routerDownReason) {
+      const e = new Error(`9Router unavailable (${routerDownReason})`);
+      e.__mitmRouterDown = true;
+      throw e;
+    }
+    throw error;
+  } finally {
+    unregister();
+    if (res && typeof res.removeListener === "function") {
+      res.removeListener("close", onClose);
+    }
+  }
+}
+
+async function tryFailSafePassthrough(toolName, error, req, res, bodyBuffer, passthrough) {
+  if (
+    !isAutoFailSafeEnabled() ||
+    typeof passthrough !== "function" ||
+    !res ||
+    res.headersSent ||
+    res.destroyed ||
+    res.writableEnded ||
+    !isRouterTransportError(error)
+  ) {
+    return false;
+  }
+
+  log(`⚡ [Fail-Safe] [${toolName}] 9Router unreachable (${error.message}) → direct passthrough`);
+  const passthroughPromise = passthrough(req, res, bodyBuffer);
+  if (activeRouterMonitor && typeof activeRouterMonitor.reportTransportFailure === "function") {
+    activeRouterMonitor.reportTransportFailure(error.message || error.code || "transport-error");
+  }
+  await passthroughPromise;
+  return true;
 }
 
 /**
@@ -247,4 +325,13 @@ async function pipeTransformedEventStream(routerRes, res, transformFn, state) {
   res.end();
 }
 
-module.exports = { fetchRouter, pipeSSE, pipeTransformedSSE, pipeTransformedEventStream };
+module.exports = {
+  fetchRouter,
+  fetchRouterWithFailSafe,
+  tryFailSafePassthrough,
+  setRouterMonitor,
+  getRouterMonitor,
+  pipeSSE,
+  pipeTransformedSSE,
+  pipeTransformedEventStream,
+};

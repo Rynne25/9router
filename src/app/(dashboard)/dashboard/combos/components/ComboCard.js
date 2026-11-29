@@ -2,7 +2,7 @@
 
 import { memo, useState } from "react";
 import Link from "next/link";
-import { Card, ModelSelectModal, CapacityBadges, Select, Badge, SmartPolicyModal } from "@/shared/components";
+import { ModelSelectModal, CapacityBadges, Select, Badge, SmartPolicyModal } from "@/shared/components";
 import { aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
 import { STRATEGY_OPTIONS, getPolicyBadgeLabel, getRouterModelStatus, fmtK } from "../constants";
 
@@ -30,49 +30,54 @@ function ComboCard({
   const isFusion = current === "fusion";
   const isSmart = current === "smart";
 
-  // Server catalog holds exact limits; getCaps carries the server's answer from /api/models.
   const comboCaps = aggregateComboCapabilities(combo.models, comboByName, getCaps);
   const routerStatus = isSmart ? getRouterModelStatus(routerModel, activeProviders) : null;
   const policyLabel = isSmart ? getPolicyBadgeLabel(strategy) : null;
 
   return (
-    <Card padding="sm" className={`group ${selected ? "ring-1 ring-primary/40 bg-primary/[0.03]" : ""}`}>
+    <div
+      className={`glass-panel group rounded-2xl p-4 transition-all duration-200 ${
+        selected ? "border-sky-400/60 bg-sky-400/[0.05] shadow-[0_8px_28px_-10px_rgba(56,189,248,0.3)]" : "hover:border-sky-400/35"
+      }`}
+    >
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
-          <label className="flex shrink-0 items-center pt-1 sm:pt-0 cursor-pointer" title="Select combo">
+          <label className="flex shrink-0 items-center pt-1 sm:pt-0 cursor-pointer" title="Chọn combo">
             <input
               type="checkbox"
               checked={selected}
               onChange={onToggleSelect}
               onClick={(e) => e.stopPropagation()}
-              className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-              aria-label={`Select ${combo.name}`}
+              className="size-4 rounded border-white/20 text-sky-400 focus:ring-sky-400"
+              aria-label={`Chọn ${combo.name}`}
             />
           </label>
 
-          <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-primary text-[18px]">layers</span>
+          <div className="size-9 rounded-xl bg-gradient-to-br from-sky-400/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-sky-300 text-[18px]">layers</span>
           </div>
 
           <div className="min-w-0 flex-1">
-            <code className="block truncate font-mono text-sm font-medium">{combo.name}</code>
-            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
+            <div className="flex items-center gap-2">
+              <code className="block truncate font-mono text-sm font-semibold text-text-main">{combo.name}</code>
+            </div>
+            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5">
               {combo.models.length === 0 ? (
-                <span className="text-xs text-text-muted italic">No models</span>
+                <span className="text-xs text-text-muted italic">Chưa có model</span>
               ) : (
                 combo.models.slice(0, 3).map((model, index) => (
                   <code
                     key={`${model}-${index}`}
-                    className="inline-flex items-center gap-1 rounded bg-black/5 px-1.5 py-0.5 font-mono text-xs text-text-muted dark:bg-white/5"
+                    className="glass-well inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 font-mono text-xs text-text-main"
                   >
                     <span
                       className={`rounded px-1 text-[10px] font-semibold ${
-                        index === 0 ? "bg-primary/15 text-primary" : "bg-black/10 text-text-muted dark:bg-white/10"
+                        index === 0 ? "bg-sky-400/20 text-sky-300" : "bg-white/10 text-text-muted"
                       }`}
                     >
                       #{index + 1}
                     </span>
-                    <span>{model}</span>
+                    <span className="truncate">{model}</span>
                     <CapacityBadges
                       caps={
                         comboByName[model]
@@ -84,36 +89,36 @@ function ComboCard({
                 ))
               )}
               {combo.models.length > 3 && (
-                <span className="text-[10px] text-text-muted">+{combo.models.length - 3} more</span>
+                <span className="glass-well rounded-md px-1.5 py-0.5 text-[10.5px] font-mono text-text-muted">+{combo.models.length - 3} model nữa</span>
               )}
             </div>
 
             {comboCaps && (
-              <div className="mt-1 flex items-center gap-2 text-[10px] text-text-muted">
-                <span>ctx {fmtK(comboCaps.contextWindow)}</span>
+              <div className="mt-1.5 flex items-center gap-2 text-[10.5px] font-mono tabular-nums text-text-muted">
+                <span>ctx: {fmtK(comboCaps.contextWindow)}</span>
                 <span className="opacity-40">·</span>
-                <span>max {fmtK(comboCaps.maxOutput)}</span>
+                <span>max out: {fmtK(comboCaps.maxOutput)}</span>
               </div>
             )}
 
             {isFusion && (
-              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-medium text-text-muted">Judge</span>
+              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-text-muted font-medium">Giám khảo (Judge):</span>
                 <button
                   type="button"
                   onClick={() => setShowJudgeSelect(true)}
-                  className="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-primary/40 px-1.5 py-0.5 font-mono text-[11px] text-primary hover:border-primary hover:bg-primary/5 transition-colors"
-                  title="Pick the model that fuses panel answers"
+                  className="glass-well inline-flex max-w-full items-center gap-1 rounded-lg border border-dashed border-sky-400/40 px-2 py-0.5 font-mono text-[11px] text-sky-300 hover:border-sky-400 transition-colors cursor-pointer"
+                  title="Chọn model tổng hợp phản hồi từ hội đồng"
                 >
                   <span className="material-symbols-outlined text-[13px]">gavel</span>
-                  <span className="truncate">{judge || `Auto — ${combo.models[0] || "first model"}`}</span>
+                  <span className="truncate">{judge || `Tự động — ${combo.models[0] || "model đầu tiên"}`}</span>
                 </button>
                 {judge && (
                   <button
                     type="button"
                     onClick={() => onSetStrategy({ judgeModel: "" })}
-                    className="p-0.5 rounded text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                    title="Reset judge to Auto"
+                    className="p-0.5 rounded text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    title="Đặt lại về tự động"
                   >
                     <span className="material-symbols-outlined text-[13px]">close</span>
                   </button>
@@ -122,16 +127,16 @@ function ComboCard({
             )}
 
             {isSmart && routerStatus && (
-              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-medium text-text-muted">Router</span>
+              <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-text-muted font-medium">Router AI:</span>
                 <button
                   type="button"
                   onClick={() => setShowRouterSelect(true)}
-                  className="inline-flex max-w-full items-center gap-1 rounded border border-dashed border-primary/40 px-1.5 py-0.5 font-mono text-[11px] text-primary hover:border-primary hover:bg-primary/5 transition-colors"
-                  title="Pick the System One model that decides model routing"
+                  className="glass-well inline-flex max-w-full items-center gap-1 rounded-lg border border-dashed border-indigo-400/40 px-2 py-0.5 font-mono text-[11px] text-indigo-300 hover:border-indigo-400 transition-colors cursor-pointer"
+                  title="Chọn model System One quyết định điều phối"
                 >
                   <span className="material-symbols-outlined text-[13px]">psychology</span>
-                  <span className="truncate">{routerModel || "Auto — oc/jev-1.13-free"}</span>
+                  <span className="truncate">{routerModel || "Tự động — oc/jev-1.13-free"}</span>
                 </button>
                 {routerStatus.ready ? (
                   <Badge variant="success" size="sm" dot>
@@ -144,18 +149,18 @@ function ComboCard({
                     </Badge>
                     <Link
                       href={`/dashboard/media-providers/systemone/${routerStatus.providerId}`}
-                      className="text-[10px] text-primary hover:underline font-medium"
-                      title="Configure in Media Providers"
+                      className="text-[11px] text-sky-300 hover:underline font-medium"
+                      title="Cấu hình trong Media Providers"
                     >
-                      Configure
+                      Cấu hình
                     </Link>
                   </span>
                 )}
                 <button
                   type="button"
                   onClick={() => setShowPolicyModal(true)}
-                  className="inline-flex items-center gap-1 rounded border border-border/70 bg-black/[0.02] dark:bg-white/[0.02] px-2 py-0.5 text-[11px] text-text-main hover:border-primary/50 hover:bg-primary/5 transition-colors"
-                  title="Configure routing policy and prompt cache retention"
+                  className="glass-well inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] text-text-main hover:border-sky-400/40 transition-colors cursor-pointer"
+                  title="Cấu hình chính sách định tuyến và giữ cache prompt"
                 >
                   <span className="material-symbols-outlined text-[13px] text-text-muted">tune</span>
                   <span className="font-medium">{policyLabel}</span>
@@ -164,8 +169,8 @@ function ComboCard({
                   <button
                     type="button"
                     onClick={() => onSetStrategy({ routerModel: "" })}
-                    className="p-0.5 rounded text-text-muted hover:text-red-500 hover:bg-red-500/10 transition-colors"
-                    title="Reset router to Auto"
+                    className="p-0.5 rounded text-text-muted hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                    title="Đặt lại router về tự động"
                   >
                     <span className="material-symbols-outlined text-[13px]">close</span>
                   </button>
@@ -176,7 +181,7 @@ function ComboCard({
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:shrink-0">
-          <div className="w-full sm:w-[200px]">
+          <div className="w-full sm:w-[220px]">
             <Select
               options={STRATEGY_OPTIONS}
               value={current}
@@ -192,31 +197,31 @@ function ComboCard({
                 e.stopPropagation();
                 onCopy(combo.name, `combo-${combo.id}`);
               }}
-              className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-primary dark:hover:bg-white/5"
-              title="Copy combo name"
+              className="flex flex-col items-center rounded-lg px-2 py-1 text-text-muted transition-colors hover:bg-white/5 hover:text-sky-300 cursor-pointer"
+              title="Sao chép tên combo"
             >
               <span className="material-symbols-outlined text-[18px]">
                 {copied === `combo-${combo.id}` ? "check" : "content_copy"}
               </span>
-              <span className="text-[10px] leading-tight">Copy</span>
+              <span className="text-[10px] leading-tight">Sao chép</span>
             </button>
             <button
               type="button"
               onClick={onEdit}
-              className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-primary dark:hover:bg-white/5"
-              title="Edit"
+              className="flex flex-col items-center rounded-lg px-2 py-1 text-text-muted transition-colors hover:bg-white/5 hover:text-sky-300 cursor-pointer"
+              title="Chỉnh sửa"
             >
               <span className="material-symbols-outlined text-[18px]">edit</span>
-              <span className="text-[10px] leading-tight">Edit</span>
+              <span className="text-[10px] leading-tight">Sửa</span>
             </button>
             <button
               type="button"
               onClick={onDelete}
-              className="flex flex-col items-center rounded px-2 py-1 text-red-500 transition-colors hover:bg-red-500/10"
-              title="Delete"
+              className="flex flex-col items-center rounded-lg px-2 py-1 text-rose-400 transition-colors hover:bg-rose-500/10 cursor-pointer"
+              title="Xóa"
             >
               <span className="material-symbols-outlined text-[18px]">delete</span>
-              <span className="text-[10px] leading-tight">Delete</span>
+              <span className="text-[10px] leading-tight">Xóa</span>
             </button>
           </div>
         </div>
@@ -231,7 +236,7 @@ function ComboCard({
             setShowJudgeSelect(false);
           }}
           activeProviders={activeProviders}
-          title="Select Judge Model"
+          title="Chọn Model Giám khảo (Judge)"
           addedModelValues={judge ? [judge] : []}
           closeOnSelect={true}
         />
@@ -246,7 +251,7 @@ function ComboCard({
             setShowRouterSelect(false);
           }}
           activeProviders={activeProviders}
-          title="Select System One Router Model"
+          title="Chọn Model System One Router"
           kindFilter="systemone"
           addedModelValues={routerModel ? [routerModel] : []}
           closeOnSelect={true}
@@ -263,7 +268,7 @@ function ComboCard({
           onSave={onSetStrategy}
         />
       )}
-    </Card>
+    </div>
   );
 }
 

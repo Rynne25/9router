@@ -3,7 +3,6 @@
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { CardSkeleton } from "@/shared/components";
-import { HudFrame } from "@/shared/components/hud";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import CustomConfigCard from "./CustomConfigCard";
@@ -59,7 +58,7 @@ export default function ProviderDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6">
         <CardSkeleton />
         <CardSkeleton />
       </div>
@@ -68,22 +67,22 @@ export default function ProviderDetailPage() {
 
   if (!providerInfo) {
     return (
-      <HudFrame chamfer="sm" accent="cyan" padding="lg" className="my-8 text-center">
+      <div className="glass-panel-elevated my-8 rounded-2xl p-8 text-center">
         <p className="text-sm text-text-muted">Không tìm thấy nhà cung cấp</p>
         <Link
           href="/dashboard/providers"
           data-cursor-target
-          className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-brand-500/35 bg-brand-500/10 px-3 py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-brand-500/20 dark:text-brand-300"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-sky-400/35 bg-sky-400/12 px-3.5 py-2 text-xs font-medium text-sky-300 transition-colors hover:bg-sky-400/20"
         >
           <span className="material-symbols-outlined text-[15px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>
         </Link>
-      </HudFrame>
+      </div>
     );
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 px-1 sm:gap-8 sm:px-0">
+    <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
       <ProviderDetailHeader
         providerInfo={providerInfo}
         providerNode={providerNode}

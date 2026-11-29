@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CardSkeleton } from "@/shared/components/Loading";
 import SegmentedControl from "@/shared/components/SegmentedControl";
-import HudFrame from "@/shared/components/hud/HudFrame";
 import MagneticButton from "@/shared/components/hud/MagneticButton";
 import UsageStats from "@/shared/components/UsageStats";
 
@@ -43,9 +42,10 @@ function UsageContent() {
   const [period, setPeriod] = useState("today");
 
   const tabFromUrl = searchParams.get("tab");
-  const activeTab = tabFromUrl && ["overview", "logs", "details"].includes(tabFromUrl)
-    ? tabFromUrl
-    : "overview";
+  const activeTab =
+    tabFromUrl && ["overview", "logs", "details"].includes(tabFromUrl)
+      ? tabFromUrl
+      : "overview";
 
   const handleTabChange = (value) => {
     if (value === activeTab) return;
@@ -56,37 +56,41 @@ function UsageContent() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5 px-1 sm:px-0">
-      {/* Cyber-Bento Pro Telemetry Hero Banner */}
-      <HudFrame
-        chamfer="md"
-        accent="cyan"
-        padding="md"
-        spotlight={true}
-        borderBeam={activeTab === "overview"}
-        className="border-brand-500/30 dark:border-brand-400/25 bg-gradient-to-r from-brand-500/[0.08] via-sky-500/[0.03] to-transparent"
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Obsidian Prism Glass Telemetry Hero Banner */}
+      <section className="glass-panel-elevated relative overflow-hidden rounded-2xl p-4 sm:p-5">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-sky-400/15 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-56 rounded-full bg-indigo-500/12 blur-3xl"
+        />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.85)]" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/12 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.18)]">
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                 Telemetry Trực tiếp
               </span>
-              <span className="hidden sm:inline-flex rounded border border-brand-500/35 bg-brand-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
-                GIÁM SÁT LƯU LƯỢNG
+              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
+                <span className="size-1.5 rounded-full bg-sky-400" />
+                Giám sát Lưu lượng
               </span>
             </div>
-            <h1 className="mt-1.5 text-xl font-extrabold tracking-tight text-text-main sm:text-2xl">
+
+            <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-50 sm:text-2xl">
               Thống kê & Giám sát Lưu lượng
             </h1>
-            <p className="mt-0.5 text-xs text-text-muted">
-              Theo dõi khối lượng requests, tokens, tỷ lệ thành công và phân bổ định tuyến model
+            <p className="mt-1 text-xs sm:text-sm text-slate-400">
+              Theo dõi khối lượng Request, Token, Latency, Cache và phân bổ định tuyến Model theo thời gian thực
             </p>
           </div>
 
           {/* Global Period Selector when in Overview tab */}
           {activeTab === "overview" && (
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-brand-500/25 bg-surface-2/70 p-1 backdrop-blur-md self-start sm:self-auto">
+            <div className="glass-well flex flex-wrap items-center gap-1 rounded-xl p-1 self-start sm:self-auto shrink-0">
               {PERIODS.map((p) => {
                 const isActive = period === p.value;
                 return (
@@ -96,10 +100,10 @@ function UsageContent() {
                       data-cursor-target="true"
                       aria-pressed={isActive}
                       onClick={() => setPeriod(p.value)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-primary text-white shadow-sm shadow-primary/25"
-                          : "text-text-muted hover:bg-surface-3/60 hover:text-text-main"
+                          ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-[0_0_16px_rgba(56,189,248,0.35)]"
+                          : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                       }`}
                     >
                       {p.label}
@@ -110,14 +114,14 @@ function UsageContent() {
             </div>
           )}
         </div>
-      </HudFrame>
+      </section>
 
       {/* Main Tab Navigation */}
-      <div className="flex items-center border-b border-border-subtle pb-1">
+      <div className="flex items-center justify-between gap-3">
         <SegmentedControl
           options={[
             { value: "overview", label: "Tổng quan (Telemetry)" },
-            { value: "details", label: "Chi tiết yêu cầu" },
+            { value: "details", label: "Chi tiết Request" },
           ]}
           value={activeTab}
           onChange={handleTabChange}

@@ -99,6 +99,7 @@ const path = require("path");
 const { DATA_DIR } = require("./paths");
 
 const TOOL_STATE_FILE = path.join(DATA_DIR, "mitm", "tool-state.json");
+const FAILSAFE_CONFIG_FILE = path.join(DATA_DIR, "mitm", "failsafe-config.json");
 
 function syncToolStateFile(state) {
   try {
@@ -108,6 +109,42 @@ function syncToolStateFile(state) {
     fs.writeFileSync(tmp, JSON.stringify(state || {}, null, 2), "utf8");
     fs.renameSync(tmp, TOOL_STATE_FILE);
   } catch { /* best effort */ }
+}
+
+function syncFailSafeConfigFile(enabled) {
+  try {
+    const dir = path.dirname(FAILSAFE_CONFIG_FILE);
+    fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${FAILSAFE_CONFIG_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ enabled: enabled !== false }, null, 2), "utf8");
+    fs.renameSync(tmp, FAILSAFE_CONFIG_FILE);
+  } catch { /* best effort */ }
+}
+
+async function saveFailSafeSetting(enabled) {
+  const nextEnabled = enabled !== false;
+  syncFailSafeConfigFile(nextEnabled);
+  if (!_updateSettings) return;
+  try {
+    await _updateSettings({ mitmAutoFailSafe: nextEnabled });
+  } catch (e) {
+    err(`Failed to save fail-safe setting: ${e.message}`);
+  }
+}
+
+async function loadFailSafeSetting() {
+  if (!_getSettings) {
+    syncFailSafeConfigFile(true);
+    return true;
+  }
+  try {
+    const s = await _getSettings();
+    const enabled = s?.mitmAutoFailSafe !== false;
+    syncFailSafeConfigFile(enabled);
+    return enabled;
+  } catch {
+    return true;
+  }
 }
 
 async function saveDnsToolState(tool, enabled) {
@@ -157,4 +194,7 @@ module.exports = {
   saveDnsToolState,
   loadDnsToolState,
   hasDnsPrivilege,
+  syncFailSafeConfigFile,
+  saveFailSafeSetting,
+  loadFailSafeSetting,
 };

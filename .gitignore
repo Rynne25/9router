@@ -105,3 +105,5 @@ start-dev-silent.cjs
 debug.log
 .scratch/
 *.tgz
+.dev-data/
+cookie.txt

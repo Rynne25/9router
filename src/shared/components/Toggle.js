@@ -43,19 +43,19 @@ export default function Toggle({
         onClick={handleClick}
         className={cn(
           "relative inline-flex shrink-0 cursor-pointer rounded-full border",
-          "transition-all duration-200 ease-in-out",
-          "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/45",
+          "transition-all duration-200 ease-out",
+          "focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50",
           checked
-            ? "bg-brand-500 border-brand-400/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_0_12px_rgba(99,116,255,0.45)]"
-            : "bg-surface-3 border-border hover:border-brand-500/35",
+            ? "bg-gradient-to-r from-indigo-500 to-sky-400 border-sky-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_0_16px_rgba(56,189,248,0.42)]"
+            : "bg-[#040814]/65 border-white/[0.12] hover:border-white/[0.22] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]",
           sizeConfig.track,
           disabled && "cursor-not-allowed"
         )}
       >
         <span
           className={cn(
-            "pointer-events-none inline-block rounded-full bg-white shadow-sm",
-            "transform transition duration-200 ease-in-out",
+            "pointer-events-none inline-block rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.45)]",
+            "transform transition-transform duration-200 ease-out",
             checked ? sizeConfig.translate : "translate-x-0.5",
             sizeConfig.thumb,
             "mt-[1px]"

@@ -4,10 +4,17 @@ import { memo } from "react";
 import Link from "next/link";
 import PropTypes from "prop-types";
 import { Badge, Toggle } from "@/shared/components";
-import { HudFrame } from "@/shared/components/hud";
 import ProviderIcon from "@/shared/components/ProviderIcon";
 import { cn } from "@/shared/utils/cn";
 import { getStatusDisplay } from "../utils/providerStats";
+
+const AUTH_LABELS = {
+  oauth: "OAuth",
+  free: "Miễn phí",
+  apikey: "API Key",
+  cookie: "Cookie",
+  compatible: "Compatible",
+};
 
 function ProviderCard({
   providerId,
@@ -23,59 +30,55 @@ function ProviderCard({
   return (
     <Link
       href={`/dashboard/providers/${providerId}`}
-      className="group min-w-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+      className="group min-w-0 block rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
     >
-      <HudFrame
-        chamfer="sm"
-        accent="cyan"
-        padding="xs"
-        spotlight={true}
+      <div
         className={cn(
-          "h-full cursor-pointer transition-all duration-200 [&>div:last-child]:h-full",
+          "h-full rounded-2xl p-4 cursor-pointer transition-all duration-200 flex flex-col justify-between gap-3",
           isAntigravity
-            ? "[&>.hud-frame]:border-brand-500/45 hover:[&>.hud-frame]:border-brand-400/80 dark:[&>.hud-frame]:border-brand-400/40 dark:hover:[&>.hud-frame]:border-brand-300/80"
-            : "[&>.hud-frame]:border-black/10 dark:[&>.hud-frame]:border-white/10 hover:[&>.hud-frame]:border-brand-500/60 dark:hover:[&>.hud-frame]:border-brand-400/60",
+            ? "glass-panel-elevated border-sky-400/40 hover:border-sky-400/75 hover:shadow-[0_12px_32px_-10px_rgba(56,189,248,0.35)]"
+            : "glass-panel hover:border-sky-400/45 hover:shadow-[0_12px_28px_-10px_rgba(56,189,248,0.22)]",
           allDisabled && "opacity-55",
         )}
       >
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
             <div
               className={cn(
-                "size-9 shrink-0 rounded-xl flex items-center justify-center border",
+                "size-10 shrink-0 rounded-xl flex items-center justify-center border mt-0.5",
                 isAntigravity
-                  ? "border-brand-500/35"
-                  : "border-black/10 dark:border-white/10",
+                  ? "border-sky-400/45 bg-sky-400/10"
+                  : "border-white/10 bg-white/5",
               )}
               style={{
-                backgroundColor: `${provider.color?.length > 7 ? provider.color : provider.color + "15"}`,
+                backgroundColor: `${provider.color?.length > 7 ? provider.color : provider.color + "18"}`,
               }}
             >
               <ProviderIcon
                 src={`/providers/${provider.id}.png`}
                 alt={provider.name}
                 size={28}
-                className="object-contain rounded-lg max-w-[30px] max-h-[30px]"
+                className="object-contain rounded-lg max-w-[28px] max-h-[28px]"
                 fallbackText={
                   provider.textIcon || provider.id.slice(0, 2).toUpperCase()
                 }
                 fallbackColor={provider.color}
               />
             </div>
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h3 className="truncate font-semibold text-text-main group-hover:text-brand-700 dark:group-hover:text-brand-300 transition-colors">
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h3 className="break-words text-sm font-semibold text-text-main group-hover:text-sky-300 transition-colors leading-snug">
                   {provider.name}
                 </h3>
                 {isAntigravity && (
-                  <span className="shrink-0 rounded border border-brand-500/40 bg-brand-500/15 px-1.5 py-0.2 font-mono text-[9px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
-                    ƯU TIÊN
+                  <span className="shrink-0 rounded-full border border-sky-400/35 bg-sky-400/15 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
+                    Ưu tiên
                   </span>
                 )}
               </div>
-              <div className="flex min-w-0 items-center gap-1.5 font-mono text-[11px] flex-wrap">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs flex-wrap">
                 {allDisabled ? (
-                  <Badge variant="default" size="sm" className="font-mono">
+                  <Badge variant="default" size="sm">
                     <span className="flex items-center gap-1">
                       <span className="material-symbols-outlined text-[12px]">
                         pause_circle
@@ -84,29 +87,25 @@ function ProviderCard({
                     </span>
                   </Badge>
                 ) : isNoAuth ? (
-                  <Badge variant="success" size="sm" dot className="font-mono">
+                  <Badge variant="success" size="sm" dot>
                     Sẵn sàng
                   </Badge>
                 ) : (
                   <>
                     {getStatusDisplay(connected, error, errorCode)}
                     {errorTime && (
-                      <span className="font-mono text-[10.5px] text-text-muted">{errorTime}</span>
+                      <span className="font-mono text-[10.5px] tabular-nums text-text-muted">{errorTime}</span>
                     )}
                   </>
                 )}
               </div>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            {authType && (
-              <span className="hidden xl:inline-flex rounded border border-black/10 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04] px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-text-muted group-hover:hidden">
-                {authType}
-              </span>
-            )}
+
+          <div className="flex shrink-0 items-center gap-1.5">
             {stats.total > 0 && (
               <div
-                className="opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                className="opacity-100 transition-opacity"
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -123,7 +122,19 @@ function ProviderCard({
             )}
           </div>
         </div>
-      </HudFrame>
+
+        {authType && (
+          <div className="flex items-center justify-between border-t border-white/[0.06] pt-2 mt-auto">
+            <span className="glass-well rounded-md px-2 py-0.5 font-mono text-[10px] text-text-muted">
+              {AUTH_LABELS[authType] || authType}
+            </span>
+            <span className="text-[11px] text-sky-400/80 font-medium group-hover:text-sky-300 flex items-center gap-0.5">
+              <span>Chi tiết</span>
+              <span className="material-symbols-outlined text-[13px]">arrow_forward</span>
+            </span>
+          </div>
+        )}
+      </div>
     </Link>
   );
 }

@@ -1,11 +1,8 @@
-import { Card, Button, Input } from "@/shared/components";
+import { Button, Input } from "@/shared/components";
 import Modal from "@/shared/components/Modal";
-import { cn } from "@/shared/utils/cn";
 import { LOCALE_FLAGS } from "@/shared/constants/locales";
 
 export default function LocalModeCard({
-  theme,
-  setTheme,
   locale,
   onOpenLanguage,
   dbLoading,
@@ -20,47 +17,46 @@ export default function LocalModeCard({
 }) {
   return (
     <>
-      {/* Local Mode Info */}
-      <Card>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-          <div className="flex items-center gap-3 sm:gap-4">
-            <div className="size-10 sm:size-12 rounded-lg bg-green-500/10 text-green-500 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-xl sm:text-2xl">computer</span>
+      {/* Local Mode & Database Backup Bento Card */}
+      <section className="glass-panel rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="size-11 rounded-xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/20 to-sky-400/10 text-emerald-300 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-2xl">computer</span>
             </div>
-            <div>
-              <h2 className="text-lg sm:text-xl font-semibold">Local Mode</h2>
-              <p className="text-sm text-text-muted">Running on your machine</p>
-            </div>
-          </div>
-          <div className="inline-flex p-1 rounded-lg bg-black/5 dark:bg-white/5 w-full sm:w-auto">
-            {["light", "dark", "system"].map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setTheme(option)}
-                className={cn(
-                  "flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-md font-medium transition-all flex-1 sm:flex-initial",
-                  theme === option
-                    ? "bg-white dark:bg-white/10 text-text-main shadow-sm"
-                    : "text-text-muted hover:text-text-main"
-                )}
-              >
-                <span className="material-symbols-outlined text-[18px]">
-                  {option === "light" ? "light_mode" : option === "dark" ? "dark_mode" : "contrast"}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="text-base sm:text-lg font-bold text-slate-50 truncate">
+                  Chế độ Cục bộ (Local Mode)
+                </h2>
+                <span className="inline-flex items-center rounded-full border border-emerald-400/30 bg-emerald-400/12 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300 shrink-0">
+                  ONLINE
                 </span>
-                <span className="capitalize text-xs sm:text-sm">{option}</span>
-              </button>
-            ))}
+              </div>
+              <p className="text-xs sm:text-sm text-slate-400 truncate">
+                Đang vận hành trực tiếp trên máy của bạn
+              </p>
+            </div>
           </div>
         </div>
-        <div className="flex flex-col gap-3 pt-4 border-t border-border">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg bg-bg border border-border gap-2">
+
+        <div className="flex flex-col gap-3 pt-3 border-t border-white/10">
+          <div className="glass-well flex flex-col sm:flex-row sm:items-center sm:justify-between p-3.5 rounded-xl gap-2">
             <div>
-              <p className="font-medium text-sm sm:text-base">Database Location</p>
-              <p className="text-xs sm:text-sm text-text-muted font-mono break-all">~/.9router/db/data.sqlite</p>
+              <p className="font-semibold text-xs uppercase tracking-wider text-slate-400">
+                Đường dẫn Cơ sở dữ liệu
+              </p>
+              <p className="mt-1 text-xs sm:text-sm text-sky-300 font-mono break-all">
+                ~/.9router/db/data.sqlite
+              </p>
             </div>
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 font-mono text-[10.5px] text-slate-300 self-start sm:self-center">
+              <span className="material-symbols-outlined text-[13px] text-sky-400">database</span>
+              SQLite
+            </span>
           </div>
-          <div className="flex flex-col sm:flex-row gap-2">
+
+          <div className="flex flex-col sm:flex-row gap-2.5">
             <Button
               variant="secondary"
               icon="download"
@@ -68,7 +64,7 @@ export default function LocalModeCard({
               loading={dbLoading}
               className="w-full sm:w-auto"
             >
-              Download Backup
+              Tải bản sao lưu
             </Button>
             <Button
               variant="outline"
@@ -77,7 +73,7 @@ export default function LocalModeCard({
               disabled={dbLoading}
               className="w-full sm:w-auto"
             >
-              Import Backup
+              Nhập bản sao lưu
             </Button>
             <input
               ref={importFileRef}
@@ -87,53 +83,67 @@ export default function LocalModeCard({
               onChange={handleImportDatabase}
             />
           </div>
+
           {dbStatus?.message && (
-            <p className={`text-sm ${dbStatus.type === "error" ? "text-red-500" : "text-green-600 dark:text-green-400"}`}>
+            <p
+              className={`rounded-xl border px-3 py-2 text-xs sm:text-sm ${
+                dbStatus.type === "error"
+                  ? "border-rose-400/30 bg-rose-500/10 text-rose-300"
+                  : "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+              }`}
+            >
               {dbStatus.message}
             </p>
           )}
         </div>
-      </Card>
 
-      {/* Language */}
-      <Card>
-        <div className="flex items-center gap-3 mb-4">
-          <div className="size-10 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[20px]">language</span>
-          </div>
-          <h3 className="text-base sm:text-lg font-semibold">Language</h3>
+        {/* Language Quick Selector */}
+        <div className="pt-3 border-t border-white/10">
+          <button
+            type="button"
+            onClick={onOpenLanguage}
+            className="glass-well flex items-center justify-between w-full px-3.5 py-3 rounded-xl hover:border-sky-400/40 transition-colors cursor-pointer"
+            data-i18n-skip="true"
+          >
+            <div className="flex items-center gap-3">
+              <div className="size-8 rounded-lg border border-sky-400/30 bg-sky-400/12 text-sky-300 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[18px]">language</span>
+              </div>
+              <div className="text-left">
+                <p className="text-sm font-semibold text-slate-100">Ngôn ngữ giao diện</p>
+                <p className="text-xs text-slate-400">Chọn ngôn ngữ hiển thị cho hệ thống</p>
+              </div>
+            </div>
+            <span className="text-2xl">{LOCALE_FLAGS[locale] || "🌐"}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onOpenLanguage}
-          className="flex items-center justify-between w-full p-3 rounded-lg bg-bg border border-border hover:border-primary/50 transition-colors"
-          data-i18n-skip="true"
-        >
-          <span className="text-sm text-text-muted">Display language</span>
-          <span className="text-2xl">{LOCALE_FLAGS[locale] || "🌐"}</span>
-        </button>
-      </Card>
+      </section>
 
       {/* Database Auth Modal */}
       {dbAuth && (
         <Modal
           isOpen={dbAuth.open}
           onClose={closeDbAuthModal}
-          title="Confirm Password"
+          title="Xác nhận mật khẩu"
           size="sm"
           footer={
             <>
               <Button variant="ghost" onClick={closeDbAuthModal} disabled={dbLoading}>
-                Cancel
+                Hủy
               </Button>
-              <Button variant="primary" onClick={handleDbAuthConfirm} loading={dbLoading} disabled={!dbAuth.password}>
-                Confirm
+              <Button
+                variant="primary"
+                onClick={handleDbAuthConfirm}
+                loading={dbLoading}
+                disabled={!dbAuth.password}
+              >
+                Xác nhận
               </Button>
             </>
           }
         >
-          <p className="text-text-muted mb-3 text-sm">
-            Enter your current password to {dbAuth.mode === "export" ? "export" : "import"} the database.
+          <p className="text-slate-400 mb-3 text-sm">
+            Nhập mật khẩu hiện tại để {dbAuth.mode === "export" ? "xuất" : "nhập"} dữ liệu sao lưu.
           </p>
           <Input
             type="password"
@@ -142,7 +152,7 @@ export default function LocalModeCard({
             onKeyDown={(e) => {
               if (e.key === "Enter" && dbAuth.password) handleDbAuthConfirm();
             }}
-            placeholder="Current password"
+            placeholder="Mật khẩu hiện tại"
             autoFocus
           />
         </Modal>

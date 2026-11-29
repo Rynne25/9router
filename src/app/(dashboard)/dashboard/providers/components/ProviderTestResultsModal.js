@@ -6,10 +6,10 @@ export function ProviderTestResultsView({ results }) {
   if (results.error && !results.results) {
     return (
       <div className="text-center py-6">
-        <span className="material-symbols-outlined text-red-500 text-[32px] mb-2 block">
+        <span className="material-symbols-outlined text-rose-400 text-[32px] mb-2 block">
           error
         </span>
-        <p className="text-sm text-red-400">{results.error}</p>
+        <p className="text-sm text-rose-300">{results.error}</p>
       </div>
     );
   }
@@ -19,42 +19,42 @@ export function ProviderTestResultsView({ results }) {
   const modeLabel =
     {
       oauth: "OAuth",
-      free: "Free",
+      free: "Miễn phí",
       apikey: "API Key",
-      provider: "Provider",
-      all: "All",
+      provider: "Nhà cung cấp",
+      all: "Tất cả",
     }[mode] || mode;
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {summary && (
-        <div className="flex flex-wrap items-center gap-2 text-xs mb-1 sm:gap-3">
-          <span className="text-text-muted">{modeLabel} Test</span>
-          <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 font-medium">
-            {summary.passed} passed
+        <div className="flex flex-wrap items-center gap-2 text-xs mb-1 sm:gap-2.5">
+          <span className="text-text-muted font-medium">Kiểm tra {modeLabel}</span>
+          <span className="px-2.5 py-0.5 rounded-full border border-emerald-400/30 bg-emerald-400/12 text-emerald-300 font-medium tabular-nums">
+            {summary.passed} thành công
           </span>
           {summary.failed > 0 && (
-            <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-400 font-medium">
-              {summary.failed} failed
+            <span className="px-2.5 py-0.5 rounded-full border border-rose-400/30 bg-rose-400/12 text-rose-300 font-medium tabular-nums">
+              {summary.failed} thất bại
             </span>
           )}
-          <span className="text-text-muted sm:ml-auto">
-            {summary.total} tested
+          <span className="text-text-muted font-mono tabular-nums sm:ml-auto">
+            {summary.total} đã kiểm tra
           </span>
         </div>
       )}
       {items.map((r, i) => (
         <div
           key={r.connectionId || i}
-          className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-black/[0.03] px-3 py-2 text-xs dark:bg-white/[0.03] sm:flex-nowrap"
+          className="glass-well flex min-w-0 flex-wrap items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs sm:flex-nowrap"
         >
           <span
-            className={`material-symbols-outlined text-[16px] ${r.valid ? "text-emerald-500" : "text-red-500"}`}
+            className={`material-symbols-outlined text-[17px] ${r.valid ? "text-emerald-400" : "text-rose-400"}`}
           >
             {r.valid ? "check_circle" : "error"}
           </span>
           <div className="min-w-0 flex-[1_1_160px]">
-            <span className="block truncate font-medium sm:inline">
+            <span className="block truncate font-medium text-text-main sm:inline">
               {r.connectionName}
             </span>
             <span className="block truncate text-text-muted sm:ml-1.5 sm:inline">
@@ -67,19 +67,19 @@ export function ProviderTestResultsView({ results }) {
             </span>
           )}
           <span
-            className={`shrink-0 text-[10px] uppercase font-bold px-1.5 py-0.5 rounded ${
+            className={`shrink-0 text-[10.5px] font-semibold px-2 py-0.5 rounded-full border ${
               r.valid
-                ? "bg-emerald-500/15 text-emerald-400"
-                : "bg-red-500/15 text-red-400"
+                ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
+                : "border-rose-400/30 bg-rose-400/12 text-rose-300"
             }`}
           >
-            {r.valid ? "OK" : r.diagnosis?.type || "ERROR"}
+            {r.valid ? "Hợp lệ" : r.diagnosis?.type || "Lỗi"}
           </span>
         </div>
       ))}
       {items.length === 0 && (
-        <div className="text-center py-4 text-text-muted text-sm">
-          No active connections found for this group.
+        <div className="text-center py-6 text-text-muted text-sm">
+          Không có kết nối đang hoạt động nào trong nhóm này.
         </div>
       )}
     </div>
@@ -107,17 +107,18 @@ export default function ProviderTestResultsModal({ results, onClose }) {
       className="fixed inset-0 z-50 flex items-start justify-center px-3 pt-[6vh] sm:pt-[10vh]"
       onClick={onClose}
     >
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-md" />
       <div
-        className="relative bg-surface border border-border rounded-xl w-full max-w-[600px] max-h-[86vh] sm:max-h-[80vh] overflow-y-auto shadow-2xl"
+        className="glass-panel-elevated relative rounded-2xl w-full max-w-[600px] max-h-[86vh] sm:max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3 border-b border-border bg-surface/95 backdrop-blur-sm rounded-t-xl">
-          <h3 className="font-semibold">Test Results</h3>
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#0b1224]/85 backdrop-blur-xl rounded-t-2xl">
+          <h3 className="text-sm font-semibold text-text-main">Kết quả kiểm tra kết nối</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg hover:bg-bg text-text-muted hover:text-text-main transition-colors"
-            aria-label="Close test results"
+            className="p-1 rounded-lg hover:bg-white/10 text-text-muted hover:text-text-main transition-colors cursor-pointer"
+            aria-label="Đóng kết quả kiểm tra"
           >
             <span className="material-symbols-outlined text-lg">close</span>
           </button>

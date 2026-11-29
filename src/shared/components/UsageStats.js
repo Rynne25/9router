@@ -21,7 +21,11 @@ function ChartSkeleton({ heightClass = "h-60" }) {
   return (
     <div className={`liquid-glass-card flex ${heightClass} min-w-0 items-center justify-center rounded-2xl p-5`}>
       <div className="flex flex-col items-center gap-2 text-text-muted">
-        <span className="material-symbols-outlined animate-spin text-[24px] text-primary">
+        <span
+          className="material-symbols-outlined notranslate animate-spin text-[24px] text-primary"
+          translate="no"
+          suppressHydrationWarning
+        >
           progress_activity
         </span>
         <span className="text-xs font-medium">Đang tải biểu đồ...</span>
@@ -108,7 +112,13 @@ function RecentRequests({ requests = [], activeCount = 0 }) {
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle pb-3">
           <div className="flex items-center gap-2">
             <span className="flex size-7 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-500 dark:text-emerald-400 border border-emerald-500/25">
-              <span className="material-symbols-outlined text-[16px]">bolt</span>
+              <span
+                className="material-symbols-outlined notranslate text-[16px]"
+                translate="no"
+                suppressHydrationWarning
+              >
+                bolt
+              </span>
             </span>
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-text-main">
@@ -125,7 +135,13 @@ function RecentRequests({ requests = [], activeCount = 0 }) {
 
         {!requests.length ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 text-text-muted">
-            <span className="material-symbols-outlined text-[30px] opacity-40">stream</span>
+            <span
+              className="material-symbols-outlined notranslate text-[30px] opacity-40"
+              translate="no"
+              suppressHydrationWarning
+            >
+              stream
+            </span>
             <span className="text-xs font-medium">Chưa có request nào gần đây</span>
           </div>
         ) : (
@@ -646,7 +662,13 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
     return (
       <HudFrame chamfer="md" accent="rose" padding="lg" spotlight={false}>
         <div className="flex flex-col items-center justify-center gap-2 py-4 text-text-muted">
-          <span className="material-symbols-outlined text-[32px] text-rose-400">cloud_off</span>
+          <span
+            className="material-symbols-outlined notranslate text-[32px] text-rose-400"
+            translate="no"
+            suppressHydrationWarning
+          >
+            cloud_off
+          </span>
           <span className="text-sm font-medium">Không thể tải dữ liệu thống kê sử dụng.</span>
         </div>
       </HudFrame>
@@ -662,7 +684,11 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
         <div className="flex w-full items-center justify-end gap-2">
           {fetching && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-2/60 px-2.5 py-1 text-[11px] font-medium text-text-muted">
-              <span className="material-symbols-outlined animate-spin text-[14px] text-primary">
+              <span
+                className="material-symbols-outlined notranslate animate-spin text-[14px] text-primary"
+                translate="no"
+                suppressHydrationWarning
+              >
                 progress_activity
               </span>
               Đang đồng bộ...
@@ -797,7 +823,13 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
                         : "text-text-muted hover:bg-surface-3/60 hover:text-text-main"
                     }`}
                   >
-                    <span className="material-symbols-outlined text-[15px]">{opt.icon}</span>
+                    <span
+                      className="material-symbols-outlined notranslate text-[15px]"
+                      translate="no"
+                      suppressHydrationWarning
+                    >
+                      {opt.icon}
+                    </span>
                     <span>{opt.label}</span>
                   </button>
                 </MagneticButton>

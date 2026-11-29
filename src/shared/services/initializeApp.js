@@ -1,7 +1,7 @@
 import os from "os";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { existsSync } from "fs";
+import { existsSync, unlinkSync } from "fs";
 import { cleanupProviderConnections, getSettings, updateSettings, getApiKeys } from "@/lib/localDb";
 import {
   enableTunnel, enableTailscale,
@@ -13,7 +13,8 @@ import {
   RESTART_COOLDOWN_MS, NETWORK_SETTLE_MS,
   WATCHDOG_INTERVAL_MS, NETWORK_CHECK_INTERVAL_MS, VIRTUAL_IFACE_REGEX,
 } from "@/lib/tunnel";
-import { getMitmStatus, startMitm, loadEncryptedPassword, initDbHooks, restoreToolDNS, removeAllDNSEntriesSync } from "@/mitm/manager";
+import { getMitmStatus, startMitm, loadEncryptedPassword, initDbHooks, restoreToolDNS, removeAllDNSEntriesSync, shutdownMitmOnExitSync } from "@/mitm/manager";
+import { MITM_DIR } from "@/mitm/paths";
 import { syncToJson as syncMitmAliasCache } from "@/lib/mitmAliasCache";
 import { killAllBridges } from "@/lib/mcp/stdioSseBridge";
 
@@ -56,14 +57,17 @@ export async function initializeApp() {
     // unexpected cloudflared exits are handled even during the deferred window.
     if (!g.signalHandlersRegistered) {
       const cleanup = () => {
-        try { removeAllDNSEntriesSync(); } catch { /* best effort */ }
+        try { shutdownMitmOnExitSync(); } catch {
+          try { removeAllDNSEntriesSync(); } catch { /* best effort */ }
+        }
         try { killAllBridges(); } catch { /* best effort */ }
         killCloudflared();
         process.exit();
       };
       process.on("SIGINT", cleanup);
       process.on("SIGTERM", cleanup);
-      process.on("exit", () => { try { removeAllDNSEntriesSync(); } catch { /* ignore */ } });
+      if (process.platform === "win32") process.on("SIGBREAK", cleanup);
+      process.on("exit", () => { try { shutdownMitmOnExitSync(); } catch { /* ignore */ } });
       g.signalHandlersRegistered = true;
     }
 
@@ -99,6 +103,16 @@ async function runHeavyStartup() {
   }
 
   if (settings.tunnelEnabled) ensureCloudflared().catch(() => {});
+
+  const crashSentinel = join(MITM_DIR, ".mitm.crash-disabled");
+  if (existsSync(crashSentinel)) {
+    try { unlinkSync(crashSentinel); } catch { /* ignore */ }
+    if (settings.mitmEnabled) {
+      await updateSettings({ mitmEnabled: false }).catch(() => {});
+      settings.mitmEnabled = false;
+    }
+    console.log("[InitApp] Crash-loop detected on previous run — MITM disabled for safety");
+  }
 
   if (settings.mitmEnabled) {
     // Sync mitmAlias DB → JSON cache so standalone MITM server can read it.

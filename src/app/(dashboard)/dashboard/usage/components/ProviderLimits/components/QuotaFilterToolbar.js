@@ -46,7 +46,7 @@ export default function QuotaFilterToolbar({
 
   return (
     <div
-      className="liquid-glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+      className="glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
       suppressHydrationWarning
     >
       {/* Left: Brand Title & Count Badge */}

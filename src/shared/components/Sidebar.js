@@ -25,26 +25,27 @@ const COMBINED_WEB_ITEM = {
   href: "/dashboard/media-providers/web",
 };
 
-const ANTIGRAVITY_NAV_ITEMS = [
-  { href: "/dashboard", label: "Trung tâm điều khiển", icon: "rocket_launch" },
+const CONTROL_NAV_ITEMS = [
+  { href: "/dashboard", label: "Tổng quan", icon: "dashboard", exact: true },
   { href: "/dashboard/mitm", label: "Proxy MITM", icon: "security" },
-  { href: "/dashboard/quota", label: "Bảng Quota", icon: "data_usage" },
-  { href: "/dashboard/providers/antigravity", label: "Tài khoản AG", icon: "manage_accounts" },
   { href: "/dashboard/token-saver", label: "Tiết kiệm Token", icon: "savings" },
 ];
 
-const GATEWAY_NAV_ITEMS = [
-  { href: "/dashboard/endpoint", label: "Endpoint & Khóa API", icon: "api" },
+const FLEET_NAV_ITEMS = [
+  { href: "/dashboard/providers/antigravity", label: "Tài khoản Antigravity", icon: "manage_accounts" },
   { href: "/dashboard/providers", label: "Nhà cung cấp", icon: "dns" },
   { href: "/dashboard/combos", label: "Kết hợp Model", icon: "layers" },
-  { href: "/dashboard/console-log", label: "Nhật ký Console", icon: "monitor" },
-  { href: "/dashboard/usage", label: "Thống kê", icon: "bar_chart" },
-  { href: "/dashboard/cli-tools", label: "Công cụ CLI", icon: "terminal" },
+  { href: "/dashboard/quota", label: "Bảng Quota", icon: "data_usage" },
 ];
 
 const SYSTEM_NAV_ITEMS = [
+  { href: "/dashboard/endpoint", label: "Endpoint & API Key", icon: "api" },
+  { href: "/dashboard/cli-tools", label: "Công cụ CLI", icon: "terminal" },
   { href: "/dashboard/proxy-pools", label: "Proxy Pool", icon: "lan" },
+  { href: "/dashboard/usage", label: "Thống kê", icon: "bar_chart" },
+  { href: "/dashboard/console-log", label: "Nhật ký Console", icon: "monitor" },
   { href: "/dashboard/skills", label: "Kỹ năng Agent", icon: "extension" },
+  { href: "/dashboard/profile", label: "Cài đặt", icon: "settings" },
   { href: "/dashboard/translator", label: "Trình dịch", icon: "translate", requiresTranslator: true },
 ];
 
@@ -83,7 +84,6 @@ function Sidebar({ onClose }) {
     getCollapsedSnapshot,
     getCollapsedServerSnapshot
   );
-  const [systemOpenState, setSystemOpenState] = useState(false);
   const [mediaOpenState, setMediaOpenState] = useState(false);
   const [isDisconnected, setIsDisconnected] = useState(false);
   const [updateInfo, setUpdateInfo] = useState(null);
@@ -106,9 +106,6 @@ function Sidebar({ onClose }) {
   const INSTALL_CMD = UPDATER_CONFIG.installCmdLatest;
   const isCollapsed = !isMobileDrawer && storedCollapsed;
   const isMediaRoute = Boolean(pathname?.startsWith("/dashboard/media-providers"));
-  const isSystemRoute =
-    isMediaRoute || SYSTEM_NAV_ITEMS.some((item) => pathname?.startsWith(item.href));
-  const systemOpen = systemOpenState || isSystemRoute;
   const mediaOpen = mediaOpenState || isMediaRoute;
 
   useEffect(() => {
@@ -139,9 +136,9 @@ function Sidebar({ onClose }) {
     }
   };
 
-  const isActive = (href) => {
+  const isActive = (href, exact = false) => {
     if (!pathname) return false;
-    if (href === "/dashboard") {
+    if (exact || href === "/dashboard") {
       return pathname === "/dashboard";
     }
     if (href === "/dashboard/endpoint") {
@@ -153,7 +150,7 @@ function Sidebar({ onClose }) {
         !pathname.startsWith("/dashboard/providers/antigravity")
       );
     }
-    return pathname.startsWith(href);
+    return pathname === href || pathname.startsWith(`${href}/`);
   };
 
   const handleNavClick = () => {
@@ -224,8 +221,8 @@ function Sidebar({ onClose }) {
     (item) => !item.requiresTranslator || enableTranslator
   );
 
-  const renderNavLink = (item, textSize = "text-xs") => {
-    const active = isActive(item.href);
+  const renderNavLink = (item) => {
+    const active = isActive(item.href, item.exact);
     return (
       <Link
         key={item.href}
@@ -235,30 +232,32 @@ function Sidebar({ onClose }) {
         onClick={handleNavClick}
         title={isCollapsed ? item.label : undefined}
         className={cn(
-          "relative flex items-center rounded-lg transition-all duration-150 group",
-          isCollapsed ? "justify-center h-8.5 w-full px-0" : "gap-2.5 h-8 px-2.5",
+          "relative flex items-center rounded-xl transition-all duration-150 group",
+          isCollapsed ? "justify-center h-9 w-full px-0" : "gap-2.5 h-8.5 px-2.5",
           active
-            ? "bg-brand-500/12 dark:bg-brand-500/16 text-brand-700 dark:text-brand-300 border border-brand-500/25 shadow-[0_0_14px_-5px_rgba(99,116,255,0.35)] font-semibold"
-            : "text-text-muted hover:bg-brand-500/[0.06] dark:hover:bg-brand-500/[0.06] hover:text-text-main border border-transparent hover:border-brand-500/15"
+            ? "bg-gradient-to-r from-indigo-500/22 via-indigo-500/14 to-sky-400/14 text-white border border-sky-400/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.20),0_6px_18px_-6px_rgba(56,189,248,0.32)] font-semibold"
+            : "text-slate-300/75 hover:bg-white/[0.06] hover:text-white border border-transparent hover:border-white/[0.08]"
         )}
       >
         {active && !isCollapsed && (
           <span
-            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.8)]"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-gradient-to-b from-sky-400 to-indigo-400 shadow-[0_0_10px_rgba(56,189,248,0.85)]"
             aria-hidden="true"
           />
         )}
         <span
           className={cn(
-            "material-symbols-outlined text-[16px] shrink-0 transition-colors",
+            "material-symbols-outlined text-[17px] shrink-0 transition-colors",
             active
-              ? "fill-1 text-brand-600 dark:text-brand-400"
-              : "text-text-muted group-hover:text-brand-600 dark:group-hover:text-brand-300"
+              ? "fill-1 text-sky-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.6)]"
+              : "text-slate-400 group-hover:text-sky-300"
           )}
         >
           {item.icon}
         </span>
-        {!isCollapsed && <span className={cn(textSize, "truncate")}>{item.label}</span>}
+        {!isCollapsed && (
+          <span className="text-[13px] leading-tight truncate">{item.label}</span>
+        )}
       </Link>
     );
   };
@@ -267,21 +266,22 @@ function Sidebar({ onClose }) {
     <>
       <aside
         className={cn(
-          "relative flex flex-col lg:rounded-2xl lg:border lg:border-black/[0.08] lg:dark:border-white/[0.10] bg-vibrancy shadow-elev transition-all duration-200 ease-out min-h-full select-none overflow-hidden",
-          isCollapsed ? "w-[62px]" : "w-[220px]"
+          "relative flex flex-col glass-panel-elevated h-full select-none overflow-hidden transition-[width] duration-200 ease-out",
+          isMobileDrawer ? "rounded-r-2xl w-[260px]" : "rounded-2xl",
+          !isMobileDrawer && (isCollapsed ? "w-[68px]" : "w-[248px]")
         )}
       >
-        {/* Subtle right rail orbital edge sheen */}
+        {/* Subtle prismatic right edge sheen */}
         <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-brand-400/25 via-transparent to-brand-400/15"
+          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
           aria-hidden="true"
         />
 
         {/* Brand header */}
         <div
           className={cn(
-            "h-11 flex items-center border-b border-border-subtle shrink-0",
-            isCollapsed ? "justify-center px-1.5" : "justify-between px-3"
+            "h-13 flex items-center border-b border-white/[0.08] shrink-0",
+            isCollapsed ? "justify-center px-2" : "justify-between px-3.5"
           )}
         >
           <Link
@@ -289,20 +289,25 @@ function Sidebar({ onClose }) {
             prefetch={IS_DEV ? false : undefined}
             onClick={handleNavClick}
             title={isCollapsed ? `${APP_CONFIG.name} v${APP_CONFIG.version}` : undefined}
-            className={cn("flex items-center gap-2 min-w-0", isCollapsed && "justify-center")}
+            className={cn("flex items-center gap-2.5 min-w-0", isCollapsed && "justify-center")}
           >
-            <div className="relative flex items-center justify-center size-7 shrink-0 rounded-lg bg-gradient-to-br from-brand-500 to-indigo-600 border border-brand-400/40 shadow-[0_0_14px_-2px_rgba(99,116,255,0.45)]">
-              <span className="material-symbols-outlined text-white text-[16px]">
+            <div className="relative flex items-center justify-center size-8 shrink-0 rounded-xl bg-gradient-to-br from-indigo-500 via-indigo-600 to-sky-500 border border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_0_18px_-2px_rgba(56,189,248,0.5)]">
+              <span className="material-symbols-outlined text-white text-[18px]">
                 radar
               </span>
             </div>
             {!isCollapsed && (
-              <div className="flex items-baseline gap-1.5 min-w-0">
-                <span className="text-xs font-bold tracking-tight text-text-main truncate">
-                  {APP_CONFIG.name}
-                </span>
-                <span className="text-[10px] font-mono text-brand-600 dark:text-brand-400/85 shrink-0">
-                  v{APP_CONFIG.version}
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  <span className="text-sm font-bold tracking-tight text-white truncate">
+                    {APP_CONFIG.name}
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-sky-300/90 shrink-0">
+                    v{APP_CONFIG.version}
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400 truncate">
+                  Obsidian Prism Router
                 </span>
               </div>
             )}
@@ -312,8 +317,8 @@ function Sidebar({ onClose }) {
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close navigation"
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors"
+              aria-label="Đóng điều hướng"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/[0.08] transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
@@ -321,9 +326,9 @@ function Sidebar({ onClose }) {
             <button
               type="button"
               onClick={toggleCollapse}
-              aria-label="Collapse sidebar"
-              title="Collapse sidebar"
-              className="p-1.5 rounded-lg text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors"
+              aria-label="Thu gọn thanh bên"
+              title="Thu gọn thanh bên"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-sky-300 hover:bg-white/[0.08] transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">left_panel_close</span>
             </button>
@@ -332,13 +337,13 @@ function Sidebar({ onClose }) {
 
         {/* Expand button when collapsed on desktop */}
         {isCollapsed && (
-          <div className="flex justify-center pt-2 pb-1">
+          <div className="flex justify-center pt-2.5 pb-1">
             <button
               type="button"
               onClick={toggleCollapse}
-              aria-label="Expand sidebar"
-              title="Expand sidebar"
-              className="p-1.5 rounded-lg text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors"
+              aria-label="Mở rộng thanh bên"
+              title="Mở rộng thanh bên"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-sky-300 hover:bg-white/[0.08] transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">left_panel_open</span>
             </button>
@@ -347,10 +352,10 @@ function Sidebar({ onClose }) {
 
         {/* Update available banner */}
         {updateInfo && !isCollapsed && (
-          <div className="mx-2.5 mt-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5">
+          <div className="mx-3 mt-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-2.5 shadow-[inset_0_1px_0_rgba(253,230,138,0.16)]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-mono font-semibold text-amber-700 dark:text-amber-300 truncate">
-                v{updateInfo.latestVersion} SẴN SÀNG
+              <span className="text-[11px] font-mono tabular-nums font-semibold text-amber-300 truncate">
+                v{updateInfo.latestVersion} khả dụng
               </span>
               <button
                 type="button"
@@ -358,7 +363,7 @@ function Sidebar({ onClose }) {
                   playHudSound("click");
                   setShowUpdateModal(true);
                 }}
-                className="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-mono font-bold uppercase tracking-wider transition-colors shrink-0"
+                className="px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-semibold transition-colors shrink-0"
               >
                 Cập nhật
               </button>
@@ -369,8 +374,8 @@ function Sidebar({ onClose }) {
               title="Sao chép lệnh cài đặt"
               className="mt-1 w-full text-left hover:opacity-80 transition-opacity"
             >
-              <code className="block text-[10px] text-text-muted font-mono truncate">
-                {copied ? "✓ đã chép!" : INSTALL_CMD}
+              <code className="block text-[10px] text-slate-300/80 font-mono truncate">
+                {copied ? "✓ Đã sao chép!" : INSTALL_CMD}
               </code>
             </button>
           </div>
@@ -378,201 +383,155 @@ function Sidebar({ onClose }) {
 
         {/* Navigation */}
         <nav
+          aria-label="Điều hướng chính"
           className={cn(
-            "flex-1 py-2.5 space-y-3 overflow-y-auto custom-scrollbar",
-            isCollapsed ? "px-1.5" : "px-2.5"
+            "flex-1 py-3 space-y-3.5 overflow-y-auto custom-scrollbar",
+            isCollapsed ? "px-2" : "px-3"
           )}
         >
-          {/* Group 1: Antigravity */}
+          {/* Group 1: Điều khiển */}
           <div className="space-y-0.5">
             {!isCollapsed && (
-              <div className="flex items-center gap-1.5 px-2.5 pb-1">
-                <span className="size-1.5 rounded-full bg-brand-500 shadow-[0_0_6px_rgba(99,116,255,0.8)]" />
-                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-brand-700 dark:text-brand-400">
-                  Antigravity
+              <div className="flex items-center gap-2 px-2.5 pb-1">
+                <span className="size-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]" />
+                <span className="text-[11px] font-semibold tracking-tight text-sky-300/90">
+                  Điều khiển
                 </span>
               </div>
             )}
-            {ANTIGRAVITY_NAV_ITEMS.map((item) => renderNavLink(item))}
+            {CONTROL_NAV_ITEMS.map((item) => renderNavLink(item))}
           </div>
 
-          {/* Group 2: Gateway */}
-          <div className="pt-2.5 border-t border-border-subtle space-y-0.5">
+          {/* Group 2: Tài khoản & Model */}
+          <div className="pt-3 border-t border-white/[0.07] space-y-0.5">
             {!isCollapsed && (
-              <div className="flex items-center gap-1.5 px-2.5 pb-1">
-                <span className="size-1.5 rounded-full bg-slate-400 dark:bg-slate-500" />
-                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-text-subtle">
-                  Cổng Gateway
+              <div className="flex items-center gap-2 px-2.5 pb-1">
+                <span className="size-1.5 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(99,102,241,0.85)]" />
+                <span className="text-[11px] font-semibold tracking-tight text-indigo-300/90">
+                  Tài khoản &amp; Model
                 </span>
               </div>
             )}
-            {GATEWAY_NAV_ITEMS.map((item) => renderNavLink(item))}
+            {FLEET_NAV_ITEMS.map((item) => renderNavLink(item))}
           </div>
 
-          {/* Group 3: Collapsible System section */}
-          <div className="pt-2.5 border-t border-border-subtle space-y-0.5">
-            {!isCollapsed ? (
-              <button
-                type="button"
-                onClick={() => {
-                  playHudSound("toggle");
-                  setSystemOpenState((v) => !v);
-                }}
-                className="w-full flex items-center justify-between px-2.5 py-1 rounded-lg text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-text-subtle hover:text-brand-600 dark:hover:text-brand-300 transition-colors"
-              >
-                <span className="truncate">Hệ thống</span>
-                <span
-                  className="material-symbols-outlined text-[15px] transition-transform duration-150"
-                  style={{ transform: systemOpen ? "rotate(180deg)" : "rotate(0deg)" }}
-                >
-                  expand_more
+          {/* Group 3: Kết nối & Hệ thống */}
+          <div className="pt-3 border-t border-white/[0.07] space-y-0.5">
+            {!isCollapsed && (
+              <div className="flex items-center gap-2 px-2.5 pb-1">
+                <span className="size-1.5 rounded-full bg-slate-400/80" />
+                <span className="text-[11px] font-semibold tracking-tight text-slate-300/80">
+                  Kết nối &amp; Hệ thống
                 </span>
-              </button>
-            ) : null}
+              </div>
+            )}
+            {visibleSystemItems.map((item) => renderNavLink(item))}
 
-            {(systemOpen || isCollapsed) && (
-              <div className="space-y-0.5">
-                {/* Media Providers */}
-                {isCollapsed ? (
-                  <Link
-                    href="/dashboard/media-providers/embedding"
-                    prefetch={IS_DEV ? false : undefined}
-                    onClick={handleNavClick}
-                    title="Media Providers"
-                    className={cn(
-                      "flex items-center justify-center h-8.5 w-full rounded-lg transition-colors duration-150 group",
-                      pathname?.startsWith("/dashboard/media-providers")
-                        ? "bg-brand-500/12 text-brand-600 dark:text-brand-300 border border-brand-500/30"
-                        : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main"
-                    )}
+            {/* Secondary Media Providers drawer */}
+            {isCollapsed ? (
+              <Link
+                href="/dashboard/media-providers/embedding"
+                prefetch={IS_DEV ? false : undefined}
+                onClick={handleNavClick}
+                title="Media Providers"
+                className={cn(
+                  "flex items-center justify-center h-9 w-full rounded-xl transition-colors duration-150",
+                  isMediaRoute
+                    ? "bg-indigo-500/20 text-sky-300 border border-sky-400/30"
+                    : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                )}
+              >
+                <span className="material-symbols-outlined text-[17px]">perm_media</span>
+              </Link>
+            ) : (
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHudSound("toggle");
+                    setMediaOpenState((v) => !v);
+                  }}
+                  className={cn(
+                    "w-full flex items-center gap-2.5 h-8.5 px-2.5 rounded-xl transition-colors duration-150 border border-transparent",
+                    isMediaRoute
+                      ? "bg-indigo-500/18 text-white border-sky-400/25 font-semibold"
+                      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                  )}
+                >
+                  <span className="material-symbols-outlined text-[17px] shrink-0">perm_media</span>
+                  <span className="text-[13px] flex-1 text-left truncate">Media Providers</span>
+                  <span
+                    className="material-symbols-outlined text-[15px] transition-transform duration-150"
+                    style={{ transform: mediaOpen ? "rotate(180deg)" : "rotate(0deg)" }}
                   >
-                    <span className="material-symbols-outlined text-[17px]">perm_media</span>
-                  </Link>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playHudSound("toggle");
-                        setMediaOpenState((v) => !v);
-                      }}
-                      className={cn(
-                        "w-full flex items-center gap-2.5 h-8 px-2.5 rounded-lg transition-colors duration-150 group border border-transparent",
-                        pathname?.startsWith("/dashboard/media-providers")
-                          ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 border-brand-500/25 font-semibold"
-                          : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main"
-                      )}
-                    >
-                      <span className="material-symbols-outlined text-[16px] shrink-0">perm_media</span>
-                      <span className="text-xs flex-1 text-left truncate">Media Providers</span>
-                      <span
-                        className="material-symbols-outlined text-[14px] transition-transform duration-150"
-                        style={{ transform: mediaOpen ? "rotate(180deg)" : "rotate(0deg)" }}
-                      >
-                        expand_more
-                      </span>
-                    </button>
-                    {mediaOpen && (
-                      <div className="ml-4 pl-2.5 border-l border-brand-500/20 space-y-0.5 py-0.5">
-                        {MEDIA_PROVIDER_KINDS.filter((k) => VISIBLE_MEDIA_KINDS.includes(k.id)).map((kind) => {
-                          const active = pathname?.startsWith(`/dashboard/media-providers/${kind.id}`);
-                          return (
-                            <Link
-                              key={kind.id}
-                              href={`/dashboard/media-providers/${kind.id}`}
-                              prefetch={IS_DEV ? false : undefined}
-                              onClick={handleNavClick}
-                              className={cn(
-                                "flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors",
-                                active
-                                  ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-medium"
-                                  : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                              )}
-                            >
-                              <span className="material-symbols-outlined text-[14px] shrink-0">{kind.icon}</span>
-                              <span className="truncate">{kind.label}</span>
-                            </Link>
-                          );
-                        })}
+                    expand_more
+                  </span>
+                </button>
+                {mediaOpen && (
+                  <div className="ml-4 pl-2.5 border-l border-white/[0.10] space-y-0.5 py-1">
+                    {MEDIA_PROVIDER_KINDS.filter((k) => VISIBLE_MEDIA_KINDS.includes(k.id)).map((kind) => {
+                      const active = pathname?.startsWith(`/dashboard/media-providers/${kind.id}`);
+                      return (
                         <Link
-                          key={COMBINED_WEB_ITEM.id}
-                          href={COMBINED_WEB_ITEM.href}
+                          key={kind.id}
+                          href={`/dashboard/media-providers/${kind.id}`}
                           prefetch={IS_DEV ? false : undefined}
                           onClick={handleNavClick}
                           className={cn(
-                            "flex items-center gap-2 h-7 px-2 rounded-md text-xs transition-colors",
-                            pathname?.startsWith(COMBINED_WEB_ITEM.href)
-                              ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-medium"
-                              : "text-text-muted hover:bg-surface-2 hover:text-text-main"
+                            "flex items-center gap-2 h-7 px-2 rounded-lg text-xs transition-colors",
+                            active
+                              ? "bg-sky-400/15 text-sky-300 font-medium"
+                              : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
                           )}
                         >
-                          <span className="material-symbols-outlined text-[14px] shrink-0">
-                            {COMBINED_WEB_ITEM.icon}
-                          </span>
-                          <span className="truncate">{COMBINED_WEB_ITEM.label}</span>
+                          <span className="material-symbols-outlined text-[14px] shrink-0">{kind.icon}</span>
+                          <span className="truncate">{kind.label}</span>
                         </Link>
-                      </div>
-                    )}
-                  </>
+                      );
+                    })}
+                    <Link
+                      key={COMBINED_WEB_ITEM.id}
+                      href={COMBINED_WEB_ITEM.href}
+                      prefetch={IS_DEV ? false : undefined}
+                      onClick={handleNavClick}
+                      className={cn(
+                        "flex items-center gap-2 h-7 px-2 rounded-lg text-xs transition-colors",
+                        pathname?.startsWith(COMBINED_WEB_ITEM.href)
+                          ? "bg-sky-400/15 text-sky-300 font-medium"
+                          : "text-slate-400 hover:bg-white/[0.05] hover:text-white"
+                      )}
+                    >
+                      <span className="material-symbols-outlined text-[14px] shrink-0">
+                        {COMBINED_WEB_ITEM.icon}
+                      </span>
+                      <span className="truncate">{COMBINED_WEB_ITEM.label}</span>
+                    </Link>
+                  </div>
                 )}
-
-                {visibleSystemItems.map((item) => renderNavLink(item))}
               </div>
             )}
           </div>
         </nav>
 
-        {/* Footer: Settings + Bottom Utility Bar */}
+        {/* Footer: Quick utility controls */}
         <div
           className={cn(
-            "border-t border-border-subtle shrink-0 flex flex-col gap-1.5",
-            isCollapsed ? "py-2 px-1.5 items-center" : "py-2 px-2.5"
+            "border-t border-white/[0.08] bg-[#040814]/35 shrink-0 flex items-center",
+            isCollapsed ? "flex-col gap-1.5 py-2.5 px-2" : "justify-between py-2.5 px-3.5"
           )}
         >
-          <Link
-            href="/dashboard/profile"
-            prefetch={IS_DEV ? false : true}
-            onMouseEnter={IS_DEV ? undefined : () => prefetchRoute("/dashboard/profile")}
-            onClick={handleNavClick}
-            title={isCollapsed ? "Settings" : undefined}
-            className={cn(
-              "flex items-center rounded-lg transition-colors duration-150 group",
-              isCollapsed ? "justify-center size-8 px-0" : "gap-2 h-7.5 px-2 w-full",
-              isActive("/dashboard/profile")
-                ? "bg-brand-500/12 text-brand-700 dark:text-brand-300 font-semibold border border-brand-500/25"
-                : "text-text-muted hover:bg-brand-500/[0.06] hover:text-text-main border border-transparent"
-            )}
-          >
-            <span
-              className={cn(
-                "material-symbols-outlined text-[16px] shrink-0",
-                isActive("/dashboard/profile")
-                  ? "fill-1 text-brand-600 dark:text-brand-400"
-                  : "text-text-muted group-hover:text-text-main"
-              )}
-            >
-              settings
-            </span>
-            {!isCollapsed && <span className="text-xs font-medium truncate">Settings</span>}
-          </Link>
-
-          {/* Quick utility controls */}
-          <div
-            className={cn(
-              "flex items-center pt-1 border-t border-border-subtle/50",
-              isCollapsed ? "flex-col gap-1 w-full" : "justify-between w-full"
-            )}
-          >
-            {!isCollapsed && (
-              <span className="text-[10px] font-mono text-text-subtle/80 pl-1 select-none">
+          {!isCollapsed && (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)] shrink-0" />
+              <span className="text-[11px] font-mono tabular-nums text-slate-400 select-none truncate">
                 v{APP_CONFIG.version}
               </span>
-            )}
-            <div className={cn("flex items-center", isCollapsed ? "flex-col gap-1" : "gap-1")}>
-              <ThemeToggle className="size-7 rounded-lg p-1 text-text-muted hover:text-brand-600 dark:hover:text-brand-300 hover:bg-brand-500/10 transition-colors" />
-              <HeaderLanguage />
-              <HeaderMenu onLogout={handleLogout} direction="up" />
             </div>
+          )}
+          <div className={cn("flex items-center", isCollapsed ? "flex-col gap-1" : "gap-1")}>
+            <ThemeToggle className="size-7 rounded-lg p-1 text-slate-400 hover:text-sky-300 hover:bg-white/[0.08] transition-colors" />
+            <HeaderLanguage />
+            <HeaderMenu onLogout={handleLogout} direction="up" />
           </div>
         </div>
       </aside>
@@ -587,7 +546,7 @@ function Sidebar({ onClose }) {
 
       {/* Disconnected / Updating Overlay */}
       {(isDisconnected || isUpdating) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040712]/80 backdrop-blur-md p-6">
           {isUpdating ? (
             <ManualUpdatePanel
               latestVersion={updateInfo?.latestVersion}
@@ -599,12 +558,12 @@ function Sidebar({ onClose }) {
               isDisconnected={isDisconnected}
             />
           ) : (
-            <div className="text-center p-8 rounded-2xl border border-rose-500/30 bg-surface/95 backdrop-blur-xl max-w-md">
-              <div className="flex items-center justify-center size-16 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-500 mx-auto mb-4">
+            <div className="text-center p-8 rounded-2xl glass-panel-elevated border-rose-400/35 max-w-md">
+              <div className="flex items-center justify-center size-16 rounded-full bg-rose-400/15 border border-rose-400/30 text-rose-400 mx-auto mb-4">
                 <span className="material-symbols-outlined text-[32px]">power_off</span>
               </div>
-              <h2 className="text-xl font-semibold text-text-main mb-2">Mất kết nối máy chủ</h2>
-              <p className="text-text-muted mb-6">Máy chủ proxy đã dừng hoạt động.</p>
+              <h2 className="text-xl font-semibold text-white mb-2">Mất kết nối máy chủ</h2>
+              <p className="text-slate-300 mb-6">Máy chủ proxy đã dừng hoạt động.</p>
               <Button variant="secondary" onClick={() => globalThis.location.reload()}>
                 Tải lại trang
               </Button>
@@ -631,16 +590,16 @@ function ManualUpdatePanel({
 }) {
   const isCountingDown = countdown > 0;
   return (
-    <div className="w-full max-w-lg rounded-2xl bg-slate-950/95 border border-brand-500/25 p-6 text-white shadow-2xl">
+    <div className="w-full max-w-lg rounded-2xl glass-panel-elevated p-6 text-white">
       <div className="flex items-center gap-3 mb-4">
-        <div className="flex items-center justify-center size-11 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-400">
+        <div className="flex items-center justify-center size-11 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300">
           <span className="material-symbols-outlined text-[24px]">content_copy</span>
         </div>
         <div>
           <h2 className="text-lg font-semibold">
             Cập nhật 9Router{latestVersion ? ` lên v${latestVersion}` : ""}
           </h2>
-          <p className="text-xs text-white/60">
+          <p className="text-xs text-slate-300/75">
             {isDisconnected
               ? "Máy chủ đã dừng. Hãy dán lệnh vào terminal để cài đặt."
               : isCountingDown
@@ -650,18 +609,18 @@ function ManualUpdatePanel({
         </div>
       </div>
 
-      <p className="text-sm text-white/80 mb-2">Lệnh cài đặt:</p>
-      <div className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/10 mb-4">
-        <code className="text-xs font-mono text-amber-400 break-all">{installCmd}</code>
+      <p className="text-sm text-slate-200 mb-2">Lệnh cài đặt:</p>
+      <div className="w-full px-3 py-2 rounded-xl glass-well mb-4">
+        <code className="text-xs font-mono text-amber-300 break-all">{installCmd}</code>
       </div>
 
-      <ol className="text-xs text-white/70 space-y-1 list-decimal list-inside mb-4">
+      <ol className="text-xs text-slate-300/80 space-y-1 list-decimal list-inside mb-4">
         <li>
-          Nhấn <strong>Chép &amp; Tắt</strong> bên dưới.
+          Nhấn <strong>Sao chép &amp; Tắt</strong> bên dưới.
         </li>
         <li>Dán lệnh vào terminal của bạn rồi nhấn Enter.</li>
         <li>
-          Chạy lại <code className="px-1 rounded bg-white/10 text-emerald-400">9router</code> sau khi cài xong.
+          Chạy lại <code className="px-1 rounded bg-white/10 text-emerald-300 font-mono">9router</code> sau khi cài xong.
         </li>
       </ol>
 
@@ -672,14 +631,14 @@ function ManualUpdatePanel({
       ) : (
         <div className="flex gap-2">
           <Button variant="secondary" onClick={onCancel} disabled={isCountingDown}>
-            Cancel
+            Hủy
           </Button>
           <Button variant="primary" fullWidth onClick={onCopyAndShutdown} disabled={isCountingDown}>
             {copied
-              ? "✓ Copied — shutting down..."
+              ? "✓ Đã sao chép — đang tắt..."
               : isCountingDown
-                ? `Shutting down in ${countdown}s`
-                : "Copy & Shutdown"}
+                ? `Tắt máy chủ sau ${countdown}s`
+                : "Sao chép & Tắt"}
           </Button>
         </div>
       )}

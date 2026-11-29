@@ -15,12 +15,12 @@ import {
 import ProviderIcon from "@/shared/components/ProviderIcon";
 
 const BAR_PALETTE = [
-  { start: "#38bdf8", end: "#6366f1", solid: "#38bdf8" },
-  { start: "#34d399", end: "#0d9488", solid: "#34d399" },
-  { start: "#fbbf24", end: "#f97316", solid: "#fbbf24" },
-  { start: "#c084fc", end: "#8b5cf6", solid: "#c084fc" },
-  { start: "#f472b6", end: "#e11d48", solid: "#f472b6" },
-  { start: "#22d3ee", end: "#0284c7", solid: "#22d3ee" },
+  { start: "#38BDF8", end: "#6366F1", solid: "#38BDF8" },
+  { start: "#34D399", end: "#0D9488", solid: "#34D399" },
+  { start: "#FBBF24", end: "#F97316", solid: "#FBBF24" },
+  { start: "#818CF8", end: "#6366F1", solid: "#818CF8" },
+  { start: "#FB7185", end: "#E11D48", solid: "#FB7185" },
+  { start: "#22D3EE", end: "#0284C7", solid: "#22D3EE" },
 ];
 
 const fmtTokens = (n) => {
@@ -42,20 +42,20 @@ function GlassBarTooltip({ active, payload, viewMode }) {
   const fmt = viewMode === "tokens" ? fmtTokens : fmtRequests;
 
   return (
-    <div className="liquid-glass-panel rounded-xl border border-border/80 px-3 py-2 text-xs shadow-2xl backdrop-blur-xl">
-      <div className="mb-1 flex items-center gap-1.5 font-semibold text-text-main">
+    <div className="glass-panel-elevated rounded-xl px-3 py-2 text-xs shadow-2xl">
+      <div className="mb-1 flex items-center gap-1.5 font-semibold text-slate-100">
         <span className="size-2 rounded-full" style={{ backgroundColor: item.color }} />
         <span className="max-w-[190px] truncate">{item.fullName}</span>
       </div>
-      <div className="flex items-center justify-between gap-4 text-text-muted">
-        <span>{viewMode === "tokens" ? "Tokens" : "Requests"}:</span>
-        <span className="font-mono font-semibold text-text-main tabular-nums">
+      <div className="flex items-center justify-between gap-4 text-slate-400">
+        <span>{viewMode === "tokens" ? "Token" : "Request"}:</span>
+        <span className="font-mono font-semibold text-slate-100 tabular-nums">
           {fmt(item.value)} ({item.pct}%)
         </span>
       </div>
-      <div className="mt-0.5 flex items-center justify-between gap-4 text-[11px] text-text-subtle">
-        <span>{viewMode === "tokens" ? "Requests" : "Tokens"}:</span>
-        <span className="font-mono tabular-nums">
+      <div className="mt-0.5 flex items-center justify-between gap-4 text-[11px] text-slate-400">
+        <span>{viewMode === "tokens" ? "Request" : "Token"}:</span>
+        <span className="font-mono tabular-nums text-slate-200">
           {viewMode === "tokens" ? fmtRequests(item.requests) : fmtTokens(item.tokens)}
         </span>
       </div>
@@ -89,7 +89,7 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
     if (effectiveScope === "account" && byAccount) {
       const accMap = {};
       for (const data of Object.values(byAccount)) {
-        const name = data.accountName || `Account ${data.connectionId?.slice(0, 8) || "?"}`;
+        const name = data.accountName || `Tài khoản ${data.connectionId?.slice(0, 8) || "?"}`;
         if (!accMap[name]) {
           accMap[name] = {
             id: data.provider || name,
@@ -142,47 +142,49 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
     <div className="liquid-glass-card flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl p-4 sm:p-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-teal-500/12 text-teal-400 border border-teal-500/20">
-            <span className="material-symbols-outlined text-[16px]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300">
+            <span className="material-symbols-outlined text-[17px]">
               {effectiveScope === "account" ? "manage_accounts" : "hub"}
             </span>
           </span>
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-bold tracking-tight text-text-main">
+            <h3 className="truncate text-sm font-bold tracking-tight text-slate-50">
               {effectiveScope === "account" ? "Phân bổ theo Tài khoản" : "Phân bổ Nhà cung cấp"}
             </h3>
-            <p className="text-[11px] text-text-muted">
-              {effectiveScope === "account" ? "Top tài khoản xử lý lưu lượng" : "Tỷ trọng điều phối giữa các provider"}
+            <p className="text-[11px] text-slate-400">
+              {effectiveScope === "account" ? "Top tài khoản xử lý lưu lượng" : "Tỷ trọng điều phối giữa các Provider"}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {hasAccounts && (
-            <div className="flex items-center rounded-xl border border-border/80 bg-surface-2/60 p-0.5 backdrop-blur-md">
+            <div className="glass-well flex items-center gap-0.5 rounded-xl p-0.5">
               <button
+                type="button"
                 onClick={() => {
                   setScope("provider");
                   setActiveIndex(null);
                 }}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-all ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                   effectiveScope === "provider"
-                    ? "bg-surface-3 text-text-main shadow-sm"
-                    : "text-text-muted hover:text-text-main"
+                    ? "bg-white/10 text-slate-100 shadow-sm"
+                    : "text-slate-400 hover:text-slate-100"
                 }`}
               >
                 Provider
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setScope("account");
                   setActiveIndex(null);
                 }}
-                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-all ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                   effectiveScope === "account"
-                    ? "bg-surface-3 text-text-main shadow-sm"
-                    : "text-text-muted hover:text-text-main"
+                    ? "bg-white/10 text-slate-100 shadow-sm"
+                    : "text-slate-400 hover:text-slate-100"
                 }`}
               >
                 Tài khoản
@@ -190,21 +192,22 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
             </div>
           )}
 
-          <div className="flex items-center rounded-xl border border-border/80 bg-surface-2/60 p-0.5 backdrop-blur-md">
+          <div className="glass-well flex items-center gap-0.5 rounded-xl p-0.5">
             {[
-              { value: "tokens", label: "Tokens" },
-              { value: "requests", label: "Reqs" },
+              { value: "tokens", label: "Token" },
+              { value: "requests", label: "Req" },
             ].map((m) => (
               <button
                 key={m.value}
+                type="button"
                 onClick={() => {
                   setViewMode(m.value);
                   setActiveIndex(null);
                 }}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all ${
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all cursor-pointer ${
                   viewMode === m.value
-                    ? "bg-primary text-white shadow-sm shadow-primary/20"
-                    : "text-text-muted hover:text-text-main"
+                    ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-[0_0_12px_rgba(56,189,248,0.28)]"
+                    : "text-slate-400 hover:text-slate-100"
                 }`}
               >
                 {m.label}
@@ -215,12 +218,12 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
       </div>
 
       {!chartData.length ? (
-        <div className="flex h-48 flex-col items-center justify-center gap-2 text-text-muted">
-          <span className="material-symbols-outlined text-[32px] opacity-40">bar_chart</span>
+        <div className="glass-well flex h-48 flex-col items-center justify-center gap-2 rounded-xl text-slate-400">
+          <span className="material-symbols-outlined text-[32px] text-slate-600">bar_chart</span>
           <span className="text-xs font-medium">Chưa có dữ liệu nhà cung cấp</span>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="glass-well flex flex-col gap-3 rounded-xl p-3">
           {/* Horizontal Gradient Bar Chart */}
           <div className="h-[168px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
@@ -240,13 +243,13 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
-                  stroke="currentColor"
-                  strokeOpacity={0.07}
+                  stroke="#94A3B8"
+                  strokeOpacity={0.1}
                   horizontal={false}
                 />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fill: "currentColor", fillOpacity: 0.55 }}
+                  tick={{ fontSize: 10, fill: "#94A3B8" }}
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={fmt}
@@ -254,13 +257,13 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
                 <YAxis
                   type="category"
                   dataKey="shortName"
-                  tick={{ fontSize: 11, fill: "currentColor", fillOpacity: 0.8 }}
+                  tick={{ fontSize: 11, fill: "#CBD5E1" }}
                   tickLine={false}
                   axisLine={false}
                   width={94}
                 />
                 <Tooltip
-                  cursor={{ fill: "currentColor", fillOpacity: 0.05 }}
+                  cursor={{ fill: "#38BDF8", fillOpacity: 0.06 }}
                   content={<GlassBarTooltip viewMode={viewMode} />}
                 />
                 <Bar
@@ -284,7 +287,7 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
           </div>
 
           {/* Interactive Legend Chips */}
-          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-border-subtle">
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2.5">
             {chartData.map((item, idx) => {
               const isHighlighted = activeIndex === idx;
               return (
@@ -293,10 +296,10 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onMouseLeave={() => setActiveIndex(null)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition-all ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition-all cursor-pointer ${
                     isHighlighted
-                      ? "border-primary/40 bg-surface-2 text-text-main shadow-sm"
-                      : "border-border-subtle bg-surface-2/40 text-text-muted hover:border-border hover:text-text-main"
+                      ? "border-sky-400/45 bg-sky-400/12 text-slate-100 shadow-[0_0_12px_rgba(56,189,248,0.2)]"
+                      : "border-white/10 bg-white/[0.04] text-slate-400 hover:border-white/20 hover:text-slate-100"
                   }`}
                 >
                   {effectiveScope === "provider" ? (
@@ -315,7 +318,7 @@ export default function ProviderBarChart({ byProvider, byAccount }) {
                     />
                   )}
                   <span className="max-w-[100px] truncate font-medium">{item.fullName}</span>
-                  <span className="font-mono text-[10px] font-semibold text-text-main tabular-nums">
+                  <span className="font-mono text-[10px] font-semibold text-slate-200 tabular-nums">
                     {item.pct}%
                   </span>
                 </button>

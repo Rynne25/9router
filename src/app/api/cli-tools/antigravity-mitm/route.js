@@ -14,6 +14,7 @@ import {
   initDbHooks,
 } from "@/mitm/manager";
 import { getSettings, updateSettings, getApiKeys, createApiKey } from "@/lib/localDb";
+import { syncFailSafeConfigFile } from "@/mitm/credentialStore";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
 
 initDbHooks(getSettings, updateSettings);
@@ -89,6 +90,7 @@ export async function GET() {
       mitmRouterBaseUrl:
         (settings.mitmRouterBaseUrl && String(settings.mitmRouterBaseUrl).trim()) ||
         DEFAULT_MITM_ROUTER_BASE,
+      autoFailSafe: settings.mitmAutoFailSafe !== false,
     });
   } catch (error) {
     console.log("Error getting MITM status:", error.message);
@@ -160,6 +162,11 @@ export async function POST(request) {
       }
     }
 
+    try {
+      const currentSettings = await getSettings();
+      syncFailSafeConfigFile(currentSettings?.mitmAutoFailSafe !== false);
+    } catch { /* best effort */ }
+
     const result = await startServer(resolvedApiKey, pwd, !!forceKillPort443);
     if (!isWin) setCachedPassword(pwd);
 
@@ -197,10 +204,18 @@ export async function DELETE(request) {
   }
 }
 
-// PATCH - Toggle DNS for a specific tool (enable/disable)
+// PATCH - Toggle DNS for a specific tool (enable/disable) or Fail-Safe setting
 export async function PATCH(request) {
   try {
-    const { tool, action, sudoPassword } = await request.json();
+    const { tool, action, sudoPassword, enabled } = await request.json();
+
+    if (action === "set-failsafe") {
+      const nextEnabled = enabled !== false;
+      await updateSettings({ mitmAutoFailSafe: nextEnabled });
+      syncFailSafeConfigFile(nextEnabled);
+      return NextResponse.json({ success: true, autoFailSafe: nextEnabled });
+    }
+
     const pwd = getPassword(sudoPassword) || await loadEncryptedPassword() || "";
 
     if (!tool || !action) {

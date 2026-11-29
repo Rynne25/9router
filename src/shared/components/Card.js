@@ -25,10 +25,10 @@ export default function Card({
   return (
     <div
       className={cn(
-        "relative",
-        elev ? "card-elev rounded-2xl hud-frame" : "liquid-glass-card rounded-2xl hud-frame",
+        "relative rounded-2xl",
+        elev ? "glass-panel-elevated" : "glass-panel",
         hover &&
-          "hover:shadow-[0_12px_32px_-8px_rgba(99,116,255,0.22)] hover:border-brand-500/35 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer",
+          "hover:shadow-[0_16px_40px_-8px_rgba(56,189,248,0.22)] hover:border-sky-400/35 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer",
         paddings[padding],
         className
       )}
@@ -38,7 +38,7 @@ export default function Card({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="p-2 rounded-xl bg-brand-500/10 border border-brand-500/20 text-brand-600 dark:text-brand-400 shrink-0">
+              <div className="p-2 rounded-xl bg-sky-500/12 border border-sky-400/25 text-sky-400 shadow-[inset_0_1px_0_rgba(186,230,253,0.2)] shrink-0">
                 <span className="material-symbols-outlined text-[20px]">{icon}</span>
               </div>
             )}
@@ -63,7 +63,7 @@ Card.Section = function CardSection({ children, className, ...props }) {
   return (
     <div
       className={cn(
-        "p-4 rounded-xl liquid-glass-panel border border-border-subtle",
+        "p-4 rounded-xl glass-well",
         className
       )}
       {...props}
@@ -78,8 +78,8 @@ Card.Row = function CardRow({ children, className, ...props }) {
     <div
       className={cn(
         "p-3 -mx-3 px-3 transition-colors",
-        "border-b border-border-subtle last:border-b-0",
-        "hover:bg-brand-500/[0.04]",
+        "border-b border-white/[0.07] last:border-b-0",
+        "hover:bg-sky-400/[0.04]",
         className
       )}
       {...props}
@@ -99,8 +99,8 @@ Card.ListItem = function CardListItem({
     <div
       className={cn(
         "group flex items-center justify-between p-3 -mx-3 px-3",
-        "border-b border-border-subtle last:border-b-0",
-        "hover:bg-brand-500/[0.04] transition-colors",
+        "border-b border-white/[0.07] last:border-b-0",
+        "hover:bg-sky-400/[0.04] transition-colors",
         className
       )}
       {...props}

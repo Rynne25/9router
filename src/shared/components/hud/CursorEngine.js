@@ -145,7 +145,7 @@ export function CursorEngine() {
     };
 
     const spawnFluidParticles = (x, y, vx, vy, count, isBurst = false) => {
-      const colors = ["#6374ff", "#8195fb", "#a78bfa"];
+      const colors = ["#38bdf8", "#6366f1", "#818cf8"];
       for (let i = 0; i < count; i++) {
         if (particles.length >= 48) particles.shift();
         const angle = isBurst
@@ -622,27 +622,27 @@ export function CursorEngine() {
         <>
           <span
             ref={tlRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-sky-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={trRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-r-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-r-2 border-sky-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={blRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-sky-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={brRef}
-            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-r-2 border-brand-500 dark:border-brand-400 will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-2.5 h-2.5 border-b-2 border-r-2 border-sky-400 will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
           <span
             ref={dotRef}
-            className="absolute top-0 left-0 w-1 h-1 rounded-full bg-brand-500 dark:bg-brand-300 shadow-[0_0_8px_rgba(99,116,255,0.85)] will-change-transform transition-opacity duration-150"
+            className="absolute top-0 left-0 w-1 h-1 rounded-full bg-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.85)] will-change-transform transition-opacity duration-150"
             style={{ opacity: 0 }}
           />
         </>

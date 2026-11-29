@@ -1,13 +1,17 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Card from "@/shared/components/Card";
 import Button from "@/shared/components/Button";
 import Drawer from "@/shared/components/Drawer";
 import Pagination from "@/shared/components/Pagination";
 import { cn } from "@/shared/utils/cn";
 import { AI_PROVIDERS, getProviderByAlias } from "@/shared/constants/providers";
-import { getInputTokens, getOutputTokens, getCachedTokens, getCacheCreationTokens } from "./tokenDisplay";
+import {
+  getInputTokens,
+  getOutputTokens,
+  getCachedTokens,
+  getCacheCreationTokens,
+} from "./tokenDisplay";
 
 let providerNameCache = null;
 let providerNodesCache = null;
@@ -28,7 +32,7 @@ async function fetchProviderNames() {
 
   providerNameCache = {
     ...AI_PROVIDERS,
-    ...providerNodesCache
+    ...providerNodesCache,
   };
 
   return { providerNameCache, providerNodesCache };
@@ -40,7 +44,7 @@ function getProviderName(providerId, cache) {
 
   const cached = cache[providerId];
 
-  if (typeof cached === 'string') {
+  if (typeof cached === "string") {
     return cached;
   }
 
@@ -54,30 +58,34 @@ function getProviderName(providerId, cache) {
 
 function CollapsibleSection({ title, children, defaultOpen = false, icon = null }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
-  
+
   return (
-    <div className="border border-black/5 dark:border-white/5 rounded-lg overflow-hidden">
-      <button 
+    <div className="glass-well overflow-hidden rounded-xl">
+      <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-3 bg-black/[0.02] dark:bg-white/[0.02] hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors"
+        className="w-full flex items-center justify-between px-3.5 py-3 transition-colors hover:bg-white/[0.04] cursor-pointer"
       >
         <div className="flex items-center gap-2">
-          {icon && <span className="material-symbols-outlined text-[18px] text-text-muted">{icon}</span>}
-          <span className="font-semibold text-sm text-text-main">{title}</span>
+          {icon && (
+            <span className="material-symbols-outlined text-[18px] text-sky-400">
+              {icon}
+            </span>
+          )}
+          <span className="font-semibold text-sm text-slate-100">{title}</span>
         </div>
-        <span className={cn(
-          "material-symbols-outlined text-[20px] text-text-muted transition-transform duration-200",
-          isOpen ? "rotate-90" : ""
-        )}>
+        <span
+          className={cn(
+            "material-symbols-outlined text-[20px] text-slate-400 transition-transform duration-200",
+            isOpen ? "rotate-90 text-sky-400" : ""
+          )}
+        >
           chevron_right
         </span>
       </button>
-      
+
       {isOpen && (
-        <div className="p-4 border-t border-black/5 dark:border-white/5">
-          {children}
-        </div>
+        <div className="border-t border-white/10 p-4">{children}</div>
       )}
     </div>
   );
@@ -89,7 +97,7 @@ export default function RequestDetailsTab() {
     page: 1,
     pageSize: 20,
     totalItems: 0,
-    totalPages: 0
+    totalPages: 0,
   });
   const [loading, setLoading] = useState(false);
   const [selectedDetail, setSelectedDetail] = useState(null);
@@ -99,52 +107,66 @@ export default function RequestDetailsTab() {
   const [filters, setFilters] = useState({
     provider: "",
     startDate: "",
-    endDate: ""
+    endDate: "",
   });
 
-  const fetchProviders = useCallback(async () => {
-    try {
-      const res = await fetch("/api/usage/providers");
-      const data = await res.json();
-      setProviders(data.providers || []);
+  useEffect(() => {
+    let ignore = false;
+    async function loadData() {
+      try {
+        const res = await fetch("/api/usage/providers");
+        const data = await res.json();
+        if (!ignore) {
+          setProviders(data.providers || []);
+        }
 
-      const cache = await fetchProviderNames();
-      setProviderNameCache(cache.providerNameCache);
-    } catch (error) {
-      console.error("Failed to fetch providers:", error);
+        const cache = await fetchProviderNames();
+        if (!ignore) {
+          setProviderNameCache(cache.providerNameCache);
+        }
+      } catch (error) {
+        console.error("Failed to fetch providers:", error);
+      }
     }
+    loadData();
+    return () => {
+      ignore = true;
+    };
   }, []);
 
-  const fetchDetails = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({
-        page: pagination.page.toString(),
-        pageSize: pagination.pageSize.toString()
-      });
-      if (filters.provider) params.append("provider", filters.provider);
-      if (filters.startDate) params.append("startDate", filters.startDate);
-      if (filters.endDate) params.append("endDate", filters.endDate);
+  useEffect(() => {
+    let ignore = false;
+    async function loadDetails() {
+      setLoading(true);
+      try {
+        const params = new URLSearchParams({
+          page: pagination.page.toString(),
+          pageSize: pagination.pageSize.toString(),
+        });
+        if (filters.provider) params.append("provider", filters.provider);
+        if (filters.startDate) params.append("startDate", filters.startDate);
+        if (filters.endDate) params.append("endDate", filters.endDate);
 
-      const res = await fetch(`/api/usage/request-details?${params}`);
-      const data = await res.json();
+        const res = await fetch(`/api/usage/request-details?${params}`);
+        const data = await res.json();
 
-      setDetails(data.details || []);
-      setPagination(prev => ({ ...prev, ...data.pagination }));
-    } catch (error) {
-      console.error("Failed to fetch request details:", error);
-    } finally {
-      setLoading(false);
+        if (!ignore) {
+          setDetails(data.details || []);
+          setPagination((prev) => ({ ...prev, ...data.pagination }));
+        }
+      } catch (error) {
+        console.error("Failed to fetch request details:", error);
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
     }
+    loadDetails();
+    return () => {
+      ignore = true;
+    };
   }, [pagination.page, pagination.pageSize, filters]);
-
-  useEffect(() => {
-    fetchProviders();
-  }, [fetchProviders]);
-
-  useEffect(() => {
-    fetchDetails();
-  }, [fetchDetails]);
 
   const handleViewDetail = (detail) => {
     setSelectedDetail(detail);
@@ -152,11 +174,11 @@ export default function RequestDetailsTab() {
   };
 
   const handlePageChange = (newPage) => {
-    setPagination(prev => ({ ...prev, page: newPage }));
+    setPagination((prev) => ({ ...prev, page: newPage }));
   };
 
   const handlePageSizeChange = (newPageSize) => {
-    setPagination(prev => ({ ...prev, pageSize: newPageSize, page: 1 }));
+    setPagination((prev) => ({ ...prev, pageSize: newPageSize, page: 1 }));
   };
 
   const handleClearFilters = () => {
@@ -164,23 +186,29 @@ export default function RequestDetailsTab() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <Card padding="md">
+    <div className="flex min-w-0 flex-col gap-5">
+      {/* Filter Bento Glass Bar */}
+      <div className="glass-panel rounded-2xl p-4 sm:p-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="provider-filter" className="text-sm font-medium text-text-main">Provider</label>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label
+              htmlFor="provider-filter"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Nhà cung cấp (Provider)
+            </label>
             <select
               id="provider-filter"
               value={filters.provider}
               onChange={(e) => setFilters({ ...filters, provider: e.target.value })}
               className={cn(
-                "h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 bg-surface",
-                "text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-primary/20",
+                "glass-well h-9.5 px-3 rounded-xl",
+                "text-sm text-slate-100 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20",
                 "w-full min-w-0 cursor-pointer"
               )}
-              style={{ colorScheme: 'auto' }}
+              style={{ colorScheme: "dark" }}
             >
-              <option value="">All Providers</option>
+              <option value="">Tất cả Provider</option>
               {providers.map((provider) => (
                 <option key={provider.id} value={provider.id}>
                   {provider.name}
@@ -188,114 +216,143 @@ export default function RequestDetailsTab() {
               ))}
             </select>
           </div>
-          
-          <div className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="start-date-filter" className="text-sm font-medium text-text-main">Start Date</label>
+
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label
+              htmlFor="start-date-filter"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Từ thời điểm
+            </label>
             <input
               id="start-date-filter"
               type="datetime-local"
               value={filters.startDate}
               onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+              style={{ colorScheme: "dark" }}
               className={cn(
-                "h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 bg-surface",
-                "w-full min-w-0 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-primary/20"
+                "glass-well h-9.5 px-3 rounded-xl",
+                "w-full min-w-0 font-mono text-xs text-slate-100 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20"
               )}
             />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-2">
-            <label htmlFor="end-date-filter" className="text-sm font-medium text-text-main">End Date</label>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <label
+              htmlFor="end-date-filter"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+            >
+              Đến thời điểm
+            </label>
             <input
               id="end-date-filter"
               type="datetime-local"
               value={filters.endDate}
               onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+              style={{ colorScheme: "dark" }}
               className={cn(
-                "h-9 px-3 rounded-lg border border-black/10 dark:border-white/10 bg-surface",
-                "w-full min-w-0 text-sm text-text-main focus:outline-none focus:ring-2 focus:ring-primary/20"
+                "glass-well h-9.5 px-3 rounded-xl",
+                "w-full min-w-0 font-mono text-xs text-slate-100 focus:outline-none focus:border-sky-400/60 focus:ring-2 focus:ring-sky-400/20"
               )}
             />
           </div>
-          
-          <div className="flex min-w-0 flex-col gap-2 sm:col-span-2 lg:col-span-1">
-            <span className="hidden text-sm font-medium text-text-main opacity-0 lg:block" aria-hidden="true">Clear</span>
-            <Button 
-              variant="ghost" 
+
+          <div className="flex min-w-0 flex-col justify-end gap-1.5 sm:col-span-2 lg:col-span-1">
+            <Button
+              variant="ghost"
+              icon="filter_alt_off"
               onClick={handleClearFilters}
               disabled={!filters.provider && !filters.startDate && !filters.endDate}
-              className="w-full"
+              className="w-full h-9.5"
             >
-              Clear Filters
+              Xóa bộ lọc
             </Button>
           </div>
         </div>
-      </Card>
+      </div>
 
-      <Card padding="none">
+      {/* Request Details Table */}
+      <div className="glass-panel overflow-hidden rounded-2xl">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px]">
+          <table className="w-full min-w-[920px]">
             <thead>
-              <tr className="border-b border-black/5 dark:border-white/5">
-                <th className="text-left p-4 text-sm font-semibold text-text-main">Timestamp</th>
-                <th className="text-left p-4 text-sm font-semibold text-text-main">Model</th>
-                <th className="text-left p-4 text-sm font-semibold text-text-main">Provider</th>
-                <th className="text-right p-4 text-sm font-semibold text-text-main">Input Tokens</th>
-                <th className="text-right p-4 text-sm font-semibold text-text-main">Cached</th>
-                <th className="text-right p-4 text-sm font-semibold text-text-main">Cache Creation</th>
-                <th className="text-right p-4 text-sm font-semibold text-text-main">Output Tokens</th>
-                <th className="text-left p-4 text-sm font-semibold text-text-main">Latency</th>
-                <th className="text-center p-4 text-sm font-semibold text-text-main">Action</th>
+              <tr className="border-b border-white/10 bg-white/[0.03] font-mono text-[10.5px] uppercase tracking-wider text-slate-400">
+                <th className="p-4 text-left font-semibold">Thời gian</th>
+                <th className="p-4 text-left font-semibold">Model</th>
+                <th className="p-4 text-left font-semibold">Provider</th>
+                <th className="p-4 text-right font-semibold">Input Token</th>
+                <th className="p-4 text-right font-semibold">Cache</th>
+                <th className="p-4 text-right font-semibold">Tạo Cache</th>
+                <th className="p-4 text-right font-semibold">Output Token</th>
+                <th className="p-4 text-left font-semibold">Latency</th>
+                <th className="p-4 text-center font-semibold">Thao tác</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-white/[0.06]">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="p-8 text-center text-text-muted">
-                    <div className="flex items-center justify-center gap-2">
-                      <span className="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
-                      Loading...
+                  <td colSpan={9} className="p-10 text-center text-slate-400">
+                    <div className="flex items-center justify-center gap-2 text-xs">
+                      <span className="material-symbols-outlined animate-spin text-[20px] text-sky-400">
+                        progress_activity
+                      </span>
+                      Đang tải chi tiết Request...
                     </div>
                   </td>
                 </tr>
               ) : details.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="p-8 text-center text-text-muted">
-                    No request details found
+                  <td colSpan={9} className="p-10 text-center text-xs text-slate-400">
+                    Chưa có dữ liệu chi tiết Request nào
                   </td>
                 </tr>
               ) : (
                 details.map((detail, index) => (
                   <tr
                     key={`${detail.id}-${index}`}
-                    className="border-b border-black/5 dark:border-white/5 last:border-b-0 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors"
+                    className="transition-colors hover:bg-white/[0.04]"
                   >
-                    <td className="whitespace-nowrap p-4 text-sm text-text-main">
-                      {new Date(detail.timestamp).toLocaleString()}
+                    <td className="whitespace-nowrap p-4 font-mono text-xs text-slate-300 tabular-nums">
+                      {new Date(detail.timestamp).toLocaleString("vi-VN")}
                     </td>
-                    <td className="max-w-[260px] truncate p-4 font-mono text-sm text-text-main">
+                    <td className="max-w-[240px] truncate p-4 font-mono text-xs font-semibold text-slate-100">
                       {detail.model}
                     </td>
-                    <td className="max-w-[180px] truncate p-4 text-sm text-text-main">
-                       <span className="font-medium">
-                         {getProviderName(detail.provider, providerNameCache)}
-                       </span>
-                     </td>
-                    <td className="p-4 text-sm text-text-main text-right font-mono">
+                    <td className="max-w-[180px] truncate p-4 text-xs text-slate-200">
+                      <span className="inline-flex items-center rounded-full border border-indigo-400/25 bg-indigo-500/12 px-2.5 py-0.5 font-medium text-indigo-200">
+                        {getProviderName(detail.provider, providerNameCache)}
+                      </span>
+                    </td>
+                    <td className="p-4 text-right font-mono text-xs text-slate-200 tabular-nums">
                       {getInputTokens(detail.tokens).toLocaleString()}
                     </td>
-                    <td className="p-4 text-sm text-text-main text-right font-mono">
-                      {getCachedTokens(detail.tokens) > 0 ? getCachedTokens(detail.tokens).toLocaleString() : "—"}
+                    <td className="p-4 text-right font-mono text-xs text-sky-300 tabular-nums">
+                      {getCachedTokens(detail.tokens) > 0
+                        ? getCachedTokens(detail.tokens).toLocaleString()
+                        : "—"}
                     </td>
-                    <td className="p-4 text-sm text-text-main text-right font-mono">
-                      {getCacheCreationTokens(detail.tokens) > 0 ? getCacheCreationTokens(detail.tokens).toLocaleString() : "—"}
+                    <td className="p-4 text-right font-mono text-xs text-slate-400 tabular-nums">
+                      {getCacheCreationTokens(detail.tokens) > 0
+                        ? getCacheCreationTokens(detail.tokens).toLocaleString()
+                        : "—"}
                     </td>
-                    <td className="p-4 text-sm text-text-main text-right font-mono">
+                    <td className="p-4 text-right font-mono text-xs text-emerald-300 tabular-nums">
                       {getOutputTokens(detail.tokens).toLocaleString()}
                     </td>
-                    <td className="p-4 text-sm text-text-muted">
-                      <div className="flex flex-col gap-0.5">
-                        <div>TTFT: <span className="font-mono">{detail.latency?.ttft || 0}ms</span></div>
-                        <div>Total: <span className="font-mono">{detail.latency?.total || 0}ms</span></div>
+                    <td className="p-4 text-xs text-slate-400">
+                      <div className="flex flex-col gap-0.5 font-mono text-[11px] tabular-nums">
+                        <div>
+                          TTFT:{" "}
+                          <span className="text-sky-300">
+                            {detail.latency?.ttft || 0}ms
+                          </span>
+                        </div>
+                        <div>
+                          Tổng:{" "}
+                          <span className="text-slate-200">
+                            {detail.latency?.total || 0}ms
+                          </span>
+                        </div>
                       </div>
                     </td>
                     <td className="p-4 text-center">
@@ -304,7 +361,7 @@ export default function RequestDetailsTab() {
                         size="sm"
                         onClick={() => handleViewDetail(detail)}
                       >
-                        Detail
+                        Chi tiết
                       </Button>
                     </td>
                   </tr>
@@ -315,7 +372,7 @@ export default function RequestDetailsTab() {
         </div>
 
         {!loading && details.length > 0 && (
-          <div className="border-t border-black/5 dark:border-white/5">
+          <div className="border-t border-white/10 bg-white/[0.02]">
             <Pagination
               currentPage={pagination.page}
               pageSize={pagination.pageSize}
@@ -325,164 +382,219 @@ export default function RequestDetailsTab() {
             />
           </div>
         )}
-      </Card>
+      </div>
 
       <Drawer
         isOpen={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
-        title="Request Details"
+        title="Chi tiết Request"
         width="lg"
       >
         {selectedDetail && (
-          <div className="space-y-6">
-            <div className="grid min-w-0 grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+          <div className="space-y-5">
+            <div className="glass-well grid min-w-0 grid-cols-1 gap-3.5 rounded-xl p-4 text-xs sm:grid-cols-2">
               <div>
-                <span className="text-text-muted">ID:</span>{" "}
-                <span className="break-all font-mono text-text-main">{selectedDetail.id}</span>
+                <span className="text-slate-400">ID:</span>{" "}
+                <span className="break-all font-mono text-slate-100">
+                  {selectedDetail.id}
+                </span>
               </div>
               <div>
-                <span className="text-text-muted">Timestamp:</span>{" "}
-                <span className="text-text-main">{new Date(selectedDetail.timestamp).toLocaleString()}</span>
+                <span className="text-slate-400">Thời điểm:</span>{" "}
+                <span className="font-mono text-slate-100">
+                  {new Date(selectedDetail.timestamp).toLocaleString("vi-VN")}
+                </span>
               </div>
               <div>
-                 <span className="text-text-muted">Provider:</span>{" "}
-                 <span className="text-text-main font-medium">{getProviderName(selectedDetail.provider, providerNameCache)}</span>
-               </div>
-              <div>
-                <span className="text-text-muted">Model:</span>{" "}
-                <span className="text-text-main font-mono">{selectedDetail.model}</span>
+                <span className="text-slate-400">Provider:</span>{" "}
+                <span className="font-semibold text-sky-300">
+                  {getProviderName(selectedDetail.provider, providerNameCache)}
+                </span>
               </div>
               <div>
-                <span className="text-text-muted">Status:</span>{" "}
-                <span className={cn(
-                  "font-medium",
-                  selectedDetail.status === "success" ? "text-green-600" : "text-red-600"
-                )}>
+                <span className="text-slate-400">Model:</span>{" "}
+                <span className="font-mono text-slate-100">
+                  {selectedDetail.model}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400">Trạng thái:</span>{" "}
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase",
+                    selectedDetail.status === "success"
+                      ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
+                      : "border-rose-400/30 bg-rose-400/12 text-rose-300"
+                  )}
+                >
                   {selectedDetail.status}
                 </span>
               </div>
               <div>
-                <span className="text-text-muted">Latency:</span>{" "}
-                <span className="text-text-main font-mono">
-                  TTFT {selectedDetail.latency?.ttft || 0}ms / Total {selectedDetail.latency?.total || 0}ms
+                <span className="text-slate-400">Latency:</span>{" "}
+                <span className="font-mono text-slate-100 tabular-nums">
+                  TTFT {selectedDetail.latency?.ttft || 0}ms / Tổng{" "}
+                  {selectedDetail.latency?.total || 0}ms
                 </span>
               </div>
               <div>
-                <span className="text-text-muted">Input Tokens:</span>{" "}
-                <span className="text-text-main font-mono">
+                <span className="text-slate-400">Input Token:</span>{" "}
+                <span className="font-mono text-slate-100 tabular-nums">
                   {getInputTokens(selectedDetail.tokens).toLocaleString()}
                 </span>
               </div>
               {getCachedTokens(selectedDetail.tokens) > 0 && (
                 <div>
-                  <span className="text-text-muted">Cached Tokens:</span>{" "}
-                  <span className="text-text-main font-mono">
+                  <span className="text-slate-400">Cached Token:</span>{" "}
+                  <span className="font-mono text-sky-300 tabular-nums">
                     {getCachedTokens(selectedDetail.tokens).toLocaleString()}
                   </span>
                 </div>
               )}
               {getCacheCreationTokens(selectedDetail.tokens) > 0 && (
                 <div>
-                  <span className="text-text-muted">Cache Creation:</span>{" "}
-                  <span className="text-text-main font-mono">
+                  <span className="text-slate-400">Tạo Cache:</span>{" "}
+                  <span className="font-mono text-slate-200 tabular-nums">
                     {getCacheCreationTokens(selectedDetail.tokens).toLocaleString()}
                   </span>
                 </div>
               )}
               <div>
-                <span className="text-text-muted">Output Tokens:</span>{" "}
-                <span className="text-text-main font-mono">
+                <span className="text-slate-400">Output Token:</span>{" "}
+                <span className="font-mono text-emerald-300 tabular-nums">
                   {getOutputTokens(selectedDetail.tokens).toLocaleString()}
                 </span>
               </div>
             </div>
 
             {selectedDetail.pxpipe && (
-              <div className="rounded-lg border border-black/5 dark:border-white/5 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="material-symbols-outlined text-[18px] text-text-muted">image</span>
-                  <span className="font-semibold text-sm text-text-main">PXPIPE</span>
-                  <span className={cn(
-                    "text-xs px-2 py-0.5 rounded",
-                    selectedDetail.pxpipe.applied
-                      ? "bg-green-500/15 text-green-600"
-                      : "bg-amber-500/15 text-amber-600"
-                  )}>
-                    {selectedDetail.pxpipe.applied ? "Activated" : "Skipped"}
+              <div className="glass-well rounded-xl p-4">
+                <div className="mb-2.5 flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[18px] text-sky-400">
+                    image
+                  </span>
+                  <span className="font-semibold text-sm text-slate-100">
+                    PXPIPE
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold",
+                      selectedDetail.pxpipe.applied
+                        ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
+                        : "border-amber-400/30 bg-amber-400/12 text-amber-300"
+                    )}
+                  >
+                    {selectedDetail.pxpipe.applied ? "Đã kích hoạt" : "Đã bỏ qua"}
                   </span>
                 </div>
                 {selectedDetail.pxpipe.applied ? (
-                  <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
                     <div>
-                      <span className="text-text-muted block text-xs">Original (est.)</span>
-                      <span className="font-mono">{(selectedDetail.pxpipe.tokensBeforeEst || 0).toLocaleString()} tokens</span>
+                      <span className="block text-[11px] text-slate-400">
+                        Gốc (ước tính)
+                      </span>
+                      <span className="font-mono text-slate-100">
+                        {(selectedDetail.pxpipe.tokensBeforeEst || 0).toLocaleString()} Token
+                      </span>
                     </div>
                     <div>
-                      <span className="text-text-muted block text-xs">Compressed (est.)</span>
-                      <span className="font-mono">{(selectedDetail.pxpipe.tokensAfterEst || 0).toLocaleString()} tokens</span>
+                      <span className="block text-[11px] text-slate-400">
+                        Sau nén (ước tính)
+                      </span>
+                      <span className="font-mono text-slate-100">
+                        {(selectedDetail.pxpipe.tokensAfterEst || 0).toLocaleString()} Token
+                      </span>
                     </div>
                     <div>
-                      <span className="text-text-muted block text-xs">Saved</span>
-                      <span className="font-mono text-green-600">{selectedDetail.pxpipe.savedPct || 0}%</span>
+                      <span className="block text-[11px] text-slate-400">
+                        Tiết kiệm
+                      </span>
+                      <span className="font-mono font-semibold text-emerald-300">
+                        {selectedDetail.pxpipe.savedPct || 0}%
+                      </span>
                     </div>
                     <div>
-                      <span className="text-text-muted block text-xs">Images</span>
-                      <span className="font-mono">{selectedDetail.pxpipe.imageCount || 0} ({selectedDetail.pxpipe.durationMs || 0}ms)</span>
+                      <span className="block text-[11px] text-slate-400">
+                        Ảnh xử lý
+                      </span>
+                      <span className="font-mono text-slate-100">
+                        {selectedDetail.pxpipe.imageCount || 0} ({selectedDetail.pxpipe.durationMs || 0}ms)
+                      </span>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-sm text-text-muted">
-                    Reason: <span className="font-mono">{selectedDetail.pxpipe.reason}</span>
-                    {selectedDetail.pxpipe.detail ? ` — ${selectedDetail.pxpipe.detail}` : ""}
+                  <p className="text-xs text-slate-400">
+                    Lý do:{" "}
+                    <span className="font-mono text-slate-200">
+                      {selectedDetail.pxpipe.reason}
+                    </span>
+                    {selectedDetail.pxpipe.detail
+                      ? ` — ${selectedDetail.pxpipe.detail}`
+                      : ""}
                   </p>
                 )}
               </div>
             )}
 
-            <div className="space-y-4">
-              <CollapsibleSection title="1. Client Request (Input)" defaultOpen={true} icon="input">
-                <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-black/5 bg-black/5 p-3 font-mono text-xs text-text-main dark:border-white/5 dark:bg-white/5 sm:p-4">
+            <div className="space-y-3.5">
+              <CollapsibleSection
+                title="1. Request từ Client (Đầu vào)"
+                defaultOpen={true}
+                icon="input"
+              >
+                <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-white/10 bg-[#040712]/80 p-3 font-mono text-xs text-slate-200 sm:p-4">
                   {JSON.stringify(selectedDetail.request, null, 2)}
                 </pre>
               </CollapsibleSection>
 
               {selectedDetail.providerRequest && (
-                <CollapsibleSection title="2. Provider Request (Translated)" icon="translate">
-                  <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-black/5 bg-black/5 p-3 font-mono text-xs text-text-main dark:border-white/5 dark:bg-white/5 sm:p-4">
+                <CollapsibleSection
+                  title="2. Request tới Provider (Đã chuyển đổi)"
+                  icon="translate"
+                >
+                  <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-white/10 bg-[#040712]/80 p-3 font-mono text-xs text-slate-200 sm:p-4">
                     {JSON.stringify(selectedDetail.providerRequest, null, 2)}
                   </pre>
                 </CollapsibleSection>
               )}
 
               {selectedDetail.providerResponse && (
-                <CollapsibleSection title="3. Provider Response (Raw)" icon="data_object">
-                  <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-black/5 bg-black/5 p-3 font-mono text-xs text-text-main dark:border-white/5 dark:bg-white/5 sm:p-4">
-                    {typeof selectedDetail.providerResponse === 'object'
+                <CollapsibleSection
+                  title="3. Response từ Provider (Gốc)"
+                  icon="data_object"
+                >
+                  <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-white/10 bg-[#040712]/80 p-3 font-mono text-xs text-slate-200 sm:p-4">
+                    {typeof selectedDetail.providerResponse === "object"
                       ? JSON.stringify(selectedDetail.providerResponse, null, 2)
-                      : selectedDetail.providerResponse
-                    }
+                      : selectedDetail.providerResponse}
                   </pre>
                 </CollapsibleSection>
               )}
-              
-              <CollapsibleSection title="4. Client Response (Final)" defaultOpen={true} icon="output">
+
+              <CollapsibleSection
+                title="4. Response trả Client (Cuối cùng)"
+                defaultOpen={true}
+                icon="output"
+              >
                 {selectedDetail.response?.thinking && (
                   <div className="mb-4">
-                    <h4 className="font-semibold text-text-main mb-2 flex items-center gap-2 text-xs uppercase tracking-wide opacity-70">
-                      <span className="material-symbols-outlined text-[16px]">psychology</span>
-                      Thinking Process
+                    <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-amber-300">
+                      <span className="material-symbols-outlined text-[16px]">
+                        psychology
+                      </span>
+                      Luồng suy nghĩ (Thinking)
                     </h4>
-                    <pre className="max-h-[200px] max-w-full overflow-auto rounded-lg border border-amber-200 bg-amber-50 p-3 font-mono text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100 sm:p-4">
+                    <pre className="max-h-[200px] max-w-full overflow-auto rounded-lg border border-amber-400/25 bg-amber-950/30 p-3 font-mono text-xs text-amber-100 sm:p-4">
                       {selectedDetail.response.thinking}
                     </pre>
                   </div>
                 )}
-                
-                <h4 className="font-semibold text-text-main mb-2 text-xs uppercase tracking-wide opacity-70">
-                  Content
+
+                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Nội dung
                 </h4>
-                <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-black/5 bg-black/5 p-3 font-mono text-xs text-text-main dark:border-white/5 dark:bg-white/5 sm:p-4">
-                  {selectedDetail.response?.content || "[No content]"}
+                <pre className="max-h-[300px] max-w-full overflow-auto rounded-lg border border-white/10 bg-[#040712]/80 p-3 font-mono text-xs text-slate-200 sm:p-4">
+                  {selectedDetail.response?.content || "[Không có nội dung]"}
                 </pre>
               </CollapsibleSection>
             </div>

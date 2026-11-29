@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Card } from "@/shared/components";
 import Image from "next/image";
 
 /**
@@ -10,10 +9,10 @@ import Image from "next/image";
 export default function MitmLinkCard({ tool }) {
   return (
     <Link href="/dashboard/mitm" className="block group">
-      <Card padding="sm" className="overflow-hidden hover:border-primary/50 transition-all cursor-pointer">
+      <div className="glass-panel rounded-2xl p-3.5 overflow-hidden border border-white/10 hover:border-sky-400/45 transition-all cursor-pointer">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="size-9 rounded-xl bg-white/60 dark:bg-white/[0.06] border border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center shrink-0">
+            <div className="size-9 rounded-xl glass-well flex items-center justify-center shrink-0">
               <Image
                 src={tool.image}
                 alt={tool.name}
@@ -28,19 +27,21 @@ export default function MitmLinkCard({ tool }) {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-text-main group-hover:text-primary transition-colors">{tool.name}</h3>
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-purple-500/15 border border-purple-500/30 text-purple-600 dark:text-purple-300 rounded-full">
+                <h3 className="font-bold text-sm text-text-main group-hover:text-sky-300 transition-colors whitespace-normal leading-snug">
+                  {tool.name}
+                </h3>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/35 text-indigo-300 rounded-full shrink-0">
                   Proxy MITM
                 </span>
               </div>
-              <p className="text-xs text-text-muted truncate">{tool.description}</p>
+              <p className="text-xs text-text-muted truncate mt-0.5">{tool.description}</p>
             </div>
           </div>
-          <span className="material-symbols-outlined text-text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all text-[20px]">
+          <span className="material-symbols-outlined text-text-muted group-hover:text-sky-300 group-hover:translate-x-0.5 transition-all text-[20px] shrink-0">
             chevron_right
           </span>
         </div>
-      </Card>
+      </div>
     </Link>
   );
 }

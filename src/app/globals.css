@@ -18,8 +18,8 @@
 }
 
 /* ============================================================
-   9Router palette — Liquid Glass x Kinetic Studio (Obsidian Glass & Pearl Frost)
-   Tactile specular highlights, deep obsidian surfaces & sapphire indigo accents
+   9Router palette — Obsidian Prism Glass (Dark-Only)
+   Deep optical midnight canvas, specular rims & cyan/indigo prism accents
    ============================================================ */
 html {
   color-scheme: dark;
@@ -27,56 +27,59 @@ html {
 
 :root,
 .dark {
-  /* Brand scale (Sapphire Indigo) */
-  --color-brand-50: #f5f7ff;
-  --color-brand-100: #ebf0fe;
-  --color-brand-200: #ced9fd;
-  --color-brand-300: #a3b8fc;
-  --color-brand-400: #8195fb;
-  --color-brand-500: #6374ff;
+  /* Brand scale (Royal Indigo + Electric Cyan Prism) */
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
   --color-brand-600: #4f46e5;
   --color-brand-700: #4338ca;
   --color-brand-800: #3730a3;
   --color-brand-900: #312e81;
 
-  --color-primary: #6374ff;
-  --color-primary-hover: #8195fb;
+  --color-primary: #38bdf8;
+  --color-primary-hover: #7dd3fc;
+  --color-indigo: #6366f1;
+  --color-cyan: #38bdf8;
 
-  /* Surfaces (Dark Mode — Obsidian Glass) */
-  --color-bg: #090B10;
-  --color-bg-alt: #0D1117;
-  --color-surface: rgba(17, 22, 33, 0.72);
-  --color-surface-2: rgba(23, 29, 44, 0.82);
-  --color-surface-3: rgba(30, 38, 56, 0.90);
-  --color-sidebar: rgba(13, 17, 23, 0.82);
+  /* Surfaces (Dark-Only — Obsidian Prism Glass) */
+  --color-bg: #040712;
+  --color-bg-alt: #090f22;
+  --color-surface: rgba(12, 19, 38, 0.62);
+  --color-surface-2: rgba(15, 24, 48, 0.74);
+  --color-surface-3: rgba(24, 38, 72, 0.85);
+  --color-sidebar: rgba(10, 16, 34, 0.78);
 
-  --color-border: rgba(255, 255, 255, 0.10);
-  --color-border-subtle: rgba(255, 255, 255, 0.06);
+  --color-border: rgba(255, 255, 255, 0.11);
+  --color-border-subtle: rgba(255, 255, 255, 0.07);
 
-  --color-text: #F3F4F6;
-  --color-text-main: #F3F4F6;
-  --color-text-muted: #9CA3AF;
-  --color-text-subtle: #6B7280;
+  --color-text: #f8fafc;
+  --color-text-main: #f1f5f9;
+  --color-text-muted: #94a3b8;
+  --color-text-subtle: #64748b;
 
-  --color-danger: #F43F5E;
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-info: #6374FF;
+  --color-danger: #fb7185;
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-info: #38bdf8;
 
   --shadow-soft:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.16),
-    0 8px 32px -4px rgba(0, 0, 0, 0.55),
-    0 2px 8px 0 rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+    0 12px 36px -8px rgba(0, 0, 0, 0.62),
+    0 2px 8px 0 rgba(4, 7, 18, 0.45);
   --shadow-warm:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
-    0 12px 36px -6px rgba(99, 116, 255, 0.22);
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.24),
+    0 14px 38px -8px rgba(56, 189, 248, 0.22);
   --shadow-elevated:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.20),
-    0 20px 48px -10px rgba(0, 0, 0, 0.75);
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.28),
+    0 24px 56px -12px rgba(0, 0, 0, 0.76),
+    0 0 36px -14px rgba(56, 189, 248, 0.18);
   --shadow-elev:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
-    0 16px 40px -8px rgba(0, 0, 0, 0.68);
-  --shadow-focus: 0 0 0 3px rgba(99, 116, 255, 0.30);
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.24),
+    0 20px 48px -10px rgba(0, 0, 0, 0.72);
+  --shadow-focus: 0 0 0 3px rgba(56, 189, 248, 0.28);
 
   color-scheme: dark;
 }
@@ -134,12 +137,14 @@ select {
   --color-info: var(--color-info);
 
   /* Static fallbacks (explicit per-mode usage if needed) */
-  --color-bg-dark: #090B10;
-  --color-surface-dark: #111621;
-  --color-sidebar-dark: #0D1117;
-  --color-border-dark: rgba(255, 255, 255, 0.10);
-  --color-text-main-dark: #F3F4F6;
-  --color-text-muted-dark: #9CA3AF;
+  --color-bg-dark: #040712;
+  --color-surface-dark: #0c1326;
+  --color-sidebar-dark: #090f22;
+  --color-border-dark: rgba(255, 255, 255, 0.11);
+  --color-text-main-dark: #f1f5f9;
+  --color-text-muted-dark: #94a3b8;
+  --color-cyan: var(--color-cyan);
+  --color-indigo: var(--color-indigo);
 
   /* Radius */
   --radius-brand: var(--radius-brand);
@@ -275,61 +280,115 @@ dialog::backdrop {
 }
 
 /* ============================================================
-   Liquid Glass Cards & Kinetic Studio Surfaces
+   Obsidian Prism Glass Surfaces & Utility Classes
+   Wrapped in @layer components so Tailwind utility classes (fixed, absolute, sticky) win cleanly
    ============================================================ */
-.card-soft,
-.liquid-glass-card {
-  position: relative;
-  background-color: var(--color-surface);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
-  border-radius: var(--radius-brand-lg);
-}
+@layer components {
+  .glass-panel {
+    position: relative;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(12, 19, 38, 0.62) 100%
+    );
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.22),
+      0 12px 36px -8px rgba(0, 0, 0, 0.62),
+      0 2px 8px 0 rgba(4, 7, 18, 0.45);
+  }
 
-.dark .card-soft,
-.dark .liquid-glass-card {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(17, 22, 33, 0) 50%
-  );
-}
+  .glass-panel-elevated {
+    position: relative;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(15, 24, 48, 0.74) 48%,
+      rgba(9, 15, 34, 0.82) 100%
+    );
+    backdrop-filter: blur(32px) saturate(195%);
+    -webkit-backdrop-filter: blur(32px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(186, 230, 253, 0.28);
+    box-shadow:
+      inset 0 1px 0 0 rgba(186, 230, 253, 0.28),
+      0 24px 56px -12px rgba(0, 0, 0, 0.76),
+      0 0 36px -14px rgba(56, 189, 248, 0.18);
+  }
 
-.card-elev {
-  position: relative;
-  background-color: var(--color-surface);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-elev);
-  border-radius: var(--radius-brand-lg);
-}
+  .glass-well {
+    background: rgba(4, 8, 20, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
 
-.dark .card-elev {
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.07) 0%,
-    rgba(17, 22, 33, 0) 55%
-  );
-}
+  .card-soft,
+  .liquid-glass-card {
+    position: relative;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(12, 19, 38, 0.62) 100%
+    );
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: var(--shadow-soft);
+    border-radius: var(--radius-brand-lg);
+  }
 
-/* Studio Telemetry Panel / Nested Well */
-.liquid-glass-panel {
-  background-color: var(--color-surface-2);
-  border: 1px solid var(--color-border-subtle);
-  box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.72),
-    0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  .dark .card-soft,
+  .dark .liquid-glass-card {
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(12, 19, 38, 0.62) 100%
+    );
+  }
+
+  .card-elev {
+    position: relative;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(15, 24, 48, 0.74) 55%
+    );
+    backdrop-filter: blur(32px) saturate(195%);
+    -webkit-backdrop-filter: blur(32px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-top-color: rgba(186, 230, 253, 0.28);
+    box-shadow: var(--shadow-elevated);
+    border-radius: var(--radius-brand-lg);
+  }
+
+  .dark .card-elev {
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.09) 0%,
+      rgba(15, 24, 48, 0.74) 55%
+    );
+  }
+
+  /* Studio Telemetry Panel / Nested Well */
+  .liquid-glass-panel {
+    background: rgba(4, 8, 20, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
 }
 
 .dark .liquid-glass-panel {
-  background-color: var(--color-surface-2);
-  border: 1px solid var(--color-border);
+  background: rgba(4, 8, 20, 0.46);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
-    0 4px 14px -4px rgba(0, 0, 0, 0.55);
+    inset 0 1px 2px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 /* Telemetry Progress Tube */
@@ -337,17 +396,17 @@ dialog::backdrop {
   position: relative;
   overflow: hidden;
   border-radius: 9999px;
-  background: rgba(99, 116, 255, 0.08);
+  background: rgba(4, 8, 20, 0.68);
   box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.10),
-    0 1px 0 rgba(255, 255, 255, 0.7);
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .dark .liquid-glass-tube {
-  background: rgba(9, 11, 16, 0.85);
+  background: rgba(4, 8, 20, 0.68);
   box-shadow:
-    inset 0 1.5px 3px rgba(0, 0, 0, 0.75),
-    0 1px 0 rgba(255, 255, 255, 0.08);
+    inset 0 1.5px 3px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .liquid-glass-fill {
@@ -360,36 +419,52 @@ dialog::backdrop {
 
 /* Hero gradient (compat) */
 .bg-hero-gradient {
-  background: linear-gradient(180deg, var(--color-bg-alt) 0%, var(--color-bg) 100%);
+  background: linear-gradient(180deg, #040712 0%, #090f22 100%);
 }
 
 /* Translucent Studio Sidebar / Header Surface */
 .bg-vibrancy {
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  background-color: var(--color-sidebar);
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04);
+  backdrop-filter: blur(32px) saturate(195%);
+  -webkit-backdrop-filter: blur(32px) saturate(195%);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(15, 24, 48, 0.76) 45%,
+    rgba(9, 15, 34, 0.84) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.24),
+    0 16px 40px -8px rgba(0, 0, 0, 0.72);
 }
 .dark .bg-vibrancy {
-  background-color: var(--color-sidebar);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(15, 24, 48, 0.76) 45%,
+    rgba(9, 15, 34, 0.84) 100%
+  );
   box-shadow:
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.08),
-    0 8px 32px -8px rgba(0, 0, 0, 0.65);
+    inset 0 1px 0 0 rgba(186, 230, 253, 0.24),
+    0 16px 40px -8px rgba(0, 0, 0, 0.72);
 }
 
-/* Ambient Studio Field Canvas */
+/* Ambient Optical Midnight Field Canvas (#040712 -> #090F22) */
 .liquid-aurora-canvas {
-  background-color: var(--color-bg);
+  background-color: #040712;
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99, 116, 255, 0.10), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 90% 100%, rgba(139, 92, 246, 0.06), transparent 65%);
+    radial-gradient(ellipse 75% 48% at 50% -12%, rgba(29, 78, 216, 0.22), transparent 72%),
+    radial-gradient(ellipse 52% 42% at 14% 18%, rgba(6, 182, 212, 0.14), transparent 68%),
+    radial-gradient(ellipse 58% 45% at 88% 92%, rgba(79, 70, 229, 0.16), transparent 68%),
+    linear-gradient(180deg, #040712 0%, #090f22 100%);
 }
 
 .dark .liquid-aurora-canvas {
-  background-color: var(--color-bg);
+  background-color: #040712;
   background-image:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(99, 116, 255, 0.12), transparent 70%),
-    radial-gradient(ellipse 60% 40% at 88% 96%, rgba(129, 140, 248, 0.06), transparent 65%);
+    radial-gradient(ellipse 75% 48% at 50% -12%, rgba(29, 78, 216, 0.22), transparent 72%),
+    radial-gradient(ellipse 52% 42% at 14% 18%, rgba(6, 182, 212, 0.14), transparent 68%),
+    radial-gradient(ellipse 58% 45% at 88% 92%, rgba(79, 70, 229, 0.16), transparent 68%),
+    linear-gradient(180deg, #040712 0%, #090f22 100%);
 }
 
 @property --hud-beam-angle {
@@ -415,18 +490,22 @@ dialog::backdrop {
    ============================================================ */
 .hud-frame {
   position: relative;
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(12, 19, 38, 0.62) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
 }
 
 .dark .hud-frame {
   background-image: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.045) 0%,
-    rgba(17, 22, 33, 0.02) 50%
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(12, 19, 38, 0.62) 100%
   );
 }
 

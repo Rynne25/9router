@@ -17,8 +17,8 @@ export default function ComboSelectionToolbar({
   onClearSelection,
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-black/5 bg-black/[0.015] px-3 py-2 dark:border-white/5 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
-      <label className="flex cursor-pointer items-center gap-2 text-xs text-text-muted hover:text-primary select-none">
+    <div className="glass-panel flex min-w-0 flex-col gap-2.5 rounded-2xl px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <label className="flex cursor-pointer items-center gap-2 text-xs text-text-muted hover:text-sky-300 select-none">
         <input
           type="checkbox"
           checked={allSelected}
@@ -26,24 +26,24 @@ export default function ComboSelectionToolbar({
             if (el) el.indeterminate = someSelected && !allSelected;
           }}
           onChange={onToggleSelectAll}
-          className="h-3.5 w-3.5 rounded border-gray-300 text-primary focus:ring-primary"
+          className="size-3.5 rounded border-white/20 text-sky-400 focus:ring-sky-400"
         />
-        <span>{someSelected ? `${selectedCount} selected` : `Select all (${filteredCount})`}</span>
+        <span>{someSelected ? `Đã chọn ${selectedCount}` : `Chọn tất cả (${filteredCount})`}</span>
       </label>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {normalizedQuery && (
-          <span className="text-xs text-text-muted">
-            {filteredCount} of {totalCount} shown
+          <span className="text-xs text-text-muted font-mono tabular-nums">
+            Hiển thị {filteredCount} / {totalCount} combo
           </span>
         )}
         {someSelected && (
           <>
-            <div className="w-full min-w-[160px] sm:w-[200px]">
+            <div className="w-full min-w-[170px] sm:w-[220px]">
               <Select
                 options={STRATEGY_OPTIONS}
                 value=""
-                placeholder="Set strategy…"
+                placeholder="Gán chiến lược hàng loạt..."
                 disabled={bulkBusy}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -61,10 +61,10 @@ export default function ComboSelectionToolbar({
               onClick={onBulkDelete}
               className="whitespace-nowrap"
             >
-              Delete ({selectedCount})
+              Xóa ({selectedCount})
             </Button>
             <Button size="sm" variant="ghost" onClick={onClearSelection} disabled={bulkBusy}>
-              Clear
+              Bỏ chọn
             </Button>
           </>
         )}

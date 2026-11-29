@@ -36,7 +36,7 @@ export default function QuotaPaginationBar({
   };
 
   return (
-    <div className="liquid-glass-panel rounded-2xl px-3.5 py-2.5">
+    <div className="glass-panel rounded-2xl px-3.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-medium text-text-muted tabular-nums">
           {connectionsPageSummary}

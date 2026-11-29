@@ -7,12 +7,16 @@ const { DATA_DIR } = require("./paths");
 
 const CACHE_FILE = path.join(DATA_DIR, "mitm", "aliases.json");
 const TOOL_STATE_FILE = path.join(DATA_DIR, "mitm", "tool-state.json");
+const FAILSAFE_CONFIG_FILE = path.join(DATA_DIR, "mitm", "failsafe-config.json");
 
 let cachedData = null;
 let cachedMtimeMs = 0;
 
 let cachedToolState = null;
 let cachedToolStateMtimeMs = 0;
+
+let cachedFailSafeConfig = null;
+let cachedFailSafeStatKey = "";
 
 function readCache() {
   try {
@@ -65,4 +69,29 @@ function isToolRoutingEnabled(toolName) {
   return true;
 }
 
-module.exports = { getMitmAlias, isToolRoutingEnabled };
+function readFailSafeConfig() {
+  try {
+    if (!fs.existsSync(FAILSAFE_CONFIG_FILE)) {
+      cachedFailSafeConfig = null;
+      cachedFailSafeStatKey = "";
+      return { enabled: true };
+    }
+    const stat = fs.statSync(FAILSAFE_CONFIG_FILE);
+    const statKey = `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}`;
+    if (cachedFailSafeConfig !== null && statKey === cachedFailSafeStatKey) {
+      return cachedFailSafeConfig;
+    }
+    cachedFailSafeConfig = JSON.parse(fs.readFileSync(FAILSAFE_CONFIG_FILE, "utf-8"));
+    cachedFailSafeStatKey = statKey;
+    return cachedFailSafeConfig || { enabled: true };
+  } catch {
+    return { enabled: true };
+  }
+}
+
+function isAutoFailSafeEnabled() {
+  const cfg = readFailSafeConfig();
+  return cfg?.enabled !== false;
+}
+
+module.exports = { getMitmAlias, isToolRoutingEnabled, isAutoFailSafeEnabled };

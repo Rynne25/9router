@@ -5,16 +5,16 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 
 const variants = {
   primary:
-    "bg-gradient-to-b from-brand-500 to-brand-600 hover:from-brand-400 hover:to-brand-500 text-white border border-brand-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_4px_14px_-3px_rgba(99,116,255,0.45)] disabled:bg-surface-3 disabled:text-text-muted disabled:border-transparent disabled:shadow-none",
+    "bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 hover:from-indigo-500 hover:via-indigo-400 hover:to-sky-400 text-white border border-sky-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_20px_-4px_rgba(56,189,248,0.42)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
   secondary:
-    "bg-surface-2 hover:bg-surface-3 text-text-main border border-border hover:border-brand-500/35 disabled:opacity-50",
+    "bg-white/[0.06] hover:bg-white/[0.11] text-text-main border border-white/[0.12] hover:border-sky-400/35 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] disabled:opacity-50",
   outline:
-    "border border-border text-text-main hover:bg-brand-500/10 hover:border-brand-500/45 hover:text-brand-600 dark:hover:text-brand-300",
-  ghost: "text-text-muted hover:bg-brand-500/[0.07] hover:text-text-main",
+    "border border-white/[0.14] bg-white/[0.02] text-text-main hover:bg-sky-500/12 hover:border-sky-400/45 hover:text-sky-300 backdrop-blur-md",
+  ghost: "text-text-muted hover:bg-white/[0.07] hover:text-text-main",
   danger:
-    "bg-rose-600 hover:bg-rose-500 text-white border border-rose-400/35 shadow-[0_4px_14px_-4px_rgba(244,63,94,0.45)] disabled:bg-surface-3 disabled:text-text-muted disabled:border-transparent disabled:shadow-none",
+    "bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white border border-rose-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_6px_18px_-4px_rgba(251,113,133,0.45)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
   success:
-    "bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-400/35 shadow-[0_4px_14px_-4px_rgba(16,185,129,0.45)] disabled:bg-surface-3 disabled:text-text-muted disabled:border-transparent disabled:shadow-none",
+    "bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-semibold border border-emerald-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_18px_-4px_rgba(52,211,153,0.45)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
 };
 
 const sizes = {

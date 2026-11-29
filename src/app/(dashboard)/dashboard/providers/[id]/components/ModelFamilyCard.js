@@ -4,24 +4,25 @@ import { useState } from "react";
 import PropTypes from "prop-types";
 import ModelRow from "../ModelRow";
 
-const TIER_SUFFIX_RE = /-(xhigh|high|medium|low|tiered|thinking)$/;
+const TIER_SUFFIX_RE = /-(extra|xhigh|high|medium|low|tiered|thinking)$/;
 const TIER_LABELS = {
-  base: "Default",
+  base: "Mặc định",
   high: "High",
   xhigh: "X-High",
+  extra: "Extra",
   medium: "Med",
   low: "Low",
   tiered: "Tiered",
   thinking: "Thinking",
 };
-const TIER_ORDER = { base: 0, thinking: 1, low: 2, medium: 3, high: 4, xhigh: 5, tiered: 6 };
+const TIER_ORDER = { base: 0, thinking: 1, low: 2, medium: 3, high: 4, xhigh: 5, extra: 6, tiered: 7 };
 
 function splitModelFamily(model) {
   const m = model.id.match(TIER_SUFFIX_RE);
   const tierKey = m ? m[1] : "base";
   const familyId = m ? model.id.slice(0, -m[0].length) : model.id;
   const familyName = (model.name || model.id)
-    .replace(/\s*\((High|Medium|Low|X-High|Tiered|Thinking)\)\s*$/i, "")
+    .replace(/\s*\((Extra High|Extra|High|Medium|Low|X-High|Tiered|Thinking)\)\s*$/i, "")
     .trim();
   return { familyId, familyName, tierKey, tierLabel: TIER_LABELS[tierKey] || tierKey };
 }
@@ -103,7 +104,7 @@ export default function ModelFamilyCard({
   if (family.variants.length <= 1) return row;
 
   return (
-    <div className="w-full min-w-0 rounded-lg border border-border/80 bg-surface/30 p-2 flex flex-col gap-2">
+    <div className="glass-panel w-full min-w-0 rounded-2xl p-3 flex flex-col gap-2.5">
       <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
         <span className="text-xs font-semibold text-text-main truncate">{family.label}</span>
         <div className="flex flex-wrap items-center gap-1">
@@ -115,16 +116,16 @@ export default function ModelFamilyCard({
                 key={v.model.id}
                 type="button"
                 onClick={() => setSelectedId(v.model.id)}
-                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium border transition-colors ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium border transition-colors cursor-pointer ${
                   active
-                    ? "bg-primary text-white border-primary"
-                    : "bg-surface border-border text-text-muted hover:text-text-main hover:border-primary/40"
+                    ? "bg-sky-400/20 text-sky-200 border-sky-400/60 shadow-[0_0_12px_-4px_rgba(56,189,248,0.5)]"
+                    : "glass-well text-text-muted hover:text-text-main hover:border-sky-400/35"
                 }`}
               >
                 {status && (
-                  <span className={`w-1.5 h-1.5 rounded-full ${status === "ok" ? "bg-emerald-400" : "bg-red-400"}`} />
+                  <span className={`w-1.5 h-1.5 rounded-full ${status === "ok" ? "bg-emerald-400" : "bg-rose-400"}`} />
                 )}
-                {v.tierLabel}
+                <span>{v.tierLabel}</span>
               </button>
             );
           })}

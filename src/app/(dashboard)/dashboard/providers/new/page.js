@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Card, Button, Input, Select, Toggle } from "@/shared/components";
+import { Button, Input, Select, Toggle } from "@/shared/components";
 import { AI_PROVIDERS, AUTH_METHODS } from "@/shared/constants/config";
 
 const providerOptions = Object.values(AI_PROVIDERS).map((p) => ({
@@ -37,9 +37,9 @@ export default function NewProviderPage() {
 
   const validate = () => {
     const newErrors = {};
-    if (!formData.provider) newErrors.provider = "Please select a provider";
+    if (!formData.provider) newErrors.provider = "Vui lòng chọn nhà cung cấp";
     if (formData.authMethod === "api_key" && !formData.apiKey) {
-      newErrors.apiKey = "API Key is required";
+      newErrors.apiKey = "API Key là bắt buộc";
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -61,10 +61,10 @@ export default function NewProviderPage() {
         router.push("/dashboard/providers");
       } else {
         const data = await response.json();
-        setErrors({ submit: data.error || "Failed to create provider" });
+        setErrors({ submit: data.error || "Tạo kết nối thất bại" });
       }
-    } catch (error) {
-      setErrors({ submit: "An error occurred. Please try again." });
+    } catch {
+      setErrors({ submit: "Đã xảy ra lỗi. Vui lòng thử lại." });
     } finally {
       setLoading(false);
     }
@@ -73,42 +73,36 @@ export default function NewProviderPage() {
   const selectedProvider = AI_PROVIDERS[formData.provider];
 
   return (
-    <div className="max-w-2xl mx-auto">
-      {/* Header */}
-      <div className="mb-8">
+    <div className="max-w-2xl mx-auto flex flex-col gap-5">
+      <div>
         <Link
           href="/dashboard/providers"
-          className="inline-flex items-center gap-1 text-sm text-text-muted hover:text-primary transition-colors mb-4"
+          className="glass-panel inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-text-muted hover:border-sky-400/40 hover:text-sky-300 transition-colors mb-4"
         >
-          <span className="material-symbols-outlined text-lg">arrow_back</span>
-          Back to Providers
+          <span className="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span>Quay lại Nhà cung cấp</span>
         </Link>
-        <h1 className="text-3xl font-semibold tracking-tight">Add New Provider</h1>
-        <p className="text-text-muted mt-2">
-          Configure a new AI provider to use with your applications.
+        <h1 className="text-2xl font-semibold tracking-tight text-text-main">Thêm nhà cung cấp mới</h1>
+        <p className="text-sm text-text-muted mt-1">
+          Cấu hình nhà cung cấp AI mới để sử dụng cho các ứng dụng và combo định tuyến.
         </p>
       </div>
 
-      {/* Form */}
-      <Card>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-6">
-          {/* Provider Selection */}
+      <div className="glass-panel-elevated rounded-2xl p-6">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           <Select
-            label="Provider"
+            label="Nhà cung cấp"
             options={providerOptions}
             value={formData.provider}
             onChange={(e) => handleChange("provider", e.target.value)}
-            placeholder="Select a provider"
+            placeholder="Chọn nhà cung cấp"
             error={errors.provider}
             required
           />
 
-          {/* Provider Info */}
           {selectedProvider && (
-            <Card.Section className="flex items-center gap-3">
-              <div
-                className="size-10 rounded-lg flex items-center justify-center bg-bg border border-border"
-              >
+            <div className="glass-well rounded-xl p-3.5 flex items-center gap-3">
+              <div className="size-10 rounded-xl flex items-center justify-center border border-white/10 bg-white/5">
                 <span
                   className="material-symbols-outlined text-xl"
                   style={{ color: selectedProvider.color }}
@@ -117,104 +111,99 @@ export default function NewProviderPage() {
                 </span>
               </div>
               <div>
-                <p className="font-medium">{selectedProvider.name}</p>
-                <p className="text-sm text-text-muted">
-                  Selected provider
-                </p>
+                <p className="text-sm font-medium text-text-main">{selectedProvider.name}</p>
+                <p className="text-xs text-text-muted">Nhà cung cấp đã chọn</p>
               </div>
-            </Card.Section>
+            </div>
           )}
 
-          {/* Auth Method */}
-          <div className="flex flex-col gap-3">
-            <label className="text-sm font-medium">
-              Authentication Method <span className="text-red-500">*</span>
+          <div className="flex flex-col gap-2.5">
+            <label className="text-xs font-medium text-text-muted">
+              Phương thức xác thực <span className="text-rose-400">*</span>
             </label>
-            <div className="flex gap-3">
-              {authMethodOptions.map((method) => (
-                <button
-                  key={method.value}
-                  type="button"
-                  onClick={() => handleChange("authMethod", method.value)}
-                  className={`flex-1 flex items-center justify-center gap-2 p-4 rounded-lg border transition-all ${
-                    formData.authMethod === method.value
-                      ? "border-primary bg-primary/5 text-primary"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <span className="material-symbols-outlined">
-                    {method.value === "api_key" ? "key" : "lock"}
-                  </span>
-                  <span className="font-medium">{method.label}</span>
-                </button>
-              ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {authMethodOptions.map((method) => {
+                const active = formData.authMethod === method.value;
+                return (
+                  <button
+                    key={method.value}
+                    type="button"
+                    onClick={() => handleChange("authMethod", method.value)}
+                    className={`flex items-center justify-center gap-2 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      active
+                        ? "border-sky-400/55 bg-sky-400/12 text-sky-300 shadow-[0_0_16px_-6px_rgba(56,189,248,0.45)]"
+                        : "glass-well text-text-muted hover:border-sky-400/35 hover:text-text-main"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[18px]">
+                      {method.value === "api_key" ? "key" : "lock"}
+                    </span>
+                    <span className="text-sm font-medium">{method.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* API Key Input */}
           {formData.authMethod === "api_key" && (
             <Input
               label="API Key"
               type="password"
-              placeholder="Enter your API key"
+              placeholder="Nhập API Key của bạn"
               value={formData.apiKey}
               onChange={(e) => handleChange("apiKey", e.target.value)}
               error={errors.apiKey}
-              hint="Your API key will be encrypted and stored securely."
+              hint="API Key sẽ được mã hóa và lưu trữ an toàn."
               required
             />
           )}
 
-          {/* OAuth2 Button */}
           {formData.authMethod === "oauth2" && (
-            <Card.Section>
-              <p className="text-sm text-text-muted mb-4">
-                Connect your account using OAuth2 authentication.
+            <div className="glass-well rounded-xl p-4">
+              <p className="text-xs text-text-muted mb-3">
+                Liên kết tài khoản của bạn bằng xác thực OAuth.
               </p>
               <Button type="button" variant="secondary" icon="link">
-                Connect with OAuth2
+                Kết nối qua OAuth
               </Button>
-            </Card.Section>
+            </div>
           )}
 
-          {/* Display Name */}
           <Input
-            label="Display Name"
-            placeholder="e.g., Production API, Dev Environment"
+            label="Tên hiển thị"
+            placeholder="vd: Production API, Dev Environment"
             value={formData.displayName}
             onChange={(e) => handleChange("displayName", e.target.value)}
-            hint="Optional. A friendly name to identify this configuration."
+            hint="Tùy chọn. Tên gợi nhớ để phân biệt cấu hình này."
           />
 
-          {/* Active Toggle */}
-          <Toggle
-            checked={formData.isActive}
-            onChange={(checked) => handleChange("isActive", checked)}
-            label="Active"
-            description="Enable this provider for use in your applications"
-          />
+          <div className="glass-well rounded-xl p-3.5">
+            <Toggle
+              checked={formData.isActive}
+              onChange={(checked) => handleChange("isActive", checked)}
+              label="Kích hoạt"
+              description="Bật nhà cung cấp này để sẵn sàng phục vụ định tuyến"
+            />
+          </div>
 
-          {/* Error Message */}
           {errors.submit && (
-            <div className="p-4 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm">
+            <div className="p-3.5 rounded-xl bg-rose-500/12 border border-rose-400/35 text-rose-300 text-xs">
               {errors.submit}
             </div>
           )}
 
-          {/* Actions */}
-          <div className="flex gap-3 pt-4 border-t border-border">
+          <div className="flex gap-3 pt-4 border-t border-white/10">
             <Link href="/dashboard/providers" className="flex-1">
               <Button type="button" variant="ghost" fullWidth>
-                Cancel
+                Hủy
               </Button>
             </Link>
             <Button type="submit" loading={loading} fullWidth className="flex-1">
-              Create Provider
+              Tạo nhà cung cấp
             </Button>
           </div>
         </form>
-      </Card>
+      </div>
     </div>
   );
 }
-

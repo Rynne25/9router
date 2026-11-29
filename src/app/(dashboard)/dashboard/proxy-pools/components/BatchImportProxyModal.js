@@ -13,7 +13,7 @@ export function parseProxyLine(line) {
     const hostLabel = parsed.port ? `${parsed.hostname}:${parsed.port}` : parsed.hostname;
     return {
       proxyUrl: parsed.toString(),
-      name: `Imported ${hostLabel}`,
+      name: `Proxy ${hostLabel}`,
     };
   }
 
@@ -21,18 +21,18 @@ export function parseProxyLine(line) {
   if (parts.length === 4) {
     const [host, port, username, password] = parts;
     if (!host || !port || !username || !password) {
-      throw new Error("Invalid host:port:user:pass format");
+      throw new Error("Định dạng host:port:user:pass không hợp lệ");
     }
 
     const proxyUrl = `http://${encodeURIComponent(username)}:${encodeURIComponent(password)}@${host}:${port}`;
     const parsed = new URL(proxyUrl);
     return {
       proxyUrl: parsed.toString(),
-      name: `Imported ${host}:${port}`,
+      name: `Proxy ${host}:${port}`,
     };
   }
 
-  throw new Error("Unsupported format");
+  throw new Error("Định dạng không được hỗ trợ");
 }
 
 export default function BatchImportProxyModal({
@@ -58,7 +58,7 @@ export default function BatchImportProxyModal({
       .filter(Boolean);
 
     if (lines.length === 0) {
-      notify.warning("Please paste at least one proxy line.");
+      notify.warning("Vui lòng dán ít nhất 1 dòng proxy.");
       return;
     }
 
@@ -75,12 +75,12 @@ export default function BatchImportProxyModal({
           });
         }
       } catch (error) {
-        invalidLines.push(`Line ${index + 1}: ${error.message}`);
+        invalidLines.push(`Dòng ${index + 1}: ${error.message}`);
       }
     });
 
     if (invalidLines.length > 0) {
-      notify.error(`Invalid proxy format:\n${invalidLines.join("\n")}`);
+      notify.error(`Định dạng proxy không hợp lệ:\n${invalidLines.join("\n")}`);
       return;
     }
 
@@ -123,44 +123,44 @@ export default function BatchImportProxyModal({
       await onSuccess?.();
       handleClose();
       notify.success(
-        `Batch import completed: Created ${created}, Skipped ${skipped}, Failed ${failed}`
+        `Nhập hàng loạt hoàn tất: Đã tạo ${created}, Bỏ qua trùng lặp ${skipped}, Thất bại ${failed}`
       );
     } catch (error) {
       console.log("Error batch importing proxies:", error);
-      notify.error("Batch import failed");
+      notify.error("Nhập hàng loạt thất bại");
     } finally {
       setImporting(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} title="Batch Import Proxies" onClose={handleClose}>
+    <Modal isOpen={isOpen} title="Nhập hàng loạt Proxy" onClose={handleClose}>
       <div className="flex flex-col gap-4">
         <div>
-          <label className="mb-1 block text-sm font-medium text-text-main">
-            Paste Proxy List (One per line)
+          <label className="mb-1.5 block text-xs font-semibold text-text-main">
+            Dán danh sách Proxy (Một dòng mỗi proxy)
           </label>
           <textarea
             value={batchImportText}
             onChange={(e) => setBatchImportText(e.target.value)}
             placeholder={"http://user:pass@127.0.0.1:7897\n127.0.0.1:7897:user:pass"}
-            className="min-h-[180px] w-full rounded-md border border-black/10 bg-white px-3 py-2 text-sm text-text-main transition-all focus:border-primary/50 focus:ring-1 focus:ring-primary/30 focus:outline-none dark:border-white/10 dark:bg-white/5"
+            className="glass-well min-h-[180px] w-full rounded-xl p-3 font-mono text-xs text-text-main transition-all focus:border-sky-400/50 focus:outline-none"
           />
-          <p className="mt-1 text-xs text-text-muted">
-            Supported formats: protocol://user:pass@host:port, host:port:user:pass
+          <p className="mt-1.5 text-xs text-text-muted">
+            Định dạng hỗ trợ: <code>protocol://user:pass@host:port</code> hoặc <code>host:port:user:pass</code>
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 pt-1">
           <Button
             fullWidth
             onClick={handleBatchImport}
             disabled={!batchImportText.trim() || importing}
           >
-            {importing ? "Importing..." : "Import"}
+            {importing ? "Đang nhập..." : "Nhập danh sách"}
           </Button>
           <Button fullWidth variant="ghost" onClick={handleClose} disabled={importing}>
-            Cancel
+            Hủy
           </Button>
         </div>
       </div>

@@ -4,14 +4,12 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Button from "@/shared/components/Button";
 import Input from "@/shared/components/Input";
 import Modal, { ConfirmModal } from "@/shared/components/Modal";
-import HudFrame from "@/shared/components/hud/HudFrame";
 import NumberTicker from "@/shared/components/hud/NumberTicker";
-import MagneticButton from "@/shared/components/hud/MagneticButton";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 import { playHudSound } from "@/shared/utils/hudAudio";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { getCachedData, setCachedData } from "@/shared/utils/swrCache";
 import { getCurrentLocale, onLocaleChange } from "@/i18n/runtime";
+import TokenSaverFlowCircuit from "./TokenSaverFlowCircuit";
 import {
   WENYAN_LOCALES,
   CAVEMAN_LEVELS,
@@ -19,10 +17,10 @@ import {
   CLAUDE_CACHE_TTLS,
 } from "../endpoint/endpointConstants";
 
-const PEDAL_MODULES = [
+const PIPELINE_MODULES = [
   {
     id: "rtk",
-    code: "RTK-01",
+    code: "01",
     name: "RTK",
     role: "Lọc lệnh & công cụ",
     tag: "-60–90% IN",
@@ -31,7 +29,7 @@ const PEDAL_MODULES = [
   },
   {
     id: "toon",
-    code: "TOON-02",
+    code: "02",
     name: "TOON",
     role: "Nén JSON dạng bảng",
     tag: "-30–60% JSON",
@@ -40,7 +38,7 @@ const PEDAL_MODULES = [
   },
   {
     id: "toolDedup",
-    code: "DEDUP-03",
+    code: "03",
     name: "Tool Dedup",
     role: "Khử trùng lặp kết quả",
     tag: "-15–40% REP",
@@ -49,7 +47,7 @@ const PEDAL_MODULES = [
   },
   {
     id: "headroom",
-    code: "HEAD-04",
+    code: "04",
     name: "Headroom :8787",
     role: "Nén ngữ cảnh hội thoại",
     tag: "-20–40% CTX",
@@ -58,7 +56,7 @@ const PEDAL_MODULES = [
   },
   {
     id: "caveman",
-    code: "CAVE-05",
+    code: "05",
     name: "Output Compressor",
     role: "Nén phản hồi LLM",
     tag: "-65% OUT",
@@ -67,10 +65,10 @@ const PEDAL_MODULES = [
   },
   {
     id: "ponytail",
-    code: "PONY-06",
+    code: "06",
     name: "Senior Code Opt",
     role: "Code tối giản kiểu Senior",
-    tag: "SENIOR CODE",
+    tag: "Code chuẩn",
     tagSub: "YAGNI & stdlib",
     icon: "code_blocks",
   },
@@ -191,117 +189,30 @@ function getHeadroomPortLabel(url) {
   }
 }
 
-function PhosphorLed({ state = "gray", pulse = false }) {
-  const isEmerald = state === "emerald";
-  const isAmber = state === "amber";
-
-  return (
-    <div className="relative flex items-center justify-center size-4 shrink-0">
-      <div className="size-3.5 rounded-full bg-gradient-to-b from-zinc-800 to-black border border-white/20 p-0.5 shadow-inner flex items-center justify-center">
-        <span
-          className={`size-2 rounded-full transition-all duration-300 ${
-            isEmerald
-              ? `bg-[#10b981] shadow-[0_0_10px_#10b981,0_0_3px_#34d399,inset_0_1px_1px_rgba(255,255,255,0.8)] ${
-                  pulse ? "animate-pulse" : ""
-                }`
-              : isAmber
-                ? `bg-[#f59e0b] shadow-[0_0_8px_#f59e0b,0_0_2px_#fbbf24,inset_0_1px_1px_rgba(255,255,255,0.8)] ${
-                    pulse ? "animate-pulse" : ""
-                  }`
-                : "bg-zinc-700/80 border border-zinc-900 shadow-[inset_0_1px_2px_rgba(0,0,0,0.9)]"
-          }`}
-        />
-      </div>
-      {isEmerald && (
-        <span className="absolute -inset-1 rounded-full bg-emerald-500/25 blur-xs pointer-events-none" />
-      )}
-      {isAmber && (
-        <span className="absolute -inset-1 rounded-full bg-amber-500/25 blur-xs pointer-events-none" />
-      )}
-    </div>
-  );
-}
-
-function TactileStompswitch({ active = false, onClick }) {
+function GlassSwitch({ active = false, onClick, label }) {
   return (
     <button
       type="button"
+      role="switch"
+      aria-checked={active}
+      aria-label={label}
       onClick={(e) => {
         e.stopPropagation();
         onClick?.();
       }}
-      aria-pressed={active}
-      title={active ? "Đạp công tắc để TẮT (Bypass)" : "Đạp công tắc để BẬT (Engage)"}
-      className="group relative flex items-center justify-center cursor-pointer select-none focus:outline-none transition-transform active:scale-95"
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-all cursor-pointer ${
+        active
+          ? "border-emerald-400/60 bg-emerald-500/80 shadow-[0_0_12px_rgba(52,211,153,0.35)]"
+          : "border-white/20 bg-white/10 hover:border-white/30"
+      }`}
+      title={active ? "Nhấp để tắt" : "Nhấp để bật"}
     >
-      {/* Outer Hex Collar */}
-      <div className="relative flex items-center justify-center size-12 sm:size-13 rounded-full bg-gradient-to-b from-zinc-600 via-zinc-800 to-zinc-950 p-1 shadow-[0_4px_10px_rgba(0,0,0,0.85),inset_0_1px_1px_rgba(255,255,255,0.3)] border border-white/10 group-hover:border-white/20">
-        {/* Threaded inner ring */}
-        <div className="flex items-center justify-center size-full rounded-full bg-gradient-to-b from-zinc-800 via-zinc-900 to-black p-1 shadow-inner">
-          {/* Spring Plunger */}
-          <div
-            className={`flex items-center justify-center size-7 sm:size-8 rounded-full transition-all duration-150 ${
-              active
-                ? "bg-gradient-to-b from-zinc-400 via-zinc-600 to-zinc-800 shadow-[inset_0_3px_5px_rgba(0,0,0,0.9),0_1px_2px_rgba(255,255,255,0.25)] translate-y-0.5"
-                : "bg-gradient-to-b from-zinc-300 via-zinc-500 to-zinc-700 shadow-[0_3px_6px_rgba(0,0,0,0.8),inset_0_1.5px_2px_rgba(255,255,255,0.6)]"
-            }`}
-          >
-            {/* Actuator Center Dot */}
-            <div className="size-3 rounded-full border border-zinc-400/50 bg-zinc-700/60 flex items-center justify-center">
-              <span
-                className={`size-1.5 rounded-full ${
-                  active
-                    ? "bg-emerald-400 shadow-[0_0_4px_#34d399]"
-                    : "bg-zinc-500"
-                }`}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
+      <span
+        className={`inline-block size-4 transform rounded-full bg-white shadow transition-transform ${
+          active ? "translate-x-5.5" : "translate-x-1"
+        }`}
+      />
     </button>
-  );
-}
-
-function VisualPatchCable({ leftActive = false, rightActive = false }) {
-  const isEngaged = leftActive && rightActive;
-  const isStandby = leftActive || rightActive;
-
-  return (
-    <div className="hidden xl:flex flex-col items-center justify-center w-5 shrink-0 relative select-none">
-      <svg
-        className="w-5 h-16 overflow-visible"
-        viewBox="0 0 20 64"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M 0 32 C 6 54, 14 54, 20 32"
-          stroke={
-            isEngaged
-              ? "#10b981"
-              : isStandby
-                ? "#06b6d4"
-                : "rgba(255,255,255,0.12)"
-          }
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          className="transition-colors duration-300"
-        />
-        {isEngaged && (
-          <path
-            d="M 0 32 C 6 54, 14 54, 20 32"
-            stroke="#34d399"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            className="animate-pulse"
-          />
-        )}
-      </svg>
-      {/* Jack plugs */}
-      <div className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1 size-2 rounded-full bg-zinc-400 border border-zinc-600 shadow-2xs" />
-      <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1 size-2 rounded-full bg-zinc-400 border border-zinc-600 shadow-2xs" />
-    </div>
   );
 }
 
@@ -374,7 +285,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
     seedSettings?.claudeCacheTtl === "1h" ? "1h" : "5m"
   );
 
-  // Active module selected into the Bottom Rack Bay
+  // Active module selected into the Detail Panel
   const [selectedBayId, setSelectedBayId] = useState("headroom");
 
   const [headroomStatus, setHeadroomStatus] = useState(() => {
@@ -429,7 +340,6 @@ export default function TokenSaverClient({ initialSettings = null }) {
   const logRequestRef = useRef(0);
   const [locale, setLocale] = useState("vi");
 
-  const { copied, copy } = useCopyToClipboard();
   const { motionPaused } = useHudPrefs();
 
   useEffect(() => {
@@ -1155,21 +1065,20 @@ export default function TokenSaverClient({ initialSettings = null }) {
             ? `Proxy ${headroomPortLabel} đang tắt`
             : `Proxy ngoài (${headroomPortLabel}) chưa kết nối`;
 
-  // Module state dictionary for the 6 pedalboard units
   const moduleStates = {
     rtk: {
       active: rtkEnabled,
       led: rtkEnabled ? "emerald" : "gray",
       pulse: false,
       toggle: handleRtkToggle,
-      statusText: rtkEnabled ? "ĐANG LỌC" : "BYPASS",
+      statusText: rtkEnabled ? "Đang lọc" : "Tắt",
     },
     toon: {
       active: toonEnabled,
       led: toonEnabled ? "emerald" : "gray",
       pulse: false,
       toggle: handleToonToggle,
-      statusText: toonEnabled ? "BẢNG TOON" : "BYPASS",
+      statusText: toonEnabled ? "Bảng TOON" : "Tắt",
     },
     toolDedup: {
       active: toolDedupEnabled,
@@ -1178,112 +1087,103 @@ export default function TokenSaverClient({ initialSettings = null }) {
       toggle: handleToolDedupToggle,
       statusText: toolDedupEnabled
         ? toolDedupMode === "recency"
-          ? "RECENCY"
-          : "CACHE-SAFE"
-        : "BYPASS",
+          ? "Recency"
+          : "Cache-Safe"
+        : "Tắt",
     },
     headroom: {
       active: headroomEnabled,
       led:
         headroomEnabled && headroomRunning
           ? "emerald"
-          : headroomEnabled && (headroomStarting || headroomStatus.loading)
+          : headroomEnabled
             ? "amber"
-            : headroomEnabled
-              ? "amber"
-              : "gray",
+            : "gray",
       pulse: headroomStarting || (headroomRunning && !motionPaused),
       toggle: handleHeadroomToggle,
       statusText: headroomRunning
-        ? `:8787 ONLINE`
+        ? ":8787 Online"
         : headroomStarting
-          ? "STARTING…"
+          ? "Đang bật…"
           : headroomEnabled
-            ? "STANDBY"
-            : "OFFLINE",
+            ? "Chờ Proxy"
+            : "Tắt",
     },
     caveman: {
       active: cavemanEnabled,
       led: cavemanEnabled ? "emerald" : "gray",
       pulse: false,
       toggle: handleCavemanToggle,
-      statusText: cavemanEnabled
-        ? `LVL: ${cavemanLevel.toUpperCase()}`
-        : "BYPASS",
+      statusText: cavemanEnabled ? `Mức: ${cavemanLevel.toUpperCase()}` : "Tắt",
     },
     ponytail: {
       active: ponytailEnabled,
       led: ponytailEnabled ? "emerald" : "gray",
       pulse: false,
       toggle: handlePonytailToggle,
-      statusText: ponytailEnabled
-        ? `LVL: ${ponytailLevel.toUpperCase()}`
-        : "BYPASS",
+      statusText: ponytailEnabled ? `Mức: ${ponytailLevel.toUpperCase()}` : "Tắt",
     },
   };
 
   const activeCount = Object.values(moduleStates).filter((m) => m.active).length;
 
-  // Render the dynamic control panel inside the Bottom Rack Bay
-  const renderRackBayContent = () => {
+  const renderDetailContent = () => {
     switch (selectedBayId) {
       case "rtk":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 01] // RTK COMMAND & TOOL FILTER
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 01 · RTK
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                       rtkEnabled
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
-                    {rtkEnabled ? "ENGAGED" : "BYPASSED"}
+                    {rtkEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Nén kết quả lệnh Terminal &amp; Công cụ
                 </h4>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="xs"
-                  variant={rtkEnabled ? "danger" : "primary"}
-                  icon={rtkEnabled ? "power_settings_new" : "bolt"}
-                  onClick={handleRtkToggle}
-                >
-                  {rtkEnabled ? "Tắt RTK (Bypass)" : "Kích hoạt RTK"}
-                </Button>
-              </div>
+              <Button
+                size="xs"
+                variant={rtkEnabled ? "danger" : "primary"}
+                icon={rtkEnabled ? "power_settings_new" : "bolt"}
+                onClick={handleRtkToggle}
+              >
+                {rtkEnabled ? "Tắt RTK" : "Kích hoạt RTK"}
+              </Button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
               {RTK_FILTERS.map((f) => (
                 <div
                   key={f.id}
-                  className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5"
+                  className="glass-well rounded-xl p-3 space-y-1.5"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-white">
+                    <span className="font-mono text-xs font-bold text-text-main">
                       {f.label}
                     </span>
                     <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
                   </div>
-                  <p className="text-xs text-zinc-400 leading-snug">{f.desc}</p>
+                  <p className="text-xs text-text-muted leading-snug">{f.desc}</p>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400 space-y-1">
-              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+            <div className="glass-well rounded-xl p-3.5 text-xs text-text-muted space-y-1">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-wider text-text-main">
                 Cơ chế hoạt động RTK
               </div>
-              <p>
+              <p className="leading-relaxed">
                 Bộ lọc Heuristic phân tích luồng stdout/stderr từ bash, grep, git
                 diff và test runner, tự động lược bỏ các dòng lặp và khung log
                 thừa, tiết kiệm trung bình 60–90% token đầu vào trước khi nạp
@@ -1296,23 +1196,23 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "toon":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 02] // TOON JSON TABULAR COMPRESSION
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 02 · TOON
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                       toonEnabled
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
-                    {toonEnabled ? "ENGAGED" : "BYPASSED"}
+                    {toonEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Nén mảng JSON dạng bảng (Tabular TOON)
                 </h4>
               </div>
@@ -1322,53 +1222,53 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 icon={toonEnabled ? "power_settings_new" : "bolt"}
                 onClick={handleToonToggle}
               >
-                {toonEnabled ? "Tắt TOON (Bypass)" : "Kích hoạt TOON"}
+                {toonEnabled ? "Tắt TOON" : "Kích hoạt TOON"}
               </Button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-1">
+                <span className="text-[11px] font-semibold text-text-muted">
                   Ngưỡng mảng
                 </span>
-                <div className="text-sm font-mono font-bold text-emerald-400">
+                <div className="text-sm font-mono font-bold text-emerald-300">
                   ≥ 3 phần tử đồng nhất
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-text-muted">
                   Tự động chuyển key lặp thành header bảng.
                 </p>
               </div>
 
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-1">
+                <span className="text-[11px] font-semibold text-text-muted">
                   Kích thước kích hoạt
                 </span>
-                <div className="text-sm font-mono font-bold text-emerald-400">
+                <div className="text-sm font-mono font-bold text-emerald-300">
                   ≥ 400 ký tự JSON
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-text-muted">
                   Bỏ qua payload nhỏ để tránh overhead.
                 </p>
               </div>
 
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-1">
+                <span className="text-[11px] font-semibold text-text-muted">
                   An toàn dữ liệu
                 </span>
-                <div className="text-sm font-mono font-bold text-brand-400">
+                <div className="text-sm font-mono font-bold text-sky-300">
                   Fail-Open Pure-JS
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-text-muted">
                   Giữ JSON gốc nếu cấu trúc không đồng nhất.
                 </p>
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400 space-y-1.5 font-mono">
-              <div className="text-[11px] font-bold uppercase text-zinc-300">
+            <div className="glass-well rounded-xl p-3.5 text-xs text-text-muted space-y-2 font-mono">
+              <div className="text-[11px] font-bold uppercase text-text-main">
                 Định dạng nén bảng TOON mẫu
               </div>
-              <div className="p-2 rounded bg-black/50 border border-white/5 text-[11px] text-zinc-300 leading-relaxed overflow-x-auto">
+              <div className="p-2.5 rounded-lg bg-black/45 border border-white/10 text-[11px] text-slate-200 leading-relaxed overflow-x-auto">
                 [TOON: users | id, name, role]
                 <br />
                 | 101 | operator | admin |
@@ -1384,23 +1284,23 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "toolDedup":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 03] // TOOL CALL DEDUPLICATION
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 03 · Tool Dedup
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                       toolDedupEnabled
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
-                    {toolDedupEnabled ? "ENGAGED" : "BYPASSED"}
+                    {toolDedupEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Khử trùng lặp kết quả đọc file &amp; tool output
                 </h4>
               </div>
@@ -1410,13 +1310,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 icon={toolDedupEnabled ? "power_settings_new" : "bolt"}
                 onClick={handleToolDedupToggle}
               >
-                {toolDedupEnabled ? "Tắt Dedup (Bypass)" : "Kích hoạt Dedup"}
+                {toolDedupEnabled ? "Tắt Dedup" : "Kích hoạt Dedup"}
               </Button>
             </div>
 
             <div className="space-y-2">
-              <div className="font-mono text-xs font-bold uppercase text-zinc-300">
-                Chế độ khử trùng lặp (Mode)
+              <div className="text-xs font-semibold text-text-main">
+                Chế độ khử trùng lặp
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {TOOL_DEDUP_MODES.map((mode) => {
@@ -1426,25 +1326,25 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       key={mode.id}
                       type="button"
                       onClick={() => handleToolDedupMode(mode.id)}
-                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                         isSelected
-                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
-                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                          ? "border-emerald-400/50 bg-emerald-500/12 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
+                          : "glass-well hover:border-white/25"
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-text-main">
                           {mode.label}
                         </span>
                         <span
                           className={`size-2 rounded-full ${
                             isSelected
                               ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                              : "bg-zinc-700"
+                              : "bg-white/20"
                           }`}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400 leading-relaxed">
+                      <p className="mt-1.5 text-xs text-text-muted leading-relaxed">
                         {mode.desc}
                       </p>
                     </button>
@@ -1453,9 +1353,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+            <div className="glass-well rounded-xl p-3.5 text-xs text-text-muted leading-relaxed">
               SHA-256 fingerprint sẽ thay thế nội dung file trùng lặp
-              bằng mã băm rút gọn <code>[REF: #sha256-hash]</code>, giúp model
+              bằng mã băm rút gọn <code className="text-sky-300">[REF: #sha256-hash]</code>, giúp model
               nhận biết file không đổi mà không tốn token nạp lại.
             </div>
           </div>
@@ -1464,25 +1364,25 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "headroom":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 04] // HEADROOM CONTEXT PROXY :8787
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 04 · Headroom Proxy :8787
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2.5 py-0.5 rounded-full border font-bold ${
                       headroomRunning
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : headroomStarting
-                          ? "border-amber-500/40 bg-amber-500/10 text-amber-300"
-                          : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                          ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                          : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
                     {headroomStatusLabel}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Proxy nén ngữ cảnh hội thoại đa tầng
                 </h4>
               </div>
@@ -1536,7 +1436,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     href="/api/headroom/proxy/dashboard"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-xs text-brand-400 hover:text-brand-300 underline"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-sky-300 hover:text-sky-200 underline"
                   >
                     <span>Dashboard :8787</span>
                     <span className="material-symbols-outlined text-[13px]">
@@ -1547,8 +1447,24 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
+            {headroomRunning && !headroomManaged && (
+              <div className="rounded-xl border border-amber-400/35 bg-amber-500/12 p-3 text-xs text-amber-200 flex items-start gap-2.5 leading-relaxed">
+                <span className="material-symbols-outlined text-[16px] text-amber-300 shrink-0 mt-0.5">
+                  warning
+                </span>
+                <div>
+                  <span className="font-semibold text-amber-100">
+                    Proxy {headroomPortLabel} đang chạy bên ngoài phiên 9Router này.
+                  </span>{" "}
+                  Thay đổi Chế độ nén, <code className="font-mono text-amber-100">--target-ratio</code>{" "}
+                  hoặc <code className="font-mono text-amber-100">[code]</code>/<code className="font-mono text-amber-100">[ml]</code>{" "}
+                  chỉ được lưu vào cấu hình chứ không tự khởi động lại tiến trình proxy đang chạy — hãy chỉnh tại phiên đang quản lý {headroomPortLabel} hoặc khởi động lại proxy thủ công để áp dụng.
+                </div>
+              </div>
+            )}
+
             {headroomActionError && (
-              <div className="rounded-lg border border-rose-500/35 bg-rose-500/10 p-2.5 text-xs text-rose-300 font-mono">
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/12 p-3 text-xs text-rose-300 font-mono">
                 {headroomActionError}
               </div>
             )}
@@ -1556,11 +1472,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
             {/* Quick Controls Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Mode switch */}
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-2">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-2">
+                <span className="text-[11px] font-semibold text-text-muted">
                   Chế độ nén Proxy
                 </span>
-                <div className="flex items-center gap-1 rounded bg-black/40 p-1 border border-white/5">
+                <div className="flex items-center gap-1 rounded-lg bg-black/40 p-1 border border-white/10">
                   {[
                     { id: "cache", label: "Cache (mặc định)" },
                     { id: "token", label: "Token (nén sâu)" },
@@ -1570,10 +1486,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       type="button"
                       disabled={restartingProxy}
                       onClick={() => handleHeadroomMode(m.id)}
-                      className={`flex-1 py-1 rounded font-mono text-xs font-bold transition-all cursor-pointer ${
+                      className={`flex-1 py-1.5 rounded-md font-mono text-xs font-bold transition-all cursor-pointer ${
                         headroomMode === m.id
-                          ? "bg-brand-600 text-white shadow-xs"
-                          : "text-zinc-400 hover:text-white"
+                          ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-xs"
+                          : "text-text-muted hover:text-text-main"
                       }`}
                     >
                       {m.label}
@@ -1583,8 +1499,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
 
               {/* Target Ratio */}
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-1.5">
+                <span className="text-[11px] font-semibold text-text-muted">
                   Tỉ lệ giữ lại (--target-ratio)
                 </span>
                 <Input
@@ -1597,29 +1513,35 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
 
               {/* Port & Telemetry */}
-              <div className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 space-y-1.5">
-                <span className="font-mono text-[11px] font-bold uppercase text-zinc-400">
+              <div className="glass-well rounded-xl p-3 space-y-1.5">
+                <span className="text-[11px] font-semibold text-text-muted">
                   Cổng kết nối nội bộ
                 </span>
                 <div className="flex items-center justify-between pt-0.5">
-                  <span className="font-mono text-sm font-bold text-white">
+                  <span className="font-mono text-sm font-bold text-text-main tabular-nums">
                     {headroomPortLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] text-emerald-300 border border-emerald-400/30 bg-emerald-500/12 px-2 py-0.5 rounded-full">
                     <span className="material-symbols-outlined text-[11px]">
                       verified
                     </span>
-                    Beacon: OFF
+                    Nội bộ an toàn
                   </span>
                 </div>
               </div>
             </div>
 
+            {extrasActionError && (
+              <div className="rounded-xl border border-rose-400/35 bg-rose-500/12 p-3 text-xs text-rose-300 font-mono">
+                {extrasActionError}
+              </div>
+            )}
+
             {/* Extras packages */}
             {headroomStatus.installed && (
-              <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 space-y-2">
+              <div className="glass-well rounded-xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="font-mono text-[11px] font-bold uppercase text-zinc-300">
+                  <span className="font-mono text-[11px] font-bold uppercase text-text-main">
                     Gói mở rộng Headroom{" "}
                     {headroomExtras.version ? `· v${headroomExtras.version}` : ""}
                   </span>
@@ -1645,7 +1567,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       return (
                         <div
                           key={extra}
-                          className="inline-flex items-center gap-1.5 text-xs pl-2 pr-1.5 py-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 text-white font-mono"
+                          className="inline-flex items-center gap-1.5 text-xs pl-2.5 pr-2 py-1 rounded-lg border border-emerald-400/40 bg-emerald-500/12 text-text-main font-mono"
                         >
                           <input
                             type="checkbox"
@@ -1671,17 +1593,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     return (
                       <label
                         key={extra}
-                        className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-md border cursor-pointer font-mono ${
+                        className={`inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg border cursor-pointer font-mono ${
                           pending
-                            ? "border-brand-500 bg-brand-500/20 text-brand-300"
-                            : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"
+                            ? "border-sky-400 bg-sky-500/20 text-sky-200"
+                            : "border-white/12 bg-white/[0.04] text-text-muted hover:text-text-main"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={pending}
                           onChange={() => togglePendingExtra(extra)}
-                          className="w-3.5 h-3.5 accent-brand-500"
+                          className="w-3.5 h-3.5 accent-sky-400"
                         />
                         <span>[{extra}]</span>
                       </label>
@@ -1696,23 +1618,23 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "caveman":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 05] // LLM OUTPUT COMPRESSOR (CAVEMAN)
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 05 · Output Compressor (Caveman)
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                       cavemanEnabled
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
-                    {cavemanEnabled ? "ENGAGED" : "BYPASSED"}
+                    {cavemanEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Nén phản hồi của mô hình LLM
                 </h4>
               </div>
@@ -1722,13 +1644,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 icon={cavemanEnabled ? "power_settings_new" : "bolt"}
                 onClick={handleCavemanToggle}
               >
-                {cavemanEnabled ? "Tắt Caveman (Bypass)" : "Kích hoạt Caveman"}
+                {cavemanEnabled ? "Tắt Caveman" : "Kích hoạt Caveman"}
               </Button>
             </div>
 
             <div className="space-y-2">
-              <span className="font-mono text-xs font-bold uppercase text-zinc-300">
-                Mức độ cô đọng (Intensity Level)
+              <span className="text-xs font-semibold text-text-main">
+                Mức độ cô đọng
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {visibleCavemanLevels.map((lvl) => {
@@ -1738,25 +1660,25 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       key={lvl.id}
                       type="button"
                       onClick={() => handleCavemanLevel(lvl.id)}
-                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                         isSelected
-                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
-                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                          ? "border-emerald-400/50 bg-emerald-500/12 shadow-[0_0_16px_rgba(52,211,153,0.16)]"
+                          : "glass-well hover:border-white/25"
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-text-main">
                           {lvl.label}
                         </span>
                         <span
                           className={`size-2 rounded-full ${
                             isSelected
                               ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                              : "bg-zinc-700"
+                              : "bg-white/20"
                           }`}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                      <p className="mt-1.5 text-xs text-text-muted leading-snug">
                         {lvl.desc}
                       </p>
                     </button>
@@ -1765,9 +1687,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+            <div className="glass-well rounded-xl p-3.5 text-xs text-text-muted leading-relaxed">
               Tiêm chỉ thị hệ thống cô đọng, cắt bỏ lời chào, văn phong xã giao
-              và mạo từ dư thừa, giữ nguyên toàn bộ code, file path, command và số
+              và mạo từ dư thừa, giữ nguyên toàn bộ code, đường dẫn file, lệnh và số
               liệu chính xác. Giảm ~65% token đầu ra.
             </div>
           </div>
@@ -1776,23 +1698,23 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "ponytail":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                    [BAY 06] // SENIOR CODE OPTIMIZER (PONYTAIL)
+                  <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
+                    Tầng 06 · Senior Code Opt (Ponytail)
                   </span>
                   <span
-                    className={`font-mono text-[10px] px-2 py-0.5 rounded border uppercase font-bold ${
+                    className={`font-mono text-[10px] px-2 py-0.5 rounded-full border font-bold ${
                       ponytailEnabled
-                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                        : "border-zinc-700 bg-zinc-800/60 text-zinc-400"
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.05] text-text-muted"
                     }`}
                   >
-                    {ponytailEnabled ? "ENGAGED" : "BYPASSED"}
+                    {ponytailEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                 </div>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   Định hướng mô hình viết code tối giản kiểu Senior
                 </h4>
               </div>
@@ -1802,15 +1724,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 icon={ponytailEnabled ? "power_settings_new" : "bolt"}
                 onClick={handlePonytailToggle}
               >
-                {ponytailEnabled ? "Tắt Ponytail (Bypass)" : "Kích hoạt Ponytail"}
+                {ponytailEnabled ? "Tắt Ponytail" : "Kích hoạt Ponytail"}
               </Button>
             </div>
 
             <div className="space-y-2">
-              <span className="font-mono text-xs font-bold uppercase text-zinc-300">
-                Mức độ tối giản code (Minimalism Level)
+              <span className="text-xs font-semibold text-text-main">
+                Mức độ tối giản code
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {PONYTAIL_LEVELS.map((lvl) => {
                   const isSelected = ponytailLevel === lvl.id;
                   return (
@@ -1818,25 +1740,25 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       key={lvl.id}
                       type="button"
                       onClick={() => handlePonytailLevel(lvl.id)}
-                      className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                      className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                         isSelected
-                          ? "border-emerald-500/50 bg-emerald-500/10 shadow-[0_0_15px_rgba(16,185,129,0.15)]"
-                          : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                          ? "border-emerald-400/50 bg-emerald-500/12 shadow-[0_0_16px_rgba(52,211,153,0.16)]"
+                          : "glass-well hover:border-white/25"
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-mono text-xs font-bold text-white">
+                        <span className="text-xs font-bold text-text-main">
                           {lvl.label}
                         </span>
                         <span
                           className={`size-2 rounded-full ${
                             isSelected
                               ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                              : "bg-zinc-700"
+                              : "bg-white/20"
                           }`}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                      <p className="mt-1.5 text-xs text-text-muted leading-snug">
                         {lvl.desc}
                       </p>
                     </button>
@@ -1845,7 +1767,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-lg border border-white/[0.07] bg-[#0C0E14] p-3 text-xs text-zinc-400">
+            <div className="glass-well rounded-xl p-3.5 text-xs text-text-muted leading-relaxed">
               Định hướng model tuân thủ nguyên lý YAGNI (You Aren&apos;t Gonna Need
               It), ưu tiên thư viện chuẩn (stdlib), loại bỏ boilerplate thừa và
               tránh sinh thêm wrapper không cần thiết.
@@ -1856,18 +1778,18 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "customPrompt":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
-                <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                  [AUX BAY] // TÙY CHỈNH CHỈ THỊ HỆ THỐNG
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                  Tiện ích · Chỉ thị hệ thống riêng
                 </span>
-                <h4 className="text-base font-bold text-white mt-0.5">
+                <h4 className="text-base font-bold text-text-main mt-1">
                   System Prompt tùy biến toàn cục
                 </h4>
               </div>
               <div className="flex items-center gap-2">
                 {promptSavedHint && (
-                  <span className="font-mono text-xs text-emerald-400 font-bold">
+                  <span className="font-mono text-xs text-emerald-300 font-bold">
                     Đã lưu
                   </span>
                 )}
@@ -1894,9 +1816,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onBlur={handleCustomPromptSave}
               rows={4}
               placeholder="Ví dụ: Luôn viết code sạch, ưu tiên sửa trực tiếp thay vì sinh mã mẫu giả định..."
-              className="w-full rounded-lg border border-white/[0.09] bg-[#0C0E14] p-3 font-mono text-xs text-zinc-200 focus:outline-none focus:border-brand-500"
+              className="w-full rounded-xl border border-white/12 bg-black/40 p-3 font-mono text-xs text-text-main focus:outline-none focus:border-sky-400"
             />
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-text-muted">
               Tự động chèn chỉ thị vào mọi yêu cầu độc lập với các bộ tiết kiệm khác.
             </p>
           </div>
@@ -1905,11 +1827,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "claudeCache":
         return (
           <div className="space-y-4">
-            <div className="pb-3 border-b border-white/[0.07]">
-              <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                [AUX BAY] // ANTHROPIC CLAUDE CACHE TTL
+            <div className="pb-3 border-b border-white/[0.08]">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                Tiện ích · Anthropic Claude Cache TTL
               </span>
-              <h4 className="text-base font-bold text-white mt-0.5">
+              <h4 className="text-base font-bold text-text-main mt-1">
                 Thời hạn bộ nhớ đệm (Claude Prompt Cache)
               </h4>
             </div>
@@ -1920,25 +1842,25 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   key={opt.id}
                   type="button"
                   onClick={() => handleClaudeCacheTtl(opt.id)}
-                  className={`text-left p-3.5 rounded-lg border transition-all cursor-pointer ${
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
                     claudeCacheTtl === opt.id
-                      ? "border-amber-500/50 bg-amber-500/10 shadow-[0_0_15px_rgba(245,158,11,0.15)]"
-                      : "border-white/[0.07] bg-[#111319]/70 hover:border-white/20"
+                      ? "border-amber-400/50 bg-amber-500/12 shadow-[0_0_16px_rgba(251,191,36,0.16)]"
+                      : "glass-well hover:border-white/25"
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-bold text-white">
+                    <span className="text-xs font-bold text-text-main">
                       {opt.label}
                     </span>
                     <span
                       className={`size-2 rounded-full ${
                         claudeCacheTtl === opt.id
                           ? "bg-amber-400 shadow-[0_0_6px_#fbbf24]"
-                          : "bg-zinc-700"
+                          : "bg-white/20"
                       }`}
                     />
                   </div>
-                  <p className="mt-1 text-xs text-zinc-400 leading-snug">
+                  <p className="mt-1.5 text-xs text-text-muted leading-snug">
                     {opt.desc}
                   </p>
                 </button>
@@ -1950,13 +1872,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "plugins":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div>
-                <span className="font-mono text-xs font-bold uppercase text-brand-400">
-                  [AUX BAY] // ANTIGRAVITY PLUGINS &amp; MCP
+                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+                  Tiện ích · Antigravity Plugins &amp; MCP
                 </span>
-                <h4 className="text-base font-bold text-white mt-0.5">
-                  Trung tâm Plugin Antigravity (1-Click Auto-Setup)
+                <h4 className="text-base font-bold text-text-main mt-1">
+                  Trung tâm Plugin Antigravity (Cài đặt 1 chạm)
                 </h4>
               </div>
               <div className="flex items-center gap-2">
@@ -1975,17 +1897,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   disabled={pluginActionBusy || pluginState.installing}
                   onClick={() => handlePluginAction("doctor")}
                 >
-                  Doctor
+                  Kiểm tra (Doctor)
                 </Button>
               </div>
             </div>
 
             {pluginFeedback && (
               <div
-                className={`rounded-lg border px-3 py-2 text-xs font-mono ${
+                className={`rounded-xl border px-3.5 py-2.5 text-xs font-mono ${
                   pluginFeedback.ok
-                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                    : "border-rose-500/40 bg-rose-500/10 text-rose-300"
+                    ? "border-emerald-400/40 bg-emerald-500/12 text-emerald-300"
+                    : "border-rose-400/40 bg-rose-500/12 text-rose-300"
                 }`}
               >
                 {pluginFeedback.message}
@@ -1996,26 +1918,26 @@ export default function TokenSaverClient({ initialSettings = null }) {
               {pluginState.plugins.map((plugin) => (
                 <div
                   key={plugin.id}
-                  className="rounded-lg border border-white/[0.07] bg-[#111319]/70 p-3 flex flex-col justify-between gap-2"
+                  className="glass-well rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
                 >
                   <div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono text-xs font-bold text-white truncate">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-bold text-text-main truncate">
                         {plugin.name || plugin.id}
                       </span>
                       {plugin.installed && (
-                        <span className="font-mono text-[9px] px-1.5 py-0.2 rounded border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 font-bold uppercase">
+                        <span className="font-mono text-[9.5px] px-2 py-0.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 font-bold shrink-0">
                           Đã cài
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1 leading-snug">
+                    <p className="text-xs text-text-muted mt-1.5 leading-snug">
                       {plugin.summary ||
                         PLUGIN_FALLBACK_DESC[plugin.id] ||
                         "Plugin Antigravity."}
                     </p>
                   </div>
-                  <div className="flex items-center justify-end pt-2 border-t border-white/[0.05]">
+                  <div className="flex items-center justify-end pt-2 border-t border-white/[0.06]">
                     <Button
                       size="xs"
                       variant={plugin.installed ? "danger" : "outline"}
@@ -2041,12 +1963,12 @@ export default function TokenSaverClient({ initialSettings = null }) {
               <button
                 type="button"
                 onClick={() => setShowPluginLog((v) => !v)}
-                className="font-mono text-xs text-brand-400 hover:underline cursor-pointer"
+                className="font-mono text-xs text-sky-300 hover:underline cursor-pointer"
               >
-                {showPluginLog ? "Ẩn log cài đặt" : "Xem log cài đặt (logTail)"}
+                {showPluginLog ? "Ẩn log cài đặt" : "Xem log cài đặt"}
               </button>
               {showPluginLog && (
-                <pre className="mt-2 p-2.5 rounded bg-black/60 border border-white/10 font-mono text-[10.5px] text-zinc-300 max-h-40 overflow-auto whitespace-pre-wrap">
+                <pre className="mt-2 p-3 rounded-xl bg-black/55 border border-white/10 font-mono text-[11px] text-slate-200 max-h-40 overflow-auto whitespace-pre-wrap">
                   {pluginState.logTail || "Chưa có log."}
                 </pre>
               )}
@@ -2060,330 +1982,307 @@ export default function TokenSaverClient({ initialSettings = null }) {
   };
 
   return (
-    <div className="space-y-4 p-4 sm:p-6 text-zinc-200">
-      {/* Top Telemetry & Presets Header Strip */}
-      <HudFrame chamfer="md" accent="cyan" padding="sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="size-9 rounded-lg border border-white/10 bg-black/40 text-brand-400 flex items-center justify-center shrink-0 shadow-inner">
+    <div className="flex flex-col gap-4">
+      {/* Asymmetric Bento Top Row: Hero Summary (5 cols) + Smart Presets (7 cols) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+        <section className="xl:col-span-5 glass-panel-elevated rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 border border-sky-400/20">
+          <div className="flex items-start gap-3">
+            <div className="size-10 rounded-xl border border-sky-400/35 bg-sky-500/12 text-sky-300 flex items-center justify-center shrink-0">
               <span className="material-symbols-outlined text-[20px]">tune</span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-brand-400">
-                  TOKEN SAVER HARDWARE PIPELINE
-                </span>
-                <span className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/5 px-1.5 py-0.5 font-mono text-[10px] font-bold text-zinc-300">
-                  6 PEDALS // PEDALBOARD
-                </span>
-              </div>
-              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight">
-                Ma Trận Tiết Kiệm Token
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
+                Tiết kiệm Token
               </h1>
+              <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+                Chuỗi nén 6 tầng từ lọc lệnh RTK, bảng TOON, khử trùng lặp đến Headroom :8787 và nén đầu ra.
+              </p>
             </div>
           </div>
 
-          {/* Quick Telemetry Indicators */}
-          <div className="flex items-center gap-2 font-mono text-xs flex-wrap">
-            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1">
-              <span className="text-[10px] text-zinc-500 uppercase mr-1.5">
-                KÍCH HOẠT:
-              </span>
-              <span className="font-bold text-emerald-400">
+          <div className="grid grid-cols-3 gap-2 font-mono text-xs">
+            <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
+              <span className="text-[10px] text-text-muted">Đang bật</span>
+              <span className="font-bold text-emerald-300 tabular-nums">
                 <NumberTicker value={activeCount} /> / 6
               </span>
             </div>
 
-            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1 flex items-center gap-1.5">
-              <span className="text-[10px] text-zinc-500 uppercase">
-                HEADROOM:
-              </span>
+            <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
+              <span className="text-[10px] text-text-muted">Headroom</span>
               <span
-                className={`size-2 rounded-full ${
-                  headroomRunning
-                    ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                    : headroomStarting
-                      ? "bg-amber-400 animate-pulse"
-                      : "bg-zinc-600"
-                }`}
-              />
-              <span
-                className={`font-bold ${
-                  headroomRunning ? "text-emerald-400" : "text-zinc-400"
+                className={`font-bold tabular-nums flex items-center gap-1.5 ${
+                  headroomRunning ? "text-emerald-300" : "text-text-muted"
                 }`}
               >
-                {headroomRunning ? ":8787 LIVE" : ":8787 OFF"}
+                <span
+                  className={`size-1.5 rounded-full ${
+                    headroomRunning
+                      ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                      : headroomStarting
+                        ? "bg-amber-400 animate-pulse"
+                        : "bg-slate-500"
+                  }`}
+                />
+                {headroomRunning ? ":8787" : "Tắt"}
               </span>
             </div>
 
-            <div className="rounded-md border border-white/[0.08] bg-[#0A0B0E]/80 px-2.5 py-1">
-              <span className="text-[10px] text-zinc-500 uppercase mr-1.5">
-                OUTPUT:
-              </span>
-              <span className="font-bold text-white">
-                {cavemanEnabled ? `CAVE:${cavemanLevel.toUpperCase()}` : "STD"}
+            <div className="glass-well rounded-xl px-2.5 py-2 flex flex-col gap-0.5">
+              <span className="text-[10px] text-text-muted">Đầu ra</span>
+              <span className="font-bold text-sky-300 truncate">
+                {cavemanEnabled ? cavemanLevel.toUpperCase() : "Chuẩn"}
               </span>
             </div>
           </div>
-        </div>
-      </HudFrame>
+        </section>
 
-      {/* 3 Smart Presets Strip */}
-      <section aria-label="Cấu hình mẫu thông minh" className="space-y-1.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            CẤU HÌNH NHANH (SMART PRESETS)
-          </span>
-          <span className="text-zinc-500 text-[11px]">
-            Đồng bộ hóa 6 mô-đun trong 1 lượt nhấn
-          </span>
-        </div>
+        {/* Smart Presets Panel */}
+        <section
+          aria-label="Cấu hình mẫu thông minh"
+          className="xl:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 border border-white/10"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-[17px] text-indigo-400">auto_awesome</span>
+              <h2 className="text-sm font-bold text-text-main">Cấu hình nhanh</h2>
+            </div>
+            <span className="text-xs text-text-muted">
+              Đồng bộ 6 mô-đun chỉ với 1 lần nhấn
+            </span>
+          </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-          {SMART_PRESETS.map((preset) => {
-            const active = tokenSaverPreset === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => handleApplyPreset(preset)}
-                className={`text-left rounded-xl border p-2.5 transition-all cursor-pointer relative overflow-hidden select-none ${
-                  active
-                    ? "border-emerald-500/50 bg-[#11161B] shadow-[0_0_18px_rgba(16,185,129,0.14)]"
-                    : "border-white/[0.08] bg-[#0A0B0E]/90 hover:border-white/20 hover:bg-[#111318]"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {SMART_PRESETS.map((preset) => {
+              const active = tokenSaverPreset === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => handleApplyPreset(preset)}
+                  className={`text-left rounded-xl border p-3 transition-all cursor-pointer relative overflow-hidden select-none ${
+                    active
+                      ? "border-emerald-400/50 bg-emerald-500/12 shadow-[0_0_20px_rgba(52,211,153,0.16)]"
+                      : "glass-well hover:border-sky-400/35"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className={`material-symbols-outlined text-[17px] shrink-0 ${
+                          active ? "text-emerald-300" : "text-sky-400"
+                        }`}
+                      >
+                        {preset.icon}
+                      </span>
+                      <span className="font-bold text-xs text-text-main truncate">
+                        {preset.label}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-text-muted leading-snug line-clamp-2">
+                    {preset.desc}
+                  </p>
+                  <div className="mt-2">
                     <span
-                      className={`material-symbols-outlined text-[18px] ${
-                        active ? "text-emerald-400" : "text-zinc-500"
+                      className={`inline-flex font-mono text-[9.5px] px-2 py-0.5 rounded-full border font-bold ${
+                        active
+                          ? "border-emerald-400/45 bg-emerald-500/20 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-text-muted"
                       }`}
                     >
-                      {preset.icon}
-                    </span>
-                    <span className="font-bold text-xs sm:text-sm text-white truncate">
-                      {preset.label}
+                      {active ? "Đang chọn" : preset.badge}
                     </span>
                   </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Live Token Compression Flow Circuit */}
+      <TokenSaverFlowCircuit
+        rtkEnabled={rtkEnabled}
+        onToggleRtk={handleRtkToggle}
+        toonEnabled={toonEnabled}
+        onToggleToon={handleToonToggle}
+        toolDedupEnabled={toolDedupEnabled}
+        toolDedupMode={toolDedupMode}
+        onToggleToolDedup={handleToolDedupToggle}
+        headroomEnabled={headroomEnabled}
+        headroomRunning={headroomRunning}
+        onToggleHeadroom={handleHeadroomToggle}
+        cavemanEnabled={cavemanEnabled}
+        cavemanLevel={cavemanLevel}
+        onToggleCaveman={handleCavemanToggle}
+        ponytailEnabled={ponytailEnabled}
+        ponytailLevel={ponytailLevel}
+        customPromptEnabled={customPromptEnabled}
+        claudeCacheTtl={claudeCacheTtl}
+        motionPaused={motionPaused}
+      />
+
+      {/* 6-Stage Bento Glass Pipeline Grid */}
+      <section aria-label="Chuỗi nén 6 tầng" className="glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3 border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div className="flex items-center gap-2">
+            <span className="size-2 rounded-full bg-sky-400 shadow-[0_0_8px_#38BDF8]" />
+            <h2 className="text-xs sm:text-sm font-bold text-text-main">
+              6 tầng xử lý Token
+            </h2>
+          </div>
+          <span className="text-xs text-text-muted">
+            Bật công tắc để kích hoạt · Nhấp thẻ để xem cấu hình chi tiết
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          {PIPELINE_MODULES.map((mod) => {
+            const state = moduleStates[mod.id];
+            const isSelected = selectedBayId === mod.id;
+
+            return (
+              <div
+                key={mod.id}
+                onClick={() => {
+                  playHudSound("click");
+                  setSelectedBayId(mod.id);
+                }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedBayId(mod.id);
+                  }
+                }}
+                className={`rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-all cursor-pointer select-none border ${
+                  isSelected
+                    ? "glass-panel-elevated border-sky-400/55 ring-1 ring-sky-400/35 shadow-[0_0_24px_-6px_rgba(56,189,248,0.35)]"
+                    : "glass-well border-white/10 hover:border-sky-400/35"
+                }`}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs font-bold text-text-muted tabular-nums">
+                      Tầng {mod.code}
+                    </span>
+                    <span
+                      className={`size-2.5 rounded-full ${
+                        state.led === "emerald"
+                          ? `bg-emerald-400 shadow-[0_0_8px_#34d399] ${state.pulse ? "animate-pulse" : ""}`
+                          : state.led === "amber"
+                            ? `bg-amber-400 shadow-[0_0_8px_#fbbf24] ${state.pulse ? "animate-pulse" : ""}`
+                            : "bg-white/20"
+                      }`}
+                    />
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={`size-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                        state.active
+                          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-text-muted"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">
+                        {mod.icon}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="font-bold text-sm text-text-main leading-tight whitespace-normal">
+                        {mod.name}
+                      </h3>
+                      <p className="text-xs text-text-muted mt-1 leading-snug whitespace-normal">
+                        {mod.role}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full font-mono text-[10.5px] font-bold border ${
+                        state.active
+                          ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-text-muted"
+                      }`}
+                    >
+                      {mod.tag}
+                    </span>
+                    <span className="text-xs font-mono text-text-muted">
+                      {mod.tagSub}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2">
                   <span
-                    className={`font-mono text-[9px] px-1.5 py-0.5 rounded border uppercase font-bold shrink-0 ${
-                      active
-                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
-                        : "border-white/10 bg-white/5 text-zinc-400"
+                    className={`font-mono text-xs font-bold ${
+                      state.active ? "text-emerald-300" : "text-text-muted"
                     }`}
                   >
-                    {active ? "Đang chọn" : preset.badge}
+                    {state.statusText}
                   </span>
+                  <GlassSwitch
+                    active={state.active}
+                    onClick={state.toggle}
+                    label={`Bật/tắt ${mod.name}`}
+                  />
                 </div>
-                <p className="mt-1 text-[11px] text-zinc-400 leading-snug line-clamp-1">
-                  {preset.desc}
-                </p>
-              </button>
+              </div>
             );
           })}
         </div>
       </section>
 
-      {/* SINGLE-VIEWPORT HORIZONTAL PEDALBOARD */}
-      <section aria-label="Horizontal Pedalboard" className="space-y-2">
-        <div className="flex items-center justify-between text-xs px-0.5">
-          <div className="flex items-center gap-2">
-            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-white">
-              SIGNAL CHAIN // 6-STAGE PEDALBOARD
-            </span>
+      {/* Asymmetric Bottom Detail Bento: Selector Rail (3 cols) + Active Configuration Panel (9 cols) */}
+      <section aria-label="Cấu hình chi tiết mô-đun" className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        <aside className="xl:col-span-3 glass-panel rounded-2xl p-3 space-y-3 border border-white/10">
+          <div className="px-1.5 pt-0.5">
+            <h3 className="text-xs font-bold text-text-main">Chọn mô-đun cấu hình</h3>
           </div>
-          <span className="text-zinc-500 text-[11px] font-mono">
-            Đạp công tắc để Bật/Tắt · Nhấp pedal để mở Rack Bay
-          </span>
-        </div>
 
-        {/* The Horizontal Chain */}
-        <div className="rounded-2xl border border-white/[0.09] bg-[#08090D] p-3 shadow-[inset_0_2px_8px_rgba(0,0,0,0.8)]">
-          <div className="flex flex-col xl:flex-row items-stretch justify-between gap-2.5">
-            {PEDAL_MODULES.map((pedal, idx) => {
-              const state = moduleStates[pedal.id];
-              const isSelected = selectedBayId === pedal.id;
-              const nextState =
-                idx < PEDAL_MODULES.length - 1
-                  ? moduleStates[PEDAL_MODULES[idx + 1].id]
-                  : null;
-
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-1 gap-1.5 font-mono text-xs">
+            {PIPELINE_MODULES.map((m) => {
+              const isSelected = selectedBayId === m.id;
+              const state = moduleStates[m.id];
               return (
-                <div
-                  key={pedal.id}
-                  className="flex items-stretch flex-1 min-w-0"
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    playHudSound("click");
+                    setSelectedBayId(m.id);
+                  }}
+                  className={`px-3 py-2 rounded-xl font-semibold transition-all cursor-pointer flex items-center justify-between gap-2 text-left border ${
+                    isSelected
+                      ? "bg-sky-500/15 text-sky-200 border-sky-400/45 shadow-[0_0_14px_-4px_rgba(56,189,248,0.35)]"
+                      : "text-text-muted hover:text-text-main border-transparent hover:bg-white/[0.04]"
+                  }`}
                 >
-                  {/* Single Pedal Unit */}
-                  <div
-                    onClick={() => {
-                      playHudSound("click");
-                      setSelectedBayId(pedal.id);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        setSelectedBayId(pedal.id);
-                      }
-                    }}
-                    className={`flex-1 rounded-xl p-3 sm:p-3.5 flex flex-col justify-between gap-3 relative transition-all cursor-pointer select-none group border ${
-                      isSelected
-                        ? "border-emerald-500/70 bg-gradient-to-b from-[#181D26] via-[#12151D] to-[#0A0D13] shadow-[0_0_24px_rgba(16,185,129,0.22)] ring-1 ring-emerald-500/50"
-                        : "border-white/[0.08] bg-gradient-to-b from-[#151720] via-[#101218] to-[#0A0B0E] hover:border-white/20 hover:bg-[#141620]"
-                    }`}
-                  >
-                    {/* Corner Screw Rivets */}
-                    <div className="absolute top-1.5 left-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
-                    <div className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
-                    <div className="absolute bottom-1.5 left-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
-                    <div className="absolute bottom-1.5 right-1.5 size-1.5 rounded-full bg-zinc-600 border border-zinc-800 shadow-inner" />
-
-                    {/* Top Pedal Face: Code, LED & Status */}
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[9px] font-bold text-zinc-500 tracking-wider">
-                          {pedal.code}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <PhosphorLed state={state.led} pulse={state.pulse} />
-                        </div>
-                      </div>
-
-                      {/* Pedal Name & Icon */}
-                      <div className="flex items-center gap-2 pt-0.5">
-                        <div
-                          className={`size-7 rounded-lg border flex items-center justify-center shrink-0 ${
-                            state.active
-                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
-                              : "border-white/10 bg-white/5 text-zinc-500"
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-[16px]">
-                            {pedal.icon}
-                          </span>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-bold text-xs sm:text-[13px] text-white leading-tight truncate">
-                            {pedal.name}
-                          </h3>
-                          <p className="text-[10px] text-zinc-400 truncate">
-                            {pedal.role}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Middle Section: Savings Badge */}
-                    <div className="space-y-1.5 py-1">
-                      <div
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-bold tracking-wider uppercase border ${
-                          state.active
-                            ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.2)]"
-                            : "border-white/10 bg-white/5 text-zinc-500"
-                        }`}
-                      >
-                        {pedal.tag}
-                      </div>
-
-                      <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                        <span className="truncate">{pedal.tagSub}</span>
-                        <span
-                          className={`font-bold ${
-                            state.active ? "text-emerald-400" : "text-zinc-500"
-                          }`}
-                        >
-                          {state.statusText}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Bottom Section: Tactile Stompswitch & Selector pill */}
-                    <div className="pt-2 border-t border-white/[0.06] flex flex-col items-center gap-2">
-                      <TactileStompswitch
-                        active={state.active}
-                        onClick={state.toggle}
-                      />
-
-                      <div
-                        className={`font-mono text-[9px] uppercase tracking-wider font-bold transition-colors ${
-                          isSelected
-                            ? "text-emerald-400"
-                            : "text-zinc-500 group-hover:text-zinc-400"
-                        }`}
-                      >
-                        {isSelected ? "▲ ĐANG XEM RACK" : "NHẤP ĐỂ XEM RACK"}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Patch Cable link to next pedal in chain */}
-                  {nextState && (
-                    <VisualPatchCable
-                      leftActive={state.active}
-                      rightActive={nextState.active}
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`size-1.5 rounded-full shrink-0 ${
+                        state.active ? "bg-emerald-400 shadow-[0_0_6px_#34d399]" : "bg-white/25"
+                      }`}
                     />
-                  )}
-                </div>
+                    <span className="truncate">{m.name}</span>
+                  </span>
+                  <span className="text-[10px] opacity-70">{m.code}</span>
+                </button>
               );
             })}
           </div>
-        </div>
-      </section>
 
-      {/* BOTTOM RACK BAY: DYNAMIC SETTINGS PANEL */}
-      <section aria-label="Bottom Rack Bay" className="space-y-2">
-        {/* Rack Bay Enclosure */}
-        <div className="rounded-2xl border border-white/[0.09] bg-[#0A0B0E] shadow-[0_16px_36px_rgba(0,0,0,0.7)] overflow-hidden">
-          {/* Rack Mount Ears & Selector Tabs Bar */}
-          <div className="border-b border-white/[0.08] bg-[#0E1017] px-3 sm:px-4 py-2.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-3">
-              {/* Rack Screw Ear Simulation */}
-              <div className="hidden sm:flex items-center gap-1.5 text-zinc-600 font-mono text-[10px]">
-                <span className="size-2 rounded-full border border-zinc-600 bg-black inline-block" />
-                <span>19&quot; RACK</span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
-                <h3 className="font-mono text-xs font-bold text-white uppercase tracking-wider">
-                  BOTTOM RACK BAY // BẢNG ĐIỀU KHIỂN CHI TIẾT
-                </h3>
-              </div>
-            </div>
-
-            {/* Quick Rack Unit Selector Pills */}
-            <div className="flex items-center gap-1 flex-wrap font-mono text-xs">
-              {PEDAL_MODULES.map((m) => {
-                const isSelected = selectedBayId === m.id;
-                const state = moduleStates[m.id];
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      playHudSound("click");
-                      setSelectedBayId(m.id);
-                    }}
-                    className={`px-2 py-1 rounded font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                      isSelected
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-xs"
-                        : "text-zinc-400 hover:text-white border border-transparent hover:border-white/10"
-                    }`}
-                  >
-                    <span
-                      className={`size-1.5 rounded-full ${
-                        state.active ? "bg-emerald-400" : "bg-zinc-600"
-                      }`}
-                    />
-                    <span>{m.name}</span>
-                  </button>
-                );
-              })}
-
-              <span className="text-zinc-600 px-1">|</span>
-
+          <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
+            <span className="px-1.5 text-[10.5px] font-semibold text-text-muted block">
+              Tiện ích mở rộng
+            </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-1.5 text-xs">
               {AUX_BAY_ITEMS.map((aux) => {
                 const isSelected = selectedBayId === aux.id;
                 return (
@@ -2394,23 +2293,23 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       playHudSound("click");
                       setSelectedBayId(aux.id);
                     }}
-                    className={`px-2 py-1 rounded font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                    className={`px-3 py-2 rounded-xl font-semibold transition-all cursor-pointer flex items-center gap-2 text-left border ${
                       isSelected
-                        ? "bg-brand-500/20 text-brand-300 border border-brand-500/40 shadow-xs"
-                        : "text-zinc-400 hover:text-white border border-transparent hover:border-white/10"
+                        ? "bg-indigo-500/18 text-indigo-200 border-indigo-400/45 shadow-[0_0_14px_-4px_rgba(99,102,241,0.35)]"
+                        : "text-text-muted hover:text-text-main border-transparent hover:bg-white/[0.04]"
                     }`}
                   >
-                    <span>{aux.label}</span>
+                    <span className="material-symbols-outlined text-[15px]">{aux.icon}</span>
+                    <span className="truncate">{aux.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
+        </aside>
 
-          {/* Dynamic Content Bay */}
-          <div className="p-4 sm:p-5 bg-gradient-to-b from-[#0B0D13] to-[#08090D]">
-            {renderRackBayContent()}
-          </div>
+        <div className="xl:col-span-9 glass-panel-elevated rounded-2xl p-4 sm:p-5 border border-white/10">
+          {renderDetailContent()}
         </div>
       </section>
 
@@ -2420,16 +2319,16 @@ export default function TokenSaverClient({ initialSettings = null }) {
         title={headroomRunning ? "Quản lý Headroom Proxy" : "Cài đặt Headroom Proxy"}
         onClose={() => setShowHeadroomInstallModal(false)}
       >
-        <div className="flex flex-col gap-4 text-zinc-200">
+        <div className="flex flex-col gap-4 text-text-main">
           <div className="flex items-center justify-between text-sm">
             <span>Trạng thái Proxy</span>
             <span
               className={`font-mono font-semibold ${
                 headroomRunning
-                  ? "text-emerald-400"
+                  ? "text-emerald-300"
                   : headroomStarting
-                    ? "text-amber-400"
-                    : "text-zinc-400"
+                    ? "text-amber-300"
+                    : "text-text-muted"
               }`}
             >
               {headroomStatusLabel}
@@ -2441,7 +2340,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               href="/api/headroom/proxy/dashboard"
               target="_blank"
               rel="noreferrer"
-              className="w-full rounded border border-white/15 px-4 py-2 text-center text-sm hover:bg-white/5 font-mono"
+              className="w-full rounded-xl border border-white/15 px-4 py-2 text-center text-sm hover:bg-white/[0.06] font-mono"
             >
               Mở bảng điều khiển Headroom (:8787)
             </a>
@@ -2483,7 +2382,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           </div>
 
           {installLog && (
-            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-xs rounded bg-black/60 border border-white/10 text-zinc-300 whitespace-pre-wrap">
+            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-xs rounded-xl bg-black/60 border border-white/10 text-slate-200 whitespace-pre-wrap">
               {installLog}
             </pre>
           )}

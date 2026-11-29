@@ -45,6 +45,7 @@ const MITM_PORT = 443;
 const MITM_WIN_NODE_PORT = 8443;
 const PID_FILE = path.join(MITM_DIR, ".mitm.pid");
 const LOCK_FILE = path.join(MITM_DIR, ".mitm.lock");
+const TOKEN_FILE = path.join(MITM_DIR, ".mitm.token");
 
 const MITM_MAX_RESTARTS = 5;
 const MITM_RESTART_DELAYS_MS = [5000, 10000, 20000, 30000, 60000];
@@ -115,6 +116,7 @@ const {
   saveDnsToolState,
   loadDnsToolState,
   hasDnsPrivilege,
+  loadFailSafeSetting,
 } = require("./credentialStore");
 
 const {
@@ -131,6 +133,60 @@ const {
   startMitmWatchdog: startWatchdogImpl,
   stopMitmWatchdog,
 } = require("./watchdog");
+
+const { probeRouterHealth } = require("./routerMonitor");
+
+let currentShutdownToken = null;
+
+function readShutdownToken() {
+  if (currentShutdownToken) return currentShutdownToken;
+  try {
+    if (fs.existsSync(TOKEN_FILE)) {
+      return fs.readFileSync(TOKEN_FILE, "utf8").trim() || null;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+function requestGracefulMitmShutdown(timeoutMs = 1000) {
+  return new Promise((resolve) => {
+    const token = readShutdownToken();
+    if (!token) {
+      resolve(false);
+      return;
+    }
+    let settled = false;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      resolve(ok);
+    };
+    const req = https.request(
+      {
+        hostname: "127.0.0.1",
+        port: MITM_PORT,
+        path: "/_mitm_shutdown",
+        method: "POST",
+        rejectUnauthorized: false,
+        timeout: timeoutMs,
+        headers: {
+          "x-mitm-shutdown-token": token,
+          "content-length": "0",
+        },
+      },
+      (res) => {
+        res.resume();
+        finish(res.statusCode === 200);
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      finish(false);
+    });
+    req.on("error", () => finish(false));
+    req.end();
+  });
+}
 
 function initDbHooks(getSettingsFn, updateSettingsFn) {
   _getSettings = getSettingsFn;
@@ -249,6 +305,7 @@ async function scheduleMitmRestart(apiKey) {
       return;
     }
     await startServer(apiKey, password, true);
+    await restoreToolDNS(password).catch((e) => err(`DNS restore failed: ${e.message}`));
     log("🔄 Restarted successfully");
     mitmRestartCount = 0;
     mitmIsRestarting = false;
@@ -261,20 +318,40 @@ async function scheduleMitmRestart(apiKey) {
 }
 
 function startMitmWatchdog(apiKey) {
-  startWatchdogImpl(apiKey, () => mitmIsRestarting, _getSettings, (key) => scheduleMitmRestart(key));
+  startWatchdogImpl(
+    apiKey,
+    () => mitmIsRestarting,
+    _getSettings,
+    (key) => scheduleMitmRestart(key),
+    async () => {
+      const baseUrl = await resolveMitmRouterBaseUrl();
+      const probe = await probeRouterHealth(baseUrl, 1500);
+      return probe.ok;
+    }
+  );
 }
 
 async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
+  await loadFailSafeSetting();
+
+  let replacedOldParent = false;
   if (!serverProcess || serverProcess.killed) {
     try {
       if (fs.existsSync(PID_FILE)) {
         const savedPid = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
         if (savedPid && isProcessAlive(savedPid)) {
-          serverPid = savedPid;
-          log(`♻️ Reusing existing process (PID: ${savedPid})`);
-          await saveMitmSettings(true, sudoPassword);
-          if (sudoPassword) setCachedPassword(sudoPassword);
-          return { running: true, pid: savedPid };
+          const existingHealth = await pollMitmHealth(1200, MITM_PORT);
+          if (existingHealth?.ok && (!existingHealth.parentPid || existingHealth.parentPid === process.pid)) {
+            serverPid = savedPid;
+            log(`♻️ Reusing existing process (PID: ${savedPid})`);
+            await saveMitmSettings(true, sudoPassword);
+            if (sudoPassword) setCachedPassword(sudoPassword);
+            return { running: true, pid: savedPid };
+          }
+          log(`♻️ Existing MITM process (PID: ${savedPid}) bound to old parent ${existingHealth?.parentPid || "unknown"} → restarting`);
+          replacedOldParent = true;
+          await requestGracefulMitmShutdown(800);
+          await new Promise((r) => setTimeout(r, 400));
         } else {
           fs.unlinkSync(PID_FILE);
         }
@@ -378,6 +455,13 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
     }
   }
   const mitmRouterBase = await resolveMitmRouterBaseUrl();
+  const shutdownToken = crypto.randomBytes(16).toString("hex");
+  currentShutdownToken = shutdownToken;
+  try {
+    fs.mkdirSync(MITM_DIR, { recursive: true });
+    fs.writeFileSync(TOKEN_FILE, shutdownToken, { mode: 0o600 });
+  } catch { /* best effort */ }
+
   log(`🚀 Starting server... (router: ${mitmRouterBase})`);
   if (IS_WIN) {
     // Check port 443 — ask user before killing
@@ -409,6 +493,8 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
           ROUTER_API_KEY: apiKey,
           NODE_ENV: "production",
           MITM_ROUTER_BASE: mitmRouterBase,
+          MITM_PARENT_PID: String(process.pid),
+          MITM_SHUTDOWN_TOKEN: shutdownToken,
         },
       }
     );
@@ -421,6 +507,8 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
       `HOME=${shellQuoteSingle(os.homedir())}`,
       `ROUTER_API_KEY=${shellQuoteSingle(apiKey)}`,
       `MITM_ROUTER_BASE=${shellQuoteSingle(mitmRouterBase)}`,
+      `MITM_PARENT_PID=${shellQuoteSingle(String(process.pid))}`,
+      `MITM_SHUTDOWN_TOKEN=${shellQuoteSingle(shutdownToken)}`,
       "NODE_ENV=production",
       shellQuoteSingle(process.execPath),
       shellQuoteSingle(effectiveServerPath),
@@ -443,6 +531,8 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
         ROUTER_API_KEY: apiKey,
         NODE_ENV: "production",
         MITM_ROUTER_BASE: mitmRouterBase,
+        MITM_PARENT_PID: String(process.pid),
+        MITM_SHUTDOWN_TOKEN: shutdownToken,
       },
     });
   }
@@ -524,6 +614,9 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
 
   await saveMitmSettings(true, sudoPassword);
   if (sudoPassword) setCachedPassword(sudoPassword);
+  if (replacedOldParent) {
+    await restoreToolDNS(sudoPassword).catch((e) => err(`DNS restore failed: ${e.message}`));
+  }
 
   // Server is healthy — remove lock file (PID file persists as the marker)
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
@@ -547,11 +640,19 @@ async function stopServer(sudoPassword) {
   mitmRestartCount = 0;
   log("⏹ Stopping server...");
 
-  // Kill server process
+  // Kill server process (try graceful /_mitm_shutdown first so hosts cleanup runs cleanly)
   const proc = serverProcess;
   const pidToKill = proc && !proc.killed
     ? proc.pid
     : (() => { try { return parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10); } catch { return null; } })();
+
+  const gracefulAck = await requestGracefulMitmShutdown(1000);
+  if (gracefulAck && pidToKill && isProcessAlive(pidToKill)) {
+    const deadline = Date.now() + 1200;
+    while (Date.now() < deadline && isProcessAlive(pidToKill)) {
+      await new Promise(r => setTimeout(r, 100));
+    }
+  }
 
   if (pidToKill && isProcessAlive(pidToKill)) {
     log(`Killing server (PID: ${pidToKill})...`);
@@ -561,6 +662,7 @@ async function stopServer(sudoPassword) {
   }
   serverProcess = null;
   serverPid = null;
+  currentShutdownToken = null;
 
   if (IS_WIN) {
     const hostsFile = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "drivers", "etc", "hosts");
@@ -598,6 +700,7 @@ async function stopServer(sudoPassword) {
   // do not require restart across MITM stop/start cycles.
 
   try { fs.unlinkSync(PID_FILE); } catch { /* ignore */ }
+  try { fs.unlinkSync(TOKEN_FILE); } catch { /* ignore */ }
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
   await saveMitmSettings(false, null);
   mitmIsRestarting = false;
@@ -644,6 +747,30 @@ async function trustCert(sudoPassword) {
   if (password) setCachedPassword(password);
 }
 
+function shutdownMitmOnExitSync() {
+  stopMitmWatchdog();
+  mitmIsRestarting = true;
+  const proc = serverProcess;
+  const pidToKill = proc && !proc.killed
+    ? proc.pid
+    : (() => { try { return parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10); } catch { return null; } })();
+  if (pidToKill && isProcessAlive(pidToKill)) {
+    try {
+      if (IS_WIN) {
+        execSync(`taskkill /F /T /PID ${pidToKill}`, { stdio: "ignore", windowsHide: true, timeout: 2000 });
+      } else {
+        process.kill(pidToKill, "SIGTERM");
+      }
+    } catch { /* ignore */ }
+  }
+  serverProcess = null;
+  serverPid = null;
+  currentShutdownToken = null;
+  try { fs.unlinkSync(PID_FILE); } catch { /* ignore */ }
+  try { fs.unlinkSync(TOKEN_FILE); } catch { /* ignore */ }
+  removeAllDNSEntriesSync();
+}
+
 // Legacy aliases for backward compatibility
 const startMitm = startServer;
 const stopMitm = stopServer;
@@ -667,4 +794,6 @@ module.exports = {
   restoreToolDNS,
   hasDnsPrivilege,
   removeAllDNSEntriesSync,
+  stopMitmWatchdog,
+  shutdownMitmOnExitSync,
 };

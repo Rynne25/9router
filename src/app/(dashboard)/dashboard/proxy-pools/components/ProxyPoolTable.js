@@ -9,10 +9,10 @@ function getStatusVariant(status) {
 }
 
 function formatDateTime(value) {
-  if (!value) return "Never";
+  if (!value) return "Chưa kiểm tra";
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Never";
-  return date.toLocaleString();
+  if (Number.isNaN(date.getTime())) return "Chưa kiểm tra";
+  return date.toLocaleString("vi-VN");
 }
 
 export default function ProxyPoolTable({
@@ -32,12 +32,12 @@ export default function ProxyPoolTable({
   if (allPoolsCount === 0) {
     return (
       <div className="py-10 text-center">
-        <p className="mb-1 font-medium text-text-main">No proxy pool entries yet</p>
-        <p className="mb-4 text-sm text-text-muted">
-          Create a proxy pool entry, then assign it to connections.
+        <p className="mb-1 font-semibold text-text-main">Chưa có proxy pool nào</p>
+        <p className="mb-4 text-xs text-text-muted">
+          Tạo một mục proxy pool, sau đó gán vào các tài khoản kết nối.
         </p>
         <Button icon="add" onClick={onOpenCreate}>
-          Add Proxy Pool
+          Thêm Proxy Pool
         </Button>
       </div>
     );
@@ -45,14 +45,14 @@ export default function ProxyPoolTable({
 
   if (pools.length === 0) {
     return (
-      <p className="py-10 text-center text-sm text-text-muted">
-        No proxy pools match this status.
+      <p className="py-10 text-center text-xs text-text-muted">
+        Không có proxy pool nào khớp với bộ lọc trạng thái.
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col divide-y divide-black/[0.04] dark:divide-white/[0.05]">
+    <div className="flex flex-col divide-y divide-white/[0.06]">
       {pools.map((pool) => (
         <div
           key={pool.id}
@@ -70,16 +70,16 @@ export default function ProxyPoolTable({
                 )
               }
               disabled={bulkBusy || healthChecking}
-              aria-label={`Select ${pool.name}`}
-              className="mt-1 size-4 shrink-0 rounded border-black/20 dark:border-white/20"
+              aria-label={`Chọn ${pool.name}`}
+              className="mt-1 size-3.5 shrink-0 rounded border-white/20 text-sky-400 focus:ring-sky-400"
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="min-w-0 max-w-full truncate text-sm font-medium sm:max-w-[18rem]">
+                <p className="min-w-0 max-w-full break-words text-sm font-semibold text-text-main">
                   {pool.name}
                 </p>
                 <Badge variant={getStatusVariant(pool.testStatus)} size="sm" dot>
-                  {pool.testStatus || "unknown"}
+                  {pool.testStatus === "active" ? "sẵn sàng" : pool.testStatus === "error" ? "lỗi" : (pool.testStatus || "chưa rõ")}
                 </Badge>
                 {pool.latencyMs != null && (
                   <Badge
@@ -96,56 +96,57 @@ export default function ProxyPoolTable({
                   </Badge>
                 )}
                 <Badge variant={pool.isActive ? "success" : "default"} size="sm">
-                  {pool.isActive ? "active" : "inactive"}
+                  {pool.isActive ? "đang bật" : "đã tắt"}
                 </Badge>
                 {pool.type === "vercel" && (
                   <Badge variant="default" size="sm">
-                    vercel relay
+                    Vercel Relay
                   </Badge>
                 )}
                 {pool.type === "cloudflare" && (
                   <Badge variant="default" size="sm">
-                    cloudflare relay
+                    Cloudflare Relay
                   </Badge>
                 )}
                 {pool.type === "deno" && (
                   <Badge variant="default" size="sm">
-                    deno relay
+                    Deno Relay
                   </Badge>
                 )}
                 {pool.type === "netlify" && (
                   <Badge variant="default" size="sm">
-                    netlify relay
+                    Netlify Relay
                   </Badge>
                 )}
                 <Badge variant="default" size="sm">
-                  {pool.boundConnectionCount || 0} bound
+                  {pool.boundConnectionCount || 0} tài khoản
                 </Badge>
               </div>
-              <p className="mt-1 truncate text-xs text-text-muted">{pool.proxyUrl}</p>
+              <p className="mt-1 truncate font-mono text-xs text-text-muted">{pool.proxyUrl}</p>
               {pool.noProxy ? (
                 <p className="truncate text-xs text-text-muted">
-                  No proxy: {pool.noProxy}
+                  Bỏ qua proxy: {pool.noProxy}
                 </p>
               ) : null}
-              <p className="mt-1 text-[11px] text-text-muted">
-                Last tested: {formatDateTime(pool.lastTestedAt)}
+              <p className="mt-1 text-[11px] text-text-muted font-mono tabular-nums">
+                Kiểm tra cuối: {formatDateTime(pool.lastTestedAt)}
                 {pool.lastError ? ` · ${pool.lastError}` : ""}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-1">
+          <div className="flex items-center justify-end gap-1.5">
             <Toggle
               size="sm"
               checked={pool.isActive === true}
               onChange={() => onToggleActive?.(pool)}
-              title={pool.isActive ? "Disable" : "Enable"}
+              title={pool.isActive ? "Tắt proxy" : "Bật proxy"}
             />
             <button
+              type="button"
               onClick={() => onTest?.(pool.id)}
-              className="rounded p-2 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5"
-              title="Test proxy"
+              className="rounded-lg p-2 text-text-muted hover:bg-white/5 hover:text-sky-300 transition-colors cursor-pointer"
+              title="Kiểm tra proxy"
               disabled={testingId === pool.id}
             >
               <span
@@ -160,16 +161,18 @@ export default function ProxyPoolTable({
               </span>
             </button>
             <button
+              type="button"
               onClick={() => onEdit?.(pool)}
-              className="rounded p-2 text-text-muted hover:bg-black/5 hover:text-primary dark:hover:bg-white/5"
-              title="Edit"
+              className="rounded-lg p-2 text-text-muted hover:bg-white/5 hover:text-sky-300 transition-colors cursor-pointer"
+              title="Sửa"
             >
               <span className="material-symbols-outlined text-[18px]">edit</span>
             </button>
             <button
+              type="button"
               onClick={() => onDelete?.(pool)}
-              className="rounded p-2 text-red-500 hover:bg-red-500/10"
-              title="Delete"
+              className="rounded-lg p-2 text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+              title="Xóa"
             >
               <span className="material-symbols-outlined text-[18px]">delete</span>
             </button>

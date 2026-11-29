@@ -6,27 +6,28 @@ export default function BatchTestButton({
   mode,
   testingMode,
   onTest,
-  label = "Test All",
+  label = "Kiểm tra tất cả",
 }) {
   const isTesting = testingMode === mode;
   return (
     <button
+      type="button"
       onClick={() => onTest(mode)}
       disabled={!!testingMode}
-      className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors sm:w-auto sm:py-1.5 ${
+      className={`flex w-full items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer sm:w-auto sm:py-1.5 ${
         isTesting
-          ? "bg-primary/20 border-primary/40 text-primary animate-pulse"
-          : "bg-bg border-border text-text-muted hover:text-text-main hover:border-primary/40"
+          ? "border-sky-400/45 bg-sky-400/15 text-sky-300 animate-pulse"
+          : "glass-well text-text-muted hover:text-sky-300 hover:border-sky-400/40"
       }`}
-      title={`Test all ${label} connections`}
-      aria-label={`Test all ${label} connections`}
+      title={`Kiểm tra tất cả kết nối ${label}`}
+      aria-label={`Kiểm tra tất cả kết nối ${label}`}
     >
       <span
-        className={`material-symbols-outlined text-[14px]${isTesting ? " animate-spin" : ""}`}
+        className={`material-symbols-outlined text-[15px]${isTesting ? " animate-spin" : ""}`}
       >
-        play_arrow
+        {isTesting ? "progress_activity" : "play_arrow"}
       </span>
-      {isTesting ? "Testing..." : "Test All"}
+      <span>{isTesting ? "Đang kiểm tra..." : "Kiểm tra tất cả"}</span>
     </button>
   );
 }

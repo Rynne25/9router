@@ -13,19 +13,15 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   const isOllamaLocal = provider === "ollama-local";
   const isCookie = authType === "cookie";
   const isXaiApiKey = provider === "xai" && !isCookie;
-  const credentialLabel = isCookie ? "Cookie Value" : provider === "qoder" || provider === "qoder-cn" ? "Personal Access Token (PAT)" : "API Key";
+  const credentialLabel = isCookie ? "Giá trị Cookie" : provider === "qoder" || provider === "qoder-cn" ? "Personal Access Token (PAT)" : "API Key";
   const credentialPlaceholder = isCookie
-    ? (provider === "grok-web" ? "sso=xxxxx... or just the raw value" : "eyJhbGciOi...")
+    ? (provider === "grok-web" ? "sso=xxxxx... hoặc giá trị thô" : "eyJhbGciOi...")
     : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : "");
 
   const isAzure = provider === "azure";
   const isCloudflareAi = provider === "cloudflare-ai";
-  // Capability, not identity: gating this on `provider === "bedrock"` left bedrock-xai with no
-  // way to enter a profile at all, which is the same mistake as hardcoding the API-key exemption.
   const usesAwsCredentialForm =
     AI_PROVIDERS?.[provider]?.credentialForm === "aws";
-  // Registry-declared: names the providerSpecificData field that stands in for an API key, so
-  // a provider whose credential lives outside the key field can be saved without one.
   const apiKeyOptionalWith = AI_PROVIDERS?.[provider]?.apiKeyOptionalWith || null;
   const providerRegions = AI_PROVIDERS?.[provider]?.regions || null;
   const defaultRegion = AI_PROVIDERS?.[provider]?.defaultRegion || providerRegions?.[0]?.id || "";
@@ -71,10 +67,10 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
           apiKey: data.apiKey,
         }));
       } else {
-        setCliDetectError(data.error || "Could not find Command Code credentials");
+        setCliDetectError(data.error || "Không tìm thấy thông tin đăng nhập Command Code");
       }
     } catch {
-      setCliDetectError("Failed to auto-import from Command Code CLI");
+      setCliDetectError("Lỗi tự động nhập từ Command Code CLI");
     } finally {
       setCliDetecting(false);
     }
@@ -85,9 +81,9 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
       ? `name1|pt-xxxxx\nname2|pt-yyyyy\npt-only-auto-named`
       : BULK_PLACEHOLDER;
 
-  const [mode, setMode] = useState("single"); // "single" | "bulk"
+  const [mode, setMode] = useState("single");
   const [bulkText, setBulkText] = useState("");
-  const [bulkResult, setBulkResult] = useState(null); // { success, failed }
+  const [bulkResult, setBulkResult] = useState(null);
 
   const buildProviderSpecificData = () => {
     if (isOllamaLocal && formData.ollamaHostUrl.trim()) {
@@ -105,8 +101,6 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
       return { accountId: cloudflareData.accountId };
     }
     if (usesAwsCredentialForm) {
-      // Only send what the user filled in: an empty `profile` would otherwise select profile
-      // mode and shadow static keys, since detectCredentialMode prefers a profile.
       const data = {};
       if (bedrockData.profile.trim()) data.profile = bedrockData.profile.trim();
       if (bedrockData.region.trim()) data.region = bedrockData.region.trim();
@@ -120,13 +114,9 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     return undefined;
   };
 
-  // One place decides whether the credential requirement is met. The button's disabled state and
-  // handleSubmit's early return both read it; encoding the rule twice is what let Save look
-  // clickable while silently doing nothing for profile-only Bedrock connections.
   const apiKeySatisfied = () => {
     const psd = buildProviderSpecificData();
     if (apiKeyOptionalWith && psd?.[apiKeyOptionalWith]) return true;
-    // AWS static keys are a pair: a secret alone saves a connection that can never sign.
     if (usesAwsCredentialForm) return !!formData.apiKey && !!psd?.accessKeyId;
     return !!formData.apiKey;
   };
@@ -152,7 +142,6 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     if (!provider) return;
     if (!isOllamaLocal && !apiKeySatisfied()) return;
     if (!isOllamaLocal) {
-      // Non-ollama providers require a name
       if (!formData.name) return;
     }
     if (isCompatible && !formData.defaultModel.trim()) return;
@@ -194,9 +183,6 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   const handleBulkSubmit = async () => {
     const lines = bulkText.split("\n");
     if (!lines.length) return;
-    // Plan collision-free names against existing connections so a generated
-    // "Key N" never matches a saved name (which the backend would upsert /
-    // overwrite instead of inserting). See bulkAdd.js for the full rationale.
     const plan = planBulkAdd(lines, existingNames, { isCloudflareAi });
     if (!plan.length) return;
     setSaving(true);
@@ -205,9 +191,6 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     let failed = 0;
     for (const entry of plan) {
       try {
-        // Validate each key before saving so bulk-added connections get a
-        // real status (active/unknown) like single adds, instead of a
-        // hardcoded "unknown" that never flips until a manual test.
         let isValid = false;
         try {
           const vres = await fetch("/api/providers/validate", {
@@ -246,14 +229,12 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   if (!provider) return null;
 
   return (
-    <Modal isOpen={isOpen} title={`Add ${providerName || provider} ${credentialLabel}`} onClose={onClose}>
+    <Modal isOpen={isOpen} title={`Thêm ${providerName || provider} ${credentialLabel}`} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        {/* Mode switcher. Hidden for AWS credentials: bulk lines carry only a key, so a
-            Bedrock entry would be saved with no access key id or profile and never work. */}
         {!usesAwsCredentialForm && (
-          <div className="flex gap-2">
-            <Button size="sm" variant={mode === "single" ? "primary" : "ghost"} onClick={() => { setMode("single"); setBulkResult(null); }}>Single</Button>
-            <Button size="sm" variant={mode === "bulk" ? "primary" : "ghost"} onClick={() => { setMode("bulk"); setBulkResult(null); }}>Bulk Add</Button>
+          <div className="glass-well flex gap-1 rounded-xl p-1">
+            <Button size="sm" variant={mode === "single" ? "primary" : "ghost"} onClick={() => { setMode("single"); setBulkResult(null); }} className="flex-1">Từng kết nối</Button>
+            <Button size="sm" variant={mode === "bulk" ? "primary" : "ghost"} onClick={() => { setMode("bulk"); setBulkResult(null); }} className="flex-1">Thêm hàng loạt</Button>
           </div>
         )}
 
@@ -261,35 +242,35 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
           <div className="flex flex-col gap-3">
             <p className="text-xs text-text-muted">
               {isCloudflareAi
-                ? <>One key per line. Format: <code>name|apiKey|accountId</code> or just <code>apiKey</code> (auto-named by index).</>
+                ? <>Một key trên một dòng. Cú pháp: <code>name|apiKey|accountId</code> hoặc chỉ <code>apiKey</code> (tự đặt tên theo chỉ mục).</>
                 : provider === "qoder" || provider === "qoder-cn"
-                  ? <>One PAT per line. Format: <code>name|pt-...</code> or just <code>pt-...</code> (auto-named by index).</>
-                  : <>One key per line. Format: <code>name|apiKey</code> or just <code>apiKey</code> (auto-named by index).</>
+                  ? <>Một PAT trên một dòng. Cú pháp: <code>name|pt-...</code> hoặc chỉ <code>pt-...</code> (tự đặt tên theo chỉ mục).</>
+                  : <>Một key trên một dòng. Cú pháp: <code>name|apiKey</code> hoặc chỉ <code>apiKey</code> (tự đặt tên theo chỉ mục).</>
               }
             </p>
             <textarea
-              className="w-full rounded border border-accent/30 bg-sidebar p-2 text-sm font-mono resize-y min-h-[140px] focus:outline-none focus:ring-1 focus:ring-primary"
+              className="glass-well w-full rounded-xl p-3 text-xs font-mono resize-y min-h-[140px] focus:outline-none focus:border-sky-400/50"
               placeholder={bulkPlaceholder}
               value={bulkText}
               onChange={(e) => setBulkText(e.target.value)}
             />
             {bulkResult && (
-              <div className={`text-sm font-medium ${bulkResult.failed > 0 ? "text-yellow-400" : "text-green-400"}`}>
-                ✓ {bulkResult.success} added{bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} failed` : ""}
+              <div className={`text-xs font-semibold ${bulkResult.failed > 0 ? "text-amber-300" : "text-emerald-300"}`}>
+                ✓ Đã thêm {bulkResult.success}{bulkResult.failed > 0 ? `, ✗ ${bulkResult.failed} thất bại` : ""}
               </div>
             )}
             <div className="flex gap-2">
               <Button onClick={handleBulkSubmit} fullWidth disabled={saving || !bulkText.trim()}>
-                {saving ? "Adding..." : "Add All Keys"}
+                {saving ? "Đang thêm..." : "Thêm tất cả key"}
               </Button>
-              <Button onClick={onClose} variant="ghost" fullWidth>Cancel</Button>
+              <Button onClick={onClose} variant="ghost" fullWidth>Hủy</Button>
             </div>
           </div>
         )}
 
         {mode === "single" && (<>
         <Input
-          label="Name"
+          label="Tên kết nối"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           placeholder={isOllamaLocal ? "Ollama Local" : "Production Key"}
@@ -305,17 +286,17 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
             />
             <div className="pt-6">
               <Button onClick={handleValidate} disabled={validating || saving} variant="secondary">
-                {validating ? "Checking..." : "Check"}
+                {validating ? "Đang kiểm..." : "Kiểm tra"}
               </Button>
             </div>
           </div>
         )}
         {provider === "commandcode" && (
-          <div className="flex items-center justify-between p-3 rounded bg-accent/10 border border-accent/20">
+          <div className="glass-well flex items-center justify-between p-3.5 rounded-xl border border-white/10">
             <div>
-              <div className="text-xs font-medium text-text">Command Code CLI detected?</div>
-              <div className="text-xs text-text-muted">Import API key directly from ~/.commandcode/auth.json</div>
-              {cliDetectError && <div className="text-xs text-red-400 mt-1">{cliDetectError}</div>}
+              <div className="text-xs font-semibold text-text-main">Phát hiện Command Code CLI?</div>
+              <div className="text-xs text-text-muted">Nhập API key trực tiếp từ ~/.commandcode/auth.json</div>
+              {cliDetectError && <div className="text-xs text-rose-400 mt-1">{cliDetectError}</div>}
             </div>
             <Button
               size="sm"
@@ -323,7 +304,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
               onClick={handleCommandCodeAutoImport}
               disabled={cliDetecting || saving}
             >
-              {cliDetecting ? "Importing..." : "Import from CLI"}
+              {cliDetecting ? "Đang nhập..." : "Nhập từ CLI"}
             </Button>
           </div>
         )}
@@ -339,14 +320,14 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
             />
             <div className="pt-6">
               <Button onClick={handleValidate} disabled={!apiKeySatisfied() || validating || saving} variant="secondary">
-                {validating ? "Checking..." : "Check"}
+                {validating ? "Đang kiểm..." : "Kiểm tra"}
               </Button>
             </div>
           </div>
         )}
         {isXaiApiKey && (
           <p className="text-xs text-text-muted">
-            Use a direct xAI API key from console.x.ai. This is separate from Grok Build OAuth.
+            Sử dụng API key trực tiếp từ console.x.ai. Khác với kết nối OAuth Grok Build.
           </p>
         )}
         {isCookie && authHint && (
@@ -355,8 +336,8 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
             {website && (
               <>
                 {" "}
-                <a href={website} target="_blank" rel="noopener noreferrer" className="text-primary underline">
-                  Open {website.replace(/^https?:\/\//, "")}
+                <a href={website} target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">
+                  Mở {website.replace(/^https?:\/\//, "")}
                 </a>
               </>
             )}
@@ -364,7 +345,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
         )}
         {providerRegions && (
           <Select
-            label="Region"
+            label="Khu vực (Region)"
             value={region}
             onChange={(e) => setRegion(e.target.value)}
             options={providerRegions.map((r) => ({ value: r.id, label: r.label }))}
@@ -372,7 +353,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
         )}
         {isCompatible && (
           <Input
-            label="Default Model"
+            label="Model mặc định"
             value={formData.defaultModel}
             onChange={(e) => setFormData({ ...formData, defaultModel: e.target.value })}
             placeholder={isAnthropic ? "claude-3-5-sonnet-latest" : "gpt-4o-mini"}
@@ -380,42 +361,42 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
         )}
         {isOllamaLocal && (
           <p className="text-xs text-text-muted">
-            Leave blank to use <code>http://localhost:11434</code>. For remote Ollama, enter the full host URL (e.g. <code>http://192.168.1.10:11434</code>).
+            Để trống để dùng <code>http://localhost:11434</code>. Với Ollama từ xa, nhập URL đầy đủ (vd: <code>http://192.168.1.10:11434</code>).
           </p>
         )}
         {validationResult && (
           <Badge variant={validationResult === "success" ? "success" : "error"}>
-            {validationResult === "success" ? "Valid" : "Invalid"}
+            {validationResult === "success" ? "Hợp lệ" : "Không hợp lệ"}
           </Badge>
         )}
         {error && (
-          <p className="text-xs text-red-500 break-words">{error}</p>
+          <p className="text-xs text-rose-400 break-words">{error}</p>
         )}
         {isCompatible && (
           <p className="text-xs text-text-muted">
-            Enter the model ID exactly as your compatible endpoint expects it. This model will be saved as the connection default.
+            Nhập chính xác Model ID mà endpoint tương thích hỗ trợ. Model này sẽ được lưu làm mặc định cho kết nối.
           </p>
         )}
         {isCloudflareAi && (
-          <div className="bg-sidebar/50 p-4 rounded-lg border border-accent/20">
-            <h3 className="font-semibold mb-3 text-sm">Cloudflare Workers AI</h3>
+          <div className="glass-well p-4 rounded-xl space-y-2">
+            <h3 className="font-semibold text-xs text-text-main">Cloudflare Workers AI</h3>
             <Input
               label="Account ID"
               value={cloudflareData.accountId}
               onChange={(e) => setCloudflareData({ ...cloudflareData, accountId: e.target.value })}
               placeholder="abc123def456..."
             />
-            <p className="text-xs text-text-muted mt-2">
-              Find your Account ID in the right sidebar of <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="text-primary underline">dash.cloudflare.com</a>
+            <p className="text-xs text-text-muted">
+              Lấy Account ID ở cột bên phải trang tổng quan <a href="https://dash.cloudflare.com" target="_blank" rel="noopener noreferrer" className="text-sky-300 underline">dash.cloudflare.com</a>
             </p>
           </div>
         )}
         {usesAwsCredentialForm && (
-          <div className="bg-sidebar/50 p-4 rounded-lg border border-accent/20">
-            <h3 className="font-semibold mb-3 text-sm">AWS Bedrock Credentials</h3>
-            <div className="flex flex-col gap-3">
+          <div className="glass-well p-4 rounded-xl space-y-3">
+            <h3 className="font-semibold text-xs text-text-main">AWS Bedrock Credentials</h3>
+            <div className="flex flex-col gap-2.5">
               <Input
-                label="AWS Profile (SSO — recommended)"
+                label="AWS Profile (SSO — khuyến nghị)"
                 value={bedrockData.profile}
                 onChange={(e) => setBedrockData({ ...bedrockData, profile: e.target.value })}
                 placeholder="my-sso-profile"
@@ -427,66 +408,59 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
                 placeholder="us-east-1"
               />
             </div>
-            <p className="text-xs text-text-muted mt-2">
-              Set a profile from <code>~/.aws/config</code> and leave the API key empty, then run
+            <p className="text-xs text-text-muted">
+              Cấu hình profile trong <code>~/.aws/config</code> và để trống API key, sau đó chạy
               {" "}<code>aws sso login --profile {bedrockData.profile || "my-sso-profile"}</code>.
-              Credentials refresh automatically.
             </p>
-            <div className="flex flex-col gap-3 mt-4">
+            <div className="flex flex-col gap-2.5 mt-2">
               <Input
-                label="Access Key ID (only for static keys)"
+                label="Access Key ID (chỉ dành cho static key)"
                 value={bedrockData.accessKeyId}
                 onChange={(e) => setBedrockData({ ...bedrockData, accessKeyId: e.target.value })}
                 placeholder="AKIA..."
               />
               <Input
-                label="Session Token (only for temporary ASIA… keys)"
+                label="Session Token (chỉ cho token tạm ASIA...)"
                 type="password"
                 value={bedrockData.sessionToken}
                 onChange={(e) => setBedrockData({ ...bedrockData, sessionToken: e.target.value })}
                 placeholder="FwoGZXIvYXdz..."
               />
             </div>
-            <p className="text-xs text-text-muted mt-2">
-              For static keys instead: put the AWS <strong>secret</strong> access key in the API Key
-              field above and the access key id here. A profile, if set, takes precedence.
-            </p>
           </div>
         )}
         {isAzure && (
-          <div className="bg-sidebar/50 p-4 rounded-lg border border-accent/20">
-            <h3 className="font-semibold mb-3 text-sm">Azure OpenAI Configuration</h3>
-            <div className="flex flex-col gap-3">
-              <Input
-                label="Azure Endpoint"
-                value={azureData.azureEndpoint}
-                onChange={(e) => setAzureData({ ...azureData, azureEndpoint: e.target.value })}
-                placeholder="https://your-resource.openai.azure.com"
-              />
-              <Input
-                label="Deployment Name"
-                value={azureData.deployment}
-                onChange={(e) => setAzureData({ ...azureData, deployment: e.target.value })}
-                placeholder="gpt-4"
-              />
-              <Input
-                label="API Version"
-                value={azureData.apiVersion}
-                onChange={(e) => setAzureData({ ...azureData, apiVersion: e.target.value })}
-                placeholder="2024-10-01-preview"
-              />
-              <Input
-                label="Organization"
-                value={azureData.organization}
-                onChange={(e) => setAzureData({ ...azureData, organization: e.target.value })}
-                placeholder="Organization ID"
-              />
-            </div>
+          <div className="glass-well p-4 rounded-xl space-y-2.5">
+            <h3 className="font-semibold text-xs text-text-main">Cấu hình Azure OpenAI</h3>
+            <Input
+              label="Azure Endpoint"
+              value={azureData.azureEndpoint}
+              onChange={(e) => setAzureData({ ...azureData, azureEndpoint: e.target.value })}
+              placeholder="https://your-resource.openai.azure.com"
+            />
+            <Input
+              label="Deployment Name"
+              value={azureData.deployment}
+              onChange={(e) => setAzureData({ ...azureData, deployment: e.target.value })}
+              placeholder="gpt-4"
+            />
+            <Input
+              label="API Version"
+              value={azureData.apiVersion}
+              onChange={(e) => setAzureData({ ...azureData, apiVersion: e.target.value })}
+              placeholder="2024-10-01-preview"
+            />
+            <Input
+              label="Organization"
+              value={azureData.organization}
+              onChange={(e) => setAzureData({ ...azureData, organization: e.target.value })}
+              placeholder="Organization ID"
+            />
           </div>
         )}
 
         <Input
-          label="Priority"
+          label="Độ ưu tiên"
           type="number"
           value={formData.priority}
           onChange={(e) => setFormData({ ...formData, priority: Number.parseInt(e.target.value) || 1 })}
@@ -497,28 +471,18 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
           value={formData.proxyPoolId}
           onChange={(e) => setFormData({ ...formData, proxyPoolId: e.target.value })}
           options={[
-            { value: NONE_PROXY_POOL_VALUE, label: "None" },
+            { value: NONE_PROXY_POOL_VALUE, label: "Không dùng Proxy" },
             ...(proxyPools || []).map((pool) => ({ value: pool.id, label: pool.name })),
           ]}
-          placeholder="None"
+          placeholder="Không dùng Proxy"
         />
 
-        {(proxyPools || []).length === 0 && (
-          <p className="text-xs text-text-muted">
-            No active proxy pools available. Create one in Proxy Pools page first.
-          </p>
-        )}
-
-        <p className="text-xs text-text-muted">
-          Legacy manual proxy fields are still accepted by API for backward compatibility.
-        </p>
-
-        <div className="flex gap-2">
+        <div className="flex gap-2 pt-1">
           <Button onClick={handleSubmit} fullWidth disabled={saving || (!isOllamaLocal && (!formData.name || !apiKeySatisfied())) || (isCompatible && !formData.defaultModel.trim()) || (isAzure && (!azureData.azureEndpoint || !azureData.deployment || !azureData.organization)) || (isCloudflareAi && !cloudflareData.accountId)}>
-            {saving ? "Saving..." : "Save"}
+            {saving ? "Đang lưu..." : "Lưu"}
           </Button>
           <Button onClick={onClose} variant="ghost" fullWidth>
-            Cancel
+            Hủy
           </Button>
         </div>
         </>)}

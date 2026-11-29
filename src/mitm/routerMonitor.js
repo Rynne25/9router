@@ -1,0 +1,270 @@
+const http = require("http");
+const https = require("https");
+
+const DEFAULT_CHECK_INTERVAL_MS = 2000;
+const DEFAULT_PROBE_TIMEOUT_MS = 1800;
+const DEFAULT_FAILURE_THRESHOLD = 3;
+
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]);
+
+const TRANSPORT_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "EPIPE",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EHOSTUNREACH",
+  "ECONNABORTED",
+  "UND_ERR_CONNECT_TIMEOUT",
+  "UND_ERR_SOCKET",
+  "UND_ERR_HEADERS_TIMEOUT",
+  "ERR_SOCKET_CLOSED",
+]);
+
+function isLocalRouterBase(routerBase) {
+  try {
+    const parsed = new URL(String(routerBase || ""));
+    return LOCAL_HOSTNAMES.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
+function isRouterTransportError(error) {
+  if (!error) return false;
+  if (error.__mitmRouterDown === true) return true;
+  if (error.name === "AbortError") return false;
+
+  const code = error.code || error.cause?.code;
+  if (code && TRANSPORT_ERROR_CODES.has(code)) {
+    return true;
+  }
+
+  if (error.name === "TypeError" && /fetch failed/i.test(String(error.message || ""))) {
+    return true;
+  }
+
+  return false;
+}
+
+function probeRouterHealth(routerBase, timeoutMs = DEFAULT_PROBE_TIMEOUT_MS) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+
+    let url;
+    try {
+      const base = String(routerBase || "http://localhost:20128").trim().replace(/\/+$/, "");
+      url = new URL(`${base}/api/settings/require-login`);
+    } catch (e) {
+      finish({ ok: false, reason: `invalid-url:${e.message}` });
+      return;
+    }
+
+    const client = url.protocol === "https:" ? https : http;
+    const req = client.request(
+      {
+        hostname: url.hostname,
+        port: url.port || (url.protocol === "https:" ? 443 : 80),
+        path: `${url.pathname}${url.search}`,
+        method: "GET",
+        timeout: timeoutMs,
+        ...(url.protocol === "https:" ? { rejectUnauthorized: false } : {}),
+      },
+      (res) => {
+        res.resume();
+        if (typeof res.statusCode === "number" && res.statusCode < 500) {
+          finish({ ok: true, status: res.statusCode });
+        } else {
+          finish({ ok: false, reason: `http-${res.statusCode || "unknown"}` });
+        }
+      }
+    );
+
+    req.on("timeout", () => {
+      req.destroy(new Error("timeout"));
+      finish({ ok: false, reason: "timeout" });
+    });
+
+    req.on("error", (e) => {
+      finish({ ok: false, reason: e?.code || e?.message || "request-error" });
+    });
+
+    req.end();
+  });
+}
+
+function createRouterMonitor({
+  routerBase,
+  parentPid = null,
+  isEnabledFn = () => true,
+  isProcessAliveFn,
+  probeFn = probeRouterHealth,
+  onTeardown = () => {},
+  checkIntervalMs = DEFAULT_CHECK_INTERVAL_MS,
+  probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
+  failureThreshold = DEFAULT_FAILURE_THRESHOLD,
+  logFn = () => {},
+  errFn = () => {},
+} = {}) {
+  const normalizedParentPid =
+    Number.isInteger(parentPid) && parentPid > 0 ? parentPid : null;
+
+  let routerHealthy = true;
+  let consecutiveFailures = 0;
+  let teardownTriggered = false;
+  let timer = null;
+  let checking = false;
+  const inFlight = new Set();
+
+  function registerInFlight(entry) {
+    if (!entry) return () => {};
+    inFlight.add(entry);
+    return () => {
+      inFlight.delete(entry);
+    };
+  }
+
+  function abortPreHeaderInFlight(reason) {
+    let abortedCount = 0;
+    for (const entry of Array.from(inFlight)) {
+      try {
+        if (typeof entry.canFallback === "function" && entry.canFallback()) {
+          if (typeof entry.markRouterDown === "function") {
+            entry.markRouterDown(reason);
+          }
+          entry.controller?.abort();
+          abortedCount += 1;
+        }
+      } catch { /* ignore */ }
+    }
+    return abortedCount;
+  }
+
+  function triggerTeardown(reason) {
+    if (teardownTriggered) return;
+    teardownTriggered = true;
+    stop();
+    try {
+      onTeardown(reason);
+    } catch (e) {
+      errFn(`[Fail-Safe] Teardown callback failed: ${e?.message || e}`);
+    }
+  }
+
+  function reportTransportFailure(reason = "transport-error") {
+    if (!isEnabledFn() || teardownTriggered) return;
+    routerHealthy = false;
+    abortPreHeaderInFlight(reason);
+    if (!checking) {
+      tick().catch(() => {});
+    }
+  }
+
+  async function tick() {
+    if (teardownTriggered || checking) return;
+    checking = true;
+    try {
+      if (!isEnabledFn()) {
+        routerHealthy = true;
+        consecutiveFailures = 0;
+        return;
+      }
+
+      if (
+        normalizedParentPid &&
+        typeof isProcessAliveFn === "function" &&
+        isLocalRouterBase(routerBase) &&
+        !isProcessAliveFn(normalizedParentPid)
+      ) {
+        routerHealthy = false;
+        const aborted = abortPreHeaderInFlight("parent-process-exited");
+        logFn(`⚡ [Fail-Safe] 9Router parent process (PID ${normalizedParentPid}) exited — tearing down MITM${aborted > 0 ? ` (${aborted} pre-header fallback)` : ""}`);
+        triggerTeardown("parent-process-exited");
+        return;
+      }
+
+      const probe = await probeFn(routerBase, probeTimeoutMs);
+      if (probe && probe.ok) {
+        if (!routerHealthy) {
+          logFn("✅ [Fail-Safe] 9Router health restored");
+        }
+        routerHealthy = true;
+        consecutiveFailures = 0;
+        return;
+      }
+
+      const reason = probe?.reason || "router-unreachable";
+      consecutiveFailures += 1;
+      routerHealthy = false;
+      const aborted = abortPreHeaderInFlight(reason);
+      logFn(
+        `⚠️ [Fail-Safe] 9Router health probe failed (${consecutiveFailures}/${failureThreshold}: ${reason})`
+      );
+
+      if (consecutiveFailures >= failureThreshold) {
+        triggerTeardown(`router-unresponsive:${reason}`);
+      }
+    } catch (e) {
+      errFn(`[Fail-Safe] Monitor tick error: ${e?.message || e}`);
+    } finally {
+      checking = false;
+    }
+  }
+
+  function start() {
+    if (timer || teardownTriggered) return;
+    timer = setInterval(() => {
+      tick().catch(() => {});
+    }, checkIntervalMs);
+    if (typeof timer.unref === "function") {
+      timer.unref();
+    }
+  }
+
+  function stop() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  function isRouterHealthy() {
+    return !isEnabledFn() || routerHealthy;
+  }
+
+  function getState() {
+    return {
+      routerHealthy: isRouterHealthy(),
+      consecutiveFailures,
+      autoFailSafe: Boolean(isEnabledFn()),
+      parentPid: normalizedParentPid,
+      teardownTriggered,
+    };
+  }
+
+  return {
+    registerInFlight,
+    abortPreHeaderInFlight,
+    reportTransportFailure,
+    tick,
+    start,
+    stop,
+    isRouterHealthy,
+    getState,
+  };
+}
+
+module.exports = {
+  DEFAULT_CHECK_INTERVAL_MS,
+  DEFAULT_PROBE_TIMEOUT_MS,
+  DEFAULT_FAILURE_THRESHOLD,
+  isLocalRouterBase,
+  isRouterTransportError,
+  probeRouterHealth,
+  createRouterMonitor,
+};

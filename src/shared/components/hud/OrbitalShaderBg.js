@@ -50,24 +50,27 @@ void main() {
   float field = mix(flow, flow2, 0.42);
 
   // Soft studio corner ambient washes
-  float cornerTopGlow = exp(-length((uv - vec2(0.12, 0.90)) * vec2(aspect, 1.0)) * 2.1);
-  float cornerBottomGlow = exp(-length((uv - vec2(0.88, 0.10)) * vec2(aspect, 1.0)) * 2.3);
+  float cornerTopGlow = exp(-length((uv - vec2(0.14, 0.90)) * vec2(aspect, 1.0)) * 2.0);
+  float cornerBottomGlow = exp(-length((uv - vec2(0.86, 0.12)) * vec2(aspect, 1.0)) * 2.2);
+  float centerAurora = exp(-length((uv - vec2(0.50, 0.96)) * vec2(aspect * 0.7, 1.0)) * 1.9);
 
   // Procedural film grain to eliminate banding
-  float grain = (hash(uv * u_resolution + fract(u_time * 0.1)) - 0.5) * 0.016;
+  float grain = (hash(uv * u_resolution + fract(u_time * 0.1)) - 0.5) * 0.014;
 
-  vec3 baseDark = vec3(0.0353, 0.0431, 0.0627);   // #090B10
-  vec3 altDark = vec3(0.0510, 0.0667, 0.0902);    // #0D1117
-  vec3 sapphireDark = vec3(0.3882, 0.4549, 1.0);  // #6374FF
-  vec3 violetDark = vec3(0.5059, 0.5843, 0.9843); // #8195FB
+  vec3 baseDark = vec3(0.0157, 0.0275, 0.0706);      // #040712
+  vec3 altDark = vec3(0.0353, 0.0588, 0.1333);       // #090F22
+  vec3 cobaltGlow = vec3(0.1137, 0.3059, 0.8471);    // #1D4ED8
+  vec3 cyanGlow = vec3(0.0235, 0.7137, 0.8314);      // #06B6D4
+  vec3 indigoGlow = vec3(0.3098, 0.2745, 0.8980);    // #4F46E5
 
-  vec3 baseLight = vec3(0.9608, 0.9686, 0.9843);  // #F5F7FB
-  vec3 altLight = vec3(0.9216, 0.9412, 0.9725);   // #EBF0F8
-  vec3 sapphireLight = vec3(0.3882, 0.4549, 1.0); // #6374FF
+  vec3 baseLight = vec3(0.9608, 0.9686, 0.9843);     // #F5F7FB
+  vec3 altLight = vec3(0.9216, 0.9412, 0.9725);      // #EBF0F8
+  vec3 sapphireLight = vec3(0.3882, 0.4000, 0.9451); // #6366F1
 
-  vec3 darkColor = mix(baseDark, altDark, field * 0.60 + (1.0 - uv.y) * 0.40);
-  darkColor += sapphireDark * (0.024 * exp(-dist * 1.8) + cornerTopGlow * 0.032);
-  darkColor += violetDark * (cornerBottomGlow * 0.022);
+  vec3 darkColor = mix(baseDark, altDark, field * 0.55 + (1.0 - uv.y) * 0.45);
+  darkColor += cobaltGlow * (0.045 * exp(-dist * 1.9) + centerAurora * 0.055);
+  darkColor += cyanGlow * (cornerTopGlow * 0.040);
+  darkColor += indigoGlow * (cornerBottomGlow * 0.045);
   darkColor += grain;
 
   vec3 lightColor = mix(baseLight, altLight, field * 0.45 + uv.y * 0.35);

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import PropTypes from "prop-types";
-import { Card, Badge } from "@/shared/components";
+import { Badge } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
 
 // Mirrors the server-side gate in /api/providers/[id]/overrides — client check is UX only
@@ -23,7 +23,6 @@ export default function CustomConfigCard({ providerId }) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
-        // Effective set = registry built-ins with user overrides layered on top
         const builtinHeaders = data.builtinHeaders || {};
         const effective = { ...builtinHeaders, ...(data.headers || {}) };
         const headerRows = Object.entries(effective).map(([name, value]) => ({ name, value }));
@@ -40,21 +39,19 @@ export default function CustomConfigCard({ providerId }) {
   };
 
   const save = useCallback(async () => {
-    // Diff-on-save: only rows differing from the registry default become overrides,
-    // so a code-side registry bump still wins for everything the user left alone.
     const headers = {};
     for (const r of rows.filter((r) => r.name.trim())) {
       const name = r.name.trim();
       if (!HEADER_NAME_RE.test(name)) {
-        notify.error(`Invalid header name: ${name}`);
+        notify.error(`Tên header không hợp lệ: ${name}`);
         return;
       }
       if (BLOCKED_HEADERS.includes(name.toLowerCase())) {
-        notify.error(`Header ${name} cannot be overridden`);
+        notify.error(`Header ${name} không được phép ghi đè`);
         return;
       }
       if (name in headers) {
-        notify.error(`Duplicate header name: ${name}`);
+        notify.error(`Trùng lặp tên header: ${name}`);
         return;
       }
       if (r.value !== builtin[name]) headers[name] = r.value;
@@ -69,11 +66,11 @@ export default function CustomConfigCard({ providerId }) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        notify.error(err.error || "Failed to save");
+        notify.error(err.error || "Lưu cấu hình thất bại");
         return;
       }
       setHasOverride(Object.keys(headers).length > 0);
-      notify.success("Custom headers saved");
+      notify.success("Đã lưu các header tùy chỉnh");
     } finally {
       setSaving(false);
     }
@@ -83,21 +80,20 @@ export default function CustomConfigCard({ providerId }) {
     setRows(Object.entries(builtin).map(([name, value]) => ({ name, value })));
   };
 
-  // Only render when there is something to customize: registry headers or existing overrides
   if (Object.keys(builtin).length === 0 && !hasOverride) return null;
 
   return (
-    <Card padding="xs">
+    <div className="glass-panel rounded-2xl p-4">
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex w-full items-center justify-between text-left"
+        className="flex w-full items-center justify-between text-left cursor-pointer"
       >
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-primary text-[20px]">tune</span>
-          <span className="text-sm font-semibold">Custom Headers</span>
+          <span className="material-symbols-outlined text-sky-400 text-[20px]">tune</span>
+          <span className="text-sm font-semibold text-text-main">Header tùy chỉnh</span>
           {hasOverride && (
-            <Badge variant="success" size="sm">Active</Badge>
+            <Badge variant="success" size="sm">Đang bật</Badge>
           )}
         </div>
         <span className="material-symbols-outlined text-text-muted">
@@ -106,8 +102,8 @@ export default function CustomConfigCard({ providerId }) {
       </button>
 
       {expanded && (
-        <div className="mt-3 border-t border-border pt-3">
-          <div className="flex flex-col gap-2">
+        <div className="mt-3.5 border-t border-white/[0.08] pt-3.5">
+          <div className="flex flex-col gap-2.5">
             {rows.map((row, i) => {
               const overridden = row.name.trim() in builtin && row.value !== builtin[row.name.trim()];
               return (
@@ -117,23 +113,23 @@ export default function CustomConfigCard({ providerId }) {
                     onChange={(e) => setRow(i, "name", e.target.value)}
                     placeholder="Header-Name"
                     spellCheck={false}
-                    className="w-44 rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:border-primary focus:outline-none"
+                    className="glass-well w-44 rounded-xl px-2.5 py-1.5 font-mono text-xs text-text-main focus:border-sky-400/50 focus:outline-none"
                   />
                   <input
                     value={row.value}
                     onChange={(e) => setRow(i, "value", e.target.value)}
                     placeholder="Value"
                     spellCheck={false}
-                    title={overridden ? "Overridden" : row.name.trim() in builtin ? "Registry default" : ""}
-                    className={`min-w-0 flex-1 rounded-md border bg-background px-2 py-1.5 text-sm focus:border-primary focus:outline-none ${
-                      overridden ? "border-amber-400/60" : "border-border"
+                    title={overridden ? "Đã ghi đè" : row.name.trim() in builtin ? "Mặc định từ registry" : ""}
+                    className={`glass-well min-w-0 flex-1 rounded-xl px-2.5 py-1.5 font-mono text-xs text-text-main focus:border-sky-400/50 focus:outline-none ${
+                      overridden ? "border-amber-400/60" : "border-white/10"
                     }`}
                   />
                   <button
                     type="button"
-                    title="Remove header"
+                    title="Xóa header"
                     onClick={() => setRows((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : [{ name: "", value: "" }]))}
-                    className="shrink-0 text-text-muted hover:text-red-500"
+                    className="shrink-0 p-1 rounded-lg text-text-muted hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[18px]">delete</span>
                   </button>
@@ -142,37 +138,37 @@ export default function CustomConfigCard({ providerId }) {
             })}
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-2">
+          <div className="mt-3.5 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setRows((prev) => [...prev, { name: "", value: "" }])}
-              className="flex items-center gap-1 text-xs text-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-sky-300 hover:underline cursor-pointer"
             >
               <span className="material-symbols-outlined text-[16px]">add</span>
-              Add header
+              <span>Thêm header</span>
             </button>
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={saving}
                 onClick={resetToBuiltin}
-                className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-black/[0.03] dark:hover:bg-white/[0.03] disabled:opacity-50"
+                className="glass-well rounded-xl px-3 py-1.5 text-xs text-text-muted hover:text-text-main transition-colors disabled:opacity-50 cursor-pointer"
               >
-                Reset
+                Khôi phục mặc định
               </button>
               <button
                 type="button"
                 disabled={saving}
                 onClick={save}
-                className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                className="rounded-xl bg-sky-500 hover:bg-sky-400 px-3.5 py-1.5 text-xs font-semibold text-slate-950 transition-colors disabled:opacity-50 cursor-pointer"
               >
-                {saving ? "Saving..." : "Save"}
+                {saving ? "Đang lưu..." : "Lưu"}
               </button>
             </div>
           </div>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

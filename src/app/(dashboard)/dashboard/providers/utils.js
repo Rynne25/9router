@@ -1,8 +1,8 @@
 export const STATUS_FILTER_OPTIONS = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "inactive", label: "Inactive" },
-  { value: "none", label: "No connection" },
+  { value: "all", label: "Tất cả" },
+  { value: "active", label: "Đang hoạt động" },
+  { value: "inactive", label: "Đã tắt" },
+  { value: "none", label: "Chưa có kết nối" },
 ];
 
 // noAuth providers (e.g. free proxies) are always usable even though they

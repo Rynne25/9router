@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const { spawn, exec, execSync } = require("child_process");
+const { spawn, exec, execSync, execFileSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 const http = require("http");
@@ -151,18 +151,7 @@ if (args[0] === "update") {
       stopRecordedInstance(rec);
     }
     try {
-      const mitmPidFile = path.join(dataDir, "mitm", ".mitm.pid");
-      if (fs.existsSync(mitmPidFile)) {
-        const mPid = parseInt(fs.readFileSync(mitmPidFile, "utf8").trim(), 10);
-        if (mPid) {
-          if (process.platform === "win32") {
-            execSync(`taskkill /F /T /PID ${mPid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 });
-          } else {
-            process.kill(mPid, "SIGKILL");
-          }
-        }
-        fs.unlinkSync(mitmPidFile);
-      }
+      killProxyByPidFile();
     } catch {}
 
     if (process.platform === "win32") {
@@ -515,36 +504,109 @@ function waitForExit(pid, timeoutMs) {
   return false;
 }
 
+function getMitmToolHostsList() {
+  for (const modPath of ["./app/src/shared/constants/mitmToolHosts", "../src/shared/constants/mitmToolHosts"]) {
+    try {
+      const shared = require(modPath);
+      if (shared && shared.TOOL_HOSTS) {
+        return Object.values(shared.TOOL_HOSTS).flat();
+      }
+    } catch { /* try next */ }
+  }
+  return [
+    "daily-cloudcode-pa.googleapis.com",
+    "cloudcode-pa.googleapis.com",
+    "api.individual.githubcopilot.com",
+    "runtime.us-east-1.kiro.dev",
+    "q.us-east-1.amazonaws.com",
+    "codewhisperer.us-east-1.amazonaws.com",
+    "api2.cursor.sh",
+  ];
+}
+
+function cleanHostsEntriesSync() {
+  try {
+    const hostsFile = process.platform === "win32"
+      ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "drivers", "etc", "hosts")
+      : "/etc/hosts";
+    if (!fs.existsSync(hostsFile)) return;
+    const allHosts = getMitmToolHostsList();
+    const content = fs.readFileSync(hostsFile, "utf8");
+    const eol = process.platform === "win32" ? "\r\n" : "\n";
+    const filtered = content.split(/\r?\n/).filter((l) => !allHosts.some((h) => l.includes(h))).join(eol);
+    const next = filtered.replace(/[\r\n\s]+$/g, "") + eol;
+    if (next === content) return;
+    fs.writeFileSync(hostsFile, next, "utf8");
+    if (process.platform === "win32") {
+      try { execSync("ipconfig /flushdns", { windowsHide: true, stdio: "ignore", timeout: 2000 }); } catch { }
+    }
+  } catch { /* best effort */ }
+}
+
+function requestGracefulMitmShutdownSync() {
+  try {
+    const tokenFile = path.join(getAppDataDir(), "mitm", ".mitm.token");
+    if (!fs.existsSync(tokenFile)) return false;
+    const token = fs.readFileSync(tokenFile, "utf8").trim();
+    if (!token) return false;
+    const script = [
+      'const https = require("https");',
+      'const token = process.env.MITM_SHUTDOWN_TOKEN || "";',
+      'const req = https.request({ hostname: "127.0.0.1", port: 443, path: "/_mitm_shutdown", method: "POST", rejectUnauthorized: false, timeout: 1000, headers: { "x-mitm-shutdown-token": token, "content-length": "0" } }, (res) => { res.resume(); process.exit(res.statusCode === 200 ? 0 : 1); });',
+      'req.on("timeout", () => { req.destroy(); process.exit(1); });',
+      'req.on("error", () => process.exit(1));',
+      'req.end();',
+    ].join(" ");
+    execFileSync(process.execPath, ["-e", script], {
+      env: { ...process.env, MITM_SHUTDOWN_TOKEN: token },
+      timeout: 1500,
+      windowsHide: true,
+      stdio: "ignore",
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Kill MIT server by PID file (runs privileged, needs special handling)
-// Sends SIGTERM first so MIT can clean up host entries before dying.
+// Sends graceful HTTP shutdown first so MITM cleans up host entries before dying.
 function killProxyByPidFile() {
   try {
-    const pidFile = path.join(getAppDataDir(), "mitm", ".mitm.pid");
-    if (!fs.existsSync(pidFile)) return;
-    const pid = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
-    if (!pid) return;
-
-    if (process.platform === "win32") {
-      // Graceful first (lets server cleanup hosts), then force
-      try { execSync(`taskkill /T /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 2000 }); } catch { }
-      if (!waitForExit(pid, 1500)) {
-        try { execSync(`taskkill /F /T /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 }); } catch { }
+    const mitmDir = path.join(getAppDataDir(), "mitm");
+    const pidFile = path.join(mitmDir, ".mitm.pid");
+    const tokenFile = path.join(mitmDir, ".mitm.token");
+    if (fs.existsSync(pidFile)) {
+      const pid = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
+      if (pid) {
+        const gracefulSent = requestGracefulMitmShutdownSync();
+        if (!gracefulSent || !waitForExit(pid, 1500)) {
+          if (process.platform === "win32") {
+            // Graceful first (lets server cleanup hosts), then force
+            try { execSync(`taskkill /T /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 2000 }); } catch { }
+            if (!waitForExit(pid, 1500)) {
+              try { execSync(`taskkill /F /T /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 }); } catch { }
+            }
+            // Last-resort: PowerShell Stop-Process (sometimes succeeds where taskkill fails on admin processes)
+            if (!waitForExit(pid, 500)) {
+              try { execSync(`powershell -NonInteractive -WindowStyle Hidden -Command "Stop-Process -Id ${pid} -Force"`, { stdio: "ignore", windowsHide: true, timeout: 3000 }); } catch { }
+            }
+          } else {
+            // SIGTERM via cached sudo token first
+            try { execSync(`sudo -n kill -TERM ${pid} 2>/dev/null`, { stdio: "ignore", timeout: 2000 }); }
+            catch { try { process.kill(pid, "SIGTERM"); } catch { } }
+            if (!waitForExit(pid, 1500)) {
+              try { execSync(`sudo -n kill -9 ${pid} 2>/dev/null`, { stdio: "ignore", timeout: 2000 }); }
+              catch { try { process.kill(pid, "SIGKILL"); } catch { } }
+            }
+          }
+        }
       }
-      // Last-resort: PowerShell Stop-Process (sometimes succeeds where taskkill fails on admin processes)
-      if (!waitForExit(pid, 500)) {
-        try { execSync(`powershell -NonInteractive -WindowStyle Hidden -Command "Stop-Process -Id ${pid} -Force"`, { stdio: "ignore", windowsHide: true, timeout: 3000 }); } catch { }
-      }
-    } else {
-      // SIGTERM via cached sudo token first
-      try { execSync(`sudo -n kill -TERM ${pid} 2>/dev/null`, { stdio: "ignore", timeout: 2000 }); }
-      catch { try { process.kill(pid, "SIGTERM"); } catch { } }
-      if (!waitForExit(pid, 1500)) {
-        try { execSync(`sudo -n kill -9 ${pid} 2>/dev/null`, { stdio: "ignore", timeout: 2000 }); }
-        catch { try { process.kill(pid, "SIGKILL"); } catch { } }
-      }
+      try { fs.unlinkSync(pidFile); } catch { }
     }
-    try { fs.unlinkSync(pidFile); } catch { }
+    try { fs.unlinkSync(tokenFile); } catch { }
   } catch { }
+  cleanHostsEntriesSync();
 }
 
 // Kill any process on specific port
@@ -1126,6 +1188,12 @@ function startServer(updatePromise) {
       }
       hasDisabledMitmOnCrash = true;
       console.error(`\n⚠️  Server crashed ${MAX_RESTARTS} times. Disabling MITM and restarting...`);
+      try { killProxyByPidFile(); } catch { /* best effort */ }
+      try {
+        const mitmDir = path.join(getAppDataDir(), "mitm");
+        fs.mkdirSync(mitmDir, { recursive: true });
+        fs.writeFileSync(path.join(mitmDir, ".mitm.crash-disabled"), String(Date.now()), "utf8");
+      } catch { /* best effort */ }
       try {
         const dbPath = path.join(getAppDataDir(), "db.json");
         if (fs.existsSync(dbPath)) {

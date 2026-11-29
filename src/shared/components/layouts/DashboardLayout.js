@@ -32,31 +32,31 @@ function getToastStyle(type) {
   if (type === "success") {
     return {
       wrapper:
-        "border-emerald-500/35 bg-surface/95 text-emerald-700 dark:text-emerald-300 shadow-[0_12px_32px_-8px_rgba(16,185,129,0.25)]",
-      rail: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]",
+        "border-emerald-400/35 text-emerald-200 shadow-[0_14px_36px_-8px_rgba(52,211,153,0.28)]",
+      rail: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]",
       icon: "check_circle",
     };
   }
   if (type === "error") {
     return {
       wrapper:
-        "border-rose-500/35 bg-surface/95 text-rose-700 dark:text-rose-300 shadow-[0_12px_32px_-8px_rgba(244,63,94,0.25)]",
-      rail: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]",
+        "border-rose-400/35 text-rose-200 shadow-[0_14px_36px_-8px_rgba(251,113,133,0.28)]",
+      rail: "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.85)]",
       icon: "error",
     };
   }
   if (type === "warning") {
     return {
       wrapper:
-        "border-amber-500/35 bg-surface/95 text-amber-700 dark:text-amber-300 shadow-[0_12px_32px_-8px_rgba(245,158,11,0.25)]",
-      rail: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.75)]",
+        "border-amber-400/35 text-amber-200 shadow-[0_14px_36px_-8px_rgba(251,191,36,0.28)]",
+      rail: "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]",
       icon: "warning",
     };
   }
   return {
     wrapper:
-      "border-brand-500/35 bg-surface/95 text-brand-700 dark:text-brand-300 shadow-[0_12px_32px_-8px_rgba(99,116,255,0.25)]",
-    rail: "bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.75)]",
+      "border-sky-400/35 text-sky-200 shadow-[0_14px_36px_-8px_rgba(56,189,248,0.28)]",
+    rail: "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]",
     icon: "info",
   };
 }
@@ -112,24 +112,26 @@ export default function DashboardLayout({ children }) {
 
   return (
     <div className="flex h-screen w-full overflow-hidden liquid-aurora-canvas relative">
-      {/* Tactical Orbital Shader Background, Cursor Engine & Global Command Palette */}
+      {/* Ambient Aurora Shader Background, Cursor Engine & Global Command Palette */}
       <OrbitalShaderBg />
       <CursorEngine />
       <CommandPalette />
 
-      {/* Ambient Orbital Top Spotlight */}
+      {/* Ambient Cobalt / Cyan / Indigo Optical Glows */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 h-[340px] w-[780px] rounded-full bg-brand-500/[0.06] dark:bg-brand-500/[0.09] blur-[120px]" />
+        <div className="absolute -top-44 left-1/2 -translate-x-1/2 h-[360px] w-[820px] rounded-full bg-blue-700/15 blur-[130px]" />
+        <div className="absolute top-[18%] -left-24 h-[320px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
+        <div className="absolute -bottom-32 right-[10%] h-[340px] w-[520px] rounded-full bg-indigo-600/12 blur-[130px]" />
       </div>
 
-      {/* Chamfered HUD Toast Stack */}
-      <div className="fixed top-14 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
+      {/* Prism Glass Toast Stack */}
+      <div className="fixed top-16 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
         {notifications.map((n) => {
           const style = getToastStyle(n.type);
           return (
             <div
               key={n.id}
-              className={`relative overflow-hidden rounded-xl border pl-4 pr-3.5 py-2.5 backdrop-blur-xl transition-all ${style.wrapper}`}
+              className={`relative overflow-hidden rounded-xl glass-panel-elevated pl-4 pr-3.5 py-2.5 transition-all ${style.wrapper}`}
             >
               <span
                 className={`absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full ${style.rail}`}
@@ -146,7 +148,7 @@ export default function DashboardLayout({ children }) {
                     type="button"
                     onClick={() => removeNotification(n.id)}
                     className="text-current/70 hover:text-current transition-colors shrink-0"
-                    aria-label="Dismiss notification"
+                    aria-label="Đóng thông báo"
                   >
                     <span className="material-symbols-outlined text-[16px]">close</span>
                   </button>
@@ -157,15 +159,20 @@ export default function DashboardLayout({ children }) {
         })}
       </div>
 
+      {/* Desktop Persistent Floating Glass Sidebar */}
+      <div className="hidden lg:flex lg:shrink-0 py-3 pl-3 z-20">
+        <Sidebar />
+      </div>
+
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/55 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-[#040712]/70 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* Sidebar - Mobile */}
+      {/* Sidebar - Mobile slide-out drawer */}
       <div
         className={`fixed inset-y-0 left-0 z-50 transform lg:hidden transition-transform duration-200 ease-out ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
@@ -179,7 +186,7 @@ export default function DashboardLayout({ children }) {
         <TopHardwareRail onMenuClick={() => setSidebarOpen(true)} />
         <div
           className={`flex-1 min-h-0 custom-scrollbar ${
-            isBasicChat ? "pb-20" : "p-3 sm:p-4 lg:p-5 pb-24"
+            isBasicChat ? "p-3" : "p-3 sm:p-4 lg:p-5 pb-6"
           } ${isBoundedViewport ? "flex flex-col overflow-hidden" : "overflow-auto"}`}
         >
           <div

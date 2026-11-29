@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, Button, CardSkeleton, ConfirmModal, ComboFormModal } from "@/shared/components";
+import { CardSkeleton, ConfirmModal, ComboFormModal } from "@/shared/components";
 import { useCombosPage } from "./hooks/useCombosPage";
 import ComboStrategyBar from "./components/ComboStrategyBar";
 import ComboSelectionToolbar from "./components/ComboSelectionToolbar";
@@ -78,18 +78,21 @@ export default function CombosPage() {
       )}
 
       {combos.length === 0 ? (
-        <Card>
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
-              <span className="material-symbols-outlined text-[32px]">layers</span>
-            </div>
-            <p className="text-text-main font-medium mb-1">No combos yet</p>
-            <p className="text-sm text-text-muted mb-4">Create model combos with fallback support</p>
-            <Button icon="add" onClick={() => setShowCreateModal(true)} className="w-full sm:w-auto">
-              Create Combo
-            </Button>
+        <div className="glass-panel rounded-2xl p-10 text-center">
+          <div className="inline-flex items-center justify-center size-14 rounded-2xl bg-sky-400/10 border border-sky-400/25 text-sky-300 mb-3 shadow-[0_0_20px_-6px_rgba(56,189,248,0.4)]">
+            <span className="material-symbols-outlined text-[30px]">layers</span>
           </div>
-        </Card>
+          <p className="text-base font-semibold text-text-main mb-1">Chưa có combo nào</p>
+          <p className="text-xs text-text-muted mb-4">Tạo nhóm model kết hợp kèm cơ chế dự phòng failover hoặc xoay vòng</p>
+          <button
+            type="button"
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors cursor-pointer"
+          >
+            <span className="material-symbols-outlined text-[16px]">add</span>
+            <span>Tạo Combo</span>
+          </button>
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           <ComboSelectionToolbar
@@ -108,17 +111,19 @@ export default function CombosPage() {
 
           <div className="flex flex-col gap-3">
             {filteredCombos.length === 0 ? (
-              <Card>
-                <div className="text-center py-10">
-                  <p className="text-text-main font-medium mb-1">No combos match “{searchQuery.trim()}”</p>
-                  <p className="text-sm text-text-muted mb-4">
-                    Try a shorter query, or clear the search to see all {combos.length} combos.
-                  </p>
-                  <Button variant="secondary" onClick={() => setSearchQuery("")}>
-                    Clear search
-                  </Button>
-                </div>
-              </Card>
+              <div className="glass-panel rounded-2xl p-8 text-center">
+                <p className="text-sm font-medium text-text-main mb-1">Không có combo nào khớp với &ldquo;{searchQuery.trim()}&rdquo;</p>
+                <p className="text-xs text-text-muted mb-3">
+                  Thử từ khóa ngắn hơn hoặc xóa tìm kiếm để xem tất cả {combos.length} combo.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery("")}
+                  className="glass-well inline-flex items-center rounded-xl px-3.5 py-1.5 text-xs text-sky-300 hover:border-sky-400/40 cursor-pointer"
+                >
+                  Xóa tìm kiếm
+                </button>
+              </div>
             ) : (
               filteredCombos.map((combo) => (
                 <ComboCard
@@ -174,9 +179,9 @@ export default function CombosPage() {
         isOpen={!!confirmState}
         onClose={() => !confirmState?.loading && setConfirmState(null)}
         onConfirm={confirmState?.onConfirm}
-        title={confirmState?.title || "Confirm"}
+        title={confirmState?.title || "Xác nhận"}
         message={confirmState?.message}
-        confirmText={confirmState?.confirmText || "Confirm"}
+        confirmText={confirmState?.confirmText || "Xác nhận"}
         variant={confirmState?.variant || "danger"}
         loading={!!confirmState?.loading}
       />

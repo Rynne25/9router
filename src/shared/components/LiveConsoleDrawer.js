@@ -23,7 +23,7 @@ const lineToText = (line) => {
 const lineTone = (text) => {
   if (/\b(error|fail(ed)?|fatal|exception)\b/i.test(text)) return "text-rose-400";
   if (/\b(warn(ing)?)\b/i.test(text)) return "text-amber-300";
-  return "text-white/70";
+  return "text-slate-300/85";
 };
 
 const isTypingTarget = (el) => {
@@ -154,7 +154,7 @@ export default function LiveConsoleDrawer() {
   };
 
   const iconBtn =
-    "flex size-6 items-center justify-center rounded-md text-white/55 transition-colors hover:bg-white/[0.07] hover:text-white";
+    "flex size-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.08] hover:text-sky-300";
 
   return (
     <section
@@ -162,38 +162,42 @@ export default function LiveConsoleDrawer() {
       aria-hidden={!open}
       style={{ height: `${heightVh}vh` }}
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-50 flex flex-col border-t border-white/[0.09] bg-[#0A0B0E]/95 backdrop-blur-md shadow-[0_-16px_48px_-12px_rgba(0,0,0,0.8)] transition-transform duration-200 ease-out",
-        open ? "translate-y-0" : "pointer-events-none translate-y-full"
+        "!fixed bottom-0 left-0 right-0 z-50 flex flex-col glass-panel-elevated border-x-0 border-b-0 rounded-t-2xl shadow-[0_-16px_48px_rgba(0,0,0,0.85)] transition-all duration-200 ease-out",
+        open ? "visible opacity-100 translate-y-0" : "invisible opacity-0 pointer-events-none translate-y-full"
       )}
     >
       <div
         role="separator"
         aria-orientation="horizontal"
-        aria-label="Resize console"
+        aria-label="Thay đổi chiều cao console"
         onPointerDown={startResize}
-        className="absolute inset-x-0 -top-1 h-2 cursor-ns-resize"
-      />
-      <header className="flex h-8 shrink-0 items-center gap-2 border-b border-white/[0.07] px-3">
+        className="absolute inset-x-0 -top-1.5 h-3 cursor-ns-resize flex items-center justify-center"
+      >
+        <span className="h-1 w-10 rounded-full bg-white/20" aria-hidden="true" />
+      </div>
+      <header className="flex h-10 shrink-0 items-center gap-2.5 border-b border-white/[0.08] px-4">
         <span
           aria-hidden="true"
           className={cn(
-            "size-1.5 rounded-full",
+            "size-2 rounded-full",
             paused
-              ? "bg-amber-400"
+              ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
               : connected
-                ? "bg-emerald-400 shadow-[0_0_6px_1px_rgba(52,211,153,0.7)]"
-                : "bg-white/25"
+                ? "bg-emerald-400 shadow-[0_0_8px_1px_rgba(52,211,153,0.8)]"
+                : "bg-slate-500"
           )}
         />
-        <span className="font-mono text-[11px] uppercase tracking-wider text-white/60">
-          Live Console {paused ? "· paused" : ""}
+        <span className="text-xs font-semibold text-white">
+          Live Console {paused ? "· Tạm dừng" : ""}
         </span>
-        <span className="font-mono text-[10px] text-white/30">{lines.length} lines</span>
+        <span className="font-mono text-[11px] tabular-nums text-sky-300/80">
+          {lines.length} dòng
+        </span>
         <div className="ml-auto flex items-center gap-1">
-          <button type="button" onClick={togglePause} className={iconBtn} aria-label={paused ? "Resume" : "Pause"} title={paused ? "Resume" : "Pause"}>
+          <button type="button" onClick={togglePause} className={iconBtn} aria-label={paused ? "Tiếp tục" : "Tạm dừng"} title={paused ? "Tiếp tục" : "Tạm dừng"}>
             <span className="material-symbols-outlined text-[16px]">{paused ? "play_arrow" : "pause"}</span>
           </button>
-          <button type="button" onClick={clearLogs} className={iconBtn} aria-label="Clear" title="Clear">
+          <button type="button" onClick={clearLogs} className={iconBtn} aria-label="Xóa nhật ký" title="Xóa nhật ký">
             <span className="material-symbols-outlined text-[16px]">delete_sweep</span>
           </button>
           <button
@@ -203,16 +207,16 @@ export default function LiveConsoleDrawer() {
               setOpen(false);
             }}
             className={iconBtn}
-            aria-label="Close console"
-            title="Close (Ctrl+`)"
+            aria-label="Đóng console"
+            title="Đóng (Ctrl+`)"
           >
             <span className="material-symbols-outlined text-[16px]">close</span>
           </button>
         </div>
       </header>
-      <div ref={scrollRef} className="custom-scrollbar min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-[11px] leading-[1.55]">
+      <div ref={scrollRef} className="custom-scrollbar glass-well m-2.5 mt-2 rounded-xl min-h-0 flex-1 overflow-auto px-3.5 py-2.5 font-mono text-[11px] tabular-nums leading-[1.6]">
         {lines.length === 0 ? (
-          <p className="text-white/30">{connected ? "Waiting for logs…" : "Connecting…"}</p>
+          <p className="text-slate-400">{connected ? "Đang chờ nhật ký…" : "Đang kết nối luồng SSE…"}</p>
         ) : (
           lines.map((text, i) => (
             <div key={i} className={cn("whitespace-pre-wrap break-all", lineTone(text))}>

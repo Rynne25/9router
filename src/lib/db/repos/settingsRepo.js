@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS = {
   outboundProxyUrl: "",
   outboundNoProxy: "",
   mitmRouterBaseUrl: DEFAULT_MITM_ROUTER_BASE,
+  mitmAutoFailSafe: true,
   dnsToolEnabled: {},
   rtkEnabled: true,
   toonEnabled: true,

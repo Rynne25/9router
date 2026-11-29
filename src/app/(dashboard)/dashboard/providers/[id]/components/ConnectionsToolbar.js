@@ -5,7 +5,7 @@ import { Button, Toggle } from "@/shared/components";
 import { MagneticButton } from "@/shared/components/hud";
 
 /**
- * Compact Cyber-Bento connections toolbar with magnetic quick actions, proxy,
+ * Compact Bento connections toolbar with quick actions, proxy assignment,
  * bulk delete, Test All (One-by-One), Antigravity batch actions, and routing strategy toggles.
  */
 export default function ConnectionsToolbar({
@@ -41,7 +41,7 @@ export default function ConnectionsToolbar({
   return (
     <div className="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
       <div className="flex flex-wrap items-center gap-2.5">
-        <h2 className="text-lg font-semibold tracking-tight">Kết nối</h2>
+        <h2 className="text-base sm:text-lg font-semibold tracking-tight text-text-main">Danh sách kết nối</h2>
         {!isCompatible && isOAuth && typeof onTriggerOAuth === "function" && (
           <MagneticButton strength={4}>
             <Button
@@ -74,7 +74,7 @@ export default function ConnectionsToolbar({
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         {connectionsCount > 0 && proxyPoolsCount > 0 && (
           <Button
             size="sm"
@@ -103,21 +103,19 @@ export default function ConnectionsToolbar({
               </Button>
             )}
 
-            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-black/10 bg-black/[0.02] p-1 backdrop-blur-sm dark:border-white/10 dark:bg-white/[0.03]">
-              <MagneticButton strength={4}>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  icon="sync"
-                  onClick={onRunOneByOneTest}
-                  disabled={oneByOneRunning}
-                  data-cursor-target
-                  className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
-                  title="Kiểm tra kết nối tuần tự từng tài khoản (One-by-One)"
-                >
-                  {oneByOneRunning ? "Đang test..." : "Test All"}
-                </Button>
-              </MagneticButton>
+            <div className="glass-well flex flex-wrap items-center gap-1 rounded-xl p-1">
+              <Button
+                size="xs"
+                variant="ghost"
+                icon="sync"
+                onClick={onRunOneByOneTest}
+                disabled={oneByOneRunning}
+                data-cursor-target
+                className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-sky-400/12 hover:text-sky-300"
+                title="Kiểm tra kết nối tuần tự từng tài khoản"
+              >
+                {oneByOneRunning ? "Đang kiểm tra..." : "Kiểm tra tất cả"}
+              </Button>
 
               {oneByOneRunning && (
                 <Button
@@ -127,7 +125,7 @@ export default function ConnectionsToolbar({
                   onClick={onStopOneByOneTest}
                   disabled={oneByOneStopping}
                   data-cursor-target
-                  className="h-7 whitespace-nowrap px-2 text-xs text-rose-500 hover:bg-rose-500/10"
+                  className="h-7 whitespace-nowrap px-2 text-xs text-rose-400 hover:bg-rose-500/12"
                   title="Dừng kiểm tra"
                 >
                   {oneByOneStopping ? "Đang dừng..." : "Dừng"}
@@ -136,7 +134,7 @@ export default function ConnectionsToolbar({
 
               {isAntigravity && (
                 <>
-                  <div className="mx-0.5 hidden h-4 w-px bg-black/10 dark:bg-white/10 sm:block" />
+                  <div className="mx-0.5 hidden h-4 w-px bg-white/10 sm:block" />
                   <Button
                     size="xs"
                     variant="ghost"
@@ -144,26 +142,24 @@ export default function ConnectionsToolbar({
                     onClick={onRefreshAllAntigravity}
                     disabled={antigravityRefreshingAll}
                     data-cursor-target
-                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
+                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-sky-400/12 hover:text-sky-300"
                     title="Làm mới tất cả Quota và thông tin tài khoản"
                   >
                     {antigravityRefreshingAll ? "Đang làm mới..." : "Làm mới"}
                   </Button>
 
-                  <MagneticButton strength={4}>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon="local_fire_department"
-                      onClick={onOpenWarmupConfirm}
-                      disabled={antigravityWarmingUpAll}
-                      data-cursor-target
-                      className="h-7 whitespace-nowrap px-2.5 text-xs text-amber-600 hover:bg-amber-500/10 hover:text-amber-500 dark:text-amber-400"
-                      title="Làm nóng (Warmup) tất cả tài khoản"
-                    >
-                      {antigravityWarmingUpAll ? "Đang Warmup..." : "Warmup"}
-                    </Button>
-                  </MagneticButton>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    icon="local_fire_department"
+                    onClick={onOpenWarmupConfirm}
+                    disabled={antigravityWarmingUpAll}
+                    data-cursor-target
+                    className="h-7 whitespace-nowrap px-2.5 text-xs text-amber-300 hover:bg-amber-400/12"
+                    title="Làm nóng (Warmup) tất cả tài khoản"
+                  >
+                    {antigravityWarmingUpAll ? "Đang Warmup..." : "Warmup"}
+                  </Button>
 
                   <Button
                     size="xs"
@@ -172,45 +168,43 @@ export default function ConnectionsToolbar({
                     onClick={onExportAntigravity}
                     disabled={antigravityExporting}
                     data-cursor-target
-                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-brand-500/10 hover:text-brand-600 dark:hover:text-brand-300"
+                    className="h-7 whitespace-nowrap px-2.5 text-xs hover:bg-sky-400/12 hover:text-sky-300"
                     title="Xuất toàn bộ Token ra file JSON"
                   >
                     {antigravityExporting ? "Đang xuất..." : "Xuất Token"}
                   </Button>
 
-                  <MagneticButton strength={4}>
-                    <Button
-                      size="xs"
-                      variant="ghost"
-                      icon="playlist_add"
-                      onClick={onOpenBulkImportAntigravity}
-                      data-cursor-target
-                      className="h-7 whitespace-nowrap px-2.5 text-xs text-brand-700 hover:bg-brand-500/15 hover:text-brand-600 dark:text-brand-300 dark:hover:text-brand-200"
-                      title="Nhập hàng loạt tài khoản từ JSON hoặc DB IDE"
-                    >
-                      Bulk Import
-                    </Button>
-                  </MagneticButton>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    icon="playlist_add"
+                    onClick={onOpenBulkImportAntigravity}
+                    data-cursor-target
+                    className="h-7 whitespace-nowrap px-2.5 text-xs text-indigo-300 hover:bg-indigo-500/15"
+                    title="Nhập hàng loạt tài khoản từ JSON hoặc DB IDE"
+                  >
+                    Nhập hàng loạt
+                  </Button>
                 </>
               )}
             </div>
           </>
         )}
 
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-black/10 bg-black/[0.02] px-2.5 py-1.5 dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="glass-well flex flex-wrap items-center gap-3 rounded-xl px-3 py-1.5">
           <div className="flex items-center gap-2">
-            <span className="whitespace-nowrap text-xs font-medium text-text-muted">Round Robin</span>
+            <span className="whitespace-nowrap text-xs font-medium text-text-muted">Round-Robin</span>
             <Toggle checked={providerStrategy === "round-robin"} onChange={onRoundRobinToggle} />
           </div>
           <div
-            className="flex items-center gap-2 border-l border-black/10 pl-2.5 dark:border-white/10"
+            className="flex items-center gap-2 border-l border-white/10 pl-2.5"
             title="Ưu tiên tài khoản có cửa sổ Quota reset sớm nhất; tài khoản cạn Quota xếp cuối"
           >
             <span className="whitespace-nowrap text-xs font-medium text-text-muted">Reset sớm nhất</span>
             <Toggle checked={providerStrategy === "soonest-reset"} onChange={onSoonestResetToggle} />
           </div>
           {providerStrategy === "round-robin" && (
-            <div className="flex items-center gap-1.5 border-l border-black/10 pl-2.5 dark:border-white/10">
+            <div className="flex items-center gap-1.5 border-l border-white/10 pl-2.5">
               <span className="text-xs text-text-muted">Sticky:</span>
               <input
                 type="number"
@@ -218,7 +212,7 @@ export default function ConnectionsToolbar({
                 value={providerStickyLimit}
                 onChange={(e) => onStickyLimitChange(e.target.value)}
                 placeholder="1"
-                className="w-14 rounded-md border border-border bg-background px-2 py-1 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                className="glass-well w-14 rounded-lg px-2 py-1 font-mono text-xs tabular-nums focus:border-sky-400/50 focus:outline-none"
               />
             </div>
           )}

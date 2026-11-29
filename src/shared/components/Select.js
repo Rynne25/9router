@@ -31,13 +31,13 @@ export default function Select({
           disabled={disabled}
           className={cn(
             "w-full py-2.5 px-3 pr-10 text-sm text-text-main",
-            "bg-surface-2 border border-border rounded-xl appearance-none",
-            "hover:border-brand-500/35",
-            "focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-500 focus:shadow-[0_0_14px_-4px_rgba(99,116,255,0.30)]",
+            "glass-well rounded-xl appearance-none",
+            "hover:border-white/[0.16]",
+            "focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400/60 focus:shadow-[0_0_16px_-4px_rgba(56,189,248,0.35)]",
             "transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed",
             "text-[16px] sm:text-sm",
             error &&
-              "ring-1 ring-rose-500 focus:ring-2 focus:ring-rose-500/40 border-rose-500/60",
+              "ring-1 ring-rose-400 focus:ring-2 focus:ring-rose-400/40 border-rose-400/60",
             selectClassName
           )}
           {...props}

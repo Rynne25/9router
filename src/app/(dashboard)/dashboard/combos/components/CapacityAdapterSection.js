@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card, Button, ModelSelectModal, CapacityBadges, Toggle } from "@/shared/components";
+import { Button, ModelSelectModal, CapacityBadges, Toggle } from "@/shared/components";
 import {
   CAPACITY_ADAPTER_CAPS,
   DEFAULT_FALLBACK_MODEL,
@@ -54,34 +54,34 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
   };
 
   return (
-    <Card padding="sm" className={`group ${!enabled ? "opacity-50" : ""}`}>
+    <div className={`glass-panel rounded-2xl p-4 transition-all ${!enabled ? "opacity-55" : ""}`}>
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
+        <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
           <Toggle
             checked={enabled}
             onChange={(v) => patch({ enabled: v })}
-            aria-label={`Enable ${cap.label} adapter`}
+            aria-label={`Bật bộ điều hợp ${cap.label}`}
           />
-          <div className="size-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-primary text-[18px]">{cap.icon}</span>
+          <div className="size-9 rounded-xl bg-gradient-to-br from-sky-400/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
+            <span className="material-symbols-outlined text-sky-300 text-[18px]">{cap.icon}</span>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <code className="font-mono text-sm font-medium">{cap.label}</code>
-              <span className="text-[10px] text-text-muted">— {cap.desc}</span>
+            <div className="flex items-center gap-2">
+              <code className="font-mono text-sm font-semibold text-text-main">{cap.label}</code>
+              <span className="text-xs text-text-muted">— {cap.desc}</span>
             </div>
           </div>
         </div>
 
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:shrink-0">
-          <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer select-none">
+          <label className="glass-well flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-text-muted cursor-pointer select-none">
             <Toggle
               checked={roundRobin}
               onChange={(v) => patch({ roundRobin: v })}
               disabled={!enabled}
-              aria-label={`Round-robin ${cap.label} adapter`}
+              aria-label={`Xoay vòng ${cap.label}`}
             />
-            <span>Round</span>
+            <span>Xoay vòng</span>
           </label>
           <Button
             icon="add"
@@ -89,39 +89,39 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
             size="sm"
             onClick={() => setShowModelSelect(true)}
             disabled={!enabled}
-            title={`Add ${cap.label} model`}
+            title={`Thêm model ${cap.label}`}
           >
-            Add Model
+            Thêm Model
           </Button>
         </div>
       </div>
 
       {models.length === 0 ? (
-        <div className="mt-3 py-2 text-center text-xs text-text-muted italic">
-          No models in pool (will fallback to {DEFAULT_FALLBACK_MODEL})
+        <div className="glass-well mt-3 py-3 rounded-xl text-center text-xs text-text-muted italic">
+          Chưa có model trong pool (sẽ tự động chuyển về {DEFAULT_FALLBACK_MODEL})
         </div>
       ) : (
-        <div className="mt-3 overflow-hidden rounded-lg border border-border/50">
+        <div className="glass-well mt-3 overflow-hidden rounded-xl border border-white/[0.08]">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border/40 bg-black/[0.02] text-text-muted dark:bg-white/[0.02]">
-                <th className="w-12 px-3 py-1.5 font-medium text-center">#</th>
-                <th className="px-3 py-1.5 font-medium">Model</th>
-                <th className="w-24 px-3 py-1.5 font-medium text-center">Order</th>
-                <th className="w-12 px-3 py-1.5 font-medium text-right"></th>
+              <tr className="border-b border-white/[0.08] bg-white/[0.02] text-text-muted">
+                <th className="w-12 px-3 py-2 font-medium text-center">#</th>
+                <th className="px-3 py-2 font-medium">Model</th>
+                <th className="w-24 px-3 py-2 font-medium text-center">Thứ tự</th>
+                <th className="w-12 px-3 py-2 font-medium text-right"></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/30 font-mono">
+            <tbody className="divide-y divide-white/[0.06] font-mono">
               {models.map((model, index) => (
-                <tr key={`${model}-${index}`} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors">
+                <tr key={`${model}-${index}`} className="hover:bg-white/[0.02] transition-colors">
                   <td className="px-3 py-2 text-center text-text-muted text-[11px] font-sans">#{index + 1}</td>
                   <td className="px-3 py-2 text-text-main">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="truncate">{model}</span>
                       <CapacityBadges caps={getCaps?.(model)} />
                       {model === DEFAULT_FALLBACK_MODEL && (
-                        <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                          free default
+                        <span className="rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2 py-0.5 font-sans text-[10px] font-medium text-emerald-300">
+                          mặc định miễn phí
                         </span>
                       )}
                     </div>
@@ -132,12 +132,12 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
                         type="button"
                         onClick={() => handleMove(index, -1)}
                         disabled={!enabled || index === 0}
-                        className={`p-1 rounded transition-colors ${
+                        className={`p-1 rounded-lg transition-colors ${
                           !enabled || index === 0
                             ? "text-text-muted/20 cursor-not-allowed"
-                            : "text-text-muted hover:text-primary hover:bg-black/5 dark:hover:bg-white/5"
+                            : "text-text-muted hover:text-sky-300 hover:bg-white/10"
                         }`}
-                        title="Move up"
+                        title="Di chuyển lên"
                       >
                         <span className="material-symbols-outlined text-[16px] leading-none">arrow_upward</span>
                       </button>
@@ -145,12 +145,12 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
                         type="button"
                         onClick={() => handleMove(index, 1)}
                         disabled={!enabled || index === models.length - 1}
-                        className={`p-1 rounded transition-colors ${
+                        className={`p-1 rounded-lg transition-colors ${
                           !enabled || index === models.length - 1
                             ? "text-text-muted/20 cursor-not-allowed"
-                            : "text-text-muted hover:text-primary hover:bg-black/5 dark:hover:bg-white/5"
+                            : "text-text-muted hover:text-sky-300 hover:bg-white/10"
                         }`}
-                        title="Move down"
+                        title="Di chuyển xuống"
                       >
                         <span className="material-symbols-outlined text-[16px] leading-none">arrow_downward</span>
                       </button>
@@ -161,12 +161,12 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
                       type="button"
                       onClick={() => handleRemove(index)}
                       disabled={!enabled}
-                      className={`p-1 rounded transition-colors ${
+                      className={`p-1 rounded-lg transition-colors ${
                         !enabled
                           ? "text-text-muted/20 cursor-not-allowed"
-                          : "text-text-muted hover:text-red-500 hover:bg-red-500/10"
+                          : "text-text-muted hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
                       }`}
-                      title="Remove model"
+                      title="Xóa model"
                     >
                       <span className="material-symbols-outlined text-[16px] leading-none">close</span>
                     </button>
@@ -187,28 +187,26 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
           onSelectBatch={handleSelectBatch}
           onDeselectBatch={handleDeselectBatch}
           activeProviders={activeProviders}
-          title={`Add ${cap.label} Model`}
+          title={`Thêm Model ${cap.label}`}
           addedModelValues={models}
           capFilter={cap.key}
           closeOnSelect={false}
         />
       )}
-    </Card>
+    </div>
   );
 }
 
 export default function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, getCaps }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">Vision Adapter</p>
-          <p className="text-xs text-text-muted mt-0.5">
-            Your model can&apos;t read image/audio? Auto-switches to a model in the pool below.
-          </p>
-        </div>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold tracking-tight text-text-main">Bộ điều hợp Năng lực (Capacity Adapter)</h2>
+        <p className="text-xs text-text-muted">
+          Nếu model yêu cầu không đọc được hình ảnh hoặc âm thanh, hệ thống tự động định tuyến sang model trong nhóm dự phòng tương ứng bên dưới.
+        </p>
       </div>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {CAPACITY_ADAPTER_CAPS.map((cap) => (
           <CapacityAdapterCap
             key={cap.key}

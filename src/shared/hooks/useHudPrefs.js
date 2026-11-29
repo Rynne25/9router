@@ -9,7 +9,7 @@ const PREFS_EVENT = "9router-hud-prefs-change";
 const OPEN_PALETTE_EVENT = "9router-open-cmd-palette";
 
 export const CURSOR_PRESETS = ["reticle", "fluid", "magnetic", "off"];
-const DEFAULT_CURSOR_PRESET = "magnetic";
+const DEFAULT_CURSOR_PRESET = "off";
 
 let paletteOpenState = false;
 const paletteListeners = new Set();

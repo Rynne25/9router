@@ -48,13 +48,13 @@ describe("Gemini 4 Neon Integration Tests", () => {
   });
 
   it.each([
-    ["gemini-4-neon-extra", "extra"],
+    ["gemini-4-neon-extra", "xhigh"],
     ["gemini-4-neon-high", "high"],
     ["gemini-4-neon-medium", "medium"],
     ["gemini-4-neon-low", "low"],
   ])("maps %s to wire model and preserves %s thinkingLevel end-to-end", (modelId, expectedLevel) => {
     const upstreamModel = getModelUpstreamId("ag", modelId);
-    expect(upstreamModel).toBe(`${modelId}(${expectedLevel})`);
+    expect(upstreamModel).toBe(`${modelId}(${modelId.endsWith("-extra") ? "extra" : expectedLevel})`);
 
     const body = {
       model: stripThinkingSuffix(upstreamModel),
@@ -75,6 +75,28 @@ describe("Gemini 4 Neon Integration Tests", () => {
     expect(finalBody.model).toBe(modelId);
     expect(finalBody.request.generationConfig.thinkingConfig).toEqual({
       thinkingLevel: expectedLevel,
+      includeThoughts: true,
+    });
+  });
+
+  it("normalizes extra thinkingLevel to high on Gemini 4 Argon to prevent upstream HTTP 400", () => {
+    const upstreamModel = getModelUpstreamId("ag", "gemini-4-argon-extra");
+    const body = {
+      model: stripThinkingSuffix(upstreamModel),
+      request: {
+        contents: [{ role: "user", parts: [{ text: "hello" }] }],
+        generationConfig: {},
+      },
+    };
+    applyThinking("antigravity", upstreamModel, body, "antigravity");
+    const finalBody = new AntigravityExecutor().transformRequest(
+      "gemini-4-argon-extra",
+      body,
+      true,
+      { projectId: "project", connectionId: "connection" },
+    );
+    expect(finalBody.request.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: "high",
       includeThoughts: true,
     });
   });

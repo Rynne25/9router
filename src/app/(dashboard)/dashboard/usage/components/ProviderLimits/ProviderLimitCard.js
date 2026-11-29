@@ -153,15 +153,15 @@ export default function ProviderLimitCard({
         return (
           <div className="space-y-3">
             {pairedRows.length > 0 && (
-              <div className="liquid-glass-panel rounded-xl p-2.5 space-y-2.5">
-                <div className="flex items-center justify-between border-b border-black/[0.06] pb-1.5 dark:border-white/[0.08]">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                    <span className="material-symbols-outlined text-[13px] text-primary">
+              <div className="glass-well rounded-xl p-2.5 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="material-symbols-outlined text-[13px] text-sky-400">
                       view_column_2
                     </span>
                     <span>Gộp theo dòng Model (5h / Ngày • Tuần)</span>
                   </div>
-                  <span className="text-[10px] tabular-nums text-text-muted/70">
+                  <span className="font-mono text-[10px] tabular-nums text-slate-400">
                     {pairedRows.length} dòng
                   </span>
                 </div>
@@ -169,7 +169,7 @@ export default function ProviderLimitCard({
                   {pairedRows.map((row) => (
                     <div
                       key={row.familyKey}
-                      className="rounded-xl border border-black/[0.06] bg-white/40 p-2.5 dark:border-white/[0.08] dark:bg-white/[0.02] space-y-2"
+                      className="glass-panel rounded-xl p-2.5 space-y-2"
                     >
                       <div className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
                         <span className="material-symbols-outlined text-[15px] text-primary">
@@ -208,16 +208,16 @@ export default function ProviderLimitCard({
             )}
 
             {singleRows.length > 0 && (
-              <div className="liquid-glass-panel rounded-xl p-2.5 space-y-2.5">
+              <div className="glass-well rounded-xl p-2.5 space-y-2.5">
                 {pairedRows.length > 0 && (
-                  <div className="flex items-center justify-between border-b border-black/[0.06] pb-1.5 dark:border-white/[0.08]">
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">
-                      <span className="material-symbols-outlined text-[13px] text-sky-500">
+                  <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <span className="material-symbols-outlined text-[13px] text-sky-400">
                         tune
                       </span>
                       <span>Model đơn lẻ & Chuyên biệt</span>
                     </div>
-                    <span className="text-[10px] tabular-nums text-text-muted/70">
+                    <span className="font-mono text-[10px] tabular-nums text-slate-400">
                       {singleRows.length}
                     </span>
                   </div>

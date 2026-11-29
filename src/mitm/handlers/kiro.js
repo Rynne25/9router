@@ -1,6 +1,6 @@
 const { err } = require("../logger");
 const { IS_DEV } = require("../config");
-const { fetchRouter, pipeTransformedEventStream } = require("./base");
+const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeTransformedEventStream } = require("./base");
 const fs = require("fs");
 const path = require("path");
 
@@ -515,7 +515,7 @@ function emitFinish(state) {
  * @param {Buffer} bodyBuffer - Request body buffer
  * @param {string} mappedModel - Model name after MITM alias mapping
  */
-async function intercept(req, res, bodyBuffer, mappedModel) {
+async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
   try {
     // Detect and handle binary data (e.g., continuation requests with EventStream frames)
     if (isBinaryEventStream(bodyBuffer)) {
@@ -543,24 +543,32 @@ async function intercept(req, res, bodyBuffer, mappedModel) {
     };
 
     // 3: Forward to 9router
-    const routerRes = await fetchRouter(openaiBody, "/v1/chat/completions", req.headers);
+    const routerRes = await fetchRouterWithFailSafe(openaiBody, "/v1/chat/completions", req.headers, res);
 
     // 4 + 5: Re-encode response as AWS EventStream binary using standard pipeline
     const state = initKiroState(mappedModel);
 
     await pipeTransformedEventStream(routerRes, res, convertOpenAIToKiro, state);
   } catch (error) {
+    if (await tryFailSafePassthrough("kiro", error, req, res, bodyBuffer, passthrough)) {
+      return;
+    }
+    if ((error.name === "AbortError" && !error.__mitmRouterDown) || res.destroyed) {
+      return;
+    }
     err(`[Kiro MITM] Request processing failed: ${error.message}`);
     if (!res.headersSent) {
       res.writeHead(500, { "Content-Type": "application/json" });
     }
-    res.end(JSON.stringify({ 
-      error: { 
-        message: error.message, 
-        type: "mitm_error",
-        handler: "kiro"
-      } 
-    }));
+    if (!res.writableEnded) {
+      res.end(JSON.stringify({ 
+        error: { 
+          message: error.message, 
+          type: "mitm_error",
+          handler: "kiro"
+        } 
+      }));
+    }
   }
 }
 

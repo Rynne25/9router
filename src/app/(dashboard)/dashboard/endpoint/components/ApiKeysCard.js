@@ -1,7 +1,7 @@
 "use client";
 
 import PropTypes from "prop-types";
-import { Card, Button, Input, Modal, Toggle } from "@/shared/components";
+import { Button, Input, Modal, Toggle } from "@/shared/components";
 import SecurityWarning from "./SecurityWarning";
 import KeyAccessControls from "./KeyAccessControls";
 
@@ -29,24 +29,24 @@ export default function ApiKeysCard({
 }) {
   return (
     <>
-      <Card id="require-api-key">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <span className="material-symbols-outlined text-primary">
+      <section id="require-api-key" className="glass-panel rounded-2xl p-4 sm:p-5 border border-white/10 flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm sm:text-base font-bold text-text-main flex items-center gap-2">
+            <span className="material-symbols-outlined text-indigo-400 text-[18px]">
               vpn_key
             </span>
-            API Keys
+            <span>Danh sách Khóa API</span>
           </h2>
-          <Button icon="add" onClick={() => setShowAddModal(true)}>
-            Create Key
+          <Button icon="add" onClick={() => setShowAddModal(true)} size="sm" variant="primary">
+            Tạo khóa mới
           </Button>
         </div>
 
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-border">
+        <div className="glass-well rounded-xl p-3.5 flex items-center justify-between gap-3">
           <div>
-            <p className="font-medium">Require API key</p>
-            <p className="text-sm text-text-muted">
-              Requests without a valid key will be rejected
+            <p className="font-semibold text-xs sm:text-sm text-text-main">Bắt buộc xác thực API Key</p>
+            <p className="text-xs text-text-muted mt-0.5">
+              Từ chối mọi yêu cầu /v1 không mang theo khóa API hợp lệ
             </p>
           </div>
           <Toggle
@@ -56,78 +56,88 @@ export default function ApiKeysCard({
         </div>
 
         {isRemoteHost && !requireApiKey && (
-          <div className="mb-4 -mt-2">
-            <SecurityWarning message="Endpoint is exposed without an API key." />
+          <div className="-mt-1">
+            <SecurityWarning message="Cảnh báo: Điểm gọi API đang mở tự do trên mạng mà không cần API key." />
           </div>
         )}
 
         {keys.length === 0 ? (
-          <div className="text-center py-12">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
-              <span className="material-symbols-outlined text-[32px]">
+          <div className="text-center py-10 glass-well rounded-xl border border-dashed border-white/10">
+            <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-indigo-500/15 text-indigo-300 mb-3 border border-indigo-400/30">
+              <span className="material-symbols-outlined text-[24px]">
                 vpn_key
               </span>
             </div>
-            <p className="text-text-main font-medium mb-1">No API keys yet</p>
-            <p className="text-sm text-text-muted mb-4">
-              Create your first API key to get started
+            <p className="text-text-main font-semibold text-sm mb-1">Chưa có khóa API nào</p>
+            <p className="text-xs text-text-muted mb-3">
+              Tạo khóa API đầu tiên để bảo vệ endpoint /v1 của bạn
             </p>
-            <Button icon="add" onClick={() => setShowAddModal(true)}>
-              Create Key
+            <Button icon="add" size="sm" variant="primary" onClick={() => setShowAddModal(true)}>
+              Tạo khóa mới
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-2">
             {keys.map((key) => (
               <div
                 key={key.id}
-                className={`group flex items-start justify-between gap-3 py-3 border-b border-black/[0.03] dark:border-white/[0.03] last:border-b-0 ${
-                  key.isActive === false ? "opacity-60" : ""
+                className={`group glass-well rounded-xl p-3.5 flex items-start justify-between gap-3 transition-all ${
+                  key.isActive === false ? "opacity-60" : "hover:border-sky-400/30"
                 }`}
               >
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium">{key.name}</p>
-                  <div className="flex items-center gap-2 mt-1 min-w-0 flex-wrap">
-                    <code className="text-xs text-text-muted font-mono break-all min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-text-main">{key.name}</p>
+                    {key.isActive === false && (
+                      <span className="text-[10px] font-mono px-2 py-0.2 rounded-full border border-amber-400/40 bg-amber-500/15 text-amber-300 font-bold">
+                        Đang tạm dừng
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-1.5 min-w-0 flex-wrap">
+                    <code className="text-xs text-sky-300 font-mono break-all min-w-0 bg-black/40 px-2 py-0.5 rounded border border-white/10">
                       {visibleKeys.has(key.id) ? key.key : maskKey(key.key)}
                     </code>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
+                        type="button"
                         onClick={() => toggleKeyVisibility(key.id)}
-                        className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded text-text-muted hover:text-primary transition-all"
+                        className="p-1 hover:bg-white/[0.06] rounded text-text-muted hover:text-sky-300 transition-all cursor-pointer"
                         title={
-                          visibleKeys.has(key.id) ? "Hide key" : "Show key"
+                          visibleKeys.has(key.id) ? "Ẩn khóa" : "Hiện khóa"
                         }
                       >
-                        <span className="material-symbols-outlined text-[14px]">
+                        <span className="material-symbols-outlined text-[15px]">
                           {visibleKeys.has(key.id)
                             ? "visibility_off"
                             : "visibility"}
                         </span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => copy(key.key, key.id)}
-                        className="p-1 hover:bg-black/5 dark:hover:bg-white/5 rounded text-text-muted hover:text-primary transition-all"
+                        className="p-1 hover:bg-white/[0.06] rounded text-text-muted hover:text-sky-300 transition-all cursor-pointer"
+                        title="Chép khóa"
                       >
-                        <span className="material-symbols-outlined text-[14px]">
+                        <span className="material-symbols-outlined text-[15px]">
                           {copied === key.id ? "check" : "content_copy"}
                         </span>
                       </button>
                     </div>
                   </div>
-                  <p className="text-xs text-text-muted mt-1">
-                    Created {new Date(key.createdAt).toLocaleDateString()}
+
+                  <p className="text-[11px] font-mono text-text-muted mt-1.5">
+                    Tạo ngày {new Date(key.createdAt).toLocaleDateString()}
                   </p>
-                  {key.isActive === false && (
-                    <p className="text-xs text-orange-500 mt-1">Paused</p>
-                  )}
+
                   <KeyAccessControls
                     apiKey={key}
                     onChange={(access) => handleUpdateKeyAccess(key.id, access)}
                     onRequestRestrict={() =>
                       onRequestConfirm({
-                        title: "Restrict API Key",
-                        message: `Restrict API key "${key.name}"?\n\nIt will only be able to call the combos and models you add. Until you add one, it can call nothing.`,
+                        title: "Giới hạn quyền khóa API",
+                        message: `Giới hạn quyền khóa API "${key.name}"?\n\nKhóa sẽ chỉ được phép gọi các combo và model được chỉ định. Cho đến khi bạn thêm model, khóa sẽ không thể gọi API.`,
                         onConfirm: async () => {
                           onRequestConfirm(null);
                           handleUpdateKeyAccess(key.id, {
@@ -139,6 +149,7 @@ export default function ApiKeysCard({
                     }
                   />
                 </div>
+
                 <div className="flex items-center gap-2 shrink-0 pt-0.5">
                   <Toggle
                     size="sm"
@@ -146,8 +157,8 @@ export default function ApiKeysCard({
                     onChange={(checked) => {
                       if (key.isActive && !checked) {
                         onRequestConfirm({
-                          title: "Pause API Key",
-                          message: `Pause API key "${key.name}"?\n\nThis key will stop working immediately but can be resumed later.`,
+                          title: "Tạm dừng khóa API",
+                          message: `Tạm dừng khóa API "${key.name}"?\n\nKhóa này sẽ ngừng hoạt động ngay lập tức nhưng có thể bật lại bất kỳ lúc nào.`,
                           onConfirm: async () => {
                             onRequestConfirm(null);
                             handleToggleKey(key.id, checked);
@@ -157,11 +168,13 @@ export default function ApiKeysCard({
                         handleToggleKey(key.id, checked);
                       }
                     }}
-                    title={key.isActive ? "Pause key" : "Resume key"}
+                    title={key.isActive ? "Tạm dừng khóa" : "Kích hoạt lại khóa"}
                   />
                   <button
+                    type="button"
                     onClick={() => handleDeleteKey(key.id)}
-                    className="p-2 hover:bg-red-500/10 rounded text-red-500 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
+                    className="p-2 hover:bg-rose-500/15 rounded-lg text-rose-400 transition-all cursor-pointer"
+                    title="Xóa khóa API"
                   >
                     <span className="material-symbols-outlined text-[18px]">
                       delete
@@ -172,31 +185,32 @@ export default function ApiKeysCard({
             ))}
           </div>
         )}
-      </Card>
+      </section>
 
       {/* Add Key Modal */}
       <Modal
         isOpen={showAddModal}
-        title="Create API Key"
+        title="Tạo khóa API mới"
         onClose={() => {
           setShowAddModal(false);
           setNewKeyName("");
         }}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 text-text-main">
           <Input
-            label="Key Name"
+            label="Tên khóa API"
             value={newKeyName}
             onChange={(e) => setNewKeyName(e.target.value)}
-            placeholder="Production Key"
+            placeholder="Ví dụ: Cursor Production Key"
           />
           <div className="flex gap-2">
             <Button
               onClick={handleCreateKey}
               fullWidth
               disabled={!newKeyName.trim()}
+              variant="primary"
             >
-              Create
+              Tạo khóa
             </Button>
             <Button
               onClick={() => {
@@ -206,7 +220,7 @@ export default function ApiKeysCard({
               variant="ghost"
               fullWidth
             >
-              Cancel
+              Hủy
             </Button>
           </div>
         </div>
@@ -215,34 +229,34 @@ export default function ApiKeysCard({
       {/* Created Key Modal */}
       <Modal
         isOpen={!!createdKey}
-        title="API Key Created"
+        title="Đã tạo Khóa API thành công"
         onClose={() => setCreatedKey(null)}
       >
-        <div className="flex flex-col gap-4">
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-            <p className="text-sm text-yellow-800 dark:text-yellow-200 mb-2 font-medium">
-              Save this key now!
+        <div className="flex flex-col gap-4 text-text-main">
+          <div className="bg-amber-500/12 border border-amber-400/30 rounded-xl p-4">
+            <p className="text-xs sm:text-sm text-amber-200 mb-1 font-semibold">
+              Lưu khóa này ngay bây giờ!
             </p>
-            <p className="text-sm text-yellow-700 dark:text-yellow-300">
-              Store this key securely. You can view or copy it later from the API Keys list.
+            <p className="text-xs text-text-muted">
+              Lưu trữ khóa này ở nơi an toàn. Bạn có thể xem hoặc sao chép lại sau trong danh sách Khóa API.
             </p>
           </div>
           <div className="flex gap-2">
             <Input
               value={createdKey || ""}
               readOnly
-              className="flex-1 font-mono text-sm"
+              className="flex-1 font-mono text-xs bg-black/40"
             />
             <Button
               variant="secondary"
               icon={copied === "created_key" ? "check" : "content_copy"}
               onClick={() => copy(createdKey, "created_key")}
             >
-              {copied === "created_key" ? "Copied!" : "Copy"}
+              {copied === "created_key" ? "Đã chép" : "Chép"}
             </Button>
           </div>
-          <Button onClick={() => setCreatedKey(null)} fullWidth>
-            Done
+          <Button onClick={() => setCreatedKey(null)} fullWidth variant="primary">
+            Hoàn tất
           </Button>
         </div>
       </Modal>

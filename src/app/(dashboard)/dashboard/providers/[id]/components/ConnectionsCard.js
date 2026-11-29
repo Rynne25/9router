@@ -2,7 +2,6 @@
 
 import PropTypes from "prop-types";
 import { NoAuthProxyCard } from "@/shared/components";
-import { HudFrame } from "@/shared/components/hud";
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 import { cn } from "@/shared/utils/cn";
 import ConnectionRow from "../ConnectionRow";
@@ -11,7 +10,7 @@ import AddConnectionActions from "./AddConnectionActions";
 import { AUTO_PING_SETTINGS_KEYS } from "../utils/providerMeta";
 
 /**
- * Render connections card: compact Cyber-Bento toolbar, Antigravity feedback & tier tabs,
+ * Render connections card: Obsidian Prism Glass toolbar, Antigravity feedback & tier tabs,
  * selection controls, scrollable ConnectionRow list, and add actions.
  */
 export default function ConnectionsCard({
@@ -42,13 +41,13 @@ export default function ConnectionsCard({
   }
 
   const tierTabs = [
-    { key: "all", label: `Tất cả (${tierCounts.all})` },
-    { key: "pro", label: `PRO (${tierCounts.pro || 0})` },
-    { key: "plus", label: `PLUS (${tierCounts.plus || 0})` },
-    { key: "pro_jiro", label: `PRO JIRO (${tierCounts.pro_jiro || 0})` },
-    { key: "ultra", label: `ULTRA (${tierCounts.ultra || 0})` },
-    { key: "enterprise", label: `ENTERPRISE (${tierCounts.enterprise || 0})` },
-    { key: "free", label: `MIỄN PHÍ (${tierCounts.free || 0})` },
+    { key: "all", label: "Tất cả", count: tierCounts.all },
+    { key: "pro", label: "Pro", count: tierCounts.pro || 0 },
+    { key: "plus", label: "Plus", count: tierCounts.plus || 0 },
+    { key: "pro_jiro", label: "Pro Jiro", count: tierCounts.pro_jiro || 0 },
+    { key: "ultra", label: "Ultra", count: tierCounts.ultra || 0 },
+    { key: "enterprise", label: "Enterprise", count: tierCounts.enterprise || 0 },
+    { key: "free", label: "Miễn phí", count: tierCounts.free || 0 },
   ];
 
   const selectedSet = new Set(selectedConnectionIds);
@@ -56,18 +55,7 @@ export default function ConnectionsCard({
   const isLongList = filteredConnections.length > 20;
 
   return (
-    <HudFrame
-      chamfer="md"
-      accent="cyan"
-      padding="md"
-      spotlight
-      statusDot={isAntigravity}
-      header={
-        isAntigravity
-          ? "POOL TÀI KHOẢN ANTIGRAVITY // ROUTING MATRIX"
-          : "POOL KẾT NỐI // ROUTING MATRIX"
-      }
-    >
+    <section className="glass-panel rounded-2xl p-4 sm:p-5">
       <ConnectionsToolbar
         providerId={providerId}
         isOAuth={isOAuth}
@@ -98,9 +86,9 @@ export default function ConnectionsCard({
       />
 
       {connections.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-brand-500/25 bg-black/[0.015] p-4 dark:bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
+        <div className="glass-well flex flex-col gap-3 rounded-xl border-dashed border-sky-400/25 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-600 dark:text-brand-300">
+            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-400/10 text-sky-300">
               <span className="material-symbols-outlined text-[18px]">{isOAuth ? "lock" : "key"}</span>
             </div>
             <div className="min-w-0">
@@ -136,13 +124,13 @@ export default function ConnectionsCard({
           {antigravity.antigravityFeedback && (
             <div
               className={cn(
-                "mb-3 flex items-center justify-between gap-2 rounded-xl border p-2.5 text-xs backdrop-blur-sm",
+                "mb-3 flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs backdrop-blur-sm",
                 antigravity.antigravityFeedback.type === "success"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                  ? "border-emerald-400/35 bg-emerald-400/12 text-emerald-300"
+                  : "border-rose-400/35 bg-rose-400/12 text-rose-300"
               )}
             >
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-[16px]">
                   {antigravity.antigravityFeedback.type === "success" ? "check_circle" : "error"}
                 </span>
@@ -155,22 +143,22 @@ export default function ConnectionsCard({
           )}
 
           {oneByOne.oneByOneSummary && (
-            <div className="mb-4 rounded-xl border border-brand-500/20 bg-black/[0.02] px-3 py-2 font-mono text-xs text-text-muted dark:bg-white/[0.03]">
+            <div className="glass-well mb-4 rounded-xl px-3.5 py-2.5 text-xs text-text-muted">
               <div className="flex flex-wrap items-center gap-3">
-                <span>Tổng: {oneByOne.oneByOneSummary.total}</span>
-                <span>Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
-                <span className="text-emerald-600 dark:text-emerald-400">
+                <span className="font-mono tabular-nums">Tổng: {oneByOne.oneByOneSummary.total}</span>
+                <span className="font-mono tabular-nums">Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
+                <span className="font-mono tabular-nums text-emerald-300">
                   Thành công: {oneByOne.oneByOneSummary.passed}
                 </span>
-                <span className="text-rose-600 dark:text-rose-400">
+                <span className="font-mono tabular-nums text-rose-300">
                   Thất bại: {oneByOne.oneByOneSummary.failed}
                 </span>
                 {oneByOne.oneByOneSummary.stopped && (
-                  <span className="text-amber-600 dark:text-amber-400">Đã dừng</span>
+                  <span className="text-amber-300">Đã dừng</span>
                 )}
                 {oneByOne.oneByOneRunning && oneByOne.oneByOneCurrentConnectionId && (
-                  <span className="text-brand-600 dark:text-brand-300">
-                    Đang chạy:{" "}
+                  <span className="text-sky-300">
+                    Đang kiểm tra:{" "}
                     {connections.find((conn) => conn.id === oneByOne.oneByOneCurrentConnectionId)?.name ||
                       oneByOne.oneByOneCurrentConnectionId}
                   </span>
@@ -180,7 +168,7 @@ export default function ConnectionsCard({
           )}
 
           {isAntigravity && connections.length > 0 && (
-            <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-black/[0.05] pb-3 dark:border-white/[0.06]">
+            <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-white/[0.08] pb-3">
               {tierTabs.map((tab) => (
                 <button
                   key={tab.key}
@@ -188,36 +176,37 @@ export default function ConnectionsCard({
                   data-cursor-target
                   onClick={() => setAntigravityTierFilter(tab.key)}
                   className={cn(
-                    "rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-all cursor-pointer",
+                    "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                     antigravityTierFilter === tab.key
-                      ? "border-brand-500/50 bg-brand-500/15 text-brand-700 shadow-[0_0_14px_-4px_rgba(99, 116, 255,0.5)] dark:text-brand-200"
-                      : "border-black/10 bg-black/[0.02] text-text-muted hover:border-brand-500/30 hover:text-text-main dark:border-white/10 dark:bg-white/[0.03]"
+                      ? "border-sky-400/50 bg-sky-400/15 text-sky-200 shadow-[0_0_14px_-4px_rgba(56,189,248,0.45)]"
+                      : "glass-well text-text-muted hover:border-sky-400/35 hover:text-text-main"
                   )}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[10.5px] tabular-nums opacity-80">{tab.count}</span>
                 </button>
               ))}
             </div>
           )}
 
           <div className="mb-2.5 flex items-center justify-between gap-2 pb-1">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-text-muted transition-colors hover:text-brand-600 dark:hover:text-brand-300">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-text-muted transition-colors hover:text-sky-300">
               <input
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAllConnections}
-                className="h-3.5 w-3.5 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                className="h-3.5 w-3.5 rounded border-white/20 text-sky-400 focus:ring-sky-400"
               />
               <span>Chọn tất cả</span>
             </label>
             {selectedConnectionIds.length > 0 && (
-              <span className="rounded-md border border-brand-500/30 bg-brand-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-700 dark:text-brand-300">
+              <span className="rounded-full border border-sky-400/35 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sky-300">
                 Đã chọn {selectedConnectionIds.length}
               </span>
             )}
           </div>
 
-          <div className="flex min-w-0 max-h-[540px] flex-col divide-y divide-black/[0.05] overflow-y-auto overscroll-contain touch-pan-y rounded-xl border border-black/10 bg-black/[0.015] p-1.5 custom-scrollbar dark:divide-white/[0.06] dark:border-white/10 dark:bg-slate-950/35">
+          <div className="glass-well flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain touch-pan-y rounded-xl p-1.5 custom-scrollbar">
             {filteredConnections.length === 0 ? (
               <div className="py-8 text-center text-xs text-text-muted">
                 Không có kết nối nào phù hợp với bộ lọc gói.
@@ -234,7 +223,7 @@ export default function ConnectionsCard({
                         checked={selectedSet.has(conn.id)}
                         onChange={() => toggleSelectConnection(conn.id)}
                         aria-label={`Chọn ${conn.name || conn.email || "kết nối"}`}
-                        className="h-4 w-4 rounded border-gray-300 text-brand-600 focus:ring-brand-500"
+                        className="h-4 w-4 rounded border-white/20 text-sky-400 focus:ring-sky-400"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -303,7 +292,7 @@ export default function ConnectionsCard({
           )}
         </>
       )}
-    </HudFrame>
+    </section>
   );
 }
 
