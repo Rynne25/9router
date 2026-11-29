@@ -218,9 +218,9 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-1.5 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 min-w-0 overflow-hidden">
+            <div className="flex h-9 items-center justify-between gap-1.5 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
               <code
-                className="font-mono text-[11px] text-slate-200 truncate min-w-0"
+                className="font-mono text-[10px] sm:text-[10.5px] tracking-tight text-slate-200 truncate min-w-0"
                 title={gateway.fullUrl}
               >
                 {gateway.displayUrl}
@@ -376,8 +376,8 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 min-w-0 overflow-hidden">
-              <span className="font-mono text-[11px] text-slate-200 truncate min-w-0">
+            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
+              <span className="font-mono text-[10.5px] tracking-tight text-slate-200 truncate min-w-0">
                 {mitmLoading ? "Đang quét…" : mitmRunning ? ":443 Hoạt động" : ":443 Đang dừng"}
               </span>
               {onToggleMitm ? (
@@ -395,9 +395,9 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[11px] pt-0.5">
+            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[10.5px] pt-0.5">
               <span className="text-slate-400 truncate min-w-0">
-                {mitmRunning ? (certTrusted ? "Chứng chỉ CA tin cậy" : "Chứng chỉ chưa tin cậy") : "HTTP/2 Pool"}
+                {mitmRunning ? (certTrusted ? "CA đã tin cậy" : "CA chưa tin cậy") : "HTTP/2 Pool"}
               </span>
               <Link
                 href="/dashboard/mitm"
@@ -447,11 +447,11 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 min-w-0 overflow-hidden">
-              <span className="font-mono text-[11px] text-slate-200 truncate min-w-0">
-                {headroomStatus?.running ? "Headroom :8787 chạy" : "Lớp nén trực tiếp"}
+            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
+              <span className="font-mono text-[10.5px] tracking-tight text-slate-200 truncate min-w-0">
+                {headroomStatus?.running ? "Headroom :8787" : "Nén trực tiếp"}
               </span>
-              <span className="rounded-full border border-indigo-400/35 bg-indigo-400/12 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-200 shrink-0 whitespace-nowrap">
+              <span className="rounded-full border border-indigo-400/35 bg-indigo-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200 shrink-0 whitespace-nowrap">
                 {saversActive}/6 Bật
               </span>
             </div>
@@ -500,13 +500,13 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 font-mono text-[11px] min-w-0 overflow-hidden">
+            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 font-mono text-[10.5px] min-w-0 overflow-hidden">
               <span className="text-slate-200 truncate min-w-0">
-                {healthyCount} sẵn sàng · {exhaustedCount} cạn
+                {healthyCount} tốt · {exhaustedCount} cạn
               </span>
               <span
                 className={cn(
-                  "rounded-full border px-2 py-0.5 font-bold shrink-0 whitespace-nowrap",
+                  "rounded-full border px-2 py-0.5 font-bold shrink-0 whitespace-nowrap text-[10px]",
                   avgQuotaPct === null
                     ? "border-white/[0.1] bg-white/[0.04] text-slate-300"
                     : avgQuotaPct > 70
@@ -521,8 +521,8 @@ export default function AntigravityFlowBeam({
             </div>
 
             {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[11px] pt-0.5">
-              <span className="text-slate-400 truncate min-w-0">Xoay tua tải tự động</span>
+            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[10.5px] pt-0.5">
+              <span className="text-slate-400 truncate min-w-0">Xoay tải tự động</span>
               <Link
                 href="/dashboard/quota?provider=antigravity"
                 data-cursor-target
