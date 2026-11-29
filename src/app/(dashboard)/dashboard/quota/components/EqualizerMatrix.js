@@ -1,11 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
 import {
   getConnectionHealthStatus,
   getConnectionLabel,
-  getConnectionSecondaryLabel,
-  providerLabel,
 } from "../../usage/components/ProviderLimits/utils";
 import {
   LED_CLASS,
@@ -16,65 +13,77 @@ import {
   splitEmailParts,
 } from "./quotaTelemetry";
 
-function EqualizerBars({ pct, height = 16 }) {
-  if (pct === null || pct === undefined) {
-    return (
-      <div className="flex items-end gap-[2px] h-4">
-        {Array.from({ length: 5 }, (_, i) => (
-          <span key={i} className="w-[3px] h-2 rounded-[1px] bg-white/[0.08]" />
-        ))}
-      </div>
-    );
-  }
+const CAPSULE_THEMES = {
+  "#34d399": {
+    fill: "linear-gradient(90deg, rgba(52,211,153,0.10) 0%, rgba(52,211,153,0.28) 100%)",
+    edge: "#34d399",
+    glow: "0 0 8px rgba(52,211,153,0.9)",
+  },
+  "#fbbf24": {
+    fill: "linear-gradient(90deg, rgba(251,191,36,0.10) 0%, rgba(251,191,36,0.28) 100%)",
+    edge: "#fbbf24",
+    glow: "0 0 8px rgba(251,191,36,0.9)",
+  },
+  "#fb7185": {
+    fill: "linear-gradient(90deg, rgba(244,63,94,0.12) 0%, rgba(244,63,94,0.32) 100%)",
+    edge: "#fb7185",
+    glow: "0 0 8px rgba(244,63,94,0.9)",
+  },
+};
+
+function ThermalGaugeCell({ channel, label }) {
+  const rawPct = channel?.pct;
+  const hasPct = rawPct !== null && rawPct !== undefined && !Number.isNaN(Number(rawPct));
+  const pct = hasPct ? Math.max(0, Math.min(100, Number(rawPct))) : null;
   const tone = pctTone(pct);
-  const litBars = Math.round((Math.max(0, Math.min(100, pct)) / 100) * 5);
-  // Heights: 6px, 8px, 11px, 13px, 16px
-  const heights = [6, 8, 11, 13, 16];
+  const capsuleTheme = CAPSULE_THEMES[tone.stroke] || CAPSULE_THEMES["#fb7185"];
+  const isCritical = hasPct && pct <= 5;
 
   return (
     <div
-      className="flex items-end gap-[2px]"
-      style={{ height }}
+      className={`relative h-[22px] w-[78px] rounded-md overflow-hidden border bg-slate-950/75 flex items-center justify-end select-none ${
+        isCritical ? "border-rose-500/45" : "border-white/[0.09]"
+      }`}
+      title={channel ? `${label}: ${rawPct}% (reset ${channel.resetAt || "-"})` : undefined}
       role="meter"
-      aria-valuenow={pct}
+      aria-label={label}
+      aria-valuenow={hasPct ? pct : undefined}
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      {heights.map((h, i) => {
-        const isLit = i < litBars;
-        return (
-          <span
-            key={i}
-            className={`w-[3px] rounded-[1px] transition-all ${
-              isLit ? tone.bar : "bg-white/[0.08]"
-            }`}
-            style={{
-              height: `${h}px`,
-              boxShadow: isLit ? `0 0 5px ${tone.glow}` : undefined,
-            }}
-          />
-        );
-      })}
-    </div>
-  );
-}
+      {/* Translucent energy fill bar */}
+      {hasPct && pct > 0 && (
+        <div
+          className="absolute left-0 top-0 bottom-0 pointer-events-none transition-all duration-300"
+          style={{
+            width: `${pct}%`,
+            background: capsuleTheme.fill,
+          }}
+        >
+          {pct < 100 && (
+            <span
+              className="absolute right-0 top-0 bottom-0 w-[2px] pointer-events-none"
+              style={{
+                backgroundColor: capsuleTheme.edge,
+                boxShadow: capsuleTheme.glow,
+              }}
+            />
+          )}
+        </div>
+      )}
 
-function EqualizerCell({ channel, label }) {
-  const pct = channel?.pct;
-  const tone = pctTone(pct);
+      {/* Quartile hairline ticks at 25%, 50%, 75% */}
+      <span className="absolute left-[25%] top-0 w-[1px] h-full bg-white/[0.08] pointer-events-none" />
+      <span className="absolute left-[50%] top-0 w-[1px] h-full bg-white/[0.08] pointer-events-none" />
+      <span className="absolute left-[75%] top-0 w-[1px] h-full bg-white/[0.08] pointer-events-none" />
 
-  return (
-    <div
-      className="flex items-center gap-1.5 min-w-0"
-      title={channel ? `${label}: ${pct}% (reset ${channel.resetAt || "-"})` : undefined}
-    >
-      <EqualizerBars pct={pct} />
+      {/* Percentage label */}
       <span
-        className={`font-mono text-[11px] tabular-nums font-semibold ${
-          pct !== null && pct !== undefined ? tone.text : "text-zinc-500"
+        className={`relative z-10 pr-1.5 font-mono text-[11px] font-bold tabular-nums ${
+          hasPct ? tone.text : "text-zinc-500"
         }`}
       >
-        {pct !== null && pct !== undefined ? `${pct}%` : "--"}
+        {hasPct ? `${pct}%` : "--"}
       </span>
     </div>
   );
@@ -104,9 +113,9 @@ export default function EqualizerMatrix({
 
   return (
     <div className="w-full overflow-x-auto custom-scrollbar">
-      <div className="min-w-[760px] divide-y divide-white/[0.06]">
+      <div className="min-w-[820px] divide-y divide-white/[0.06]">
         {/* Sticky Matrix Header */}
-        <div className="sticky top-0 z-10 grid grid-cols-[minmax(200px,1.5fr)_85px_85px_85px_85px_70px_85px_65px_95px] items-center gap-3 px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/[0.08] text-[10px] font-mono uppercase tracking-wider text-text-muted select-none">
+        <div className="sticky top-0 z-10 grid grid-cols-[minmax(200px,1.5fr)_84px_84px_84px_84px_84px_80px_62px_92px] items-center gap-3 px-4 py-2 bg-slate-950/90 backdrop-blur-md border-b border-white/[0.08] text-[10px] font-mono uppercase tracking-wider text-text-muted select-none">
           <div>Tài khoản</div>
           <div>G 5h</div>
           <div>G Tuần</div>
@@ -139,7 +148,7 @@ export default function EqualizerMatrix({
               <div
                 key={conn.id}
                 onClick={() => onSelect(conn.id)}
-                className={`group grid grid-cols-[minmax(200px,1.5fr)_85px_85px_85px_85px_70px_85px_65px_95px] items-center gap-3 px-4 py-2.5 transition-colors cursor-pointer text-xs ${
+                className={`group grid grid-cols-[minmax(200px,1.5fr)_84px_84px_84px_84px_84px_80px_62px_92px] items-center gap-3 px-4 py-2.5 transition-colors cursor-pointer text-xs ${
                   isSelected
                     ? "bg-sky-400/[0.12] border-l-2 border-l-sky-400"
                     : "border-l-2 border-l-transparent hover:bg-white/[0.035]"
@@ -176,19 +185,19 @@ export default function EqualizerMatrix({
                 </div>
 
                 {/* G 5h */}
-                <EqualizerCell channel={channels.g5h} label="Gemini 5h" />
+                <ThermalGaugeCell channel={channels.g5h} label="Gemini 5h" />
 
                 {/* G Tuần */}
-                <EqualizerCell channel={channels.gw} label="Gemini Tuần" />
+                <ThermalGaugeCell channel={channels.gw} label="Gemini Tuần" />
 
                 {/* C 5h */}
-                <EqualizerCell channel={channels.c5h} label="Claude 5h" />
+                <ThermalGaugeCell channel={channels.c5h} label="Claude 5h" />
 
                 {/* C Tuần */}
-                <EqualizerCell channel={channels.cw} label="Claude Tuần" />
+                <ThermalGaugeCell channel={channels.cw} label="Claude Tuần" />
 
                 {/* IMG */}
-                <EqualizerCell channel={channels.img} label="Flash Image" />
+                <ThermalGaugeCell channel={channels.img} label="Flash Image" />
 
                 {/* Reset Time */}
                 <div className="font-mono text-[11px] text-text-muted tabular-nums truncate flex items-center gap-1">

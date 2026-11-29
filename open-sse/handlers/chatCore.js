@@ -172,7 +172,7 @@ export function isBackgroundOrShortCall({ model, upstreamModel, body, translated
   return null;
 }
 
-export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
+export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, onTokenSaverEvent = null, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
   const { provider, model } = modelInfo;
   const requestStartTime = Date.now();
   // Stable per-session color so all lines of one CLI conversation share a tag
@@ -465,7 +465,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   }
 
   // Caveman: inject terse-style system prompt
-  if (saverActive && cavemanEnabled && cavemanLevel) {
+  const cavemanActive = Boolean(saverActive && cavemanEnabled && cavemanLevel);
+  if (cavemanActive) {
     injectCaveman(translatedBody, finalFormat, cavemanLevel);
     xf.push(`CAVEMAN:${cavemanLevel}`);
   }
@@ -475,7 +476,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // multimodal grounding on susceptible models (deepseek-v4.1-flash probed
   // live — hallucinated colors on solid images with the prompt, correct
   // without). Text-only requests keep the saver behavior.
-  if (saverActive && ponytailEnabled && ponytailLevel && !hasMediaBlocks(translatedBody)) {
+  const ponytailActive = Boolean(saverActive && ponytailEnabled && ponytailLevel && !hasMediaBlocks(translatedBody));
+  if (ponytailActive) {
     injectPonytail(translatedBody, finalFormat, ponytailLevel);
     xf.push(`PONYTAIL:${ponytailLevel}`);
   }
@@ -498,6 +500,107 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     try { onPxpipeEvent?.({ provider, model, ...pxpipeSummary }); } catch { /* stats must not break requests */ }
   }
   const compressMs = preTranslateCompressMs + (Date.now() - saverStart);
+
+  if (typeof onTokenSaverEvent === "function") {
+    try {
+      const rtkBytesSaved = Math.max(0, (rtkStats?.bytesBefore || 0) - (rtkStats?.bytesAfter || 0));
+      const rtkTokensSaved = Math.round(rtkBytesSaved / 4);
+      const toonBytesSaved = Math.max(0, toonStats?.saved ?? ((toonStats?.bytesBefore || 0) - (toonStats?.bytesAfter || 0)));
+      const toonTokensSaved = Math.round(toonBytesSaved / 4);
+      const dedupBytesSaved = Math.max(0, dedupStats?.saved ?? ((dedupStats?.bytesBefore || 0) - (dedupStats?.bytesAfter || 0)));
+      const dedupTokensSaved = Math.round(dedupBytesSaved / 4);
+      const headroomPhantom = Boolean(headroomStats && isHeadroomPhantomSavings(headroomStats, headroomDiagnostics));
+      const headroomBytesSaved = (!headroomPhantom && headroomDiagnostics?.before?.bodyBytes && headroomDiagnostics?.after?.bodyBytes)
+        ? Math.max(0, headroomDiagnostics.before.bodyBytes - headroomDiagnostics.after.bodyBytes)
+        : 0;
+      const headroomTokensSaved = (!headroomPhantom && headroomStats?.tokens_saved > 0)
+        ? Math.round(headroomStats.tokens_saved)
+        : Math.round(headroomBytesSaved / 4);
+      const pxpipeTokensSaved = pxpipeSummary?.applied ? Math.max(0, pxpipeSummary.tokensSavedEst || 0) : 0;
+
+      let rawBodyBytesAfter = 0;
+      try { rawBodyBytesAfter = JSON.stringify(translatedBody)?.length || 0; } catch { rawBodyBytesAfter = 0; }
+      const bytesAfter = pxpipeSummary?.applied
+        ? (pxpipeSummary.originalChars || rawBodyBytesAfter)
+        : (headroomDiagnostics?.after?.bodyBytes || rawBodyBytesAfter);
+      const bytesSaved = rtkBytesSaved + toonBytesSaved + dedupBytesSaved + headroomBytesSaved;
+      const layerBytesMax = Math.max(
+        rtkStats?.bytesBefore || 0,
+        toonStats?.bytesBefore || 0,
+        dedupStats?.bytesBefore || 0,
+        headroomDiagnostics?.before?.bodyBytes || 0
+      );
+      const bytesBefore = Math.max(bytesAfter + bytesSaved, layerBytesMax);
+      const tokensSaved = rtkTokensSaved + toonTokensSaved + dedupTokensSaved + headroomTokensSaved + pxpipeTokensSaved;
+      const baseTokensAfter = pxpipeSummary?.applied && typeof pxpipeSummary.tokensAfterEst === "number"
+        ? pxpipeSummary.tokensAfterEst
+        : Math.round(bytesAfter / 4);
+      const tokensBeforeEst = Math.max(tokensSaved + baseTokensAfter, Math.round(bytesBefore / 4));
+      const tokensAfterEst = Math.max(0, tokensBeforeEst - tokensSaved);
+      const savedPct = tokensBeforeEst > 0 ? +((tokensSaved / tokensBeforeEst) * 100).toFixed(1) : 0;
+
+      const layers = [];
+      if ((rtkStats?.hits?.length || 0) > 0 || rtkTokensSaved > 0) layers.push("RTK");
+      if ((toonStats?.hits || 0) > 0 || toonTokensSaved > 0) layers.push("TOON");
+      if ((dedupStats?.hits || 0) > 0 || dedupTokensSaved > 0) layers.push("DEDUP");
+      if (!headroomPhantom && (headroomTokensSaved > 0 || headroomBytesSaved > 0)) layers.push("HEADROOM");
+      if (pxpipeSummary?.applied) layers.push("PXPIPE");
+      if (cavemanActive) layers.push("CAVEMAN");
+      if (ponytailActive) layers.push("PONYTAIL");
+
+      onTokenSaverEvent({
+        provider,
+        model,
+        format: finalFormat,
+        shortSkipReason: shortSkipReason || null,
+        tokensBeforeEst,
+        tokensAfterEst,
+        tokensSaved,
+        bytesBefore,
+        bytesAfter,
+        bytesSaved,
+        savedPct,
+        compressMs,
+        layers,
+        rtk: {
+          hits: rtkStats?.hits?.length || 0,
+          tokensSaved: rtkTokensSaved,
+          bytesSaved: rtkBytesSaved,
+        },
+        toon: {
+          hits: toonStats?.hits || 0,
+          tokensSaved: toonTokensSaved,
+          bytesSaved: toonBytesSaved,
+        },
+        dedup: {
+          hits: dedupStats?.hits || 0,
+          simhashHits: dedupStats?.simhashHits || 0,
+          mode: toolDedupMode,
+          tokensSaved: dedupTokensSaved,
+          bytesSaved: dedupBytesSaved,
+        },
+        headroom: {
+          hits: (!headroomPhantom && (headroomTokensSaved > 0 || headroomBytesSaved > 0)) ? 1 : 0,
+          tokensSaved: headroomTokensSaved,
+          bytesSaved: headroomBytesSaved,
+          phantom: headroomPhantom,
+        },
+        pxpipe: {
+          applied: Boolean(pxpipeSummary?.applied),
+          imageCount: pxpipeSummary?.imageCount || 0,
+          tokensSaved: pxpipeTokensSaved,
+        },
+        caveman: {
+          active: cavemanActive,
+          level: cavemanActive ? cavemanLevel : null,
+        },
+        ponytail: {
+          active: ponytailActive,
+          level: ponytailActive ? ponytailLevel : null,
+        },
+      });
+    } catch { /* telemetry must never break requests */ }
+  }
 
   if (xf.length && log?.line) log.line(reqTag, "⚙", xf.join(" · "));
 

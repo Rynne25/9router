@@ -17,7 +17,7 @@ function SignalBeam({ active = false, paused = false, highlighted = false, dimme
   return (
     <div
       className={cn(
-        "hidden 2xl:flex flex-col items-center justify-center w-full h-full select-none pointer-events-none transition-opacity duration-200 relative",
+        "hidden xl:flex flex-col items-center justify-center w-full h-full select-none pointer-events-none transition-opacity duration-200 relative",
         dimmed && "opacity-30"
       )}
       aria-hidden="true"
@@ -107,7 +107,7 @@ function SignalBeam({ active = false, paused = false, highlighted = false, dimme
         <circle cx="27" cy="24" r="2.2" fill={active || highlighted ? secondary : "rgba(148,163,184,0.4)"} />
       </svg>
       {label && (
-        <span className="absolute bottom-1 rounded bg-black/60 px-1 py-0.2 font-mono text-[9px] font-bold text-emerald-300 border border-white/10 whitespace-nowrap">
+        <span className="absolute bottom-1 z-10 rounded bg-black/75 px-1 py-[1px] font-mono text-[9px] font-bold text-emerald-300 border border-white/10 whitespace-nowrap">
           {label}
         </span>
       )}
@@ -137,8 +137,20 @@ export default function TokenSaverFlowCircuit({
   ponytailLevel = "full",
   customPromptEnabled = false,
   claudeCacheTtl = "5m",
+  realStats = null,
 }) {
   const { motionPaused } = useHudPrefs();
+
+  const compressedRequests = Number(realStats?.totals?.compressedRequests) || 0;
+  const hasRealStats = compressedRequests > 0;
+  const realSavedPct = hasRealStats
+    ? Math.max(0, Math.min(100, Math.round(Number(realStats?.totals?.avgSavedPct) || 0)))
+    : null;
+  const realLayer1Hits =
+    (Number(realStats?.byLayer?.rtk?.hits) || 0) +
+    (Number(realStats?.byLayer?.toon?.hits) || 0) +
+    (Number(realStats?.byLayer?.dedup?.hits) || 0);
+  const realHeadroomHits = Number(realStats?.byLayer?.headroom?.hits) || 0;
 
   let layer1Factor = 1;
   if (rtkEnabled) layer1Factor *= 0.55;
@@ -185,14 +197,23 @@ export default function TokenSaverFlowCircuit({
         ? `Ponytail · ${ponytailLevel.toUpperCase()}`
         : "Chưa kích hoạt";
 
+  const displaySavedPct = hasRealStats ? realSavedPct : savedPct;
+  const displayEstimatedPct = hasRealStats ? Math.max(0, 100 - realSavedPct) : estimatedPct;
+
   return (
     <FlowDeck
       storageKey="token-saver"
       title="Sơ đồ nén Token trực tiếp"
       badge="Nhấp node để bật / tắt"
-      statusLabel={savedPct > 0 ? `Giảm ~${savedPct}%` : "Chưa nén"}
-      statusAccent={savedPct >= 45 ? "emerald" : savedPct > 0 ? "cyan" : "amber"}
-      accent={savedPct >= 45 ? "emerald" : "cyan"}
+      statusLabel={
+        hasRealStats
+          ? `Thực tế -${realSavedPct}%`
+          : savedPct > 0
+            ? `Giảm ~${savedPct}%`
+            : "Chưa nén"
+      }
+      statusAccent={displaySavedPct >= 45 ? "emerald" : displaySavedPct > 0 ? "cyan" : "amber"}
+      accent={displaySavedPct >= 45 ? "emerald" : "cyan"}
       borderBeam={activeCount > 0}
       className="glass-panel-elevated !rounded-2xl border-sky-400/20"
     >
@@ -201,7 +222,7 @@ export default function TokenSaverFlowCircuit({
         const isDimmed = (idx) => hoveredIndex !== null && Math.abs(hoveredIndex - idx) > 1;
 
         return (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_30px_minmax(0,1fr)_30px_minmax(0,1fr)_30px_minmax(0,1fr)_30px_minmax(0,1fr)] items-stretch gap-3 2xl:gap-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)] items-stretch gap-3 xl:gap-0">
             {/* Station 01: Prompt gốc */}
             <div
               onMouseEnter={() => setHoveredIndex(0)}
@@ -314,31 +335,38 @@ export default function TokenSaverFlowCircuit({
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1">
-                {[
-                  { key: "rtk", label: "RTK", enabled: rtkEnabled, toggle: onToggleRtk },
-                  { key: "toon", label: "TOON", enabled: toonEnabled, toggle: onToggleToon },
-                  { key: "dedup", label: "Dedup", enabled: toolDedupEnabled, toggle: onToggleToolDedup },
-                ].map((pill) => (
-                  <button
-                    key={pill.key}
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      playHudSound("toggle");
-                      pill.toggle?.(!pill.enabled);
-                    }}
-                    className={cn(
-                      "rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-bold transition-colors cursor-pointer",
-                      pill.enabled
-                        ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
-                        : "border-white/10 bg-white/[0.04] text-text-muted hover:text-text-main"
-                    )}
-                    title={`Bật/tắt ${pill.label}`}
-                  >
-                    {pill.label}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <div className="flex flex-wrap items-center gap-1">
+                  {[
+                    { key: "rtk", label: "RTK", enabled: rtkEnabled, toggle: onToggleRtk },
+                    { key: "toon", label: "TOON", enabled: toonEnabled, toggle: onToggleToon },
+                    { key: "dedup", label: "Dedup", enabled: toolDedupEnabled, toggle: onToggleToolDedup },
+                  ].map((pill) => (
+                    <button
+                      key={pill.key}
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playHudSound("toggle");
+                        pill.toggle?.(!pill.enabled);
+                      }}
+                      className={cn(
+                        "rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-bold transition-colors cursor-pointer",
+                        pill.enabled
+                          ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-text-muted hover:text-text-main"
+                      )}
+                      title={`Bật/tắt ${pill.label}`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+                {hasRealStats && (
+                  <span className="font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
+                    {realLayer1Hits} hits
+                  </span>
+                )}
               </div>
             </div>
 
@@ -417,7 +445,9 @@ export default function TokenSaverFlowCircuit({
               </div>
 
               <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-text-muted">Nén ngữ cảnh dài</span>
+                <span className="text-text-muted">
+                  {hasRealStats ? `${realHeadroomHits} hits thực tế` : "Nén ngữ cảnh dài"}
+                </span>
                 <span className="text-sky-300 font-semibold">{headroomEnabled ? "Bật" : "Tắt"}</span>
               </div>
             </div>
@@ -503,7 +533,7 @@ export default function TokenSaverFlowCircuit({
               dimmed={hoveredIndex !== null && hoveredIndex < 3}
             />
 
-            {/* Station 05: Ước tính nén */}
+            {/* Station 05: Thực tế / Ước tính nén */}
             <div
               onMouseEnter={() => setHoveredIndex(4)}
               onMouseLeave={() => setHoveredIndex(null)}
@@ -514,7 +544,7 @@ export default function TokenSaverFlowCircuit({
                   ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
                   : isDimmed(4)
                     ? "opacity-60 border-white/[0.08]"
-                    : savedPct >= 45
+                    : displaySavedPct >= 45
                       ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
                       : "border-white/10 hover:border-sky-400/40"
               )}
@@ -524,7 +554,7 @@ export default function TokenSaverFlowCircuit({
                   <div
                     className={cn(
                       "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      savedPct >= 45
+                      displaySavedPct >= 45
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-sky-400/35 bg-sky-500/12 text-sky-300"
                     )}
@@ -533,23 +563,23 @@ export default function TokenSaverFlowCircuit({
                   </div>
                   <div className="min-w-0">
                     <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      05 · Ước tính
+                      {hasRealStats ? "05 · Thực tế" : "05 · Ước tính"}
                     </span>
                     <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      Đầu ra ~{estimatedPct}%
+                      Đầu ra ~{displayEstimatedPct}%
                     </h3>
                   </div>
                 </div>
 
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold",
-                    savedPct >= 45
+                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold whitespace-nowrap",
+                    displaySavedPct >= 45
                       ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                       : "border-sky-400/35 bg-sky-500/12 text-sky-300"
                   )}
                 >
-                  -{savedPct}%
+                  -{displaySavedPct}%
                 </span>
               </div>
 
@@ -558,17 +588,25 @@ export default function TokenSaverFlowCircuit({
                   <div
                     className={cn(
                       "h-full rounded-full transition-all duration-300",
-                      savedPct >= 45
+                      displaySavedPct >= 45
                         ? "bg-gradient-to-r from-emerald-400 to-sky-400 shadow-[0_0_10px_#34d399]"
                         : "bg-gradient-to-r from-sky-400 to-indigo-400"
                     )}
-                    style={{ width: `${estimatedPct}%` }}
+                    style={{ width: `${Math.max(12, displayEstimatedPct)}%` }}
                   />
                 </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted">
-                <span>Tiết kiệm ~{savedPct}%</span>
+                {hasRealStats ? (
+                  <span className="font-mono text-emerald-300 font-semibold">
+                    {compressedRequests} req đã đo
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center rounded border border-white/10 bg-white/[0.04] px-1.5 py-[1px] font-mono text-[9.5px] text-text-muted">
+                    Ước tính lý thuyết
+                  </span>
+                )}
                 <span className="font-mono text-slate-300">TTL {claudeCacheTtl.toUpperCase()}</span>
               </div>
             </div>

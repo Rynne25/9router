@@ -344,7 +344,7 @@ export default function FleetDeck() {
           <button
             type="button"
             onClick={() => handleSetViewMode("matrix")}
-            title="Chế độ Ma Trận Phổ Equalizer"
+            title="Chế độ Ma Trận Thanh Nhiên Liệu"
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               viewMode === "matrix"
                 ? "bg-sky-400/20 text-sky-200 border border-sky-400/40 shadow-[0_0_8px_rgba(56,189,248,0.25)]"
@@ -356,7 +356,7 @@ export default function FleetDeck() {
               translate="no"
               className="material-symbols-outlined notranslate text-[14px]"
             >
-              equalizer
+              view_stream
             </span>
             <span className="hidden sm:inline">Ma Trận</span>
           </button>

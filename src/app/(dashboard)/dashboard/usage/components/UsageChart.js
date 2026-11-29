@@ -10,6 +10,7 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
+  ReferenceLine,
 } from "recharts";
 
 const fmtTokens = (n) => {
@@ -77,7 +78,9 @@ function GlassTooltip({ active, payload, label, viewMode }) {
     <div className="glass-panel-elevated rounded-xl px-3.5 py-2.5 shadow-2xl">
       <div className="mb-2 flex items-center justify-between gap-3 border-b border-white/10 pb-1.5 text-[11px] font-semibold text-slate-300">
         <span className="flex items-center gap-1 font-mono">
-          <span className="material-symbols-outlined text-[14px] text-sky-400">schedule</span>
+          <span className="material-symbols-outlined notranslate text-[14px] text-sky-400" translate="no" suppressHydrationWarning>
+            schedule
+          </span>
           {label || item.label || "Thời điểm"}
         </span>
       </div>
@@ -140,7 +143,7 @@ GlassTooltip.propTypes = {
   viewMode: PropTypes.string,
 };
 
-export default function UsageChart({ period = "7d" }) {
+export default function UsageChart({ period = "7d", onDataLoaded }) {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("tokens");
@@ -170,6 +173,10 @@ export default function UsageChart({ period = "7d" }) {
     };
   }, [period]);
 
+  useEffect(() => {
+    onDataLoaded?.(data);
+  }, [data, onDataLoaded]);
+
   const cfg = VIEW_CONFIG[viewMode];
   const hasData = useMemo(
     () => Array.isArray(data) && data.some((d) => (d[cfg.dataKey] || 0) > 0),
@@ -186,6 +193,11 @@ export default function UsageChart({ period = "7d" }) {
     return Math.max(...data.map((d) => Number(d[cfg.dataKey]) || 0));
   }, [data, cfg.dataKey]);
 
+  const avgInPeriod = useMemo(() => {
+    if (!Array.isArray(data) || !data.length || totalInPeriod <= 0) return 0;
+    return totalInPeriod / data.length;
+  }, [data, totalInPeriod]);
+
   return (
     <div className="liquid-glass-card flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl p-4 sm:p-5">
       {/* Top Header Bar */}
@@ -193,7 +205,9 @@ export default function UsageChart({ period = "7d" }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2.5">
             <span className="flex size-8 items-center justify-center rounded-xl border border-sky-400/30 bg-gradient-to-br from-sky-400/20 to-indigo-500/15 text-sky-300">
-              <span className="material-symbols-outlined text-[17px]">monitoring</span>
+              <span className="material-symbols-outlined notranslate text-[17px]" translate="no" suppressHydrationWarning>
+                monitoring
+              </span>
             </span>
             <div>
               <h3 className="text-sm font-bold tracking-tight text-slate-50 sm:text-base">
@@ -210,6 +224,15 @@ export default function UsageChart({ period = "7d" }) {
                     <span>Đỉnh điểm:</span>
                     <span className="font-mono font-semibold text-sky-300 tabular-nums">
                       {cfg.formatter(peakInPeriod)}
+                    </span>
+                  </>
+                )}
+                {avgInPeriod > 0 && (
+                  <>
+                    <span className="text-slate-600">•</span>
+                    <span>Trung bình / mốc:</span>
+                    <span className="font-mono font-semibold text-indigo-300 tabular-nums">
+                      {cfg.formatter(avgInPeriod)}
                     </span>
                   </>
                 )}
@@ -233,7 +256,9 @@ export default function UsageChart({ period = "7d" }) {
                     : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                 }`}
               >
-                <span className="material-symbols-outlined text-[14px]">{m.icon}</span>
+                <span className="material-symbols-outlined notranslate text-[14px]" translate="no" suppressHydrationWarning>
+                  {m.icon}
+                </span>
                 <span>{m.label}</span>
               </button>
             );
@@ -245,14 +270,14 @@ export default function UsageChart({ period = "7d" }) {
       <div className="glass-well relative min-h-[248px] w-full min-w-0 rounded-xl p-3">
         {loading ? (
           <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-slate-400">
-            <span className="material-symbols-outlined animate-spin text-[28px] text-sky-400">
+            <span className="material-symbols-outlined notranslate animate-spin text-[28px] text-sky-400" translate="no" suppressHydrationWarning>
               progress_activity
             </span>
             <span className="text-xs font-medium">Đang tải biểu đồ lưu lượng...</span>
           </div>
         ) : !hasData ? (
           <div className="flex h-60 w-full flex-col items-center justify-center gap-2 text-slate-400">
-            <span className="material-symbols-outlined text-[36px] text-slate-600">
+            <span className="material-symbols-outlined notranslate text-[36px] text-slate-600" translate="no" suppressHydrationWarning>
               query_stats
             </span>
             <span className="text-xs font-medium">Chưa ghi nhận lưu lượng trong kỳ này</span>
@@ -260,7 +285,7 @@ export default function UsageChart({ period = "7d" }) {
         ) : (
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data} margin={{ top: 8, right: 12, left: -10, bottom: 0 }}>
+              <AreaChart data={data} margin={{ top: 10, right: 14, left: 6, bottom: 0 }}>
                 <defs>
                   <linearGradient id={baseGradId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor={cfg.gradFrom} stopOpacity={0.44} />
@@ -287,13 +312,22 @@ export default function UsageChart({ period = "7d" }) {
                   tickLine={false}
                   axisLine={false}
                   tickFormatter={cfg.formatter}
-                  width={48}
-                  dx={-4}
+                  width={58}
+                  dx={-2}
                 />
                 <Tooltip
                   cursor={{ stroke: cfg.stroke, strokeWidth: 1.5, strokeDasharray: "3 3", strokeOpacity: 0.55 }}
                   content={<GlassTooltip viewMode={viewMode} />}
                 />
+                {hasData && avgInPeriod > 0 && (
+                  <ReferenceLine
+                    y={avgInPeriod}
+                    stroke={cfg.stroke}
+                    strokeDasharray="4 4"
+                    strokeOpacity={0.45}
+                    ifOverflow="extendDomain"
+                  />
+                )}
                 <Area
                   type="monotone"
                   dataKey={cfg.dataKey}
@@ -322,4 +356,5 @@ export default function UsageChart({ period = "7d" }) {
 
 UsageChart.propTypes = {
   period: PropTypes.string,
+  onDataLoaded: PropTypes.func,
 };

@@ -11,6 +11,8 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 import { getCachedData, setCachedData } from "@/shared/utils/swrCache";
 import { getCurrentLocale, onLocaleChange } from "@/i18n/runtime";
 import TokenSaverFlowCircuit from "./TokenSaverFlowCircuit";
+import TokenSaverImpactHero from "./components/TokenSaverImpactHero";
+import TokenSaverSandbox from "./components/TokenSaverSandbox";
 import {
   WENYAN_LOCALES,
   CAVEMAN_LEVELS,
@@ -348,9 +350,62 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
   const logPollRef = useRef(null);
   const logRequestRef = useRef(0);
+  const sandboxRef = useRef(null);
   const [locale, setLocale] = useState("vi");
+  const [impactPeriod, setImpactPeriod] = useState("7d");
+  const [impactStats, setImpactStats] = useState(() =>
+    getCachedData("/api/token-saver/stats?period=7d") ?? null
+  );
+  const [impactLoading, setImpactLoading] = useState(false);
 
   const { motionPaused } = useHudPrefs();
+
+  const fetchImpactStats = useCallback(async (targetPeriod, { silent = false } = {}) => {
+    const p = targetPeriod || "7d";
+    const cacheKey = `/api/token-saver/stats?period=${p}`;
+    if (!silent) setImpactLoading(true);
+    try {
+      const res = await fetch(cacheKey, {
+        headers: { "Cache-Control": "no-store" },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && typeof data === "object") {
+        setCachedData(cacheKey, data);
+        setImpactStats(data);
+      }
+    } catch {
+      /* fail-open */
+    } finally {
+      if (!silent) setImpactLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      const cached = getCachedData(`/api/token-saver/stats?period=${impactPeriod}`);
+      if (cached) setImpactStats(cached);
+      fetchImpactStats(impactPeriod, { silent: Boolean(cached) });
+    });
+    const timer = setInterval(() => {
+      if (active && !document.hidden) {
+        fetchImpactStats(impactPeriod, { silent: true });
+      }
+    }, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [impactPeriod, fetchImpactStats]);
+
+  const scrollToSandbox = useCallback(() => {
+    const el = sandboxRef.current || document.getElementById("token-saver-sandbox");
+    if (el && typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -2191,6 +2246,16 @@ export default function TokenSaverClient({ initialSettings = null }) {
         </div>
       </section>
 
+      {/* Real Token-Saver Impact Cockpit */}
+      <TokenSaverImpactHero
+        stats={impactStats}
+        loading={impactLoading}
+        period={impactPeriod}
+        onPeriodChange={setImpactPeriod}
+        onRefresh={() => fetchImpactStats(impactPeriod, { silent: false })}
+        onScrollToSandbox={scrollToSandbox}
+      />
+
       {/* Live Token Compression Flow Circuit */}
       <TokenSaverFlowCircuit
         rtkEnabled={rtkEnabled}
@@ -2211,7 +2276,18 @@ export default function TokenSaverClient({ initialSettings = null }) {
         customPromptEnabled={customPromptEnabled}
         claudeCacheTtl={claudeCacheTtl}
         motionPaused={motionPaused}
+        realStats={impactStats}
       />
+
+      {/* Interactive X-Ray Nén Trực Tiếp Sandbox */}
+      <div id="token-saver-sandbox" ref={sandboxRef} className="scroll-mt-4">
+        <TokenSaverSandbox
+          rtkEnabled={rtkEnabled}
+          toonEnabled={toonEnabled}
+          toolDedupEnabled={toolDedupEnabled}
+          toolDedupMode={toolDedupMode}
+        />
+      </div>
 
       {/* 6-Stage Bento Glass Pipeline Grid */}
       <section aria-label="Chuỗi nén 6 tầng" className="glass-panel rounded-2xl p-3.5 sm:p-4 space-y-3 border border-white/10">

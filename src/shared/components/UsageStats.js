@@ -7,6 +7,7 @@ import { getCachedData, fetchWithCache, fetchJson } from "@/shared/utils/swrCach
 import { HudFrame, MagneticButton } from "@/shared/components/hud";
 import Badge from "./Badge";
 import OverviewCards from "@/app/(dashboard)/dashboard/usage/components/OverviewCards";
+import UsageEfficiencyPanel from "@/app/(dashboard)/dashboard/usage/components/UsageEfficiencyPanel";
 import UsageTable, { fmt, fmtTime } from "@/app/(dashboard)/dashboard/usage/components/UsageTable";
 import dynamic from "next/dynamic";
 
@@ -54,25 +55,43 @@ const TopModelsChart = dynamic(
 
 function KpiSkeletonGrid() {
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-      {Array.from({ length: 5 }).map((_, i) => (
-        <div
-          key={i}
-          className="liquid-glass-card flex h-[116px] animate-pulse flex-col justify-between rounded-2xl p-4"
-        >
-          <div className="flex items-center justify-between">
-            <div className="h-3 w-24 rounded bg-surface-3/80" />
-            <div className="size-8 rounded-xl bg-surface-3/80" />
-          </div>
-          <div className="flex items-end justify-between">
-            <div className="space-y-2">
-              <div className="h-6 w-20 rounded bg-surface-3/80" />
-              <div className="h-3 w-28 rounded bg-surface-3/60" />
-            </div>
-            <div className="h-8 w-20 rounded bg-surface-3/50" />
+    <div className="grid min-w-0 grid-cols-1 gap-3.5 xl:grid-cols-12">
+      <div className="glass-panel-elevated flex min-h-[216px] animate-pulse flex-col justify-between gap-4 rounded-2xl p-4 sm:p-5 xl:col-span-5">
+        <div className="flex items-center justify-between">
+          <div className="h-3 w-32 rounded bg-surface-3/80" />
+          <div className="h-5 w-24 rounded-full bg-surface-3/70" />
+        </div>
+        <div className="flex items-center gap-5">
+          <div className="size-[104px] shrink-0 rounded-full border-8 border-surface-3/70 bg-transparent" />
+          <div className="flex-1 space-y-2">
+            <div className="h-8 w-28 rounded bg-surface-3/80" />
+            <div className="h-3.5 w-36 rounded bg-surface-3/60" />
           </div>
         </div>
-      ))}
+        <div className="space-y-2">
+          <div className="h-2 w-full rounded-full bg-surface-3/60" />
+          <div className="h-3 w-48 rounded bg-surface-3/50" />
+        </div>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-7">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className="liquid-glass-card flex min-h-[112px] animate-pulse flex-col justify-between gap-3 rounded-2xl p-4"
+          >
+            <div className="flex items-center justify-between">
+              <div className="h-3 w-24 rounded bg-surface-3/80" />
+              <div className="size-7 rounded-lg bg-surface-3/80" />
+            </div>
+            <div className="flex items-baseline justify-between">
+              <div className="h-6 w-20 rounded bg-surface-3/80" />
+              <div className="h-4 w-16 rounded-full bg-surface-3/60" />
+            </div>
+            <div className="h-5 w-full rounded bg-surface-3/50" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -444,6 +463,8 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
   const [viewMode, setViewMode] = useState("costs");
   const [providers, setProviders] = useState([]);
   const [telemetry, setTelemetry] = useState(null);
+  const [saverStats, setSaverStats] = useState(null);
+  const [chartData, setChartData] = useState([]);
   const [periodLocal, setPeriodLocal] = useState("today");
   const period = periodProp ?? periodLocal;
   const setPeriod = setPeriodProp ?? setPeriodLocal;
@@ -504,6 +525,22 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
       .then((res) => {
         if (!ignore && res?.details) {
           setTelemetry(computeTelemetrySummary(res.details));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, [period]);
+
+  // Fetch Token Saver stats per period (fail-open)
+  useEffect(() => {
+    let ignore = false;
+    const saverCacheKey = `/api/token-saver/stats?period=${period}`;
+    fetchWithCache(saverCacheKey, () => fetchJson(saverCacheKey), { ttlMs: 15000 })
+      .then((res) => {
+        if (!ignore && res && !res.error) {
+          setSaverStats(res);
         }
       })
       .catch(() => {});
@@ -766,12 +803,12 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
         </div>
       )}
 
-      {/* Row 1: Bento KPI Cards */}
+      {/* Row 1: Asymmetric Mission-Control Cockpit KPIs */}
       <div className={`transition-opacity duration-200 ${fetching ? "opacity-80" : "opacity-100"}`}>
         {loading ? (
           <KpiSkeletonGrid />
         ) : (
-          <OverviewCards stats={stats} telemetry={telemetry} />
+          <OverviewCards stats={stats} telemetry={telemetry} saverStats={saverStats} />
         )}
       </div>
 
@@ -786,7 +823,20 @@ export default function UsageStats({ period: periodProp, setPeriod: setPeriodPro
           spotlight={true}
           className="min-w-0 [&_.liquid-glass-card]:border-transparent [&_.liquid-glass-card]:bg-transparent [&_.liquid-glass-card]:shadow-none [&_.liquid-glass-card]:backdrop-blur-none"
         >
-          <UsageChart period={period} />
+          <UsageChart period={period} onDataLoaded={setChartData} />
+        </HudFrame>
+      )}
+
+      {/* Row 2.5: Temporal Intensity Ribbon & Resource Efficiency */}
+      {!loading && (
+        <HudFrame
+          chamfer="md"
+          accent="cyan"
+          padding="none"
+          spotlight={true}
+          className="min-w-0 [&_.liquid-glass-card]:border-transparent [&_.liquid-glass-card]:bg-transparent [&_.liquid-glass-card]:shadow-none [&_.liquid-glass-card]:backdrop-blur-none"
+        >
+          <UsageEfficiencyPanel chartData={chartData} stats={stats} saverStats={saverStats} />
         </HudFrame>
       )}
 

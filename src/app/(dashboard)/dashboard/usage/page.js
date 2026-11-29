@@ -90,7 +90,7 @@ function UsageContent() {
 
           {/* Global Period Selector when in Overview tab */}
           {activeTab === "overview" && (
-            <div className="glass-well flex flex-wrap items-center gap-1 rounded-xl p-1 self-start sm:self-auto shrink-0">
+            <div className="glass-well flex max-w-full flex-wrap items-center gap-1 rounded-xl p-1 self-start sm:self-auto shrink-0">
               {PERIODS.map((p) => {
                 const isActive = period === p.value;
                 return (

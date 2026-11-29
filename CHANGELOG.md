@@ -1,3 +1,10 @@
+# v0.5.143 (2026-11-29)
+
+## Features & Telemetry Overhaul
+- **Quota Thermal Fuel-Cell Matrix**: dense multi-account quota monitoring view featuring 5-segment glowing thermal fuel-cell vertical equalizer bars per quota window (Gemini 5h/Weekly, Claude 5h/Weekly, Flash Image), compact reset countdowns, live health filtering, and seamless toggle between Concentric Arc Core and Fuel-Cell Matrix.
+- **Usage Mission-Control Telemetry Cockpit**: asymmetric 5:7 radial ring distribution for primary token consumption and breakdown, fully unclipped Y-axis scales in UsageChart, and temporal intensity ribbon visualizing throughput and cost velocity across active time windows.
+- **Real Token-Saver Telemetry & Sandbox**: end-to-end token saver event telemetry (`events.js`) with persistent metrics, layered savings calculation (`byLayer`), and time-bucket aggregations (`today`, `24h`, `7d`, `all`); interactive Before/After X-Ray Sandbox (`#token-saver-sandbox`) with live sample payloads (`git-log`, `json-array`, `repeated-tool`) and real compression feedback; streamlined 1-row 5-station FlowCircuit architecture.
+
 # v0.5.142 (2026-11-29)
 
 ## Features & UI Redesign
