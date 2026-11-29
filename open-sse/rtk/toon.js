@@ -1,8 +1,12 @@
 import { RAW_CAP, HEADROOM_TOOL_OUTPUT_MAX_DEPTH } from "./constants.js";
 import { OPENAI_BLOCK, RESPONSES_ITEM } from "../translator/schema/index.js";
+import { stripAntigravityToolEnvelope } from "./stripEnvelope.js";
 
 const DEFAULT_MIN_CHARS = 400;
 const DEFAULT_MIN_SAVINGS_PCT = 15;
+const SAMPLE_MIN_CHARS = 4096;
+const SAMPLE_MIN_LENGTH = 8;
+const SAMPLE_MIN_SAVINGS_PCT = 30;
 const MAX_NESTED_DEPTH = 2;
 const GEMINI_TEXT_FIELDS = ["result", "output", "content", "text"];
 const GEMINI_META_KEYS = new Set(["error", "is_error", "status", "type", "id", "name", "toolUseId", "tool_use_id"]);
@@ -121,8 +125,41 @@ export function encodeJsonToToon(value) {
   }
 }
 
+function sampleNonUniformJsonArray(arr) {
+  if (!Array.isArray(arr) || arr.length < SAMPLE_MIN_LENGTH) return null;
+  const total = arr.length;
+  const typeCounts = {};
+  const keyCounts = {};
+  for (const item of arr) {
+    const t = item === null ? "null" : Array.isArray(item) ? "array" : typeof item;
+    typeCounts[t] = (typeCounts[t] || 0) + 1;
+    if (t === "object") {
+      for (const k of Object.keys(item)) {
+        keyCounts[k] = (keyCounts[k] || 0) + 1;
+      }
+    }
+  }
+  const typeSummary = Object.entries(typeCounts).map(([t, c]) => `${t}:${c}`).join(", ");
+  const topKeys = Object.entries(keyCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([k, c]) => `${k}:${c}`)
+    .join(", ");
+  const head = arr.slice(0, 3);
+  const tail = arr[total - 1];
+  const omitted = total - 4;
+  const statsLine = topKeys ? `stats: types=[${typeSummary}] keys=[${topKeys}]` : `stats: types=[${typeSummary}]`;
+  return [
+    `[JSON-SAMPLE total=${total}] ${statsLine}`,
+    `head(3): ${JSON.stringify(head)}`,
+    `... (${omitted} items omitted) ...`,
+    `tail(1): ${JSON.stringify(tail)}`,
+  ].join("\n");
+}
+
 /**
- * Try compressing a JSON text blob into TOON format with a `[TOON]\n` prefix.
+ * Try compressing a JSON text blob into TOON format with a `[TOON]\n` prefix,
+ * or statistical sampling for large non-uniform JSON arrays (`[JSON-SAMPLE total=N]`).
  * Returns the original text unchanged if any safety or savings guard fails.
  */
 export function tryCompressJsonText(text, { minChars = DEFAULT_MIN_CHARS, minSavingsPct = DEFAULT_MIN_SAVINGS_PCT } = {}) {
@@ -131,20 +168,33 @@ export function tryCompressJsonText(text, { minChars = DEFAULT_MIN_CHARS, minSav
   if (beforeLen < minChars || beforeLen > RAW_CAP) return text;
 
   try {
-    const trimmed = text.trim();
+    const { prefix, body, stripped } = stripAntigravityToolEnvelope(text);
+    const trimmed = body.trim();
     const looksLikeObject = trimmed.startsWith("{") && trimmed.endsWith("}");
     const looksLikeArray = trimmed.startsWith("[") && trimmed.endsWith("]");
     if (!looksLikeObject && !looksLikeArray) return text;
 
     const parsed = JSON.parse(trimmed);
     const encoded = encodeJsonToToon(parsed);
-    if (!encoded) return text;
+    if (encoded) {
+      const out = `${stripped ? prefix : ""}[TOON]\n${encoded}`;
+      const afterLen = out.length;
+      if (afterLen < beforeLen && (beforeLen - afterLen) / beforeLen >= minSavingsPct / 100) {
+        return out;
+      }
+    }
 
-    const out = `[TOON]\n${encoded}`;
-    const afterLen = out.length;
-    if (afterLen >= beforeLen) return text;
-    if ((beforeLen - afterLen) / beforeLen < minSavingsPct / 100) return text;
-    return out;
+    if (Array.isArray(parsed) && parsed.length >= SAMPLE_MIN_LENGTH && trimmed.length > SAMPLE_MIN_CHARS) {
+      const sampled = sampleNonUniformJsonArray(parsed);
+      if (!sampled) return text;
+      const out = `${stripped ? prefix : ""}${sampled}`;
+      const afterLen = out.length;
+      if (afterLen < beforeLen && (beforeLen - afterLen) / beforeLen >= SAMPLE_MIN_SAVINGS_PCT / 100) {
+        return out;
+      }
+    }
+
+    return text;
   } catch {
     return text;
   }

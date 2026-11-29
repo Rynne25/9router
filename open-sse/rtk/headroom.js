@@ -6,7 +6,7 @@ import {
   openaiToOpenAIResponsesRequest,
 } from "../translator/request/openai-responses.js";
 
-const DEFAULT_TIMEOUT_MS = 3000;
+const DEFAULT_TIMEOUT_MS = 1800;
 const MIN_TOOL_OUTPUT_CHARS = 25;
 
 function normalizeTimeout(value) {
@@ -73,11 +73,14 @@ function describeFetchError(error) {
 function buildCompressEndpoint(url) {
   try {
     const parsed = new URL(url);
+    if (parsed.hostname.toLowerCase() === "localhost") {
+      parsed.hostname = "127.0.0.1";
+    }
     parsed.pathname = `${parsed.pathname.replace(/\/$/, "")}/v1/compress`;
     parsed.hash = "";
     return parsed.toString();
   } catch {
-    const raw = String(url).replace(/#.*$/, "");
+    const raw = String(url).replace(/#.*$/, "").replace(/(:\/\/)localhost(?=(?::|\/|\?|$))/i, "$1127.0.0.1");
     const [base, query = ""] = raw.split("?", 2);
     const endpoint = `${base.replace(/\/$/, "")}/v1/compress`;
     return query ? `${endpoint}?${query}` : endpoint;
@@ -419,7 +422,12 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
   }
 
   try {
-    if (diagnostics) diagnostics.before = captureSizeSnapshot(body);
+    const snapshot = captureSizeSnapshot(body);
+    if (diagnostics) diagnostics.before = snapshot;
+    if (snapshot.toolHistoryBytes < 1024 && snapshot.messageBytes < 2048) {
+      setDiagnostic(diagnostics, "skipped: payload below headroom size threshold");
+      return null;
+    }
 
     const toolOutputs = collectToolOutputText(body, format);
     if (toolOutputs) {

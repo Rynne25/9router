@@ -4,6 +4,7 @@ import { RAW_CAP, MIN_COMPRESS_SIZE, JSON_GUARD_MAX_BYTES, HEADROOM_TOOL_OUTPUT_
 import { OPENAI_BLOCK, RESPONSES_ITEM } from "../translator/schema/index.js";
 import { autoDetectFilter } from "./autodetect.js";
 import { safeApply } from "./applyFilter.js";
+import { stripAntigravityToolEnvelope } from "./stripEnvelope.js";
 
 // Compress tool_result content in-place. Returns stats or null if disabled/failed.
 export function compressMessages(body, enabled) {
@@ -141,7 +142,8 @@ function compressGeminiFormat(contents) {
         stats.bytesAfter += value.length;
         return;
       }
-      const trimmed = value.trim();
+      const { body: strippedBody } = stripAntigravityToolEnvelope(value);
+      const trimmed = strippedBody.trim();
       if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
         if (
           trimmed.length > JSON_GUARD_MAX_BYTES &&
@@ -189,16 +191,28 @@ function compressText(text, stats, shape) {
     return text;
   }
 
-  const fn = autoDetectFilter(text);
+  const { prefix, body, stripped } = stripAntigravityToolEnvelope(text);
+  if (!body || body.length === 0) {
+    stats.bytesAfter += bytesIn;
+    return text;
+  }
+
+  const fn = autoDetectFilter(body);
   if (!fn) {
     stats.bytesAfter += bytesIn;
     return text;
   }
 
-  const out = safeApply(fn, text);
+  const compressedBody = safeApply(fn, body);
+  if (!compressedBody || compressedBody.length === 0) {
+    stats.bytesAfter += bytesIn;
+    return text;
+  }
+
+  const out = stripped ? `${prefix}${compressedBody}` : compressedBody;
 
   // Safety: never return empty, never grow the input
-  if (!out || out.length === 0 || out.length >= bytesIn) {
+  if (out.length >= bytesIn) {
     stats.bytesAfter += bytesIn;
     return text;
   }

@@ -48,7 +48,7 @@ function buildTransformStream({ provider, sourceFormat, targetFormat, userAgent,
 /**
  * Handle streaming response — pipe provider SSE through transform stream to client.
  */
-export async function handleStreamingResponse({ providerResponse, provider, model, sourceFormat, targetFormat, userAgent, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, reqLogger, toolNameMap, customToolNames, streamController, onStreamComplete, streamDetailId, pxpipe, reqTag, log, credentials }) {
+export async function handleStreamingResponse({ providerResponse, provider, model, sourceFormat, targetFormat, userAgent, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, reqLogger, toolNameMap, customToolNames, streamController, onStreamComplete, streamDetailId, pxpipe, reqTag, log, credentials, routerMeta, spans }) {
   if (onRequestSuccess) {
     Promise.resolve()
       .then(onRequestSuccess)
@@ -84,7 +84,17 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
     };
   }
 
-  const transformStream = buildTransformStream({ provider, sourceFormat, targetFormat, userAgent, reqLogger, toolNameMap, customToolNames, model, connectionId, body, onStreamComplete, apiKey, credentials });
+  let streamFinalized = false;
+  const wrappedOnStreamComplete = (contentObj, usage, ttftAt, abortMeta = null) => {
+    if (streamFinalized) return;
+    streamFinalized = true;
+    onStreamComplete?.(contentObj, usage, ttftAt, abortMeta);
+  };
+  const onStreamAbort = (abortMeta) => {
+    wrappedOnStreamComplete(null, null, null, abortMeta);
+  };
+
+  const transformStream = buildTransformStream({ provider, sourceFormat, targetFormat, userAgent, reqLogger, toolNameMap, customToolNames, model, connectionId, body, onStreamComplete: wrappedOnStreamComplete, apiKey, credentials });
 
   // Terminal bytes when the stream aborts after HTTP 200 was already sent, so the
   // client sees a real error instead of a silently truncated stream.
@@ -95,7 +105,7 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
     ? buildAbortedResponsesTerminalBytes
     : (message) => buildStreamErrorBytes(HTTP_STATUS.GATEWAY_TIMEOUT, message, sourceFormat);
   const stallTimeoutMs = PROVIDERS[provider]?.stallTimeoutMs || STREAM_STALL_TIMEOUT_MS;
-  const transformedBody = pipeWithDisconnect(providerResponse, transformStream, streamController, onAbortTerminal, stallTimeoutMs);
+  const transformedBody = pipeWithDisconnect(providerResponse, transformStream, streamController, onAbortTerminal, stallTimeoutMs, onStreamAbort);
 
   saveRequestDetail(buildRequestDetail({
     provider, model, connectionId,
@@ -107,29 +117,51 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
     response: { content: "[Streaming in progress...]", thinking: null, type: "streaming" },
     pxpipe,
     status: "success"
-  }, { id: streamDetailId })).catch(err => {
+  }, {
+    id: streamDetailId,
+    spans: {
+      compressMs: spans?.compressMs ?? 0,
+      authMs: spans?.authMs ?? 0,
+      connectMs: spans?.connectMs ?? 0,
+      ttftMs: 0,
+      streamMs: 0,
+    },
+  })).catch(err => {
     console.error("[RequestDetail] Failed to save streaming request:", err.message);
   });
 
   return {
     success: true,
-    response: new Response(transformedBody, { headers: { ...SSE_HEADERS, ...upstreamResponseHeaders(providerResponse.headers) } })
+    response: new Response(transformedBody, { headers: { ...SSE_HEADERS, ...upstreamResponseHeaders(providerResponse.headers, routerMeta) } })
   };
 }
 
 /**
  * Build onStreamComplete callback for streaming usage tracking.
  */
-export function buildOnStreamComplete({ provider, model, connectionId, apiKey, requestStartTime, body, stream, finalBody, translatedBody, clientRawRequest, pxpipe, reqTag, log }) {
+export function buildOnStreamComplete({ provider, model, connectionId, apiKey, requestStartTime, body, stream, finalBody, translatedBody, clientRawRequest, pxpipe, reqTag, log, spans }) {
   const streamDetailId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
-  const onStreamComplete = (contentObj, usage, ttftAt) => {
+  const onStreamComplete = (contentObj, usage, ttftAt, abortMeta = null) => {
+    const isAborted = abortMeta?.status === "aborted";
+    const now = Date.now();
+    const totalMs = Math.max(0, now - requestStartTime);
+    const ttftMs = ttftAt ? Math.max(0, ttftAt - requestStartTime) : (isAborted ? 0 : totalMs);
+    const streamMs = ttftAt ? Math.max(0, now - ttftAt) : 0;
     const latency = {
-      ttft: ttftAt ? ttftAt - requestStartTime : Date.now() - requestStartTime,
-      total: Date.now() - requestStartTime
+      ttft: ttftMs,
+      total: totalMs
     };
-    const safeContent = contentObj?.content || "[Empty streaming response]";
+    const finalSpans = {
+      compressMs: spans?.compressMs ?? 0,
+      authMs: spans?.authMs ?? 0,
+      connectMs: spans?.connectMs ?? 0,
+      ttftMs,
+      streamMs,
+    };
+    const safeContent = contentObj?.content || (isAborted ? `[Stream aborted: ${abortMeta?.error || "disconnected"}]` : "[Empty streaming response]");
     const safeThinking = contentObj?.thinking || null;
+    const status = isAborted ? "aborted" : "success";
 
     saveRequestDetail(buildRequestDetail({
       provider, model, connectionId,
@@ -138,16 +170,21 @@ export function buildOnStreamComplete({ provider, model, connectionId, apiKey, r
       request: extractRequestConfig(body, stream),
       providerRequest: finalBody || translatedBody || null,
       providerResponse: safeContent,
-      response: { content: safeContent, thinking: safeThinking, type: "streaming" },
+      response: {
+        content: safeContent,
+        thinking: safeThinking,
+        type: "streaming",
+        ...(isAborted ? { status: 499, error: abortMeta?.error || "disconnected" } : {}),
+      },
       pxpipe,
-      status: "success"
-    }, { id: streamDetailId })).catch(err => {
+      status
+    }, { id: streamDetailId, spans: finalSpans })).catch(err => {
       console.error("[RequestDetail] Failed to update streaming content:", err.message);
     });
 
     // Persist stream usage to DB (no console line; the "📊 done" line below is authoritative)
     saveUsageStats({ provider, model, tokens: usage, connectionId, apiKey, endpoint: clientRawRequest?.endpoint, label: "STREAM USAGE", silent: true });
-    if (log?.line) log.line(reqTag, "📊", formatDoneLine({ usage, latency }));
+    if (!isAborted && log?.line) log.line(reqTag, "📊", formatDoneLine({ usage, latency }));
   };
 
   return { onStreamComplete, streamDetailId };

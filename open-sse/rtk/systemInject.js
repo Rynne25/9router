@@ -153,16 +153,22 @@ function appendToChatMessage(msg, prompt) {
 }
 
 // ---- Responses input[] ----
+function isResponsesSystemItem(item) {
+  if (!item || typeof item !== "object") return false;
+  if (item.type !== undefined && item.type !== RESPONSES_ITEM.MESSAGE) return false;
+  return item.role === ROLE.SYSTEM || item.role === ROLE.DEVELOPER;
+}
+
 function injectResponsesInputSystem(body, prompt) {
   try {
     const arr = body.input;
     if (!Array.isArray(arr)) return;
     // instructions already handled above
     if (containsPromptInResponsesInput(arr, prompt)) return;
-    // find system/developer message items only (type === message)
+    // find system/developer message items (explicit type: "message" or shorthand with omitted type, #3652)
     let idx = -1;
     try {
-      idx = arr.findIndex(m => m && m.type === RESPONSES_ITEM.MESSAGE && (m.role === ROLE.SYSTEM || m.role === ROLE.DEVELOPER));
+      idx = arr.findIndex(isResponsesSystemItem);
     } catch (_) { return; }
     if (idx >= 0) {
       appendToResponsesMessage(arr[idx], prompt);
@@ -176,8 +182,7 @@ function injectResponsesInputSystem(body, prompt) {
 function containsPromptInResponsesInput(arr, prompt) {
   try {
     for (const item of arr) {
-      if (!item || item.type !== RESPONSES_ITEM.MESSAGE) continue;
-      if (item.role !== ROLE.SYSTEM && item.role !== ROLE.DEVELOPER) continue;
+      if (!isResponsesSystemItem(item)) continue;
       const c = item.content;
       if (typeof c === "string" && hasPrompt(c, prompt)) return true;
       if (Array.isArray(c)) {
@@ -229,7 +234,9 @@ function injectClaudeSystem(body, prompt) {
         }
       } catch (_) {}
       try {
-        if (lastCacheIdx >= 0) sys.splice(lastCacheIdx, 0, block);
+        // Keep sys[0] intact when it holds the only cache_control (e.g. Claude Code identity block, #5775)
+        if (lastCacheIdx === 0) sys.splice(1, 0, block);
+        else if (lastCacheIdx > 0) sys.splice(lastCacheIdx, 0, block);
         else sys.push(block);
       } catch (_) {}
       return;
