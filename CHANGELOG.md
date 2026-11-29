@@ -1,3 +1,12 @@
+# v0.5.142 (2026-11-29)
+
+## Features & UI Redesign
+- **Redesign Bảng Quota Trực Quan (Full-Fleet Deck)**: replace single-account split-pane with full-fleet multi-account view across all 28+ accounts simultaneously.
+- **Concentric Arc Core**: compact inline SVG dual-ring radial visualizer displaying Gemini 5h/Weekly on outer split-ring, Claude 5h/Weekly on inner split-ring, Flash Image orbital pip at 6 o'clock, and central minimum remaining percentage with LED tone.
+- **Equalizer Matrix Mode**: dense tabular matrix with 5-segment glowing neon vertical equalizer bars per quota window (G 5h, G Tuần, C 5h, C Tuần, IMG), compact countdown resets, and 1-click view switcher between Lưới Lõi and Ma Trận.
+- **Slide-over Inspector Drawer**: click any account to open slide-over detail drawer on the right with enlarged 84px Arc Core, full action controls (Warmup, Latency Test, Copy Token, Assign Proxy, Toggle), 24-segment quota windows, per-model breakdown, and keyboard navigation (Escape to close, Up/Down arrows to step).
+- **Fleet Telemetry Strip**: 1-line top telemetry bar displaying cluster Gemini/Claude averages, earliest reset countdown, and clickable health filter chips (Tất cả, Sẵn sàng, Sắp hết, Hết/Lỗi, Đã tắt).
+
 # v0.5.141 (2026-11-29)
 
 ## Fixes & Features
