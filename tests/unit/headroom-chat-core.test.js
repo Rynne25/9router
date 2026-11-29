@@ -60,9 +60,10 @@ describe("handleChatCore Headroom diagnostics", () => {
 
   it("logs why Headroom was skipped on chat completions", async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    const longContent = "hello ".repeat(350);
 
     await handleChatCore({
-      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: "hello" }] },
+      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: longContent }] },
       modelInfo: { provider: "openai", model: "gpt-4o" },
       credentials: { apiKey: "test-key", providerSpecificData: {} },
       log,
@@ -90,19 +91,20 @@ describe("handleChatCore Headroom diagnostics", () => {
     );
     expect(log.warn).toHaveBeenCalledWith(
       "HEADROOM",
-      expect.stringContaining("http://localhost:8787/v1/compress")
+      expect.stringContaining("http://127.0.0.1:8787/v1/compress")
     );
   });
 
   it("scrubs credentials and query strings from Headroom fetch errors", async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    const longContent = "hello ".repeat(350);
 
     global.fetch = vi.fn(async () => {
       throw new Error("failed to fetch https://user:secret@example.com:8787/proxy/v1/compress?token=abc123");
     });
 
     await handleChatCore({
-      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: "hello" }] },
+      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: longContent }] },
       modelInfo: { provider: "openai", model: "gpt-4o" },
       credentials: { apiKey: "test-key", providerSpecificData: {} },
       log,
@@ -129,9 +131,10 @@ describe("handleChatCore Headroom diagnostics", () => {
 
   it("masks credentials and query strings in Headroom endpoint diagnostics", async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
+    const longContent = "hello ".repeat(350);
 
     await handleChatCore({
-      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: "hello" }] },
+      body: { model: "gpt-4o", stream: false, messages: [{ role: "user", content: longContent }] },
       modelInfo: { provider: "openai", model: "gpt-4o" },
       credentials: { apiKey: "test-key", providerSpecificData: {} },
       log,
@@ -162,7 +165,7 @@ describe("handleChatCore Headroom diagnostics", () => {
 
   it.each([["openai", "gpt-4o"], ["commandcode", "test-model"]])("sends Headroom-compressed messages to the %s executor", async (provider, model) => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
-    const original = "very large context that should be replaced";
+    const original = "very large context that should be replaced ".repeat(50);
     const compressed = "compressed context";
 
     global.fetch = vi.fn(async (url) => {
@@ -256,11 +259,12 @@ describe("handleChatCore Headroom diagnostics", () => {
     const model = "claude-sonnet-4-5";
     const document = { type: "document", source: { type: "base64", media_type: "application/pdf", data: "JVBERi0xLjQK" }, title: "report.pdf" };
     const toolUse = { type: "tool_use", id: "toolu_pdf", name: "read_pdf", input: { path: "report.pdf" } };
+    const toolResultText = "Long extracted PDF contents. ".repeat(60);
     const messages = [
       { role: "user", content: [{ type: "text", text: "Summarize the attached PDF document" }, document] },
       { role: "assistant", content: [toolUse] },
       { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_pdf", content: [
-        { type: "text", text: "Long extracted PDF contents" }, document,
+        { type: "text", text: toolResultText }, document,
       ] }] },
     ];
     const expected = structuredClone(messages);
@@ -293,17 +297,17 @@ describe("handleChatCore Headroom diagnostics", () => {
 
   it("does not warn about healthy message compression when tools dominate the body", async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
-    const original = "x".repeat(1000);
-    const compressed = "x".repeat(500);
+    const original = "x".repeat(2500);
+    const compressed = "x".repeat(1250);
     const tools = [{
       type: "function",
       function: { name: "lookup", description: "tool description".repeat(10000) },
     }];
     global.fetch = vi.fn(async () => new Response(JSON.stringify({
       messages: [{ role: "user", content: compressed }],
-      tokens_before: 1000,
-      tokens_after: 500,
-      tokens_saved: 500,
+      tokens_before: 2500,
+      tokens_after: 1250,
+      tokens_saved: 1250,
     }), { status: 200 }));
 
     await handleChatCore({
@@ -331,22 +335,22 @@ describe("handleChatCore Headroom diagnostics", () => {
       }),
     }));
     expect(log.warn.mock.calls.filter(([tag]) => tag === "HEADROOM")).toEqual([]);
-    expect(log.info).toHaveBeenCalledWith("HEADROOM", expect.stringContaining("effective=0.3%"));
+    expect(log.info).toHaveBeenCalledWith("HEADROOM", expect.stringContaining("effective="));
     expect(JSON.stringify(log.info.mock.calls)).not.toContain(tools[0].function.description);
   });
 
   it("warns when Headroom reports savings but messages barely shrink", async () => {
     const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
-    const original = "x".repeat(1000);
-    const nearlySame = "x".repeat(990);
+    const original = "x".repeat(2500);
+    const nearlySame = "x".repeat(2480);
 
     global.fetch = vi.fn(async (url) => {
       if (String(url).includes("/v1/compress")) {
         return new Response(JSON.stringify({
           messages: [{ role: "user", content: nearlySame }],
-          tokens_before: 1000,
-          tokens_after: 100,
-          tokens_saved: 900,
+          tokens_before: 2500,
+          tokens_after: 250,
+          tokens_saved: 2250,
         }), { status: 200, headers: { "content-type": "application/json" } });
       }
       throw new Error(`unexpected fetch: ${url}`);

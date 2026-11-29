@@ -227,10 +227,16 @@ describe("2. Headroom fail-fast & SystemInject (#5775, #3652)", () => {
       return new AbortController().signal;
     });
 
-    // Small payload (< 1024 toolHistoryBytes && < 2048 messageBytes) skips fetch
+    // Small payload (< 1024 toolHistoryBytes && < 2048 messageBytes when thresholds are passed) skips fetch
     const tinyBody = { messages: [{ role: "user", content: "hello" }] };
     const tinyDiag = {};
-    expect(await compressWithHeadroom(tinyBody, { enabled: true, url: "http://localhost:8787", diagnostics: tinyDiag })).toBeNull();
+    expect(await compressWithHeadroom(tinyBody, {
+      enabled: true,
+      url: "http://localhost:8787",
+      minToolHistoryBytes: 1024,
+      minMessageBytes: 2048,
+      diagnostics: tinyDiag,
+    })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(tinyDiag.reason).toContain("below headroom size threshold");
 

@@ -80,27 +80,39 @@ function sanitizeHeaders(headers) {
 }
 
 const DATA_URI_BASE64_RE = /data:[^;\s"']+?;base64,[A-Za-z0-9+/=_-]{1024,}/g;
-const RAW_BASE64_RE = /^[A-Za-z0-9+/=\r\n_-]{1025,}$/;
 
-function stripLargeBase64(value, depth = 0) {
+function isLikelyBase64Payload(str, parentKey = "") {
+  if (typeof str !== "string" || str.length <= BASE64_STRIP_THRESHOLD) return false;
+  const trimmed = str.trim();
+  if (trimmed.length <= BASE64_STRIP_THRESHOLD) return false;
+  if (!/^[A-Za-z0-9+/=\r\n_-]+$/.test(trimmed)) return false;
+  const hasUpper = /[A-Z]/.test(trimmed);
+  const hasLower = /[a-z]/.test(trimmed);
+  const hasDigit = /[0-9]/.test(trimmed);
+  const hasSpecial = /[+/=_-]/.test(trimmed);
+  const diversity = (hasUpper ? 1 : 0) + (hasLower ? 1 : 0) + (hasDigit ? 1 : 0) + (hasSpecial ? 1 : 0);
+  if (diversity >= 3) return true;
+  return /^(data|b64_json|file_data|imageBytes|audioBytes|image)$/i.test(parentKey) && diversity >= 1;
+}
+
+function stripLargeBase64(value, depth = 0, parentKey = "") {
   if (value === null || value === undefined || depth > 16) return value;
   if (typeof value === "string") {
     if (value.length <= BASE64_STRIP_THRESHOLD) return value;
     const cleaned = value.replace(DATA_URI_BASE64_RE, (m) => `[base64-stripped:${m.length}]`);
     if (cleaned !== value) return cleaned;
-    const trimmed = value.trim();
-    if (trimmed.length > BASE64_STRIP_THRESHOLD && RAW_BASE64_RE.test(trimmed)) {
-      return `[base64-stripped:${trimmed.length}]`;
+    if (isLikelyBase64Payload(value, parentKey)) {
+      return `[base64-stripped:${value.trim().length}]`;
     }
     return value;
   }
   if (Array.isArray(value)) {
-    return value.map((item) => stripLargeBase64(item, depth + 1));
+    return value.map((item) => stripLargeBase64(item, depth + 1, parentKey));
   }
   if (typeof value === "object") {
     const out = {};
     for (const [k, v] of Object.entries(value)) {
-      out[k] = stripLargeBase64(v, depth + 1);
+      out[k] = stripLargeBase64(v, depth + 1, k);
     }
     return out;
   }

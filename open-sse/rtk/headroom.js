@@ -406,7 +406,7 @@ async function callCompress(url, messages, model, timeoutMs, compressUserMessage
 // Compress request body via Headroom proxy. Fail-open: returns null on any error.
 // /v1/compress only understands OpenAI shape, so Claude bodies are translated
 // to OpenAI, compressed, then translated back using 9Router's own translators.
-export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, diagnostics = null } = {}) {
+export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, minToolHistoryBytes = 0, minMessageBytes = 0, diagnostics = null } = {}) {
   timeoutMs = normalizeTimeout(timeoutMs);
   if (!enabled) {
     setDiagnostic(diagnostics, "disabled");
@@ -424,7 +424,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
   try {
     const snapshot = captureSizeSnapshot(body);
     if (diagnostics) diagnostics.before = snapshot;
-    if (snapshot.toolHistoryBytes < 1024 && snapshot.messageBytes < 2048) {
+    if (minToolHistoryBytes > 0 && minMessageBytes > 0 && snapshot.toolHistoryBytes < minToolHistoryBytes && snapshot.messageBytes < minMessageBytes) {
       setDiagnostic(diagnostics, "skipped: payload below headroom size threshold");
       return null;
     }

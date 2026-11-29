@@ -51,17 +51,19 @@ function cleanupSandbox(root) {
   } catch {}
 }
 
-test("pluginCatalog exposes strict allowlist of 6 plugins with required metadata", () => {
+test("pluginCatalog exposes strict allowlist of 8 plugins with required metadata", () => {
   assert.deepEqual(ANTIGRAVITY_PLUGIN_IDS, [
     "agy-dart",
     "agy-fast",
     "context-mode",
     "codegraph",
     "codebase-memory-mcp",
+    "engram",
+    "context7",
     "mcptoon",
   ]);
-  assert.equal(ANTIGRAVITY_PLUGIN_ALLOWLIST.size, 6);
-  assert.equal(ANTIGRAVITY_PLUGIN_CATALOG.length, 6);
+  assert.equal(ANTIGRAVITY_PLUGIN_ALLOWLIST.size, 8);
+  assert.equal(ANTIGRAVITY_PLUGIN_CATALOG.length, 8);
 
   const dart = getPluginById("agy-dart");
   assert.equal(dart.repo, "zou172866/Antigravity-agy-dart");
@@ -71,6 +73,13 @@ test("pluginCatalog exposes strict allowlist of 6 plugins with required metadata
   assert.deepEqual(dart.conflictsWith, ["agy-fast", "context-mode"]);
   assert.deepEqual(dart.minNode, [22, 16]);
   assert.equal(dart.requiresPython, false);
+
+  const ctx = getPluginById("context-mode");
+  assert.equal(ctx.repo, "mksglu/context-mode");
+  const engram = getPluginById("engram");
+  assert.equal(engram.slot, "memory");
+  const ctx7 = getPluginById("context7");
+  assert.equal(ctx7.slot, "docs");
 
   const mcptoon = getPluginById("mcptoon");
   assert.equal(mcptoon.license, "Apache-2.0");

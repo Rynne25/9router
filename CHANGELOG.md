@@ -1,3 +1,14 @@
+# v0.5.140 (2026-11-29)
+
+## Features
+- **Antigravity Gemini 4 Carbon Suite**: register `gemini-4-carbon-xhigh` and `gemini-pro-orchestrator-carbon` across Antigravity/Gemini/Google/Claude/Vertex registries, quota parsers, MITM pattern priority (`orchestrator` rules before generic `carbon`/`neon`/`argon`), CLI provider menu, and dashboard model groupers.
+- **Transport & Routing**: add HTTP/2 bypass pool (`h2` session reuse + automatic HTTP/1.1 fallback) with 60s hosts cache and opt-in `wreq-js` / `ALLOW_INSECURE_TLS_FALLBACK`; implement 24h LRU Session Cache-Affinity (`5000` entries), Least-Busy/EWMA selection, Antigravity family cooldown isolation (`claude_gpt` vs `gemini` vs `gemini_argon`), 4-state `429` + `503/529` same-key retry, `/v1/models` SWR caching, and slim `/api/providers?summary=true`.
+- **Token Saver & Plugin Ecosystem**: add `antigravity/gemini-3.5-flash-lite` direct passthrough & auto-skip Caveman/Ponytail/Headroom on `flash-lite`, `<1500`-char no-tool requests, and small non-stream classifier/title calls; strip Antigravity 2-line timestamp envelopes (`stripEnvelope.js`) + JS SimHash near-dedup + cache-safe JSON array statistical sampling; lower Headroom timeout to `1800ms` with `127.0.0.1` loopback rewrite; add `mksglu/context-mode`, `engram`, and `upstash/context7` to the Antigravity Plugin Catalog.
+
+## Fixes & UI Polish
+- **Forensic Stream & DB Hardening**: fix `0 MSG` logging bug (`translatedBody.request.contents`), extract `(parsed.response || parsed).candidates` safely, finalize stream abort details before `writer.abort()`, re-enable `maskSensitiveHeaders`, enable `PRAGMA auto_vacuum = INCREMENTAL` + `_meta` corruption guard + `PRAGMA quick_check`, batch `usageRepo` inserts asynchronously, and enforce `32KB` cap + `>1KB` base64 stripping + span persistence in `requestDetailsRepo`.
+- **Spatial Glass v2 UI & Upstream PRs**: eliminate `<FloatingBottomDock />` mount & prefetch storm, wire slim `/api/providers?summary=true` and singleton SSE on `UsageStats`, virtualize Console Log DOM (`<1000` nodes), fix 11 a11y `aria-label` gaps, clarify `Tiết kiệm −` -> `Đã nén`, add Waterfall spans in `RequestDetailsTab`, and integrate 28+ upstream PR fixes (`#5879`, `#5793`, `#5639`, `#5374`, `#5775`, `#4389`, `#5491`, `#5806`, `#4817`, `#3862`, `#3822`, `#3866`, `#5662`, `#5853`, `#5441`, `#5802`, `#5684`, etc.).
+
 # v0.5.119 (2026-11-11)
 
 ## Features

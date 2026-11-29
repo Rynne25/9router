@@ -425,7 +425,17 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // Headroom: optional external proxy compression; fail open if proxy is absent.
   const headroomDiagnostics = {};
   const headroomStats = saverActive && headroomEnabled
-    ? await compressWithHeadroom(translatedBody, { enabled: true, url: headroomUrl, model: upstreamModel, format: finalFormat, compressUserMessages: headroomCompressUserMessages, timeoutMs: headroomTimeoutMs, diagnostics: headroomDiagnostics })
+    ? await compressWithHeadroom(translatedBody, {
+      enabled: true,
+      url: headroomUrl,
+      model: upstreamModel,
+      format: finalFormat,
+      compressUserMessages: headroomCompressUserMessages,
+      timeoutMs: headroomTimeoutMs,
+      minToolHistoryBytes: 1024,
+      minMessageBytes: 2048,
+      diagnostics: headroomDiagnostics,
+    })
     : null;
   if (shortSkipReason && tokenSaverEnabled && headroomEnabled) {
     headroomDiagnostics.reason = `skipped: ${shortSkipReason}`;

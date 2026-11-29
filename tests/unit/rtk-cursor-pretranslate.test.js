@@ -118,7 +118,7 @@ describe("token savers on Cursor (pre-translate RTK)", () => {
     expect(blob).toMatch(/Respond like a caveman|drop filler|ACTIVE EVERY RESPONSE/i);
 
     expect(global.fetch).toHaveBeenCalledWith(
-      "http://localhost:8787/v1/compress",
+      "http://127.0.0.1:8787/v1/compress",
       expect.any(Object)
     );
 
