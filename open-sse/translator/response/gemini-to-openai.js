@@ -39,11 +39,65 @@ function emitFunctionCall(functionCall, state, signature = null) {
 
 // Convert Gemini response chunk to OpenAI format
 export function geminiToOpenAIResponse(chunk, state) {
-  if (!chunk) return null;
-  
+  // Handle stream flush when upstream closed abnormally without a finishReason
+  if (!chunk) {
+    if (state?.messageId && !state.finishReason) {
+      const results = [];
+      if (!state.hasContent && !(state.geminiToolCallCount > 0)) {
+        results.push(buildChunk(
+          chunkMeta(state),
+          { content: "[Stream closed abnormally without finishReason]" },
+          null
+        ));
+      }
+      const finishReason = state.blockReason
+        ? OPENAI_FINISH.CONTENT_FILTER
+        : state.geminiToolCallCount > 0
+          ? OPENAI_FINISH.TOOL_CALLS
+          : OPENAI_FINISH.STOP;
+      const finalChunk = buildChunk(chunkMeta(state), {}, finishReason);
+      if (state.usage) finalChunk.usage = state.usage;
+      results.push(finalChunk);
+      state.finishReason = finishReason;
+      return results;
+    }
+    return null;
+  }
+
   // Handle Antigravity wrapper
   const response = chunk.response || chunk;
-  if (!response || !response.candidates?.[0]) return null;
+  if (!response) return null;
+
+  // Handle prompt-level block (promptFeedback.blockReason with no candidates)
+  const blockReason = response.promptFeedback?.blockReason;
+  if (!response.candidates?.[0]) {
+    if (!blockReason) return null;
+
+    const results = [];
+    if (!state.messageId) {
+      state.messageId = response.responseId || `msg_${Date.now()}`;
+      state.model = response.modelVersion || state.model || "gemini";
+      state.functionIndex = 0;
+      state.geminiToolCallCount = 0;
+      results.push(buildChunk(chunkMeta(state), { role: ROLE.ASSISTANT }, null));
+    }
+
+    const usageMeta = response.usageMetadata || chunk.usageMetadata;
+    const geminiUsage = toOpenAIUsage(usageMeta, "gemini");
+    if (geminiUsage) state.usage = geminiUsage;
+
+    const blockMsg = response.promptFeedback?.blockReasonMessage;
+    const reasonText = `[Prompt blocked: ${blockReason}${blockMsg ? ` - ${blockMsg}` : ""}]`;
+    results.push(buildChunk(chunkMeta(state), { content: reasonText }, null));
+    state.hasContent = true;
+    state.blockReason = blockReason;
+
+    const finalChunk = buildChunk(chunkMeta(state), {}, OPENAI_FINISH.CONTENT_FILTER);
+    if (state.usage) finalChunk.usage = state.usage;
+    results.push(finalChunk);
+    state.finishReason = OPENAI_FINISH.CONTENT_FILTER;
+    return results;
+  }
 
   const results = [];
   const candidate = response.candidates[0];
@@ -78,6 +132,7 @@ export function geminiToOpenAIResponse(chunk, state) {
         }
 
         if (hasTextContent) {
+          state.hasContent = true;
           results.push(buildChunk(
             chunkMeta(state),
             isThought ? reasoningDelta(part.text) : { content: part.text },
@@ -97,6 +152,7 @@ export function geminiToOpenAIResponse(chunk, state) {
       // can also stream thought parts without a signature; those must not be
       // surfaced as normal assistant content in OpenAI-compatible clients.
       if (part.text !== undefined && part.text !== "") {
+        state.hasContent = true;
         results.push(buildChunk(
           chunkMeta(state),
           isThought ? reasoningDelta(part.text) : { content: part.text },
@@ -114,6 +170,7 @@ export function geminiToOpenAIResponse(chunk, state) {
       // Inline data (images)
       const inlineData = part.inlineData || part.inline_data;
       if (inlineData?.data) {
+        state.hasContent = true;
         const mimeType = inlineData.mimeType || inlineData.mime_type || DEFAULT_IMAGE_MIME;
         results.push(buildChunk(
           chunkMeta(state),
@@ -134,20 +191,31 @@ export function geminiToOpenAIResponse(chunk, state) {
   const geminiUsage = toOpenAIUsage(usageMeta, "gemini");
   if (geminiUsage) state.usage = geminiUsage;
 
-  // Finish reason - include usage in final chunk
-  if (candidate.finishReason) {
-    let finishReason = toOpenAIFinish(candidate.finishReason, "gemini");
+  // Finish reason (or promptFeedback blockReason fallback) - include usage in final chunk
+  const rawFinish = candidate.finishReason || (blockReason ? "SAFETY" : null);
+  if (rawFinish) {
+    let finishReason = toOpenAIFinish(rawFinish, "gemini");
     if (finishReason === OPENAI_FINISH.STOP && state.geminiToolCallCount > 0) {
       finishReason = OPENAI_FINISH.TOOL_CALLS;
     }
-    
+
+    if (blockReason && !state.hasContent) {
+      const blockMsg = response.promptFeedback?.blockReasonMessage;
+      results.push(buildChunk(
+        chunkMeta(state),
+        { content: `[Prompt blocked: ${blockReason}${blockMsg ? ` - ${blockMsg}` : ""}]` },
+        null
+      ));
+      state.hasContent = true;
+    }
+
     const finalChunk = buildChunk(chunkMeta(state), {}, finishReason);
-    
+
     // Include usage in final chunk for downstream translators
     if (state.usage) {
       finalChunk.usage = state.usage;
     }
-    
+
     results.push(finalChunk);
     state.finishReason = finishReason;
   }

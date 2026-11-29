@@ -9,6 +9,7 @@ import { getSettings } from "@/lib/localDb";
 import { PROVIDER_MODELS } from "@/shared/constants/models";
 import { GEMINI_NATIVE_TTS_FETCH_TIMEOUT_MS } from "open-sse/config/runtimeConfig.js";
 import { initTranslators } from "open-sse/translator/index.js";
+import { geminiToOpenAIRequest } from "open-sse/translator/request/gemini-to-openai.js";
 import { getKeyAccessContext, enforceKeyAccessResolved } from "@/sse/services/keyAccess.js";
 
 let initialized = false;
@@ -371,42 +372,37 @@ async function forwardGeminiNativeRequest(request, body, model, action) {
 }
 
 /**
- * Convert Gemini request format to OpenAI/internal format.
+ * Convert Gemini request format to OpenAI/internal format, preserving tools,
+ * functionCall/functionResponse history, inlineData media, and generationConfig.
  *
  * @param {object} geminiBody  - parsed Gemini request body
  * @param {string} model       - resolved model string (e.g. "gemini-pro-high")
  * @param {boolean} stream     - whether to stream (from URL action)
  */
 function convertGeminiToInternal(geminiBody, model, stream) {
-  const messages = [];
+  return geminiToOpenAIRequest(model, geminiBody, stream);
+}
 
-  // Convert system instruction
-  if (geminiBody.systemInstruction) {
-    const systemText = geminiBody.systemInstruction.parts
-      ?.map(p => p.text)
-      .join("\n") || "";
-    if (systemText) {
-      messages.push({ role: "system", content: systemText });
+function parseToolCallArgs(rawArgs) {
+  if (rawArgs && typeof rawArgs === "object") return rawArgs;
+  if (typeof rawArgs === "string") {
+    try {
+      return JSON.parse(rawArgs);
+    } catch {
+      return {};
     }
   }
+  return {};
+}
 
-  // Convert contents to messages
-  if (geminiBody.contents) {
-    for (const content of geminiBody.contents) {
-      const role = content.role === "model" ? "assistant" : "user";
-      const text = content.parts?.map(p => p.text).join("\n") || "";
-      messages.push({ role, content: text });
-    }
-  }
-
-  return {
-    model,
-    messages,
-    stream,
-    max_tokens: geminiBody.generationConfig?.maxOutputTokens,
-    temperature: geminiBody.generationConfig?.temperature,
-    top_p: geminiBody.generationConfig?.topP,
-  };
+function imageUrlBlockToInlineData(img) {
+  const url = img?.image_url?.url;
+  if (typeof url !== "string" || !url.startsWith("data:")) return null;
+  const commaIdx = url.indexOf(",");
+  if (commaIdx === -1) return null;
+  const mimeType = url.substring(5, commaIdx).split(";")[0] || "image/png";
+  const data = url.substring(commaIdx + 1);
+  return { inlineData: { mimeType, data } };
 }
 
 /** Map OpenAI finish_reason => Gemini finishReason */
@@ -437,6 +433,20 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
 
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
+  const toolCallBuffers = new Map();
+
+  const flushToolCalls = (parts) => {
+    for (const [, tc] of [...toolCallBuffers.entries()].sort((a, b) => a[0] - b[0])) {
+      parts.push({
+        functionCall: {
+          ...(tc.id ? { id: tc.id } : {}),
+          name: tc.name,
+          args: parseToolCallArgs(tc.arguments),
+        },
+      });
+    }
+    toolCallBuffers.clear();
+  };
 
   const transformStream = new TransformStream({
     transform(chunk, controller) {
@@ -471,8 +481,29 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
         if (delta.content) {
           parts.push({ text: delta.content });
         }
+        if (Array.isArray(delta.images)) {
+          for (const img of delta.images) {
+            const inlinePart = imageUrlBlockToInlineData(img);
+            if (inlinePart) parts.push(inlinePart);
+          }
+        }
+        if (Array.isArray(delta.tool_calls)) {
+          for (const tc of delta.tool_calls) {
+            const idx = tc.index ?? 0;
+            if (!toolCallBuffers.has(idx)) {
+              toolCallBuffers.set(idx, { id: tc.id || "", name: "", arguments: "" });
+            }
+            const buf = toolCallBuffers.get(idx);
+            if (tc.id) buf.id = tc.id;
+            if (tc.function?.name) buf.name += tc.function.name;
+            if (tc.function?.arguments) buf.arguments += tc.function.arguments;
+          }
+        }
+        if (choice.finish_reason && toolCallBuffers.size > 0) {
+          flushToolCalls(parts);
+        }
 
-        // Skip pure role-only deltas with no content and no finish signal
+        // Skip pure role-only or tool-call accumulation deltas until finish
         if (parts.length === 0 && !choice.finish_reason) continue;
 
         const candidate = {
@@ -558,7 +589,24 @@ async function convertOpenAIResponseToGemini(response, model) {
   if (message.reasoning_content) {
     parts.push({ text: message.reasoning_content, thought: true });
   }
-  parts.push({ text: message.content || "" });
+  if (message.content) {
+    parts.push({ text: message.content });
+  }
+  if (Array.isArray(message.tool_calls)) {
+    for (const tc of message.tool_calls) {
+      const fn = tc.function || {};
+      parts.push({
+        functionCall: {
+          ...(tc.id ? { id: tc.id } : {}),
+          name: fn.name || "",
+          args: parseToolCallArgs(fn.arguments),
+        },
+      });
+    }
+  }
+  if (parts.length === 0) {
+    parts.push({ text: "" });
+  }
 
   const finishReason = FINISH_REASON_MAP[finish_reason] || "STOP";
 

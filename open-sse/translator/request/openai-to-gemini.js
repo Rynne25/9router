@@ -96,6 +96,15 @@ function openaiToGeminiBase(model, body, stream, signature = DEFAULT_THINKING_AG
   if (body.max_tokens !== undefined) {
     result.generationConfig.maxOutputTokens = body.max_tokens;
   }
+  if (body.response_format?.type === "json_schema") {
+    result.generationConfig.responseMimeType = "application/json";
+    const rawSchema = body.response_format.json_schema?.schema;
+    if (rawSchema && typeof rawSchema === "object") {
+      result.generationConfig.responseSchema = cleanJSONSchemaForAntigravity(structuredClone(rawSchema));
+    }
+  } else if (body.response_format?.type === "json_object") {
+    result.generationConfig.responseMimeType = "application/json";
+  }
 
   // Build tool_call_id -> name map
   const tcID2Name = {};
@@ -377,6 +386,44 @@ function wrapInCloudCodeEnvelope(model, geminiCLI, credentials = null, isAntigra
   return envelope;
 }
 
+// Map Claude image/document content blocks to Gemini inlineData (or fileData for HTTP URLs)
+function claudeMediaBlockToGeminiPart(block) {
+  if (!block || (block.type !== CLAUDE_BLOCK.IMAGE && block.type !== CLAUDE_BLOCK.DOCUMENT)) {
+    return null;
+  }
+  const defaultMime = block.type === CLAUDE_BLOCK.DOCUMENT ? "application/pdf" : "image/png";
+  const src = block.source;
+  if (!src || typeof src !== "object") return null;
+
+  if (src.type === "base64" && src.data) {
+    return {
+      inlineData: {
+        mimeType: src.media_type || defaultMime,
+        data: src.data
+      }
+    };
+  }
+  if (src.type === "url" && typeof src.url === "string") {
+    if (src.url.startsWith("data:")) {
+      const commaIdx = src.url.indexOf(",");
+      if (commaIdx !== -1) {
+        const mimeType = src.url.substring(5, commaIdx).split(";")[0] || defaultMime;
+        const data = src.url.substring(commaIdx + 1);
+        return { inlineData: { mimeType, data } };
+      }
+    }
+    if (src.url.startsWith("http://") || src.url.startsWith("https://")) {
+      return {
+        fileData: {
+          fileUri: src.url,
+          mimeType: src.media_type || defaultMime
+        }
+      };
+    }
+  }
+  return null;
+}
+
 // Wrap Claude format in Cloud Code envelope for Antigravity
 function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = null, signature = DEFAULT_THINKING_AG_SIGNATURE) {
   const projectId = credentials?.projectId || generateProjectId();
@@ -422,6 +469,9 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
         for (const block of msg.content) {
           if (block.type === CLAUDE_BLOCK.TEXT) {
             parts.push({ text: block.text });
+          } else if (block.type === CLAUDE_BLOCK.IMAGE || block.type === CLAUDE_BLOCK.DOCUMENT) {
+            const mediaPart = claudeMediaBlockToGeminiPart(block);
+            if (mediaPart) parts.push(mediaPart);
           } else if (block.type === CLAUDE_BLOCK.TOOL_USE) {
             const cachedSig = block.id ? getGeminiThoughtSignatureSync(block.id, credentials?._clientSessionId, model) : null;
             const callSig = cachedSig || (!firstToolUseSeen ? signature : undefined);
@@ -440,8 +490,20 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
             parts.push(part);
           } else if (block.type === CLAUDE_BLOCK.TOOL_RESULT) {
             let content = block.content;
+            const mediaParts = [];
             if (Array.isArray(content)) {
-              content = content.map(c => c.type === CLAUDE_BLOCK.TEXT ? c.text : JSON.stringify(c)).join("\n");
+              const textParts = [];
+              for (const c of content) {
+                if (c?.type === CLAUDE_BLOCK.IMAGE || c?.type === CLAUDE_BLOCK.DOCUMENT) {
+                  const mediaPart = claudeMediaBlockToGeminiPart(c);
+                  if (mediaPart) mediaParts.push(mediaPart);
+                } else if (c?.type === CLAUDE_BLOCK.TEXT) {
+                  textParts.push(c.text);
+                } else {
+                  textParts.push(JSON.stringify(c));
+                }
+              }
+              content = textParts.join("\n");
             }
             // Resolve the original tool name from the id — Gemini requires it to match the functionCall name
             const resolvedName = toolUseIdToName[block.tool_use_id]
@@ -454,6 +516,9 @@ function wrapInCloudCodeEnvelopeForClaude(model, claudeRequest, credentials = nu
                 response: { result: tryParseJSON(content) || content }
               }
             });
+            if (mediaParts.length > 0) {
+              parts.push(...mediaParts);
+            }
           }
         }
       } else if (typeof msg.content === "string") {

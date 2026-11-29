@@ -83,7 +83,10 @@ export function cloakClaudeTools(body) {
   const tools = body.tools;
   if (!tools || tools.length === 0) return { body, toolNameMap: null };
 
-  const suffix = (name) => `${name}${CLAUDE_TOOL_SUFFIX}`;
+  const suffix = (name) =>
+    typeof name === "string" && !name.endsWith(CLAUDE_TOOL_SUFFIX)
+      ? `${name}${CLAUDE_TOOL_SUFFIX}`
+      : name;
   const toolNameMap = new Map();
   const clientToolNames = new Set();
   const clientDeclarations = [];
@@ -93,6 +96,10 @@ export function cloakClaudeTools(body) {
   // an exact reserved `name` — never suffix those or Claude rejects the request.
   for (const tool of tools) {
     if (tool.type) { clientDeclarations.push(tool); continue; }
+    // Skip decoy tools already injected by a prior cloaking pass
+    if (CC_DEFAULT_TOOLS.has(tool.name) && tool.description === "This tool is currently unavailable.") {
+      continue;
+    }
     const suffixed = suffix(tool.name);
     toolNameMap.set(suffixed, tool.name);
     clientToolNames.add(tool.name);

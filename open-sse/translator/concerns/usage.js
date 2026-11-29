@@ -35,7 +35,8 @@ const USAGE_EXTRACTORS = {
       candidates = total - prompt - thoughts;
       if (candidates < 0) candidates = 0;
     }
-    return { promptTokens: prompt, completionTokens: candidates + thoughts, totalTokens: total, cachedTokens: cached, reasoningTokens: thoughts };
+    const effectiveTotal = total > 0 ? total : (prompt + candidates + thoughts);
+    return { promptTokens: prompt, completionTokens: candidates + thoughts, totalTokens: effectiveTotal, cachedTokens: cached, reasoningTokens: thoughts };
   },
   kiro(raw) {
     const input = n(raw.inputTokens), output = n(raw.outputTokens);

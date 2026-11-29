@@ -3,6 +3,7 @@ import { restoreToolNames } from "../../utils/opencodeFingerprint.js";
 import { createErrorResult } from "../../utils/error.js";
 import { HTTP_STATUS } from "../../config/runtimeConfig.js";
 import { FORMATS } from "../../translator/formats.js";
+import { translateResponse, initState } from "../../translator/index.js";
 import { openAICompletionToClaudeMessage } from "../../translator/concerns/claudeMessage.js";
 import { PROVIDERS } from "../../config/providers.js";
 import { buildRequestDetail, extractRequestConfig, saveUsageStats, formatDoneLine } from "./requestDetail.js";
@@ -109,23 +110,69 @@ function chatCompletionToResponses(responseBody, customToolNames = null) {
 }
 
 /**
- * Parse OpenAI-style SSE text into a single chat completion JSON.
- * Used when provider forces streaming but client wants non-streaming.
+ * Parse provider SSE text into a single OpenAI chat completion JSON.
+ * Normalizes non-OpenAI targetFormat chunks (Gemini/Antigravity/Claude/etc.)
+ * through translateResponse() so downstream sourceFormat translation works uniformly.
  */
-export function parseSSEToOpenAIResponse(rawSSE, fallbackModel) {
+export function parseSSEToOpenAIResponse(rawSSE, fallbackModel, targetFormat = FORMATS.OPENAI) {
   const chunks = [];
   let streamError = null;
+  const needsHubTranslation = Boolean(targetFormat && targetFormat !== FORMATS.OPENAI);
+  const translatorState = needsHubTranslation
+    ? { ...initState(FORMATS.OPENAI), model: fallbackModel, targetFormat }
+    : null;
 
   for (const line of String(rawSSE || "").split("\n")) {
     const trimmed = line.trim();
-    if (!trimmed.startsWith("data:")) continue;
-    const payload = trimmed.slice(5).trim();
-    if (!payload || payload === "[DONE]") continue;
-    try {
-      const chunk = JSON.parse(payload);
-      if (chunk?.error) streamError = chunk.error;
-      else chunks.push(chunk);
-    } catch { /* ignore malformed lines */ }
+    if (!trimmed) continue;
+
+    let chunk;
+    if (targetFormat === FORMATS.OLLAMA && trimmed.startsWith("{")) {
+      try {
+        chunk = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+    } else {
+      if (!trimmed.startsWith("data:")) continue;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") continue;
+      try {
+        chunk = JSON.parse(payload);
+      } catch {
+        continue;
+      }
+    }
+
+    if (chunk?.error) {
+      streamError = chunk.error;
+      continue;
+    }
+
+    if (chunk?.choices || !translatorState) {
+      chunks.push(chunk);
+      continue;
+    }
+
+    const translated = translateResponse(targetFormat, FORMATS.OPENAI, chunk, translatorState);
+    if (Array.isArray(translated)) {
+      for (const item of translated) {
+        if (item) chunks.push(item);
+      }
+    } else if (translated) {
+      chunks.push(translated);
+    }
+  }
+
+  if (translatorState && !streamError) {
+    const flushed = translateResponse(targetFormat, FORMATS.OPENAI, null, translatorState);
+    if (Array.isArray(flushed)) {
+      for (const item of flushed) {
+        if (item) chunks.push(item);
+      }
+    } else if (flushed) {
+      chunks.push(flushed);
+    }
   }
 
   if (streamError) return { error: streamError };
@@ -148,7 +195,14 @@ export function parseSSEToOpenAIResponse(rawSSE, fallbackModel) {
     const reasoningText = extractReasoningText(delta);
     if (reasoningText.length > 0) reasoningParts.push(reasoningText);
     if (choice?.finish_reason) finishReason = choice.finish_reason;
-    if (chunk?.usage && typeof chunk.usage === "object") usage = chunk.usage;
+    if (chunk?.usage && typeof chunk.usage === "object") {
+      usage = chunk.usage.total_tokens > 0
+        ? chunk.usage
+        : {
+            ...chunk.usage,
+            total_tokens: (chunk.usage.prompt_tokens || 0) + (chunk.usage.completion_tokens || 0),
+          };
+    }
 
     // Accumulate tool_calls from streaming deltas
     if (Array.isArray(delta.tool_calls)) {
@@ -264,7 +318,7 @@ export async function handleForcedSSEToJson({ providerResponse, sourceFormat, ta
       }));
       const hasToolCalls = toolCalls.length > 0;
 
-      if (sourceFormat === FORMATS.ANTIGRAVITY || sourceFormat === FORMATS.GEMINI || sourceFormat === FORMATS.GEMINI_CLI) {
+      if (sourceFormat === FORMATS.ANTIGRAVITY || sourceFormat === FORMATS.GEMINI || sourceFormat === FORMATS.GEMINI_CLI || sourceFormat === FORMATS.VERTEX) {
         finalResp = {
           response: {
             candidates: [{ content: { role: "model", parts: [{ text: textContent || "" }] }, finishReason: "STOP", index: 0 }],
@@ -302,7 +356,7 @@ export async function handleForcedSSEToJson({ providerResponse, sourceFormat, ta
   // Standard Chat Completions SSE path
   try {
     const sseText = await providerResponse.text();
-    const parsed = parseSSEToOpenAIResponse(sseText, model);
+    const parsed = parseSSEToOpenAIResponse(sseText, model, targetFormat);
     if (!parsed) return createErrorResult(HTTP_STATUS.BAD_GATEWAY, "Invalid SSE response for non-streaming request");
     if (parsed.error) {
       // Structured error chunks may carry the real upstream status (e.g. the

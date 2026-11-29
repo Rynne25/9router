@@ -154,6 +154,27 @@ export function generateProjectId() {
   return `${adj}-${noun}-${crypto.randomUUID().slice(0, 5)}`;
 }
 
+// Walk child schema nodes while treating `obj.properties` as a dictionary of
+// parameter names -> sub-schemas rather than a schema node itself.
+function walkChildSchemas(obj, visitor) {
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      if (item && typeof item === "object") visitor(item);
+    }
+    return;
+  }
+  for (const [key, value] of Object.entries(obj)) {
+    if (!value || typeof value !== "object") continue;
+    if (key === "properties" && !Array.isArray(value)) {
+      for (const propSchema of Object.values(value)) {
+        if (propSchema && typeof propSchema === "object") visitor(propSchema);
+      }
+    } else {
+      visitor(value);
+    }
+  }
+}
+
 // Helper: Remove unsupported keywords recursively from object/array
 // Also strips all vendor extension fields (x- prefixed) not supported by Gemini
 function removeUnsupportedKeywords(obj, keywords) {
@@ -174,7 +195,14 @@ function removeUnsupportedKeywords(obj, keywords) {
 
     const value = obj[key];
     if (value && typeof value === "object") {
-      removeUnsupportedKeywords(value, keywords);
+      if (key === "properties" && !Array.isArray(value)) {
+        // Protect parameter-name keys inside `properties` from keyword stripping
+        for (const propSchema of Object.values(value)) {
+          removeUnsupportedKeywords(propSchema, keywords);
+        }
+      } else {
+        removeUnsupportedKeywords(value, keywords);
+      }
     }
   }
 }
@@ -183,35 +211,30 @@ function removeUnsupportedKeywords(obj, keywords) {
 function convertConstToEnum(obj) {
   if (!obj || typeof obj !== "object") return;
 
-  if (obj.const !== undefined && !obj.enum) {
+  if (!Array.isArray(obj) && obj.const !== undefined && !obj.enum) {
     obj.enum = [obj.const];
     delete obj.const;
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      convertConstToEnum(value);
-    }
-  }
+  walkChildSchemas(obj, convertConstToEnum);
 }
 
 // Convert enum values to strings (Gemini requires string enum values + explicit type:"string")
 function convertEnumValuesToStrings(obj) {
   if (!obj || typeof obj !== "object") return;
 
-  if (obj.enum && Array.isArray(obj.enum)) {
-    obj.enum = obj.enum.map(v => String(v));
+  if (!Array.isArray(obj) && obj.enum && Array.isArray(obj.enum)) {
+    obj.enum = obj.enum.map(v => String(v)).filter(v => v !== "");
+    if (obj.enum.length === 0) {
+      delete obj.enum;
+    }
     // Gemini API requires type:"string" when enum is present — without it returns 400
     if (!obj.type) {
       obj.type = "string";
     }
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      convertEnumValuesToStrings(value);
-    }
-  }
+  walkChildSchemas(obj, convertEnumValuesToStrings);
 }
 
 // Merge allOf schemas
@@ -241,11 +264,7 @@ function mergeAllOf(obj) {
     if (merged.required) obj.required = [...(obj.required || []), ...merged.required];
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      mergeAllOf(value);
-    }
-  }
+  walkChildSchemas(obj, mergeAllOf);
 }
 
 // Select best schema from anyOf/oneOf
@@ -299,11 +318,7 @@ function flattenAnyOfOneOf(obj) {
     }
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      flattenAnyOfOneOf(value);
-    }
-  }
+  walkChildSchemas(obj, flattenAnyOfOneOf);
 }
 
 // Flatten type arrays
@@ -336,11 +351,7 @@ function flattenTypeArrays(obj) {
     }
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      flattenTypeArrays(value);
-    }
-  }
+  walkChildSchemas(obj, flattenTypeArrays);
 }
 
 // Infer missing type=object when properties exist (Gemini requires explicit type)
@@ -372,11 +383,7 @@ function convertPrefixItems(obj) {
     delete obj.prefixItems;
   }
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      convertPrefixItems(value);
-    }
-  }
+  walkChildSchemas(obj, convertPrefixItems);
 }
 
 // Gemini requires items on every type:"array" schema — fill a permissive placeholder
@@ -395,7 +402,7 @@ function ensureArrayItems(obj) {
       }
     }
   }
-  for (const v of Object.values(obj)) if (v && typeof v === "object") ensureArrayItems(v);
+  walkChildSchemas(obj, ensureArrayItems);
 }
 
 // Gemini Schema proto validation rules:
@@ -404,11 +411,9 @@ function ensureArrayItems(obj) {
 function enforceTypeConstraints(obj) {
   if (!obj || typeof obj !== "object") return;
 
-  for (const value of Object.values(obj)) {
-    if (value && typeof value === "object") {
-      enforceTypeConstraints(value);
-    }
-  }
+  walkChildSchemas(obj, enforceTypeConstraints);
+
+  if (Array.isArray(obj)) return;
 
   if (obj.type === "array") {
     delete obj.properties;
@@ -475,11 +480,7 @@ export function cleanJSONSchemaForAntigravity(schema) {
     }
 
     // Recurse into nested objects
-    for (const value of Object.values(obj)) {
-      if (value && typeof value === "object") {
-        cleanupRequired(value);
-      }
-    }
+    walkChildSchemas(obj, cleanupRequired);
   }
 
   cleanupRequired(cleaned);
@@ -514,11 +515,7 @@ export function cleanJSONSchemaForAntigravity(schema) {
     }
 
     // Recurse into nested objects
-    for (const value of Object.values(obj)) {
-      if (value && typeof value === "object") {
-        addPlaceholders(value);
-      }
-    }
+    walkChildSchemas(obj, addPlaceholders);
   }
 
   addPlaceholders(cleaned);

@@ -26,6 +26,17 @@ export function geminiToOpenAIRequest(model, body, stream) {
     if (config.topP !== undefined) {
       result.top_p = config.topP;
     }
+    if (config.topK !== undefined) {
+      result.top_k = config.topK;
+    }
+    if (config.responseSchema) {
+      result.response_format = {
+        type: "json_schema",
+        json_schema: { name: "response", schema: config.responseSchema }
+      };
+    } else if (config.responseMimeType === "application/json") {
+      result.response_format = { type: "json_object" };
+    }
   }
 
   // System instruction
@@ -89,13 +100,21 @@ function convertGeminiContent(content) {
       parts.push({ type: OPENAI_BLOCK.TEXT, text: part.text });
     }
 
-    if (part.inlineData) {
-      parts.push({
-        type: OPENAI_BLOCK.IMAGE_URL,
-        image_url: {
-          url: encodeDataUri(part.inlineData.mimeType, part.inlineData.data)
-        }
-      });
+    const inlineData = part.inlineData || part.inline_data;
+    if (inlineData?.data) {
+      const mimeType = inlineData.mimeType || inlineData.mime_type || "image/png";
+      const dataUri = encodeDataUri(mimeType, inlineData.data);
+      if (mimeType.startsWith("image/")) {
+        parts.push({
+          type: OPENAI_BLOCK.IMAGE_URL,
+          image_url: { url: dataUri }
+        });
+      } else {
+        parts.push({
+          type: OPENAI_BLOCK.FILE,
+          file: { file_data: dataUri }
+        });
+      }
     }
 
     if (part.functionCall) {
@@ -124,7 +143,7 @@ function convertGeminiContent(content) {
   if (toolCalls.length > 0) {
     message = { role: ROLE.ASSISTANT };
     if (parts.length > 0) {
-      message.content = parts.length === 1 ? parts[0].text : parts;
+      message.content = collapseTextParts(parts);
     }
     message.tool_calls = toolCalls;
   } else if (parts.length > 0) {

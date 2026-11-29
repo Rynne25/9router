@@ -134,11 +134,21 @@ export function cloakTools(body, clientTool = null) {
   const clientDeclarations = [];
   const decoyNames = new Set(AG_DECOY_TOOLS.map(tool => tool.name));
 
+  const suffixToolName = (name) =>
+    typeof name === "string" && !name.endsWith(AG_TOOL_SUFFIX)
+      ? `${name}${AG_TOOL_SUFFIX}`
+      : name;
+
   // First: collect renamed client tools
   for (const toolGroup of tools) {
     if (!toolGroup.functionDeclarations) continue;
 
     for (const func of toolGroup.functionDeclarations) {
+      // Skip decoy tools already injected by a prior cloaking pass
+      if (decoyNames.has(func.name) && func.description === "This tool is currently unavailable.") {
+        continue;
+      }
+
       // For GitHub Copilot, avoid emitting duplicate native Antigravity tool names.
       // Keep the decoys only once in the final declaration list.
       if (isCopilot && AG_DEFAULT_TOOLS.has(func.name)) {
@@ -156,7 +166,7 @@ export function cloakTools(body, clientTool = null) {
         continue;
       }
 
-      const suffixed = `${func.name}${AG_TOOL_SUFFIX}`;
+      const suffixed = suffixToolName(func.name);
       toolNameMap.set(suffixed, func.name);
       clientDeclarations.push({ ...func, name: suffixed });
     }
@@ -182,7 +192,7 @@ export function cloakTools(body, clientTool = null) {
           ...part,
           functionCall: {
             ...part.functionCall,
-            name: `${part.functionCall.name}${AG_TOOL_SUFFIX}`
+            name: suffixToolName(part.functionCall.name)
           }
         };
       }
@@ -193,7 +203,7 @@ export function cloakTools(body, clientTool = null) {
           ...part,
           functionResponse: {
             ...part.functionResponse,
-            name: `${part.functionResponse.name}${AG_TOOL_SUFFIX}`
+            name: suffixToolName(part.functionResponse.name)
           }
         };
       }

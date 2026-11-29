@@ -220,6 +220,16 @@ function convertToolResultContent(content) {
       }
     } else if (part.type === CLAUDE_BLOCK.IMAGE && part.source) {
       parts.push({ type: CLAUDE_BLOCK.IMAGE, source: part.source });
+    } else if (part.type === CLAUDE_BLOCK.DOCUMENT && part.source) {
+      parts.push({ type: CLAUDE_BLOCK.DOCUMENT, source: part.source });
+    } else if (part.type === OPENAI_BLOCK.FILE && part.file?.file_data) {
+      const parsed = parseDataUri(part.file.file_data);
+      if (parsed && parsed.mimeType === "application/pdf") {
+        parts.push({
+          type: CLAUDE_BLOCK.DOCUMENT,
+          source: { type: "base64", media_type: parsed.mimeType, data: parsed.base64 }
+        });
+      }
     }
   }
 
@@ -279,6 +289,8 @@ function getContentBlocksFromMessage(msg, toolNameMap = new Map()) {
           }
         } else if (part.type === OPENAI_BLOCK.IMAGE && part.source) {
           blocks.push({ type: CLAUDE_BLOCK.IMAGE, source: part.source });
+        } else if (part.type === CLAUDE_BLOCK.DOCUMENT && part.source) {
+          blocks.push({ type: CLAUDE_BLOCK.DOCUMENT, source: part.source });
         } else if (part.type === OPENAI_BLOCK.FILE && part.file) {
           // OpenAI file block -> Claude document (PDF only; Claude rejects other mimes).
           const fileData = part.file.file_data;
