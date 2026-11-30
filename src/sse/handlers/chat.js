@@ -21,7 +21,7 @@ import { handleChatCore } from "open-sse/handlers/chatCore.js";
 import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
-import { appendTokenSaverEvent } from "@/lib/tokenSaver/events.js";
+import { appendTokenSaverEvent, updateTokenSaverEventUsage } from "@/lib/tokenSaver/events.js";
 import { errorResponse, unavailableResponse } from "open-sse/utils/error.js";
 import { upstreamResponseHeaders } from "open-sse/utils/upstreamHeaders.js";
 import { handleComboChat, handleFusionChat, detectRequiredCapabilities } from "open-sse/services/combo.js";
@@ -344,13 +344,18 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       apiKey,
       ccFilterNaming: !!chatSettings.ccFilterNaming,
       rtkEnabled: !!chatSettings.rtkEnabled,
+      jsonPruneEnabled: chatSettings.jsonPruneEnabled !== false,
+      compactEnabled: chatSettings.compactEnabled !== false,
       toonEnabled: chatSettings.toonEnabled !== false,
       toolDedupEnabled: chatSettings.toolDedupEnabled !== false,
       toolDedupMode: chatSettings.toolDedupMode || "cache-safe",
       headroomEnabled: !!chatSettings.headroomEnabled,
+      headroomSmartGate: chatSettings.headroomSmartGate !== false,
       headroomUrl: chatSettings.headroomUrl || DEFAULT_HEADROOM_URL,
       headroomCompressUserMessages: !!chatSettings.headroomCompressUserMessages,
       headroomTimeoutMs: chatSettings.headroomTimeoutMs,
+      shortCallSkipEnabled: chatSettings.shortCallSkipEnabled !== false,
+      shortCallMinChars: chatSettings.shortCallMinChars ?? 1500,
       cavemanEnabled: !!chatSettings.cavemanEnabled,
       cavemanLevel: chatSettings.cavemanLevel || "full",
       ponytailEnabled: !!chatSettings.ponytailEnabled,
@@ -364,9 +369,10 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       pxpipeTransform: chatSettings.pxpipeEnabled ? await getPxpipeTransform() : null,
       onPxpipeEvent: appendPxpipeEvent,
       onTokenSaverEvent: appendTokenSaverEvent,
+      onTokenSaverUsage: updateTokenSaverEventUsage,
       providerThinking,
       // Anthropic prompt-cache TTL for conversation breakpoints ("5m" | "1h")
-      claudeCacheTtl: chatSettings.claudeCacheTtl,
+      claudeCacheTtl: chatSettings.claudeCacheTtl || "1h",
       // Per-provider user overrides (custom headers / connect timeout) from settings
       providerOverrides: (chatSettings.providerOverrides || {})[provider] || null,
       // Detect source format by endpoint + body

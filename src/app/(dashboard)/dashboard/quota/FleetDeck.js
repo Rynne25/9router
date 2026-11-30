@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import {
@@ -24,15 +24,15 @@ const VIEW_MODE_STORAGE_KEY = "9r_quota_deck_view_v2";
 function ActionButton({ icon, label, onClick, disabled, busy, tone = "default", title }) {
   const toneCls =
     tone === "danger"
-      ? "text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/12"
-      : "text-text-main hover:border-sky-400/45 hover:bg-sky-400/10 hover:text-sky-200";
+      ? "text-rose-200 hover:border-rose-400/45 hover:bg-rose-500/15"
+      : "text-sky-100 hover:border-sky-300/45 hover:from-[rgba(24,38,82,0.90)] hover:to-[rgba(15,25,56,0.94)]";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
       title={title}
-      className={`glass-well flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white/10 text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
+      className={`flex items-center gap-1.5 h-8 px-3 rounded-xl bg-gradient-to-b from-[rgba(18,30,66,0.82)] to-[rgba(12,20,46,0.88)] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
     >
       <span
         suppressHydrationWarning
@@ -52,7 +52,7 @@ function SelectField({ value, onChange, options, label, className = "" }) {
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`glass-well h-8 rounded-xl px-2.5 text-xs text-text-main outline-none focus:border-sky-400/50 ${className}`}
+      className={`h-8 rounded-xl px-2.5 text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] outline-none hover:border-sky-300/35 focus:border-sky-300/55 cursor-pointer [&>option]:bg-[#0c142e] [&>option]:text-sky-100 ${className}`}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -67,6 +67,7 @@ export default function FleetDeck() {
   const notify = useNotificationStore();
   const { copied, copy } = useCopyToClipboard();
   const [providerFilter, setProviderFilter] = useState("all");
+  const [searchInput, setSearchInput] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [latency, setLatency] = useState({});
   const [testingId, setTestingId] = useState(null);
@@ -86,7 +87,9 @@ export default function FleetDeck() {
   }, []);
 
   const handleSetViewMode = useCallback((mode) => {
-    setViewMode(mode);
+    startTransition(() => {
+      setViewMode(mode);
+    });
     try {
       window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
     } catch {}
@@ -117,6 +120,23 @@ export default function FleetDeck() {
     markUpdated: data.markUpdated,
   });
 
+  // Stable action refs so AccountCoreTile & EqualizerMatrixRow React.memo never bust on selection change
+  const handlersRef = useRef({
+    warmup: actions.handleWarmupConnection,
+    toggle: actions.handleToggleConnectionActive,
+    refresh: data.refreshProvider,
+  });
+  handlersRef.current.warmup = actions.handleWarmupConnection;
+  handlersRef.current.toggle = actions.handleToggleConnectionActive;
+  handlersRef.current.refresh = data.refreshProvider;
+
+  const stableWarmup = useCallback((conn) => handlersRef.current.warmup(conn), []);
+  const stableToggle = useCallback((id, next) => handlersRef.current.toggle(id, next), []);
+  const stableRefresh = useCallback(
+    (id, provider) => handlersRef.current.refresh(id, provider),
+    [],
+  );
+
   const list = data.sortedConnections;
   const selectedIndex = list.findIndex((c) => c.id === selectedId);
   const selected = selectedIndex >= 0 ? list[selectedIndex] : null;
@@ -136,15 +156,39 @@ export default function FleetDeck() {
   );
 
   const resetPageThen = (setter) => (value) => {
-    data.setPage(1);
-    setter(value);
+    startTransition(() => {
+      data.setPage(1);
+      setter(value);
+    });
   };
+
+  const handleSearchChange = useCallback(
+    (e) => {
+      const val = e.target.value;
+      setSearchInput(val);
+      startTransition(() => {
+        data.setSearchQuery(val);
+      });
+    },
+    [data],
+  );
+
+  const handleSortChange = useCallback(
+    (val) => {
+      startTransition(() => {
+        data.setQuotaSortMode(val);
+      });
+    },
+    [data],
+  );
 
   const handleQuickFilter = useCallback(
     ({ health, account }) => {
-      data.setPage(1);
-      if (health !== undefined) data.setHealthFilter(health);
-      if (account !== undefined) data.setAccountFilter(account);
+      startTransition(() => {
+        data.setPage(1);
+        if (health !== undefined) data.setHealthFilter(health);
+        if (account !== undefined) data.setAccountFilter(account);
+      });
     },
     [data],
   );
@@ -262,7 +306,10 @@ export default function FleetDeck() {
   const refreshBusy = refreshingAll || data.isRevalidating;
 
   return (
-    <div className="glass-panel-elevated flex flex-col h-[calc(100dvh-8.5rem)] min-h-[560px] rounded-2xl overflow-hidden">
+    <div className="relative flex flex-col h-[calc(100dvh-8.5rem)] min-h-[560px] rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] backdrop-blur-xl transform-gpu isolate overscroll-contain">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
+
       {/* 1. Fleet Telemetry Strip */}
       <FleetTelemetryStrip
         telemetry={telemetry}
@@ -272,20 +319,20 @@ export default function FleetDeck() {
       />
 
       {/* 2. Top Filter & View Mode Rail */}
-      <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-white/[0.08] bg-white/[0.015]">
+      <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-white/[0.10] bg-[rgba(12,20,46,0.55)]">
         <div className="relative flex-1 min-w-[170px] max-w-xs">
           <span
             suppressHydrationWarning
             translate="no"
-            className="material-symbols-outlined notranslate absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-text-muted"
+            className="material-symbols-outlined notranslate absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-sky-200/70"
           >
             search
           </span>
           <input
-            value={data.searchQuery}
-            onChange={(e) => data.setSearchQuery(e.target.value)}
+            value={searchInput}
+            onChange={handleSearchChange}
             placeholder="Tìm email, provider, model..."
-            className="glass-well w-full h-8 pl-8 pr-2.5 rounded-xl text-xs text-text-main placeholder:text-text-muted outline-none focus:border-sky-400/50"
+            className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 placeholder:text-slate-400/75 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] outline-none focus:border-sky-300/55"
           />
         </div>
 
@@ -316,20 +363,20 @@ export default function FleetDeck() {
         <SelectField
           label="Sắp xếp"
           value={data.quotaSortMode}
-          onChange={data.setQuotaSortMode}
+          onChange={handleSortChange}
           options={QUOTA_SORT_OPTIONS}
         />
 
         {/* View Mode Toggle (Lưới Lõi / Ma Trận) */}
-        <div className="flex items-center p-0.5 rounded-xl glass-well border border-white/10 select-none">
+        <div className="flex items-center p-0.5 rounded-xl bg-[rgba(14,22,48,0.75)] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] select-none">
           <button
             type="button"
             onClick={() => handleSetViewMode("grid")}
             title="Chế độ Lưới Lõi Đồng Tâm"
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               viewMode === "grid"
-                ? "bg-sky-400/20 text-sky-200 border border-sky-400/40 shadow-[0_0_8px_rgba(56,189,248,0.25)]"
-                : "text-text-muted hover:text-text-main"
+                ? "bg-gradient-to-b from-sky-400/[0.24] to-indigo-500/[0.18] text-sky-100 border border-sky-300/45 shadow-[0_2px_10px_rgba(56,189,248,0.20),inset_0_1px_0_rgba(186,230,253,0.22)]"
+                : "border border-transparent text-slate-300/80 hover:text-sky-100 hover:bg-white/[0.04]"
             }`}
           >
             <span
@@ -347,8 +394,8 @@ export default function FleetDeck() {
             title="Chế độ Ma Trận Thanh Nhiên Liệu"
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               viewMode === "matrix"
-                ? "bg-sky-400/20 text-sky-200 border border-sky-400/40 shadow-[0_0_8px_rgba(56,189,248,0.25)]"
-                : "text-text-muted hover:text-text-main"
+                ? "bg-gradient-to-b from-sky-400/[0.24] to-indigo-500/[0.18] text-sky-100 border border-sky-300/45 shadow-[0_2px_10px_rgba(56,189,248,0.20),inset_0_1px_0_rgba(186,230,253,0.22)]"
+                : "border border-transparent text-slate-300/80 hover:text-sky-100 hover:bg-white/[0.04]"
             }`}
           >
             <span
@@ -379,67 +426,76 @@ export default function FleetDeck() {
         </div>
       </div>
 
-      {/* 3. Main Fleet View Area (Full Viewport, Grid or Matrix) */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+      {/* 3. Main Fleet View Area (Full Viewport, 0ms instant Grid/Matrix switching) */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar transform-gpu isolate overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
         {data.isInitialLoading ? (
           <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
             {Array.from({ length: 15 }, (_, i) => (
               <div
                 key={i}
-                className="h-[88px] rounded-2xl glass-well animate-pulse border border-white/[0.05]"
+                className="h-[88px] rounded-2xl bg-gradient-to-b from-[rgba(16,26,56,0.72)] to-[rgba(10,18,40,0.82)] animate-pulse border border-white/[0.09]"
               />
             ))}
           </div>
         ) : list.length === 0 ? (
-          <div className="p-16 text-center text-xs text-text-muted">
+          <div className="p-16 text-center text-xs text-slate-300/80">
             Không có tài khoản nào khớp với bộ lọc.
           </div>
-        ) : viewMode === "grid" ? (
-          <div className="p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 min-[1800px]:grid-cols-5 gap-3">
-            {list.map((conn) => (
-              <AccountCoreTile
-                key={conn.id}
-                conn={conn}
-                quota={data.quotaData[conn.id]}
-                error={data.errors[conn.id]}
-                selected={selectedId === conn.id}
-                isLoading={Boolean(data.loading[conn.id])}
-                warmingUp={Boolean(actions.warmingUpIds[conn.id])}
-                toggling={actions.togglingId === conn.id}
-                proxyPools={data.proxyPools}
-                onSelect={setSelectedId}
-                onWarmup={actions.handleWarmupConnection}
-                onToggle={actions.handleToggleConnectionActive}
-                onRefresh={data.refreshProvider}
-              />
-            ))}
-          </div>
         ) : (
-          <EqualizerMatrix
-            list={list}
-            quotaData={data.quotaData}
-            errors={data.errors}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onWarmup={actions.handleWarmupConnection}
-            onToggle={actions.handleToggleConnectionActive}
-            onRefresh={data.refreshProvider}
-            warmingUpIds={actions.warmingUpIds}
-            togglingId={actions.togglingId}
-            loadingMap={data.loading}
-            proxyPools={data.proxyPools}
-          />
+          <>
+            <div
+              className={
+                viewMode === "grid"
+                  ? "p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3 2xl:grid-cols-4 min-[1800px]:grid-cols-5 gap-3"
+                  : "hidden"
+              }
+            >
+              {list.map((conn) => (
+                <AccountCoreTile
+                  key={conn.id}
+                  conn={conn}
+                  quota={data.quotaData[conn.id]}
+                  error={data.errors[conn.id]}
+                  selected={selectedId === conn.id}
+                  isLoading={Boolean(data.loading[conn.id])}
+                  warmingUp={Boolean(actions.warmingUpIds[conn.id])}
+                  toggling={actions.togglingId === conn.id}
+                  proxyPools={data.proxyPools}
+                  onSelect={setSelectedId}
+                  onWarmup={stableWarmup}
+                  onToggle={stableToggle}
+                  onRefresh={stableRefresh}
+                />
+              ))}
+            </div>
+            <div className={viewMode === "matrix" ? "block" : "hidden"}>
+              <EqualizerMatrix
+                list={list}
+                quotaData={data.quotaData}
+                errors={data.errors}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onWarmup={stableWarmup}
+                onToggle={stableToggle}
+                onRefresh={stableRefresh}
+                warmingUpIds={actions.warmingUpIds}
+                togglingId={actions.togglingId}
+                loadingMap={data.loading}
+                proxyPools={data.proxyPools}
+              />
+            </div>
+          </>
         )}
       </div>
 
       {/* 4. Pagination Footer */}
       {data.pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.08] text-xs text-text-muted bg-white/[0.01]">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.10] text-xs text-slate-300/80 bg-[rgba(12,20,46,0.60)]">
           <button
             type="button"
             disabled={data.page <= 1}
-            onClick={() => data.setPage(data.page - 1)}
-            className="glass-well px-3 py-1 rounded-lg text-xs disabled:opacity-30 hover:text-sky-300 cursor-pointer"
+            onClick={() => startTransition(() => data.setPage(data.page - 1))}
+            className="px-3 py-1 rounded-lg text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
           >
             Trước
           </button>
@@ -449,8 +505,8 @@ export default function FleetDeck() {
           <button
             type="button"
             disabled={data.page >= data.pagination.totalPages}
-            onClick={() => data.setPage(data.page + 1)}
-            className="glass-well px-3 py-1 rounded-lg text-xs disabled:opacity-30 hover:text-sky-300 cursor-pointer"
+            onClick={() => startTransition(() => data.setPage(data.page + 1))}
+            className="px-3 py-1 rounded-lg text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
           >
             Sau
           </button>
@@ -473,12 +529,12 @@ export default function FleetDeck() {
         copyBusy={Boolean(selected && copyBusyId === selected.id)}
         copied={Boolean(selected && copied === selected.id)}
         assigningProxy={Boolean(selected && assigningId === selected.id)}
-        onWarmup={actions.handleWarmupConnection}
+        onWarmup={stableWarmup}
         onTest={handleTest}
         onCopyToken={handleCopyToken}
         onAssignProxy={handleAssignProxy}
-        onToggle={actions.handleToggleConnectionActive}
-        onRefresh={data.refreshProvider}
+        onToggle={stableToggle}
+        onRefresh={stableRefresh}
         onClose={() => setSelectedId(null)}
         onPrev={handleStepPrev}
         onNext={handleStepNext}

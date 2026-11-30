@@ -105,18 +105,23 @@ function createRouterMonitor({
   isProcessAliveFn,
   probeFn = probeRouterHealth,
   onTeardown = () => {},
+  onHealthyRecover = null,
+  onUnhealthy = null,
+  teardownOnUnhealthy = true,
   checkIntervalMs = DEFAULT_CHECK_INTERVAL_MS,
   probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
   failureThreshold = DEFAULT_FAILURE_THRESHOLD,
   logFn = () => {},
   errFn = () => {},
 } = {}) {
+  const resolveRouterBase = () => (typeof routerBase === "function" ? routerBase() : routerBase);
   const normalizedParentPid =
     Number.isInteger(parentPid) && parentPid > 0 ? parentPid : null;
 
   let routerHealthy = true;
   let consecutiveFailures = 0;
   let teardownTriggered = false;
+  let parentExitHandled = false;
   let timer = null;
   let checking = false;
   const inFlight = new Set();
@@ -146,7 +151,7 @@ function createRouterMonitor({
   }
 
   function triggerTeardown(reason) {
-    if (teardownTriggered) return;
+    if (!teardownOnUnhealthy || teardownTriggered) return;
     teardownTriggered = true;
     stop();
     try {
@@ -156,10 +161,22 @@ function createRouterMonitor({
     }
   }
 
+  function notifyUnhealthy(wasHealthy, reason) {
+    if (!wasHealthy) return;
+    if (typeof onUnhealthy === "function") {
+      try { onUnhealthy(reason); } catch { /* ignore */ }
+    }
+  }
+
   function reportTransportFailure(reason = "transport-error") {
     if (!isEnabledFn() || teardownTriggered) return;
+    const wasHealthy = routerHealthy;
     routerHealthy = false;
     abortPreHeaderInFlight(reason);
+    if (!teardownOnUnhealthy && wasHealthy) {
+      logFn(`⚡ [Fail-Safe] 9Router transport failure (${reason}) — passthrough active until recovery`);
+      notifyUnhealthy(wasHealthy, reason);
+    }
     if (!checking) {
       tick().catch(() => {});
     }
@@ -175,23 +192,44 @@ function createRouterMonitor({
         return;
       }
 
+      const currentRouterBase = resolveRouterBase();
+
       if (
         normalizedParentPid &&
         typeof isProcessAliveFn === "function" &&
-        isLocalRouterBase(routerBase) &&
+        isLocalRouterBase(currentRouterBase) &&
         !isProcessAliveFn(normalizedParentPid)
       ) {
-        routerHealthy = false;
-        const aborted = abortPreHeaderInFlight("parent-process-exited");
-        logFn(`⚡ [Fail-Safe] 9Router parent process (PID ${normalizedParentPid}) exited — tearing down MITM${aborted > 0 ? ` (${aborted} pre-header fallback)` : ""}`);
-        triggerTeardown("parent-process-exited");
-        return;
+        if (teardownOnUnhealthy) {
+          const wasHealthy = routerHealthy;
+          routerHealthy = false;
+          const aborted = abortPreHeaderInFlight("parent-process-exited");
+          logFn(`⚡ [Fail-Safe] 9Router parent process (PID ${normalizedParentPid}) exited — tearing down MITM${aborted > 0 ? ` (${aborted} pre-header fallback)` : ""}`);
+          notifyUnhealthy(wasHealthy, "parent-process-exited");
+          triggerTeardown("parent-process-exited");
+          return;
+        }
+        if (!parentExitHandled) {
+          parentExitHandled = true;
+          const wasHealthy = routerHealthy;
+          routerHealthy = false;
+          const aborted = abortPreHeaderInFlight("parent-process-exited");
+          if (wasHealthy) {
+            logFn(`⚡ [Fail-Safe] 9Router parent process (PID ${normalizedParentPid}) exited — keeping :443 alive in passthrough while polling for restart${aborted > 0 ? ` (${aborted} pre-header fallback)` : ""}`);
+            notifyUnhealthy(wasHealthy, "parent-process-exited");
+          }
+        }
+      } else {
+        parentExitHandled = false;
       }
 
-      const probe = await probeFn(routerBase, probeTimeoutMs);
+      const probe = await probeFn(currentRouterBase, probeTimeoutMs);
       if (probe && probe.ok) {
         if (!routerHealthy) {
           logFn("✅ [Fail-Safe] 9Router health restored");
+          if (typeof onHealthyRecover === "function") {
+            try { onHealthyRecover(); } catch { /* ignore */ }
+          }
         }
         routerHealthy = true;
         consecutiveFailures = 0;
@@ -199,15 +237,22 @@ function createRouterMonitor({
       }
 
       const reason = probe?.reason || "router-unreachable";
+      const wasHealthy = routerHealthy;
       consecutiveFailures += 1;
       routerHealthy = false;
-      const aborted = abortPreHeaderInFlight(reason);
-      logFn(
-        `⚠️ [Fail-Safe] 9Router health probe failed (${consecutiveFailures}/${failureThreshold}: ${reason})`
-      );
+      abortPreHeaderInFlight(reason);
 
-      if (consecutiveFailures >= failureThreshold) {
-        triggerTeardown(`router-unresponsive:${reason}`);
+      if (teardownOnUnhealthy) {
+        logFn(
+          `⚠️ [Fail-Safe] 9Router health probe failed (${consecutiveFailures}/${failureThreshold}: ${reason})`
+        );
+        if (wasHealthy) notifyUnhealthy(wasHealthy, reason);
+        if (consecutiveFailures >= failureThreshold) {
+          triggerTeardown(`router-unresponsive:${reason}`);
+        }
+      } else if (wasHealthy) {
+        logFn(`⚠️ [Fail-Safe] 9Router unreachable (${reason}) — passthrough active until recovery`);
+        notifyUnhealthy(wasHealthy, reason);
       }
     } catch (e) {
       errFn(`[Fail-Safe] Monitor tick error: ${e?.message || e}`);

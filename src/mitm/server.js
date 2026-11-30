@@ -1,22 +1,30 @@
+if (process.stdout?.on) process.stdout.on("error", () => {});
+if (process.stderr?.on) process.stderr.on("error", () => {});
+
 const https = require("https");
 const http2 = require("http2");
-const tls = require("tls");
 const fs = require("fs");
 const path = require("path");
-const dns = require("dns");
 const crypto = require("crypto");
-const { promisify } = require("util");
 const { execSync } = require("child_process");
 const { log, err, dumpRequest, createResponseDumper, clearDumpDir } = require("./logger");
-const { IS_DEV, LSOF_BIN, TARGET_HOSTS, URL_PATTERNS, MODEL_SYNONYMS, MODEL_PATTERNS, MODEL_NO_MAP, getToolForHost, isChatRequest, extractModel } = require("./config");
-const { DATA_DIR, MITM_DIR } = require("./paths");
+const { IS_DEV, LSOF_BIN, TARGET_HOSTS, MODEL_SYNONYMS, MODEL_PATTERNS, MODEL_NO_MAP, getToolForHost, isChatRequest, extractModel } = require("./config");
+const { MITM_DIR } = require("./paths");
 const { generateCert, getCertForDomain } = require("./cert/generate");
-const { getMitmAlias, isToolRoutingEnabled, isAutoFailSafeEnabled } = require("./dbReader");
+const {
+  getMitmAlias,
+  isToolRoutingEnabled,
+  isAutoFailSafeEnabled,
+  isFallbackOn429Enabled,
+  isGlobalBypassEnabled,
+  getDynamicRouterBaseUrl,
+  appendBridgeEvent,
+} = require("./dbReader");
 const { applyAntigravityIdeVersionOverride } = require("./antigravityIdeVersion");
 const { isProcessAlive } = require("./portManager");
 const { createRouterMonitor } = require("./routerMonitor");
 const { setRouterMonitor } = require("./handlers/base");
-const LOCAL_PORT = 443;
+const LOCAL_PORT = parseInt(process.env.MITM_PORT || "443", 10) || 443;
 const IS_WIN = process.platform === "win32";
 const ENABLE_FILE_LOG = IS_DEV;
 const DEFAULT_LOCAL_ROUTER = "http://localhost:20128";
@@ -87,6 +95,56 @@ try {
 const { resolveTargetIP, negotiateAlpn, REJECT_UNAUTHORIZED } = require("./network/dnsResolver");
 const { h2Pool } = require("./network/h2Pool");
 
+const HTTP1_HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "upgrade",
+  "proxy-connection",
+]);
+
+function isH2Client(req, res) {
+  return (req?.httpVersionMajor ?? 0) >= 2 || Boolean(res?.stream);
+}
+
+function sanitizeClientResponseHeaders(headers, req, res) {
+  const out = {};
+  if (!headers || typeof headers !== "object") return out;
+  const h2Client = isH2Client(req, res);
+  for (const [k, v] of Object.entries(headers)) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":")) continue;
+    if (h2Client && HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function sanitizeTrailers(trailers) {
+  const out = {};
+  if (!trailers || typeof trailers !== "object") return out;
+  for (const [k, v] of Object.entries(trailers)) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function isBinaryBuffer(buffer) {
+  if (!buffer || buffer.length === 0) return false;
+  const len = Math.min(100, buffer.length);
+  let nonPrintable = 0;
+  for (let i = 0; i < len; i++) {
+    const byte = buffer[i];
+    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0A && byte !== 0x0D) {
+      nonPrintable++;
+    }
+    if (byte > 0x7E) nonPrintable++;
+  }
+  return (nonPrintable / len) > 0.3;
+}
+
 function collectBodyRaw(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -137,18 +195,23 @@ function maybeFinishDrain() {
 async function passthrough(req, res, bodyBuffer, onResponse) {
   activePassthroughCount += 1;
   try {
-    const originalHost = (req.headers.host || TARGET_HOSTS[0]).split(":")[0];
+    const originalHost = (req.headers.host || req.headers[":authority"] || TARGET_HOSTS[0]).split(":")[0];
     // Only rewrite host for chat endpoints — daily-cloudcode-pa rejects auth/login requests
     const isChatEndpoint = req.url.includes(":generateContent") || req.url.includes(":streamGenerateContent");
     const targetHost = isChatEndpoint ? (HOST_REWRITE[originalHost] || originalHost) : originalHost;
     const dumper = ENABLE_FILE_LOG ? createResponseDumper(req, "passthrough") : null;
 
     const tool = getToolForHost(req.headers.host);
-    const versionOverride = tool === "antigravity"
+    const shouldRewriteAgChat =
+      tool === "antigravity" &&
+      isChatEndpoint &&
+      !isBinaryBuffer(bodyBuffer);
+
+    const versionOverride = shouldRewriteAgChat
       ? applyAntigravityIdeVersionOverride(bodyBuffer, req.headers, req.url)
       : { bodyBuffer, headers: req.headers };
     let bodyForForwarding = versionOverride.bodyBuffer;
-    if (tool === "antigravity" && bodyForForwarding && bodyForForwarding.length > 0) {
+    if (shouldRewriteAgChat && bodyForForwarding && bodyForForwarding.length > 0 && !isBinaryBuffer(bodyForForwarding)) {
       try {
         let s = bodyForForwarding.toString();
         let changed = false;
@@ -206,8 +269,8 @@ async function passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onRes
   const h2Headers = {};
   for (const [k, v] of Object.entries(headers)) {
     const lk = k.toLowerCase();
-    if (lk === "host" || lk === "connection" || lk === "keep-alive" ||
-        lk === "transfer-encoding" || lk === "upgrade" || lk === "proxy-connection") continue;
+    if (lk.startsWith(":") || lk === "host" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    if (lk === "te" && String(v).toLowerCase() !== "trailers") continue;
     h2Headers[lk] = v;
   }
   h2Headers[":method"] = req.method;
@@ -244,6 +307,7 @@ async function passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onRes
 
     let responseReceived = false;
     let streamEnded = false;
+    let pendingTrailers = null;
     const onResClose = () => {
       if (!streamEnded && !stream.destroyed && !stream.closed) {
         try { stream.close(http2.constants.NGHTTP2_CANCEL); } catch {}
@@ -255,16 +319,18 @@ async function passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onRes
       if (!responseReceived) stream.close(http2.constants.NGHTTP2_CANCEL);
     });
 
+    stream.on("trailers", (trailers) => {
+      const clean = sanitizeTrailers(trailers);
+      if (Object.keys(clean).length > 0) {
+        pendingTrailers = clean;
+      }
+    });
+
     stream.once("response", (responseHeaders) => {
       responseReceived = true;
       const status = responseHeaders[":status"];
       log(`${req.method} ${req.url} ${status} in ${Date.now() - startTime}ms proto=h2 host=${targetHost}`);
-      const outHeaders = {};
-      for (const [k, v] of Object.entries(responseHeaders)) {
-        if (k.startsWith(":")) continue;
-        if (k === "connection" || k === "keep-alive" || k === "transfer-encoding") continue;
-        outHeaders[k] = v;
-      }
+      const outHeaders = sanitizeClientResponseHeaders(responseHeaders, req, res);
       res.writeHead(status, outHeaders);
       if (dumper) dumper.writeHeader(status, outHeaders);
 
@@ -272,13 +338,16 @@ async function passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onRes
       stream.on("data", chunk => {
         if (dumper) dumper.writeChunk(chunk);
         if (onResponse) chunks.push(chunk);
-        res.write(chunk); // Zero-copy raw chunk forward
+        if (!res.destroyed && !res.writableEnded) res.write(chunk);
       });
       stream.on("end", () => {
         streamEnded = true;
         res.removeListener("close", onResClose);
         if (dumper) dumper.end();
-        if (!res.writableEnded) res.end();
+        if (pendingTrailers && isH2Client(req, res) && !res.destroyed && !res.writableEnded) {
+          try { res.addTrailers(pendingTrailers); } catch {}
+        }
+        if (!res.writableEnded && !res.destroyed) res.end();
         if (onResponse) try { onResponse(Buffer.concat(chunks), outHeaders); } catch {}
         // Keep client connection open in h2Pool for next request
         resolve();
@@ -295,7 +364,7 @@ async function passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onRes
         return resolve(passthroughHttp2(req, res, bodyBuffer, headers, targetHost, onResponse, dumper, true));
       }
       if (!res.headersSent) res.writeHead(502);
-      if (!res.writableEnded) res.end();
+      if (!res.writableEnded && !res.destroyed) res.end();
       resolve();
     });
   });
@@ -317,6 +386,15 @@ async function passthroughHttps(req, res, bodyBuffer, headers, targetHost, onRes
   if (res.socket && typeof res.socket.setNoDelay === "function") {
     res.socket.setNoDelay(true);
   }
+
+  const forwardHeaders = {};
+  for (const [k, v] of Object.entries(headers || {})) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || lk === "te" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    forwardHeaders[k] = v;
+  }
+  forwardHeaders.host = targetHost;
+  forwardHeaders.connection = "keep-alive";
 
   return new Promise((resolve) => {
     let settled = false;
@@ -343,17 +421,15 @@ async function passthroughHttps(req, res, bodyBuffer, headers, targetHost, onRes
       port: 443,
       path: req.url,
       method: req.method,
-      headers: {
-        ...headers,
-        connection: "keep-alive",
-      },
+      headers: forwardHeaders,
       servername: targetHost,
       rejectUnauthorized: REJECT_UNAUTHORIZED,
       agent: httpsKeepAliveAgent,
     }, (forwardRes) => {
       log(`${req.method} ${req.url} ${forwardRes.statusCode} in ${Date.now() - startTime}ms proto=http/1.1 host=${targetHost}`);
-      if (!res.headersSent) res.writeHead(forwardRes.statusCode, forwardRes.headers);
-      if (dumper) dumper.writeHeader(forwardRes.statusCode, forwardRes.headers);
+      const outHeaders = sanitizeClientResponseHeaders(forwardRes.headers, req, res);
+      if (!res.headersSent) res.writeHead(forwardRes.statusCode, outHeaders);
+      if (dumper) dumper.writeHeader(forwardRes.statusCode, outHeaders);
 
       if (!onResponse && !dumper) {
         forwardRes.pipe(res);
@@ -372,7 +448,7 @@ async function passthroughHttps(req, res, bodyBuffer, headers, targetHost, onRes
       forwardRes.on("end", () => {
         if (dumper) dumper.end();
         if (!res.destroyed && !res.writableEnded) res.end();
-        if (onResponse) try { onResponse(Buffer.concat(chunks), forwardRes.headers); } catch { /* ignore */ }
+        if (onResponse) try { onResponse(Buffer.concat(chunks), outHeaders); } catch { /* ignore */ }
         finish();
       });
       forwardRes.once("close", finish);
@@ -389,6 +465,222 @@ async function passthroughHttps(req, res, bodyBuffer, headers, targetHost, onRes
 
     if (bodyBuffer.length > 0) forwardReq.write(bodyBuffer);
     forwardReq.end();
+  });
+}
+
+// Zero-buffering streaming passthrough (no collectBodyRaw, no HOST_REWRITE, no body edits)
+async function passthroughStream(req, res) {
+  if (typeof req.pause === "function") req.pause();
+  activePassthroughCount += 1;
+  try {
+    const originalHost = (req.headers.host || req.headers[":authority"] || TARGET_HOSTS[0]).split(":")[0];
+    const targetHost = originalHost;
+
+    try {
+      const proto = await negotiateAlpn(targetHost);
+      if (proto === "h2") {
+        return await passthroughStreamHttp2(req, res, targetHost);
+      }
+    } catch (e) {
+      err(`[mitm] ALPN negotiate failed (stream): ${e.message}, fallback to HTTP/1.1`);
+    }
+
+    return await passthroughStreamHttps(req, res, targetHost);
+  } finally {
+    activePassthroughCount = Math.max(0, activePassthroughCount - 1);
+    maybeFinishDrain();
+  }
+}
+
+async function passthroughStreamHttp2(req, res, targetHost, isRetry = false) {
+  const startTime = Date.now();
+  const targetIP = await resolveTargetIP(targetHost);
+  const h2Headers = {};
+  for (const [k, v] of Object.entries(req.headers || {})) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || lk === "host" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    if (lk === "te" && String(v).toLowerCase() !== "trailers") continue;
+    h2Headers[lk] = v;
+  }
+  h2Headers[":method"] = req.method;
+  h2Headers[":path"] = req.url;
+  h2Headers[":scheme"] = "https";
+  h2Headers[":authority"] = targetHost;
+
+  if (res.socket && typeof res.socket.setNoDelay === "function") {
+    res.socket.setNoDelay(true);
+  }
+
+  let client;
+  try {
+    client = await h2Pool.getSession(targetHost, targetIP);
+  } catch (e) {
+    err(`[mitm] HTTP/2 stream connect failed (${e.message}), fallback to HTTPS 1.1`);
+    return passthroughStreamHttps(req, res, targetHost);
+  }
+
+  const endStreamImmediately = Boolean(req.readableEnded && (req.readableLength ?? 0) === 0);
+
+  return new Promise((resolve) => {
+    let stream;
+    try {
+      stream = client.request(h2Headers, { endStream: endStreamImmediately });
+    } catch (reqErr) {
+      h2Pool.evict(targetHost);
+      if (!isRetry) {
+        return resolve(passthroughStreamHttp2(req, res, targetHost, true));
+      }
+      return resolve(passthroughStreamHttps(req, res, targetHost));
+    }
+
+    let responseReceived = false;
+    let streamEnded = false;
+    let pendingTrailers = null;
+
+    const onReqError = () => {
+      if (!streamEnded && !stream.destroyed && !stream.closed) {
+        try { stream.close(http2.constants.NGHTTP2_CANCEL); } catch {}
+      }
+    };
+    const onResClose = () => {
+      if (!streamEnded && !stream.destroyed && !stream.closed) {
+        try { stream.close(http2.constants.NGHTTP2_CANCEL); } catch {}
+      }
+    };
+    if (typeof req.once === "function") req.once("error", onReqError);
+    if (typeof res.once === "function") res.once("close", onResClose);
+
+    if (!endStreamImmediately) {
+      req.pipe(stream);
+    }
+
+    stream.setTimeout(30000, () => {
+      if (!responseReceived) stream.close(http2.constants.NGHTTP2_CANCEL);
+    });
+
+    stream.on("trailers", (trailers) => {
+      const clean = sanitizeTrailers(trailers);
+      if (Object.keys(clean).length > 0) {
+        pendingTrailers = clean;
+      }
+    });
+
+    stream.once("response", (responseHeaders) => {
+      responseReceived = true;
+      const status = responseHeaders[":status"];
+      log(`${req.method} ${req.url} ${status} in ${Date.now() - startTime}ms proto=h2-stream host=${targetHost}`);
+      const outHeaders = sanitizeClientResponseHeaders(responseHeaders, req, res);
+      if (!res.headersSent) res.writeHead(status, outHeaders);
+
+      stream.on("data", (chunk) => {
+        if (!res.destroyed && !res.writableEnded) res.write(chunk);
+      });
+      stream.on("end", () => {
+        streamEnded = true;
+        if (typeof req.removeListener === "function") req.removeListener("error", onReqError);
+        if (typeof res.removeListener === "function") res.removeListener("close", onResClose);
+        if (pendingTrailers && isH2Client(req, res) && !res.destroyed && !res.writableEnded) {
+          try { res.addTrailers(pendingTrailers); } catch {}
+        }
+        if (!res.writableEnded && !res.destroyed) res.end();
+        resolve();
+      });
+    });
+
+    stream.once("error", (e) => {
+      streamEnded = true;
+      if (typeof req.removeListener === "function") req.removeListener("error", onReqError);
+      if (typeof res.removeListener === "function") res.removeListener("close", onResClose);
+      err(`[mitm] http2 passthrough stream error: ${e.message}`);
+      if (!res.headersSent && !isRetry && endStreamImmediately) {
+        h2Pool.evict(targetHost);
+        return resolve(passthroughStreamHttp2(req, res, targetHost, true));
+      }
+      if (!res.headersSent) res.writeHead(502);
+      if (!res.writableEnded && !res.destroyed) res.end();
+      resolve();
+    });
+  });
+}
+
+async function passthroughStreamHttps(req, res, targetHost) {
+  const startTime = Date.now();
+  const targetIP = await resolveTargetIP(targetHost);
+  if (res.socket && typeof res.socket.setNoDelay === "function") {
+    res.socket.setNoDelay(true);
+  }
+
+  const forwardHeaders = {};
+  for (const [k, v] of Object.entries(req.headers || {})) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || lk === "te" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    forwardHeaders[k] = v;
+  }
+  forwardHeaders.host = targetHost;
+  forwardHeaders.connection = "keep-alive";
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let forwardReq = null;
+    let onClientClose = null;
+    let onReqError = null;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (onClientClose && typeof res.removeListener === "function") {
+        res.removeListener("close", onClientClose);
+      }
+      if (onReqError && typeof req.removeListener === "function") {
+        req.removeListener("error", onReqError);
+      }
+      resolve();
+    };
+    onClientClose = () => {
+      if (forwardReq && !forwardReq.destroyed) {
+        try { forwardReq.destroy(); } catch {}
+      }
+      finish();
+    };
+    onReqError = () => {
+      if (forwardReq && !forwardReq.destroyed) {
+        try { forwardReq.destroy(); } catch {}
+      }
+      finish();
+    };
+    if (typeof res.once === "function") res.once("close", onClientClose);
+    if (typeof req.once === "function") req.once("error", onReqError);
+
+    forwardReq = https.request({
+      hostname: targetIP,
+      port: 443,
+      path: req.url,
+      method: req.method,
+      headers: forwardHeaders,
+      servername: targetHost,
+      rejectUnauthorized: REJECT_UNAUTHORIZED,
+      agent: httpsKeepAliveAgent,
+    }, (forwardRes) => {
+      log(`${req.method} ${req.url} ${forwardRes.statusCode} in ${Date.now() - startTime}ms proto=http/1.1-stream host=${targetHost}`);
+      const outHeaders = sanitizeClientResponseHeaders(forwardRes.headers, req, res);
+      if (!res.headersSent) res.writeHead(forwardRes.statusCode, outHeaders);
+      forwardRes.pipe(res);
+      forwardRes.once("end", finish);
+      forwardRes.once("close", finish);
+      forwardRes.once("error", finish);
+    });
+
+    forwardReq.on("error", (e) => {
+      err(`Passthrough stream error: ${e.message}`);
+      if (!res.headersSent) res.writeHead(502);
+      if (!res.destroyed && !res.writableEnded) res.end("Bad Gateway");
+      finish();
+    });
+
+    if (req.readableEnded && (req.readableLength ?? 0) === 0) {
+      forwardReq.end();
+    } else {
+      req.pipe(forwardReq);
+    }
   });
 }
 
@@ -409,14 +701,22 @@ function isValidShutdownToken(headerValue) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
-const server = https.createServer(sslOptions, async (req, res) => {
+const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, async (req, res) => {
   try {
+    if (!req.headers.host && req.headers[":authority"]) {
+      req.headers.host = req.headers[":authority"];
+    }
+
     if (req.url === "/_mitm_health") {
       res.writeHead(200, { "Content-Type": "application/json" });
       res.end(JSON.stringify({
         ok: true,
         pid: process.pid,
         parentPid: PARENT_PID,
+        h2: true,
+        mode: isGlobalBypassEnabled() ? "bypass" : "intercept",
+        bypass: isGlobalBypassEnabled(),
+        fallbackOn429: isFallbackOn429Enabled(),
         ...(routerMonitor ? routerMonitor.getState() : { routerHealthy: true, autoFailSafe: isAutoFailSafeEnabled() }),
       }));
       return;
@@ -430,36 +730,44 @@ const server = https.createServer(sslOptions, async (req, res) => {
         res.end(JSON.stringify({ ok: false, error: "Forbidden" }));
         return;
       }
+      const keepHosts = req.headers["x-mitm-keep-hosts"] === "1";
       res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify({ ok: true }));
-      setImmediate(() => { if (shutdown) shutdown("explicit-shutdown", { drainPassthrough: false }); });
+      res.end(JSON.stringify({ ok: true, keepHosts }));
+      setImmediate(() => {
+        if (shutdown) shutdown("explicit-shutdown", { drainPassthrough: true, keepHosts });
+      });
       return;
     }
 
-    const bodyBuffer = await collectBodyRaw(req);
-    if (ENABLE_FILE_LOG) dumpRequest(req, bodyBuffer, "raw");
-
     // Anti-loop: skip requests from 9Router
     if (req.headers[INTERNAL_REQUEST_HEADER.name] === INTERNAL_REQUEST_HEADER.value) {
-      return passthrough(req, res, bodyBuffer);
+      return passthroughStream(req, res);
+    }
+
+    // Hot-Bypass 0ms mode
+    if (isGlobalBypassEnabled()) {
+      return passthroughStream(req, res);
     }
 
     const tool = getToolForHost(req.headers.host);
-    if (!tool) return passthrough(req, res, bodyBuffer);
+    if (!tool) return passthroughStream(req, res);
 
     // Smart Passthrough: if user toggled this tool off on the dashboard,
-    // forward directly to real upstream with zero interception, preserving sockets & certs.
+    // forward directly to real upstream with zero buffering or interception.
     if (!isToolRoutingEnabled(tool)) {
-      return passthrough(req, res, bodyBuffer);
+      return passthroughStream(req, res);
     }
 
     if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
       log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
-      return passthrough(req, res, bodyBuffer);
+      return passthroughStream(req, res);
     }
 
-    // Kiro IDE posts chat to `/` with x-amz-target (not path /generateAssistantResponse)
-    if (!isChatRequest(tool, req)) return passthrough(req, res, bodyBuffer);
+    // Protects 100% of Antigravity Login/Auth/loadCodeAssist/onboardUser/gRPC calls
+    if (!isChatRequest(tool, req)) return passthroughStream(req, res);
+
+    const bodyBuffer = await collectBodyRaw(req);
+    if (ENABLE_FILE_LOG) dumpRequest(req, bodyBuffer, "raw");
 
     // Cursor uses binary proto — model extraction not possible at this layer.
     // Delegate directly to handler which decodes proto internally.
@@ -486,7 +794,9 @@ const server = https.createServer(sslOptions, async (req, res) => {
   } catch (e) {
     err(`Unhandled error: ${e.message}`);
     if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ error: { message: e.message, type: "mitm_error" } }));
+    if (!res.writableEnded && !res.destroyed) {
+      res.end(JSON.stringify({ error: { message: e.message, type: "mitm_error" } }));
+    }
   }
 });
 
@@ -520,14 +830,16 @@ function killPort(port) {
   }
 }
 
-try {
-  killPort(LOCAL_PORT);
-} catch (e) {
-  err(`Cannot kill process on port ${LOCAL_PORT}: ${e.message}`);
-  process.exit(1);
+if (process.env.MITM_DISABLE_KILL_PORT !== "1") {
+  try {
+    killPort(LOCAL_PORT);
+  } catch (e) {
+    err(`Cannot kill process on port ${LOCAL_PORT}: ${e.message}`);
+    process.exit(1);
+  }
 }
 
-server.on("clientError", (e, socket) => {
+function handleSocketOrTlsError(e, socket) {
   const msg = String(e?.message || "");
   const isIgnorable =
     e?.code === "ECONNRESET" ||
@@ -542,6 +854,14 @@ server.on("clientError", (e, socket) => {
   if (socket && !socket.destroyed) {
     try { socket.destroy(); } catch {}
   }
+}
+
+server.on("clientError", handleSocketOrTlsError);
+server.on("tlsClientError", handleSocketOrTlsError);
+server.on("sessionError", (e) => {
+  const msg = String(e?.message || "");
+  if (e?.code === "ECONNRESET" || e?.code === "EPIPE") return;
+  err(`HTTP/2 session error: ${msg || e}`);
 });
 
 process.on("uncaughtException", (e) => {
@@ -555,11 +875,17 @@ process.on("unhandledRejection", (reason) => {
 const { removeAllDNSEntriesSync } = require("./dns/dnsConfig");
 
 routerMonitor = createRouterMonitor({
-  routerBase: ROUTER_BASE,
+  routerBase: () => getDynamicRouterBaseUrl() || ROUTER_BASE,
   parentPid: PARENT_PID,
   isEnabledFn: isAutoFailSafeEnabled,
   isProcessAliveFn: isProcessAlive,
-  onTeardown: (reason) => { if (shutdown) shutdown(`failsafe:${reason}`, { drainPassthrough: true }); },
+  teardownOnUnhealthy: false,
+  onUnhealthy: (reason) => {
+    appendBridgeEvent({ type: "router-unhealthy", reason });
+  },
+  onHealthyRecover: () => {
+    appendBridgeEvent({ type: "router-recovered", reason: "9Router health restored" });
+  },
   logFn: log,
   errFn: err,
 });
@@ -578,13 +904,15 @@ server.on("error", (e) => {
 });
 
 let isShuttingDown = false;
-shutdown = (reason = "signal", { drainPassthrough = false } = {}) => {
+shutdown = (reason = "signal", { drainPassthrough = false, keepHosts = false } = {}) => {
   if (isShuttingDown) return;
   isShuttingDown = true;
   if (routerMonitor) routerMonitor.stop();
   log(`⏹ MITM shutting down (${reason})...`);
-  // Strip tool hosts from hosts file IMMEDIATELY so new connections go straight to real upstream
-  removeAllDNSEntriesSync();
+  // Strip tool hosts from hosts file IMMEDIATELY unless x-mitm-keep-hosts: 1 was explicitly requested
+  if (!keepHosts) {
+    removeAllDNSEntriesSync();
+  }
   try { fs.unlinkSync(PID_FILE); } catch { /* ignore */ }
   try { fs.unlinkSync(TOKEN_FILE); } catch { /* ignore */ }
 

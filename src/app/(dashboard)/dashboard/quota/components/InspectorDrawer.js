@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   formatResetTime,
   getConnectionHealthStatus,
@@ -38,7 +38,11 @@ function SegGauge({ pct, segments = 24 }) {
       {Array.from({ length: segments }, (_, i) => (
         <span
           key={i}
-          className={`flex-1 rounded-[1.5px] ${i < lit ? tone.bar : "bg-white/[0.08]"}`}
+          className={`flex-1 rounded-[1.5px] ${
+            i < lit
+              ? tone.bar
+              : "bg-[rgba(16,26,56,0.82)] border border-white/[0.08]"
+          }`}
           style={i < lit ? { boxShadow: `0 0 5px ${tone.glow}` } : undefined}
         />
       ))}
@@ -51,9 +55,9 @@ function GaugeRow({ label, tag, pct, resetAt }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline gap-2 font-mono text-[11px]">
-        <span className="text-text-main truncate">{label}</span>
+        <span className="text-slate-100 truncate">{label}</span>
         {tag && <span className="text-[9.5px] tracking-wide text-sky-300 font-semibold">{tag}</span>}
-        <span className="ml-auto text-text-muted">reset {formatResetTime(resetAt)}</span>
+        <span className="ml-auto text-slate-400/85">reset {formatResetTime(resetAt)}</span>
         <span className={`w-10 text-right tabular-nums font-semibold ${tone.text}`}>{pct}%</span>
       </div>
       <SegGauge pct={pct} />
@@ -64,15 +68,15 @@ function GaugeRow({ label, tag, pct, resetAt }) {
 function ActionButton({ icon, label, onClick, disabled, busy, tone = "default", title }) {
   const toneCls =
     tone === "danger"
-      ? "text-rose-300 hover:border-rose-400/40 hover:bg-rose-500/12"
-      : "text-text-main hover:border-sky-400/45 hover:bg-sky-400/10 hover:text-sky-200";
+      ? "text-rose-200 hover:border-rose-400/45 hover:bg-rose-500/15"
+      : "text-sky-100 hover:border-sky-300/45 hover:from-[rgba(24,38,82,0.90)] hover:to-[rgba(15,25,56,0.94)]";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
       title={title}
-      className={`glass-well flex items-center gap-1.5 h-8 px-3 rounded-xl border border-white/10 text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
+      className={`flex items-center gap-1.5 h-8 px-3 rounded-xl bg-gradient-to-b from-[rgba(18,30,66,0.82)] to-[rgba(12,20,46,0.88)] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
     >
       <span
         suppressHydrationWarning
@@ -86,7 +90,7 @@ function ActionButton({ icon, label, onClick, disabled, busy, tone = "default", 
   );
 }
 
-export default function InspectorDrawer({
+const InspectorDrawer = memo(function InspectorDrawer({
   open = false,
   conn = null,
   quota = null,
@@ -190,19 +194,23 @@ export default function InspectorDrawer({
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-slate-950/70 backdrop-blur-[3px] transition-opacity cursor-pointer"
+        className="absolute inset-0 bg-[rgba(6,11,28,0.68)] backdrop-blur-sm transition-opacity cursor-pointer"
         aria-label="Đóng ngăn chi tiết"
       />
 
       {/* Slide-over Drawer Panel */}
       <aside
-        className="relative z-10 w-full max-w-[480px] h-full glass-panel-elevated border-l border-white/15 flex flex-col shadow-2xl overflow-hidden animate-in slide-in-from-right duration-200"
+        className="relative z-10 w-full max-w-[480px] h-full bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] backdrop-blur-2xl border-l border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] flex flex-col overflow-hidden animate-in slide-in-from-right duration-200 transform-gpu isolate"
         role="dialog"
         aria-modal="true"
         aria-label="Chi tiết hạn mức tài khoản"
       >
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-gradient-to-b from-sky-300/30 via-indigo-400/15 to-transparent z-20" aria-hidden="true" />
+
         {/* Drawer Header */}
-        <div className="px-5 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-3 bg-white/[0.02]">
+        <div className="relative z-10 px-5 py-3.5 border-b border-white/[0.11] flex items-center justify-between gap-3 bg-gradient-to-r from-[rgba(22,34,74,0.65)] via-[rgba(15,25,56,0.60)] to-[rgba(12,20,46,0.65)]">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span
               className={`size-2.5 rounded-full shrink-0 ${
@@ -211,16 +219,16 @@ export default function InspectorDrawer({
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-semibold text-text-main truncate">
+                <h3 className="text-sm font-semibold text-slate-100 truncate">
                   {getConnectionLabel(conn) || conn.id}
                 </h3>
                 {tier && (
-                  <span className="px-1.5 py-0.5 rounded border font-mono text-[9.5px] uppercase border-sky-400/40 text-sky-300 bg-sky-400/10">
+                  <span className="px-1.5 py-0.5 rounded border font-mono text-[9.5px] uppercase border-sky-300/40 text-sky-200 bg-sky-400/15">
                     {tier.label}
                   </span>
                 )}
               </div>
-              <div className="text-[11px] text-text-muted truncate">
+              <div className="text-[11px] text-slate-300/80 truncate">
                 {STATUS_LABEL[status]} · {providerLabel(conn.provider)}
               </div>
             </div>
@@ -229,7 +237,7 @@ export default function InspectorDrawer({
           {/* Stepper & Controls */}
           <div className="flex items-center gap-1 shrink-0">
             {indexLabel && (
-              <span className="font-mono text-xs text-text-muted tabular-nums mr-1">
+              <span className="font-mono text-xs text-slate-300/80 tabular-nums mr-1">
                 {indexLabel}
               </span>
             )}
@@ -237,7 +245,7 @@ export default function InspectorDrawer({
               type="button"
               onClick={onPrev}
               title="Tài khoản trước (Phím mũi tên lên)"
-              className="size-7 rounded-lg glass-well grid place-items-center text-text-muted hover:text-sky-300 cursor-pointer"
+              className="size-7 rounded-lg bg-[rgba(16,26,58,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/40 cursor-pointer"
             >
               <span
                 suppressHydrationWarning
@@ -251,7 +259,7 @@ export default function InspectorDrawer({
               type="button"
               onClick={onNext}
               title="Tài khoản sau (Phím mũi tên xuống)"
-              className="size-7 rounded-lg glass-well grid place-items-center text-text-muted hover:text-sky-300 cursor-pointer"
+              className="size-7 rounded-lg bg-[rgba(16,26,58,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/40 cursor-pointer"
             >
               <span
                 suppressHydrationWarning
@@ -265,7 +273,7 @@ export default function InspectorDrawer({
               type="button"
               onClick={() => onRefresh(conn.id, conn.provider)}
               title="Làm mới hạn mức"
-              className="size-7 rounded-lg glass-well grid place-items-center text-text-muted hover:text-sky-300 cursor-pointer ml-1"
+              className="size-7 rounded-lg bg-[rgba(16,26,58,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/40 cursor-pointer ml-1"
             >
               <span
                 suppressHydrationWarning
@@ -281,7 +289,7 @@ export default function InspectorDrawer({
               type="button"
               onClick={onClose}
               title="Đóng (Escape)"
-              className="size-7 rounded-lg glass-well grid place-items-center text-text-muted hover:text-white cursor-pointer ml-1"
+              className="size-7 rounded-lg bg-[rgba(16,26,58,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] grid place-items-center text-slate-300 hover:text-white hover:border-sky-300/40 cursor-pointer ml-1"
             >
               <span
                 suppressHydrationWarning
@@ -295,9 +303,12 @@ export default function InspectorDrawer({
         </div>
 
         {/* Drawer Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5 custom-scrollbar">
+        <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-5 custom-scrollbar transform-gpu isolate overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
           {/* Hero Telemetry Visualizer */}
-          <div className="glass-well rounded-2xl p-4 flex flex-col gap-3 border border-white/10">
+          <div className="relative overflow-hidden rounded-2xl p-4 flex flex-col gap-3 bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
+
             <div className="flex items-center gap-4">
               <ConcentricArcCore
                 channels={channels}
@@ -306,20 +317,20 @@ export default function InspectorDrawer({
                 className="shrink-0"
               />
               <div className="grid grid-cols-3 gap-2 flex-1 min-w-0">
-                <div className="glass-well rounded-xl p-2 text-center">
-                  <div className="text-[10px] text-text-muted">Thấp nhất</div>
-                  <div className="font-mono text-sm font-bold tabular-nums text-text-main mt-0.5">
+                <div className="rounded-xl p-2 text-center bg-[rgba(16,26,56,0.78)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
+                  <div className="text-[10px] text-slate-300/80">Thấp nhất</div>
+                  <div className="font-mono text-sm font-bold tabular-nums text-slate-100 mt-0.5">
                     {channels?.minPct !== null ? `${channels.minPct}%` : "--"}
                   </div>
                 </div>
-                <div className="glass-well rounded-xl p-2 text-center">
-                  <div className="text-[10px] text-text-muted">Trung bình</div>
+                <div className="rounded-xl p-2 text-center bg-[rgba(16,26,56,0.78)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
+                  <div className="text-[10px] text-slate-300/80">Trung bình</div>
                   <div className="font-mono text-sm font-bold tabular-nums text-sky-300 mt-0.5">
                     {channels?.avgPct !== null ? `${channels.avgPct}%` : "--"}
                   </div>
                 </div>
-                <div className="glass-well rounded-xl p-2 text-center">
-                  <div className="text-[10px] text-text-muted">Reset gần</div>
+                <div className="rounded-xl p-2 text-center bg-[rgba(16,26,56,0.78)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
+                  <div className="text-[10px] text-slate-300/80">Reset gần</div>
                   <div className="font-mono text-xs font-semibold tabular-nums text-emerald-300 mt-1 truncate">
                     {channels?.earliestResetLabel || "-"}
                   </div>
@@ -328,13 +339,13 @@ export default function InspectorDrawer({
             </div>
 
             {/* Core Diagram Legend */}
-            <div className="flex items-center justify-between text-[10px] font-mono text-text-muted pt-2 border-t border-white/[0.06] flex-wrap gap-2">
+            <div className="flex items-center justify-between text-[10px] font-mono text-slate-300/80 pt-2 border-t border-white/[0.08] flex-wrap gap-2">
               <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full border border-sky-400 bg-sky-400/20" />
+                <span className="size-2 rounded-full border border-sky-300 bg-sky-400/25" />
                 <span>Vòng ngoài: Gemini (5h | Tuần)</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full border border-purple-400 bg-purple-400/20" />
+                <span className="size-2 rounded-full border border-indigo-300 bg-indigo-400/25" />
                 <span>Vòng trong: Claude (5h | Tuần)</span>
               </div>
             </div>
@@ -381,15 +392,15 @@ export default function InspectorDrawer({
 
           {/* Status Feedback / Errors */}
           {(proxyOpen || latency || warmupFeedback || error || conn.lastError) && (
-            <div className="glass-well rounded-xl divide-y divide-white/[0.07] text-xs">
+            <div className="rounded-xl divide-y divide-white/[0.08] text-xs bg-[rgba(14,23,52,0.80)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
               {proxyOpen && (
                 <div className="flex items-center gap-2 px-3.5 py-2.5">
-                  <span className="text-text-muted text-xs">Proxy pool:</span>
+                  <span className="text-slate-300/80 text-xs">Proxy pool:</span>
                   <select
                     aria-label="Proxy pool"
                     value={proxyPoolId}
                     onChange={(e) => onAssignProxy(conn, e.target.value)}
-                    className="glass-well h-8 rounded-xl px-2.5 text-xs text-text-main outline-none focus:border-sky-400/50 flex-1 min-w-0"
+                    className="h-8 rounded-xl px-2.5 text-xs bg-[rgba(14,22,48,0.85)] border border-white/[0.14] text-sky-100 outline-none focus:border-sky-300/55 flex-1 min-w-0 [&>option]:bg-[#0c142e] [&>option]:text-sky-100"
                   >
                     <option value="">Trực tiếp (không proxy)</option>
                     {proxyPools.map((p) => (
@@ -407,7 +418,7 @@ export default function InspectorDrawer({
                       latency.valid ? LED_CLASS.healthy : LED_CLASS.error
                     }`}
                   />
-                  <span className="text-text-muted">Độ trễ:</span>
+                  <span className="text-slate-300/80">Độ trễ:</span>
                   <span
                     className={
                       latency.valid ? "text-emerald-300 font-mono" : "text-rose-300 font-mono"
@@ -425,7 +436,7 @@ export default function InspectorDrawer({
                       warmupFeedback.ok ? LED_CLASS.healthy : LED_CLASS.error
                     }`}
                   />
-                  <span className="text-text-muted">Warmup:</span>
+                  <span className="text-slate-300/80">Warmup:</span>
                   <span
                     className={`min-w-0 break-words ${
                       warmupFeedback.ok ? "text-emerald-300" : "text-rose-300"
@@ -445,13 +456,13 @@ export default function InspectorDrawer({
           )}
 
           {/* Quota Windows Section */}
-          <section className="space-y-3">
-            <div className="text-xs font-semibold tracking-wide text-sky-300 flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-sky-400" />
+          <section className="rounded-2xl p-3.5 space-y-3 bg-[rgba(14,23,52,0.68)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.08)]">
+            <div className="text-xs font-semibold tracking-wide text-sky-200 flex items-center gap-1.5">
+              <span className="size-1.5 rounded-full bg-sky-300" />
               Cửa sổ hạn mức (Quota windows)
             </div>
             {windows.length === 0 ? (
-              <div className="text-xs text-text-muted italic">
+              <div className="text-xs text-slate-300/75 italic">
                 {isLoading ? "Đang tải dữ liệu hạn mức..." : "Không có dữ liệu hạn mức"}
               </div>
             ) : (
@@ -477,9 +488,9 @@ export default function InspectorDrawer({
 
           {/* Model Breakdown Section */}
           {models.length > 0 && (
-            <section className="space-y-3">
-              <div className="text-xs font-semibold tracking-wide text-sky-300 flex items-center gap-1.5">
-                <span className="size-1.5 rounded-full bg-sky-400" />
+            <section className="rounded-2xl p-3.5 space-y-3 bg-[rgba(14,23,52,0.68)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.08)]">
+              <div className="text-xs font-semibold tracking-wide text-sky-200 flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-sky-300" />
                 Chi tiết từng Model
               </div>
               <div className="space-y-3">
@@ -492,15 +503,18 @@ export default function InspectorDrawer({
 
           {/* Technical Specs Section */}
           <section className="space-y-3">
-            <div className="text-xs font-semibold tracking-wide text-sky-300 flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-sky-400" />
+            <div className="text-xs font-semibold tracking-wide text-sky-200 flex items-center gap-1.5">
+              <span className="size-1.5 rounded-full bg-sky-300" />
               Thông số kỹ thuật
             </div>
             <dl className="grid grid-cols-2 gap-2">
               {meta.map(([k, v]) => (
-                <div key={k} className="glass-well rounded-xl px-3 py-2 min-w-0">
-                  <dt className="text-[10px] text-text-muted">{k}</dt>
-                  <dd className="font-mono text-xs text-text-main truncate" title={String(v)}>
+                <div
+                  key={k}
+                  className="rounded-xl px-3 py-2 min-w-0 bg-[rgba(15,25,54,0.75)] border border-white/[0.10] shadow-[inset_0_1px_0_rgba(186,230,253,0.08)]"
+                >
+                  <dt className="text-[10px] text-slate-300/75">{k}</dt>
+                  <dd className="font-mono text-xs text-slate-100 truncate" title={String(v)}>
                     {String(v)}
                   </dd>
                 </div>
@@ -511,6 +525,7 @@ export default function InspectorDrawer({
       </aside>
     </div>
   );
-}
+});
 
+export default InspectorDrawer;
 export { InspectorDrawer };

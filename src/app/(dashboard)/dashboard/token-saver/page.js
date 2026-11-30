@@ -9,6 +9,8 @@ function pickTokenSaverSettings(settings) {
 
   return {
     rtkEnabled: settings.rtkEnabled !== false,
+    jsonPruneEnabled: settings.jsonPruneEnabled !== false,
+    compactEnabled: settings.compactEnabled !== false,
     toonEnabled: settings.toonEnabled !== false,
     toolDedupEnabled: settings.toolDedupEnabled !== false,
     toolDedupMode: settings.toolDedupMode === "recency" ? "recency" : "cache-safe",
@@ -16,6 +18,7 @@ function pickTokenSaverSettings(settings) {
       ? settings.tokenSaverPreset
       : "balanced",
     headroomEnabled: Boolean(settings.headroomEnabled),
+    headroomSmartGate: settings.headroomSmartGate !== false,
     headroomUrl: settings.headroomUrl || "http://localhost:8787",
     headroomTimeoutMs:
       typeof settings.headroomTimeoutMs === "number"
@@ -35,7 +38,12 @@ function pickTokenSaverSettings(settings) {
     customPromptEnabled: Boolean(settings.customPromptEnabled),
     customPrompt:
       typeof settings.customPrompt === "string" ? settings.customPrompt : "",
-    claudeCacheTtl: settings.claudeCacheTtl === "1h" ? "1h" : "5m",
+    claudeCacheTtl: settings.claudeCacheTtl === "5m" ? "5m" : "1h",
+    shortCallSkipEnabled: settings.shortCallSkipEnabled !== false,
+    shortCallMinChars:
+      typeof settings.shortCallMinChars === "number" && Number.isFinite(settings.shortCallMinChars)
+        ? settings.shortCallMinChars
+        : 1500,
   };
 }
 

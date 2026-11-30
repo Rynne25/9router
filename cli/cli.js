@@ -153,6 +153,14 @@ if (args[0] === "update") {
     try {
       killProxyByPidFile();
     } catch {}
+    try {
+      const cleaned = cleanHostsEntriesSync();
+      if (cleaned?.hadEntries && !cleaned?.cleaned) {
+        console.warn("⚠️  Phát hiện entry MITM còn sót trong file hosts nhưng không thể tự động gỡ (cần quyền Administrator/sudo). Hãy xóa thủ công hoặc chạy `9router update` với quyền Admin.");
+      } else if (cleaned?.cleaned) {
+        console.log("🧹 Đã dọn dẹp entry MITM trong file hosts.");
+      }
+    } catch {}
 
     if (process.platform === "win32") {
       try {
@@ -529,18 +537,25 @@ function cleanHostsEntriesSync() {
     const hostsFile = process.platform === "win32"
       ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "drivers", "etc", "hosts")
       : "/etc/hosts";
-    if (!fs.existsSync(hostsFile)) return;
+    if (!fs.existsSync(hostsFile)) return { hadEntries: false, cleaned: false };
     const allHosts = getMitmToolHostsList();
     const content = fs.readFileSync(hostsFile, "utf8");
     const eol = process.platform === "win32" ? "\r\n" : "\n";
     const filtered = content.split(/\r?\n/).filter((l) => !allHosts.some((h) => l.includes(h))).join(eol);
     const next = filtered.replace(/[\r\n\s]+$/g, "") + eol;
-    if (next === content) return;
-    fs.writeFileSync(hostsFile, next, "utf8");
-    if (process.platform === "win32") {
-      try { execSync("ipconfig /flushdns", { windowsHide: true, stdio: "ignore", timeout: 2000 }); } catch { }
+    if (next === content) return { hadEntries: false, cleaned: false };
+    try {
+      fs.writeFileSync(hostsFile, next, "utf8");
+      if (process.platform === "win32") {
+        try { execSync("ipconfig /flushdns", { windowsHide: true, stdio: "ignore", timeout: 2000 }); } catch { }
+      }
+      return { hadEntries: true, cleaned: true };
+    } catch {
+      return { hadEntries: true, cleaned: false };
     }
-  } catch { /* best effort */ }
+  } catch {
+    return { hadEntries: false, cleaned: false };
+  }
 }
 
 function requestGracefulMitmShutdownSync() {
@@ -575,7 +590,9 @@ function killProxyByPidFile() {
   try {
     const mitmDir = path.join(getAppDataDir(), "mitm");
     const pidFile = path.join(mitmDir, ".mitm.pid");
+    const guardianPidFile = path.join(mitmDir, ".guardian.pid");
     const tokenFile = path.join(mitmDir, ".mitm.token");
+    killByPidFile(guardianPidFile);
     if (fs.existsSync(pidFile)) {
       const pid = parseInt(fs.readFileSync(pidFile, "utf8").trim(), 10);
       if (pid) {

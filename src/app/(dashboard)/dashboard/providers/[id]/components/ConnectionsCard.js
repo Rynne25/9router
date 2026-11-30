@@ -10,8 +10,8 @@ import AddConnectionActions from "./AddConnectionActions";
 import { AUTO_PING_SETTINGS_KEYS } from "../utils/providerMeta";
 
 /**
- * Render connections card: Obsidian Prism Glass toolbar, Antigravity feedback & tier tabs,
- * selection controls, scrollable ConnectionRow list, and add actions.
+ * Render connections card: Luminous Sapphire-Indigo Obsidian Prism Glass toolbar,
+ * Antigravity feedback & tier tabs, selection controls, scrollable ConnectionRow list, and add actions.
  */
 export default function ConnectionsCard({
   providerId,
@@ -55,7 +55,16 @@ export default function ConnectionsCard({
   const isLongList = filteredConnections.length > 20;
 
   return (
-    <section className="glass-panel rounded-2xl p-4 sm:p-5">
+    <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+
       <ConnectionsToolbar
         providerId={providerId}
         isOAuth={isOAuth}
@@ -88,15 +97,15 @@ export default function ConnectionsCard({
       />
 
       {connections.length === 0 ? (
-        <div className="glass-well flex flex-col gap-3 rounded-xl border-dashed border-sky-400/25 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-sky-300/25 bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-400/30 bg-sky-400/10 text-sky-300">
+            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-300/30 bg-sky-400/12 text-sky-200">
               <span className="material-symbols-outlined text-[18px]">{isOAuth ? "lock" : "key"}</span>
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-text-main">Chưa có kết nối nào</p>
+              <p className="text-sm font-medium text-sky-50">Chưa có kết nối nào</p>
               {hasDualAuthModes && (
-                <p className="text-xs text-text-muted">
+                <p className="text-xs text-slate-300">
                   Chọn {oauthConnectionLabel} hoặc {apiKeyConnectionLabel}.
                 </p>
               )}
@@ -145,7 +154,7 @@ export default function ConnectionsCard({
           )}
 
           {oneByOne.oneByOneSummary && (
-            <div className="glass-well mb-4 rounded-xl px-3.5 py-2.5 text-xs text-text-muted">
+            <div className="mb-4 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] px-3.5 py-2.5 text-xs text-slate-300">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono tabular-nums">Tổng: {oneByOne.oneByOneSummary.total}</span>
                 <span className="font-mono tabular-nums">Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
@@ -180,8 +189,8 @@ export default function ConnectionsCard({
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                     antigravityTierFilter === tab.key
-                      ? "border-sky-400/50 bg-sky-400/15 text-sky-200 shadow-[0_0_14px_-4px_rgba(56,189,248,0.45)]"
-                      : "glass-well text-text-muted hover:border-sky-400/35 hover:text-text-main"
+                      ? "border-sky-300/50 bg-sky-400/18 text-sky-100 shadow-[0_0_14px_-4px_rgba(56,189,248,0.45)]"
+                      : "border-white/[0.10] bg-[rgba(14,22,48,0.72)] text-slate-300 hover:border-sky-300/35 hover:text-sky-100"
                   )}
                 >
                   <span>{tab.label}</span>
@@ -192,25 +201,25 @@ export default function ConnectionsCard({
           )}
 
           <div className="mb-2.5 flex items-center justify-between gap-2 pb-1">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-text-muted transition-colors hover:text-sky-300">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-300 transition-colors hover:text-sky-200">
               <input
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAllConnections}
-                className="h-3.5 w-3.5 rounded border-white/20 text-sky-400 focus:ring-sky-400"
+                className="h-3.5 w-3.5 rounded border-white/25 bg-[rgba(14,22,48,0.80)] accent-sky-400 focus:ring-sky-400"
               />
               <span>Chọn tất cả</span>
             </label>
             {selectedConnectionIds.length > 0 && (
-              <span className="rounded-full border border-sky-400/35 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sky-300">
+              <span className="rounded-full border border-sky-300/35 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sky-200">
                 Đã chọn {selectedConnectionIds.length}
               </span>
             )}
           </div>
 
-          <div className="glass-well flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain touch-pan-y rounded-xl p-1.5 custom-scrollbar">
+          <div className="relative transform-gpu isolate flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-1.5 custom-scrollbar">
             {filteredConnections.length === 0 ? (
-              <div className="py-8 text-center text-xs text-text-muted">
+              <div className="py-8 text-center text-xs text-slate-400">
                 Không có kết nối nào phù hợp với bộ lọc gói.
               </div>
             ) : (
@@ -225,7 +234,7 @@ export default function ConnectionsCard({
                         checked={selectedSet.has(conn.id)}
                         onChange={() => toggleSelectConnection(conn.id)}
                         aria-label={`Chọn ${conn.name || conn.email || "kết nối"}`}
-                        className="h-4 w-4 rounded border-white/20 text-sky-400 focus:ring-sky-400"
+                        className="h-4 w-4 rounded border-white/25 bg-[rgba(14,22,48,0.80)] accent-sky-400 focus:ring-sky-400"
                       />
                     </div>
                     <div className="min-w-0 flex-1">

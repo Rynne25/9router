@@ -1,4 +1,5 @@
 import { ANTIGRAVITY_OAUTH_CLIENT, ANTIGRAVITY_IDE_USER_AGENT } from "../../../open-sse/providers/shared.js";
+import { proxyAwareFetch } from "../../../open-sse/utils/proxyFetch.js";
 import { getOAuthClientMetadata } from "./antigravityProtobuf.js";
 
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
@@ -271,7 +272,7 @@ export async function fetchProjectAndTier(accessToken) {
   }
 
   const metadata = getOAuthClientMetadata();
-  const response = await fetch(LOAD_CODE_ASSIST_ENDPOINT, {
+  const response = await proxyAwareFetch(LOAD_CODE_ASSIST_ENDPOINT, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${accessToken}`,

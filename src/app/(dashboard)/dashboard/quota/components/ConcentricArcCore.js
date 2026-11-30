@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { memo, useId, useMemo } from "react";
 import { pctTone } from "./quotaTelemetry";
 
 function polarToCartesian(cx, cy, r, angleInDegrees) {
@@ -25,7 +25,19 @@ const LEFT_END = LEFT_START + ARC_SPAN; // 344 deg
 const RIGHT_START = 164;
 const RIGHT_END = RIGHT_START - ARC_SPAN; // 16 deg
 
-export default function ConcentricArcCore({
+const R_OUTER = 24.5;
+const W_OUTER = 4.0;
+const R_INNER = 18.2;
+const W_INNER = 3.4;
+const CX = 32;
+const CY = 32;
+
+const LEFT_OUTER_TRACK = describeArc(CX, CY, R_OUTER, LEFT_START, LEFT_END, 1);
+const RIGHT_OUTER_TRACK = describeArc(CX, CY, R_OUTER, RIGHT_START, RIGHT_END, 0);
+const LEFT_INNER_TRACK = describeArc(CX, CY, R_INNER, LEFT_START, LEFT_END, 1);
+const RIGHT_INNER_TRACK = describeArc(CX, CY, R_INNER, RIGHT_START, RIGHT_END, 0);
+
+const ConcentricArcCore = memo(function ConcentricArcCore({
   channels,
   status = "healthy",
   size = 56,
@@ -51,37 +63,29 @@ export default function ConcentricArcCore({
   const imgPct = channels?.img?.pct;
   const imgTone = pctTone(imgPct);
 
-  // Radii
-  const rOuter = 24.5;
-  const wOuter = 4.0;
-  const rInner = 18.2;
-  const wInner = 3.4;
-  const cx = 32;
-  const cy = 32;
-
   // Compute filled paths
   const leftOuterPath = useMemo(() => {
     if (g5hPct === null || g5hPct === undefined || g5hPct <= 0) return null;
     const end = LEFT_START + (Math.min(100, Math.max(1, g5hPct)) / 100) * ARC_SPAN;
-    return describeArc(cx, cy, rOuter, LEFT_START, end, 1);
+    return describeArc(CX, CY, R_OUTER, LEFT_START, end, 1);
   }, [g5hPct]);
 
   const rightOuterPath = useMemo(() => {
     if (gwPct === null || gwPct === undefined || gwPct <= 0) return null;
     const end = RIGHT_START - (Math.min(100, Math.max(1, gwPct)) / 100) * ARC_SPAN;
-    return describeArc(cx, cy, rOuter, RIGHT_START, end, 0);
+    return describeArc(CX, CY, R_OUTER, RIGHT_START, end, 0);
   }, [gwPct]);
 
   const leftInnerPath = useMemo(() => {
     if (c5hPct === null || c5hPct === undefined || c5hPct <= 0) return null;
     const end = LEFT_START + (Math.min(100, Math.max(1, c5hPct)) / 100) * ARC_SPAN;
-    return describeArc(cx, cy, rInner, LEFT_START, end, 1);
+    return describeArc(CX, CY, R_INNER, LEFT_START, end, 1);
   }, [c5hPct]);
 
   const rightInnerPath = useMemo(() => {
     if (cwPct === null || cwPct === undefined || cwPct <= 0) return null;
     const end = RIGHT_START - (Math.min(100, Math.max(1, cwPct)) / 100) * ARC_SPAN;
-    return describeArc(cx, cy, rInner, RIGHT_START, end, 0);
+    return describeArc(CX, CY, R_INNER, RIGHT_START, end, 0);
   }, [cwPct]);
 
   const tooltipText = showTooltips
@@ -113,13 +117,13 @@ export default function ConcentricArcCore({
         viewBox="0 0 64 64"
         width={size}
         height={size}
-        className="w-full h-full overflow-visible drop-shadow-[0_2px_8px_rgba(0,0,0,0.5)]"
+        className="w-full h-full overflow-visible drop-shadow-[0_3px_10px_rgba(4,10,32,0.45)]"
       >
         <defs>
           <radialGradient id={`core-dial-grad-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(15,24,48,0.85)" />
-            <stop offset="85%" stopColor="rgba(4,8,20,0.95)" />
-            <stop offset="100%" stopColor="rgba(2,4,12,1)" />
+            <stop offset="0%" stopColor="rgba(26,42,88,0.88)" />
+            <stop offset="72%" stopColor="rgba(15,26,58,0.92)" />
+            <stop offset="100%" stopColor="rgba(10,18,42,0.96)" />
           </radialGradient>
           <filter id={`core-glow-${uid}`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="1.5" result="blur" />
@@ -127,40 +131,40 @@ export default function ConcentricArcCore({
           </filter>
         </defs>
 
-        {/* Dial Background Plate */}
+        {/* Sapphire Optics Dial Background Plate */}
         <circle
-          cx={cx}
-          cy={cy}
+          cx={CX}
+          cy={CY}
           r={29}
           fill={`url(#core-dial-grad-${uid})`}
-          stroke="rgba(255,255,255,0.08)"
-          strokeWidth="0.75"
+          stroke="rgba(186,230,253,0.16)"
+          strokeWidth="0.85"
         />
 
         {/* 12 o'clock polar divider tick */}
         <line
-          x1={cx}
+          x1={CX}
           y1="5.2"
-          x2={cx}
+          x2={CX}
           y2="9.2"
-          stroke="rgba(255,255,255,0.22)"
+          stroke="rgba(186,230,253,0.32)"
           strokeWidth="1"
           strokeLinecap="round"
         />
 
-        {/* Outer Ring Background Tracks (Gemini / Slots 0,1) */}
+        {/* Outer Ring Background Tracks (Gemini / Slots 0,1) — Translucent Sapphire */}
         <path
-          d={describeArc(cx, cy, rOuter, LEFT_START, LEFT_END, 1)}
+          d={LEFT_OUTER_TRACK}
           fill="none"
-          stroke="rgba(255,255,255,0.07)"
-          strokeWidth={wOuter}
+          stroke="rgba(125, 211, 252, 0.13)"
+          strokeWidth={W_OUTER}
           strokeLinecap="round"
         />
         <path
-          d={describeArc(cx, cy, rOuter, RIGHT_START, RIGHT_END, 0)}
+          d={RIGHT_OUTER_TRACK}
           fill="none"
-          stroke="rgba(255,255,255,0.07)"
-          strokeWidth={wOuter}
+          stroke="rgba(125, 211, 252, 0.13)"
+          strokeWidth={W_OUTER}
           strokeLinecap="round"
         />
 
@@ -170,7 +174,7 @@ export default function ConcentricArcCore({
             d={leftOuterPath}
             fill="none"
             stroke={g5hTone.stroke}
-            strokeWidth={wOuter}
+            strokeWidth={W_OUTER}
             strokeLinecap="round"
             filter={g5hPct > 15 ? `url(#core-glow-${uid})` : undefined}
           />
@@ -180,25 +184,25 @@ export default function ConcentricArcCore({
             d={rightOuterPath}
             fill="none"
             stroke={gwTone.stroke}
-            strokeWidth={wOuter}
+            strokeWidth={W_OUTER}
             strokeLinecap="round"
             filter={gwPct > 15 ? `url(#core-glow-${uid})` : undefined}
           />
         )}
 
-        {/* Inner Ring Background Tracks (Claude / Slots 2,3) */}
+        {/* Inner Ring Background Tracks (Claude / Slots 2,3) — Translucent Indigo */}
         <path
-          d={describeArc(cx, cy, rInner, LEFT_START, LEFT_END, 1)}
+          d={LEFT_INNER_TRACK}
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
-          strokeWidth={wInner}
+          stroke="rgba(129, 140, 248, 0.13)"
+          strokeWidth={W_INNER}
           strokeLinecap="round"
         />
         <path
-          d={describeArc(cx, cy, rInner, RIGHT_START, RIGHT_END, 0)}
+          d={RIGHT_INNER_TRACK}
           fill="none"
-          stroke="rgba(255,255,255,0.06)"
-          strokeWidth={wInner}
+          stroke="rgba(129, 140, 248, 0.13)"
+          strokeWidth={W_INNER}
           strokeLinecap="round"
         />
 
@@ -208,7 +212,7 @@ export default function ConcentricArcCore({
             d={leftInnerPath}
             fill="none"
             stroke={c5hTone.stroke}
-            strokeWidth={wInner}
+            strokeWidth={W_INNER}
             strokeLinecap="round"
             filter={c5hPct > 15 ? `url(#core-glow-${uid})` : undefined}
           />
@@ -218,7 +222,7 @@ export default function ConcentricArcCore({
             d={rightInnerPath}
             fill="none"
             stroke={cwTone.stroke}
-            strokeWidth={wInner}
+            strokeWidth={W_INNER}
             strokeLinecap="round"
             filter={cwPct > 15 ? `url(#core-glow-${uid})` : undefined}
           />
@@ -227,12 +231,12 @@ export default function ConcentricArcCore({
         {/* Orbital Pip at 6 o'clock for Flash Image */}
         {channels?.img && (
           <circle
-            cx={cx}
+            cx={CX}
             cy={58}
             r={2.2}
             fill={imgTone.stroke}
-            stroke="rgba(0,0,0,0.6)"
-            strokeWidth="0.5"
+            stroke="rgba(14,24,54,0.85)"
+            strokeWidth="0.6"
             className={imgPct <= 5 ? "animate-pulse" : ""}
           />
         )}
@@ -240,8 +244,8 @@ export default function ConcentricArcCore({
         {/* Center Digital Telemetry Readout */}
         {isLoading ? (
           <circle
-            cx={cx}
-            cy={cy}
+            cx={CX}
+            cy={CY}
             r={3.5}
             fill="#38bdf8"
             className="animate-ping"
@@ -249,8 +253,8 @@ export default function ConcentricArcCore({
           />
         ) : isError ? (
           <text
-            x={cx}
-            y={cy + 3.8}
+            x={CX}
+            y={CY + 3.8}
             textAnchor="middle"
             fill="#fb7185"
             fontSize="13"
@@ -261,10 +265,10 @@ export default function ConcentricArcCore({
           </text>
         ) : isDisabled ? (
           <text
-            x={cx}
-            y={cy + 3.5}
+            x={CX}
+            y={CY + 3.5}
             textAnchor="middle"
-            fill="#71717a"
+            fill="#94a3b8"
             fontSize="9"
             fontWeight="600"
             fontFamily="var(--font-mono, monospace)"
@@ -273,8 +277,8 @@ export default function ConcentricArcCore({
           </text>
         ) : (
           <text
-            x={cx}
-            y={cy + 3.8}
+            x={CX}
+            y={CY + 3.8}
             textAnchor="middle"
             fill={tone.stroke}
             fontSize={minPct === 100 ? "10" : "11"}
@@ -293,6 +297,7 @@ export default function ConcentricArcCore({
       </svg>
     </div>
   );
-}
+});
 
+export default ConcentricArcCore;
 export { ConcentricArcCore };

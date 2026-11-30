@@ -1,59 +1,95 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, startTransition } from "react";
 import { MITM_TOOLS } from "@/shared/constants/cliTools";
+import { TOOL_HOSTS } from "@/shared/constants/mitmToolHosts";
 import { getModelsByProviderId } from "@/shared/constants/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
 import { MitmServerCard, MitmToolCard } from "@/app/(dashboard)/dashboard/cli-tools/components";
-import { NumberTicker } from "@/shared/components/hud";
-import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import useSettingsStore from "@/store/settingsStore";
-import { getCachedData, fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
+import { getCachedData, fetchWithCache, fetchJson, invalidateCache } from "@/shared/utils/swrCache";
 import MitmFlowCircuit from "./MitmFlowCircuit";
 
-const MITM_STATUS_DEFAULT = { running: false, certExists: false, dnsStatus: {}, hasCachedPassword: false };
+function safePlayHudSound(type) {
+  if (typeof window === "undefined") return;
+  queueMicrotask(() => {
+    try {
+      playHudSound(type);
+    } catch {
+      // non-blocking audio cue
+    }
+  });
+}
+
+const DEFAULT_MITM_ROUTER_BASE = "http://localhost:20128";
+const MITM_STATUS_CACHE_KEY = "/api/cli-tools/antigravity-mitm";
+const MITM_STATUS_DEFAULT = {
+  running: false,
+  mode: "off",
+  bypass: false,
+  certExists: false,
+  dnsStatus: {},
+  hasCachedPassword: false,
+  guardianAlive: false,
+  routerHealthy: true,
+  orphanedHosts: false,
+  fallbackOn429: false,
+  recentBridgeEvents: [],
+  mappingHealth: null,
+};
 const MITM_DATA_TTL_MS = 30000;
 
 export default function MitmPageClient() {
+  const cachedStatus = getCachedData(MITM_STATUS_CACHE_KEY);
   const [connections, setConnections] = useState(() => getCachedData("/api/providers")?.connections || []);
   const [apiKeys, setApiKeys] = useState(() => getCachedData("/api/keys")?.keys || []);
   const [modelAliases, setModelAliases] = useState(() => getCachedData("/api/models/alias")?.aliases || {});
   const [combos, setCombos] = useState(() => getCachedData("/api/combos")?.combos || []);
   const [cloudEnabled, setCloudEnabled] = useState(() => useSettingsStore.getState().settings?.cloudEnabled || false);
-  const [expandedTool, setExpandedTool] = useState("antigravity");
-  const [mitmStatus, setMitmStatus] = useState(
-    () => getCachedData("/api/cli-tools/antigravity-mitm") || MITM_STATUS_DEFAULT
+  const [selectedTool, setSelectedTool] = useState("antigravity");
+  const [mitmStatus, setMitmStatus] = useState(() => cachedStatus || MITM_STATUS_DEFAULT);
+  const [mitmRouterBaseUrl, setMitmRouterBaseUrl] = useState(
+    () => cachedStatus?.mitmRouterBaseUrl || DEFAULT_MITM_ROUTER_BASE
   );
-  const { motionPaused } = useHudPrefs();
+  const [routerUrlDirty, setRouterUrlDirty] = useState(false);
+  const [selectedApiKey, setSelectedApiKey] = useState(() => getCachedData("/api/keys")?.keys?.[0]?.key || "");
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [modeSwitching, setModeSwitching] = useState(false);
+  const [mappingStats, setMappingStats] = useState(null);
+
+  const loadWorkspaceData = useCallback(async ({ force = false } = {}) => {
+    const opts = { ttlMs: MITM_DATA_TTL_MS, force };
+    await Promise.all([
+      fetchWithCache("/api/providers", () => fetchJson("/api/providers"), opts)
+        .then((data) => {
+          if (data) setConnections(data.connections || []);
+        })
+        .catch(() => {}),
+      fetchWithCache("/api/keys", () => fetchJson("/api/keys"), opts)
+        .then((data) => {
+          if (data) setApiKeys(data.keys || []);
+        })
+        .catch(() => {}),
+      fetchWithCache("/api/models/alias", () => fetchJson("/api/models/alias"), opts)
+        .then((data) => {
+          if (data) setModelAliases(data.aliases || {});
+        })
+        .catch(() => {}),
+      fetchWithCache("/api/combos", () => fetchJson("/api/combos"), opts)
+        .then((data) => {
+          if (data) setCombos(data.combos || []);
+        })
+        .catch(() => {}),
+    ]);
+  }, []);
 
   useEffect(() => {
+    queueMicrotask(() => {
+      loadWorkspaceData();
+    });
+
     let cancelled = false;
-
-    fetchWithCache("/api/providers", () => fetchJson("/api/providers"), { ttlMs: MITM_DATA_TTL_MS })
-      .then((data) => {
-        if (!cancelled && data) setConnections(data.connections || []);
-      })
-      .catch(() => {});
-
-    fetchWithCache("/api/keys", () => fetchJson("/api/keys"), { ttlMs: MITM_DATA_TTL_MS })
-      .then((data) => {
-        if (!cancelled && data) setApiKeys(data.keys || []);
-      })
-      .catch(() => {});
-
-    fetchWithCache("/api/models/alias", () => fetchJson("/api/models/alias"), { ttlMs: MITM_DATA_TTL_MS })
-      .then((data) => {
-        if (!cancelled && data) setModelAliases(data.aliases || {});
-      })
-      .catch(() => {});
-
-    fetchWithCache("/api/combos", () => fetchJson("/api/combos"), { ttlMs: MITM_DATA_TTL_MS })
-      .then((data) => {
-        if (!cancelled && data) setCombos(data.combos || []);
-      })
-      .catch(() => {});
-
     useSettingsStore
       .getState()
       .fetchSettings()
@@ -62,10 +98,23 @@ export default function MitmPageClient() {
       })
       .catch(() => {});
 
+    const onFocus = () => {
+      loadWorkspaceData({ force: true });
+    };
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "visible") {
+        loadWorkspaceData({ force: true });
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, []);
+  }, [loadWorkspaceData]);
 
   const activeProviders = useMemo(
     () => connections.filter((c) => c.isActive !== false),
@@ -83,9 +132,62 @@ export default function MitmPageClient() {
     [activeProviders, combos]
   );
 
+  const handleStatusChange = useCallback(
+    (nextStatus) => {
+      setMitmStatus(nextStatus);
+      if (nextStatus?.mitmRouterBaseUrl && !routerUrlDirty) {
+        setMitmRouterBaseUrl(nextStatus.mitmRouterBaseUrl);
+      }
+    },
+    [routerUrlDirty]
+  );
+
+  const handleRouterBaseUrlChange = useCallback((val) => {
+    setRouterUrlDirty(true);
+    setMitmRouterBaseUrl(val);
+  }, []);
+
   const handleDnsChange = useCallback((data) => {
     setMitmStatus((prev) => ({ ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus }));
   }, []);
+
+  const handleMappingStatsChange = useCallback((stats) => {
+    setMappingStats(stats);
+  }, []);
+
+  const isRunning = Boolean(mitmStatus?.running);
+  const mode = mitmStatus?.mode || (isRunning ? (mitmStatus?.bypass ? "bypass" : "intercept") : "off");
+
+  const handleToggleMode = useCallback(async () => {
+    if (!isRunning || modeSwitching) return;
+    const nextMode = mode === "bypass" ? "intercept" : "bypass";
+    setModeSwitching(true);
+    safePlayHudSound("click");
+    try {
+      const res = await fetch("/api/cli-tools/antigravity-mitm", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set-mode", mode: nextMode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setMitmStatus((prev) => ({
+          ...prev,
+          mode: nextMode,
+          bypass: nextMode === "bypass",
+          running: data.running ?? prev.running,
+        }));
+        invalidateCache(MITM_STATUS_CACHE_KEY);
+        safePlayHudSound("confirm");
+      } else {
+        safePlayHudSound("alert");
+      }
+    } catch {
+      safePlayHudSound("alert");
+    } finally {
+      setModeSwitching(false);
+    }
+  }, [isRunning, mode, modeSwitching]);
 
   // Pin Antigravity first among MITM targets
   const mitmTools = useMemo(
@@ -98,204 +200,125 @@ export default function MitmPageClient() {
     []
   );
 
-  const isRunning = Boolean(mitmStatus?.running);
+  const activeToolEntry = useMemo(
+    () => mitmTools.find(([id]) => id === selectedTool) || mitmTools[0] || null,
+    [mitmTools, selectedTool]
+  );
+
+  const activeToolId = activeToolEntry?.[0] || "antigravity";
+  const activeToolObj = activeToolEntry?.[1] || null;
+  const activeToolDomain =
+    TOOL_HOSTS[activeToolId]?.[0] ||
+    activeToolObj?.mitmDomain ||
+    "daily-cloudcode-pa.googleapis.com";
+
+  const toolTabsConfig = useMemo(
+    () => ({
+      tools: mitmTools,
+      selectedToolId: activeToolId,
+      dnsStatus: mitmStatus?.dnsStatus || {},
+      onSelectTool: (toolId) => {
+        startTransition(() => {
+          setSelectedTool(toolId);
+        });
+      },
+    }),
+    [mitmTools, activeToolId, mitmStatus?.dnsStatus]
+  );
+
   const certTrusted = Boolean(mitmStatus?.certTrusted);
   const autoFailSafe = mitmStatus?.autoFailSafe !== false;
+  const fallbackOn429 = Boolean(mitmStatus?.fallbackOn429);
+  const guardianAlive = Boolean(mitmStatus?.guardianAlive);
+  const routerHealthy = mitmStatus?.routerHealthy !== false;
+  const orphanedHosts = Boolean(mitmStatus?.orphanedHosts);
   const activeDnsToolsCount = Object.values(mitmStatus?.dnsStatus || {}).filter(Boolean).length;
   const antigravityDnsActive = Boolean(mitmStatus?.dnsStatus?.antigravity);
+  const activeToolDnsActive = Boolean(mitmStatus?.dnsStatus?.[activeToolId]);
+  const recentBridgeEventsCount = Array.isArray(mitmStatus?.recentBridgeEvents)
+    ? mitmStatus.recentBridgeEvents.length
+    : 0;
 
   return (
-    <div className="flex w-full flex-col gap-4">
-      {/* Asymmetric Bento Hero: Telemetry Overview (5 cols) + Server Control Center (7 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
-        <section
-          className={`xl:col-span-5 glass-panel-elevated rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-4 border ${
-            isRunning
-              ? "border-emerald-400/30 shadow-[0_0_32px_-12px_rgba(52,211,153,0.35)]"
-              : "border-sky-400/20 shadow-[0_0_32px_-12px_rgba(56,189,248,0.25)]"
-          }`}
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`size-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                    isRunning
-                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 shadow-[0_0_16px_rgba(52,211,153,0.3)]"
-                      : "border-sky-400/35 bg-sky-500/12 text-sky-300 shadow-[0_0_14px_rgba(56,189,248,0.2)]"
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-[20px]">radar</span>
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
-                      Proxy MITM
-                    </h1>
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums whitespace-nowrap ${
-                        isRunning
-                          ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300 shadow-[0_0_10px_rgba(52,211,153,0.22)]"
-                          : "border-white/15 bg-white/[0.05] text-text-muted"
-                      }`}
-                    >
-                      <span
-                        className={`size-1.5 rounded-full ${
-                          isRunning
-                            ? `bg-emerald-400 ${motionPaused ? "" : "animate-pulse"}`
-                            : "bg-slate-400"
-                        }`}
-                      />
-                      {isRunning ? ":443 ĐANG CHẠY" : ":443 ĐANG CHỜ"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
-                    Chặn lưu lượng HTTPS :443, ánh xạ model trực tiếp và giữ Passthrough an toàn.
-                  </p>
-                </div>
-              </div>
-            </div>
+    <div className="flex w-full min-w-0 flex-col gap-4 transform-gpu">
+      {/* 1. Top Calm Control Bar + Orphaned Hosts Rescue + Collapsible Configuration & Diagnostics Drawer */}
+      <MitmServerCard
+        mode="ribbon"
+        apiKeys={apiKeys}
+        cloudEnabled={cloudEnabled}
+        status={mitmStatus}
+        onStatusChange={handleStatusChange}
+        mitmRouterBaseUrl={mitmRouterBaseUrl}
+        onRouterBaseUrlChange={handleRouterBaseUrlChange}
+        selectedApiKey={selectedApiKey}
+        onSelectedApiKeyChange={setSelectedApiKey}
+        drawerOpen={drawerOpen}
+        onToggleDrawer={() => {
+          startTransition(() => {
+            setDrawerOpen((prev) => !prev);
+          });
+        }}
+      />
 
-            <div
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300"
-              data-i18n-skip="true"
-            >
-              <span className="material-symbols-outlined text-[13px]">bolt</span>
-              <span>Passthrough thông minh · Không cần khởi động lại IDE</span>
-            </div>
-          </div>
-
-          {/* 2x2 Crystalline Status Grid - Zero-Truncation Vertical Stack Layout */}
-          <div className="grid grid-cols-2 gap-2.5" data-i18n-skip="true">
-            <div className="glass-well rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`size-2 rounded-full shrink-0 ${
-                    certTrusted ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" : "bg-amber-400"
-                  }`}
-                />
-                <span className="text-[11px] font-semibold text-text-muted whitespace-nowrap">
-                  Root CA
-                </span>
-              </div>
-              <span
-                className={`font-mono text-xs font-bold whitespace-nowrap ${
-                  certTrusted ? "text-emerald-300" : "text-amber-300"
-                }`}
-              >
-                {certTrusted ? "Đã tin cậy" : "Chưa tin cậy"}
-              </span>
-            </div>
-
-            <div className="glass-well rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`size-2 rounded-full shrink-0 ${
-                    activeDnsToolsCount > 0
-                      ? "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]"
-                      : "bg-slate-400"
-                  }`}
-                />
-                <span className="text-[11px] font-semibold text-text-muted whitespace-nowrap">
-                  DNS đang bật
-                </span>
-              </div>
-              <span className="font-mono text-xs font-bold text-text-main tabular-nums whitespace-nowrap">
-                <NumberTicker value={activeDnsToolsCount} />/{mitmTools.length} công cụ
-              </span>
-            </div>
-
-            <div className="glass-well rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`size-2 rounded-full shrink-0 ${
-                    antigravityDnsActive && isRunning
-                      ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]"
-                      : "bg-indigo-400"
-                  }`}
-                />
-                <span className="text-[11px] font-semibold text-text-muted whitespace-nowrap">
-                  Antigravity
-                </span>
-              </div>
-              <span
-                className={`font-mono text-xs font-bold whitespace-nowrap ${
-                  antigravityDnsActive && isRunning ? "text-emerald-300" : "text-indigo-300"
-                }`}
-              >
-                {antigravityDnsActive && isRunning ? "Đang chặn" : "Passthrough"}
-              </span>
-            </div>
-
-            <div className="glass-well rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`size-2 rounded-full shrink-0 ${
-                    autoFailSafe ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" : "bg-slate-400"
-                  }`}
-                />
-                <span className="text-[11px] font-semibold text-text-muted whitespace-nowrap">
-                  Fail-Safe
-                </span>
-              </div>
-              <span
-                className={`font-mono text-xs font-bold whitespace-nowrap ${
-                  autoFailSafe ? "text-emerald-300" : "text-text-muted"
-                }`}
-              >
-                {autoFailSafe ? "ĐANG BẬT" : "ĐANG TẮT"}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <div className="xl:col-span-7 flex">
-          <MitmServerCard
-            apiKeys={apiKeys}
-            cloudEnabled={cloudEnabled}
-            onStatusChange={setMitmStatus}
-          />
-        </div>
-      </div>
-
-      {/* Live MITM Intercept Optical Signal Rail */}
+      {/* 2. Prominent Full-Width Interactive Luminous Glass Optical Circuit Showcase */}
       <MitmFlowCircuit
         isRunning={isRunning}
+        mode={mode}
         certTrusted={certTrusted}
         activeDnsToolsCount={activeDnsToolsCount}
         toolsCount={mitmTools.length}
         antigravityDnsActive={antigravityDnsActive}
+        activeToolName={activeToolObj?.name || "Antigravity 2.0"}
+        activeToolDomain={activeToolDomain}
+        activeToolDnsActive={activeToolDnsActive}
+        mappedModelsCount={mappingStats?.toolId === activeToolId ? mappingStats.mapped : null}
+        totalModelsCount={mappingStats?.toolId === activeToolId ? mappingStats.total : null}
         activeProvidersCount={activeProviders.length}
         combosCount={combos.length}
-        onFocusTool={(toolId) => setExpandedTool(toolId)}
+        guardianAlive={guardianAlive}
+        routerHealthy={routerHealthy}
+        autoFailSafe={autoFailSafe}
+        fallbackOn429={fallbackOn429}
+        h2={Boolean(mitmStatus?.h2)}
+        orphanedHosts={orphanedHosts}
+        recentBridgeEventsCount={recentBridgeEventsCount}
+        onFocusTool={(toolId) => {
+          startTransition(() => {
+            setSelectedTool(toolId);
+          });
+        }}
+        onToggleMode={handleToggleMode}
+        onOpenDrawer={() => {
+          startTransition(() => {
+            setDrawerOpen(true);
+          });
+        }}
       />
 
-      {/* IDE Tool Cards */}
-      <div className="flex flex-col gap-3">
-        {mitmTools.map(([toolId, tool]) => (
-          <MitmToolCard
-            key={toolId}
-            tool={tool}
-            isExpanded={expandedTool === toolId}
-            onToggle={() => {
-              playHudSound("click");
-              setExpandedTool(expandedTool === toolId ? null : toolId);
-            }}
-            serverRunning={mitmStatus.running}
-            dnsActive={mitmStatus.dnsStatus?.[toolId] || false}
-            hasCachedPassword={mitmStatus.hasCachedPassword || false}
-            needsSudoPassword={mitmStatus.needsSudoPassword !== false}
-            isWin={mitmStatus.isWin === true}
-            apiKeys={apiKeys}
-            activeProviders={activeProviders}
-            hasActiveProviders={hasActiveProviders}
-            modelAliases={modelAliases}
-            combos={combos}
-            cloudEnabled={cloudEnabled}
-            onDnsChange={handleDnsChange}
-          />
-        ))}
-      </div>
+      {/* 3. Breathable Unified Model Mapping Panel (Underline Tool Tabs + Soft DNS Switch + Patchbay Rows) */}
+      {activeToolEntry && (
+        <MitmToolCard
+          key={activeToolEntry[0]}
+          tool={activeToolEntry[1]}
+          embedded
+          isExpanded
+          toolTabs={toolTabsConfig}
+          serverRunning={mitmStatus.running}
+          dnsActive={mitmStatus.dnsStatus?.[activeToolEntry[0]] || false}
+          hasCachedPassword={mitmStatus.hasCachedPassword || false}
+          needsSudoPassword={mitmStatus.needsSudoPassword !== false}
+          isWin={mitmStatus.isWin === true}
+          apiKeys={apiKeys}
+          activeProviders={activeProviders}
+          hasActiveProviders={hasActiveProviders}
+          modelAliases={modelAliases}
+          combos={combos}
+          cloudEnabled={cloudEnabled}
+          mappingHealth={activeToolEntry[0] === "antigravity" ? mitmStatus.mappingHealth : null}
+          onDnsChange={handleDnsChange}
+          onMappingStatsChange={handleMappingStatsChange}
+        />
+      )}
     </div>
   );
 }

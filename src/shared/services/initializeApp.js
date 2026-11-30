@@ -13,7 +13,20 @@ import {
   RESTART_COOLDOWN_MS, NETWORK_SETTLE_MS,
   WATCHDOG_INTERVAL_MS, NETWORK_CHECK_INTERVAL_MS, VIRTUAL_IFACE_REGEX,
 } from "@/lib/tunnel";
-import { getMitmStatus, startMitm, loadEncryptedPassword, initDbHooks, restoreToolDNS, removeAllDNSEntriesSync, shutdownMitmOnExitSync } from "@/mitm/manager";
+import {
+  getMitmStatus,
+  startMitm,
+  loadEncryptedPassword,
+  initDbHooks,
+  restoreToolDNS,
+  removeAllDNSEntriesSync,
+  shutdownMitmOnExitSync,
+  cleanOrphanedHosts,
+  setBypassMode,
+  ensureHostsGuardianRunning,
+} from "@/mitm/manager";
+import { syncFailSafeConfigFile, syncRuntimeConfigFile } from "@/mitm/credentialStore";
+import { checkAllDNSStatus } from "@/mitm/dns/dnsConfig";
 import { MITM_DIR } from "@/mitm/paths";
 import { syncToJson as syncMitmAliasCache } from "@/lib/mitmAliasCache";
 import { killAllBridges } from "@/lib/mcp/stdioSseBridge";
@@ -49,6 +62,7 @@ const g = global.__appSingleton ??= {
   tunnelAutoResumed: false,
   tailscaleAutoResumed: false,
   accountSyncInterval: null,
+  keepMitmAliveOnExit: false,
 };
 
 export async function initializeApp() {
@@ -57,8 +71,11 @@ export async function initializeApp() {
     // unexpected cloudflared exits are handled even during the deferred window.
     if (!g.signalHandlersRegistered) {
       const cleanup = () => {
-        try { shutdownMitmOnExitSync(); } catch {
-          try { removeAllDNSEntriesSync(); } catch { /* best effort */ }
+        const cleanShutdown = process.env.NINEROUTER_CLEAN_SHUTDOWN === "1";
+        if (cleanShutdown || !g.keepMitmAliveOnExit) {
+          try { shutdownMitmOnExitSync(cleanShutdown); } catch {
+            try { removeAllDNSEntriesSync(); } catch { /* best effort */ }
+          }
         }
         try { killAllBridges(); } catch { /* best effort */ }
         killCloudflared();
@@ -67,7 +84,12 @@ export async function initializeApp() {
       process.on("SIGINT", cleanup);
       process.on("SIGTERM", cleanup);
       if (process.platform === "win32") process.on("SIGBREAK", cleanup);
-      process.on("exit", () => { try { shutdownMitmOnExitSync(); } catch { /* ignore */ } });
+      process.on("exit", () => {
+        const cleanShutdown = process.env.NINEROUTER_CLEAN_SHUTDOWN === "1";
+        if (cleanShutdown || !g.keepMitmAliveOnExit) {
+          try { shutdownMitmOnExitSync(cleanShutdown); } catch { /* ignore */ }
+        }
+      });
       g.signalHandlersRegistered = true;
     }
 
@@ -108,16 +130,43 @@ async function runHeavyStartup() {
   if (existsSync(crashSentinel)) {
     try { unlinkSync(crashSentinel); } catch { /* ignore */ }
     if (settings.mitmEnabled) {
-      await updateSettings({ mitmEnabled: false }).catch(() => {});
+      await updateSettings({ mitmEnabled: false, mitmMode: "off" }).catch(() => {});
       settings.mitmEnabled = false;
+      settings.mitmMode = "off";
     }
     console.log("[InitApp] Crash-loop detected on previous run — MITM disabled for safety");
   }
 
   if (settings.mitmEnabled) {
-    // Sync mitmAlias DB → JSON cache so standalone MITM server can read it.
+    g.keepMitmAliveOnExit = true;
+    globalThis.__keepMitmAliveOnExit = true;
+    // Sync mitmAlias DB → JSON cache + runtime/failsafe configs so standalone MITM server can read them.
     syncMitmAliasCache().catch(() => {});
+    try {
+      const keys = await getApiKeys();
+      const activeKey = keys.find(k => k.isActive !== false);
+      const mitmMode = settings.mitmMode === "bypass" ? "bypass" : "intercept";
+      const routerBaseUrl = (settings.mitmRouterBaseUrl && String(settings.mitmRouterBaseUrl).trim().replace(/\/+$/, "")) || "http://localhost:20128";
+      syncRuntimeConfigFile({
+        mode: mitmMode,
+        bypass: mitmMode === "bypass",
+        routerApiKey: activeKey?.key || "sk_9router",
+        routerBaseUrl,
+      });
+      syncFailSafeConfigFile(settings.mitmAutoFailSafe !== false, Boolean(settings.mitmFallbackOn429));
+    } catch { /* best effort */ }
     autoStartMitm(settings);
+  } else {
+    g.keepMitmAliveOnExit = false;
+    globalThis.__keepMitmAliveOnExit = false;
+    try {
+      const rawDns = checkAllDNSStatus();
+      if (Object.values(rawDns).some(Boolean)) {
+        console.log("[InitApp] Detected orphaned MITM hosts entries while MITM disabled — cleaning up...");
+        const password = await loadEncryptedPassword().catch(() => null);
+        await cleanOrphanedHosts(password).catch((e) => console.log("[InitApp] Orphaned hosts cleanup failed:", e.message));
+      }
+    } catch { /* best effort */ }
   }
 
   if (settings.headroomEnabled) {
@@ -169,7 +218,13 @@ async function autoStartMitm(settings) {
   try {
     if (!settings.mitmEnabled) return;
     const mitmStatus = await getMitmStatus();
-    if (mitmStatus.running) return;
+    if (mitmStatus.running && mitmStatus.h2 === true) {
+      ensureHostsGuardianRunning();
+      if (settings.mitmMode === "bypass" && !mitmStatus.bypass) {
+        await setBypassMode(true).catch(() => {});
+      }
+      return;
+    }
 
     const password = await loadEncryptedPassword();
     if (!password && process.platform !== "win32") {
@@ -180,7 +235,7 @@ async function autoStartMitm(settings) {
     const keys = await getApiKeys();
     const activeKey = keys.find(k => k.isActive !== false);
 
-    console.log("[InitApp] MITM was enabled, auto-starting...");
+    console.log(`[InitApp] MITM was enabled (${mitmStatus.running ? "upgrading to H2" : "auto-starting"})...`);
     await startMitm(activeKey?.key || "sk_9router", password);
     console.log("[InitApp] MITM auto-started");
     try {
@@ -188,6 +243,9 @@ async function autoStartMitm(settings) {
       console.log("[InitApp] DNS restored from saved state");
     } catch (e) {
       console.log("[InitApp] DNS restore failed:", e.message);
+    }
+    if (settings.mitmMode === "bypass") {
+      await setBypassMode(true).catch(() => {});
     }
   } catch (err) {
     console.log("[InitApp] MITM auto-start failed:", err.message);

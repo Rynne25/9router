@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
@@ -11,6 +11,20 @@ const {
   isRouterTransportError,
   createRouterMonitor,
 } = require("../../src/mitm/routerMonitor.js");
+
+function loadFreshMitmHandlers(dataDir, failSafeConfig) {
+  process.env.DATA_DIR = dataDir;
+  mkdirSync(join(dataDir, "mitm"), { recursive: true });
+  writeFileSync(join(dataDir, "mitm", "failsafe-config.json"), JSON.stringify(failSafeConfig));
+  for (const key of Object.keys(require.cache)) {
+    if (key.replace(/\\/g, "/").includes("/src/mitm/")) delete require.cache[key];
+  }
+  return {
+    antigravity: require("../../src/mitm/handlers/antigravity.js"),
+    copilot: require("../../src/mitm/handlers/copilot.js"),
+    base: require("../../src/mitm/handlers/base.js"),
+  };
+}
 
 function createMockRes() {
   const res = new EventEmitter();
@@ -173,10 +187,9 @@ describe("MITM Auto Fail-Safe", () => {
     expect(onTeardown).not.toHaveBeenCalled();
   });
 
-  it("antigravity & copilot handlers fall back to passthrough on router transport failure, but keep 9Router HTTP 502/429 intact", async () => {
-    const antigravity = require("../../src/mitm/handlers/antigravity.js");
-    const copilot = require("../../src/mitm/handlers/copilot.js");
-    const base = require("../../src/mitm/handlers/base.js");
+  it("antigravity & copilot handlers fall back to passthrough on transport failure and pre-stream HTTP 502; 429 stays intact unless fallbackOn429 is on", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "9router-failsafe-handlers-"));
+    const { antigravity, copilot, base } = loadFreshMitmHandlers(tempDir, { enabled: true, fallbackOn429: false });
     base.setRouterMonitor(null);
 
     // 1. Transport error → passthrough called
@@ -210,7 +223,7 @@ describe("MITM Auto Fail-Safe", () => {
     expect(cpPassthrough).toHaveBeenCalledTimes(1);
     expect(cpRes.writeHead).not.toHaveBeenCalled();
 
-    // 2. Healthy 9Router returning HTTP 502/429 (provider error) → NO passthrough
+    // 2. Pre-stream HTTP 502 from 9Router → Fail-Safe direct passthrough (v0.5.144)
     globalThis.fetch = vi.fn(async () => ({
       ok: false,
       status: 502,
@@ -228,8 +241,56 @@ describe("MITM Auto Fail-Safe", () => {
       "mapped-model",
       agPassthrough2
     );
-    expect(agPassthrough2).not.toHaveBeenCalled();
-    expect(agRes2.statusCode).toBe(502);
+    expect(agPassthrough2).toHaveBeenCalledTimes(1);
+    expect(agRes2.writeHead).not.toHaveBeenCalled();
+
+    // 3. HTTP 429 with fallbackOn429 disabled → NO passthrough, 429 is forwarded intact
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 429,
+      headers: new Headers({ "content-type": "application/json" }),
+      body: null,
+      text: async () => JSON.stringify({ error: { message: "Quota exhausted" } }),
+    }));
+
+    const agRes3 = createMockRes();
+    const agPassthrough3 = vi.fn(async () => {});
+    await antigravity.intercept(
+      agReq,
+      agRes3,
+      Buffer.from(JSON.stringify({ model: "gemini-3.8-flash-medium", request: {} })),
+      "mapped-model",
+      agPassthrough3
+    );
+    expect(agPassthrough3).not.toHaveBeenCalled();
+    expect(agRes3.statusCode).toBe(429);
+    expect(agRes3.chunks.join("")).toContain("Quota exhausted");
+  });
+
+  it("HTTP 429 triggers pre-stream passthrough when fallbackOn429 is enabled", async () => {
+    tempDir = mkdtempSync(join(tmpdir(), "9router-failsafe-429-"));
+    const { antigravity, base } = loadFreshMitmHandlers(tempDir, { enabled: true, fallbackOn429: true });
+    base.setRouterMonitor(null);
+
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 429,
+      headers: new Headers({ "content-type": "application/json" }),
+      body: null,
+      text: async () => JSON.stringify({ error: { message: "Quota exhausted" } }),
+    }));
+
+    const res = createMockRes();
+    const passthrough = vi.fn(async () => {});
+    await antigravity.intercept(
+      { url: "/v1internal:streamGenerateContent", headers: { host: "cloudcode-pa.googleapis.com" } },
+      res,
+      Buffer.from(JSON.stringify({ model: "gemini-3.8-flash-medium", request: {} })),
+      "mapped-model",
+      passthrough
+    );
+    expect(passthrough).toHaveBeenCalledTimes(1);
+    expect(res.writeHead).not.toHaveBeenCalled();
   });
 
   it("syncFailSafeConfigFile updates dbReader.isAutoFailSafeEnabled() live", async () => {

@@ -28,6 +28,8 @@ import { injectCustomPrompt } from "../rtk/customPrompt.js";
 import { compressMessages, formatRtkLog } from "../rtk/index.js";
 import { compressToonInMessages, formatToonLog } from "../rtk/toon.js";
 import { dedupeToolResultsInMessages, formatToolDedupLog } from "../rtk/toolDedup.js";
+import { pruneJsonInMessages, formatJsonPruneLog } from "../rtk/jsonPrune.js";
+import { compactHybridContext, formatCompactContextLog } from "../rtk/contextCompactor.js";
 import { compressWithHeadroom, formatHeadroomLog, formatHeadroomSizeLog, isHeadroomPhantomSavings } from "../rtk/headroom.js";
 import { compressWithPxpipe } from "../rtk/pxpipe.js";
 import { getCapabilitiesForModel } from "../providers/capabilities.js";
@@ -149,15 +151,19 @@ function collectSampleText(body) {
  * or non-streaming classifier/title calls) where Caveman, Ponytail, and Headroom add
  * latency or distort structured micro-outputs without meaningful savings.
  */
-export function isBackgroundOrShortCall({ model, upstreamModel, body, translatedBody, stream } = {}) {
+export function isBackgroundOrShortCall({ model, upstreamModel, body, translatedBody, stream, shortCallSkipEnabled = true, shortCallMinChars = 1500 } = {}) {
+  if (shortCallSkipEnabled === false) return null;
   const modelName = `${model || ""} ${upstreamModel || ""}`.toLowerCase();
   if (modelName.includes("flash-lite")) return "flash-lite";
 
   const hasTools = hasConversationToolHistory(body) || hasConversationToolHistory(translatedBody);
   if (hasTools) return null;
 
+  const threshold = Number.isFinite(Number(shortCallMinChars)) && Number(shortCallMinChars) > 0
+    ? Number(shortCallMinChars)
+    : 1500;
   const convChars = Math.max(estimateConversationChars(body), estimateConversationChars(translatedBody));
-  if (convChars < 1500) return "short-no-tools";
+  if (convChars < threshold) return "short-no-tools";
 
   if (stream === false) {
     const maxTokens = body?.max_tokens ?? body?.max_completion_tokens ?? body?.generationConfig?.maxOutputTokens;
@@ -172,7 +178,7 @@ export function isBackgroundOrShortCall({ model, upstreamModel, body, translated
   return null;
 }
 
-export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, onTokenSaverEvent = null, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
+export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, jsonPruneEnabled = false, compactEnabled = false, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomSmartGate = false, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, shortCallSkipEnabled = true, shortCallMinChars = 1500, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, onTokenSaverEvent = null, onTokenSaverUsage = null, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
   const { provider, model } = modelInfo;
   const requestStartTime = Date.now();
   // Stable per-session color so all lines of one CLI conversation share a tag
@@ -247,16 +253,30 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // shapes 1:1 — keep the post-translate pass there so those providers are
   // untouched (and a retry never re-compresses an already-compressed body).
   const preTranslateStart = Date.now();
+  const preTranslateCompact = (provider === "cursor" && tokenSaverEnabled && compactEnabled)
+    ? compactHybridContext(body, { enabled: true })
+    : null;
+  const preTranslateCompactLine = formatCompactContextLog(preTranslateCompact);
+  if (preTranslateCompactLine) console.log(preTranslateCompactLine);
+
   const preTranslateRtk = provider === "cursor"
     ? compressMessages(body, tokenSaverEnabled && rtkEnabled)
     : null;
   const preTranslateRtkLine = formatRtkLog(preTranslateRtk);
   if (preTranslateRtkLine) console.log(preTranslateRtkLine);
+
+  const preTranslateJson = (provider === "cursor" && tokenSaverEnabled && jsonPruneEnabled)
+    ? pruneJsonInMessages(body, { enabled: true })
+    : null;
+  const preTranslateJsonLine = formatJsonPruneLog(preTranslateJson);
+  if (preTranslateJsonLine) console.log(preTranslateJsonLine);
+
   const preTranslateToon = provider === "cursor"
     ? compressToonInMessages(body, { enabled: tokenSaverEnabled && toonEnabled })
     : null;
   const preTranslateToonLine = formatToonLog(preTranslateToon);
   if (preTranslateToonLine) console.log(preTranslateToonLine);
+
   const preTranslateDedup = provider === "cursor"
     ? dedupeToolResultsInMessages(body, { enabled: tokenSaverEnabled && toolDedupEnabled, mode: toolDedupMode })
     : null;
@@ -410,19 +430,41 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   }
 
   const saverStart = Date.now();
-  const shortSkipReason = isBackgroundOrShortCall({ model, upstreamModel, body, translatedBody, stream });
+  const shortSkipReason = isBackgroundOrShortCall({ model, upstreamModel, body, translatedBody, stream, shortCallSkipEnabled, shortCallMinChars });
   const saverActive = tokenSaverEnabled && !shortSkipReason;
+
+  // Epoch Compactor: fold stale tool outputs and prune old thought text on heavy sessions (> 120K tokens)
+  const epochActive = saverActive && compactEnabled && (provider === "antigravity" || (translatedBody.messages?.length || 0) > 12);
+  const compactStats = preTranslateCompact || (saverActive && compactEnabled
+    ? compactHybridContext(translatedBody, {
+      enabled: true,
+      strategy: "hybrid",
+      epochThresholdTokens: 120_000,
+      thoughtPruneEnabled: true,
+      staleFoldEnabled: true,
+    })
+    : null);
 
   // RTK: compress tool_result content. Skipped when already done pre-translate.
   const rtkStats = preTranslateRtk || compressMessages(translatedBody, tokenSaverEnabled && rtkEnabled);
 
+  // JSON Prune & Minify: strip nulls/boilerplate and minify tool response JSON
+  const jsonPruneStats = preTranslateJson || (saverActive && jsonPruneEnabled
+    ? pruneJsonInMessages(translatedBody, { enabled: true })
+    : null);
+
   // TOON: compact uniform JSON arrays in tool results into tabular notation.
   const toonStats = preTranslateToon || compressToonInMessages(translatedBody, { enabled: tokenSaverEnabled && toonEnabled });
 
-  // ToolDedup: collapse identical repeated tool results across turns.
-  const dedupStats = preTranslateDedup || dedupeToolResultsInMessages(translatedBody, { enabled: tokenSaverEnabled && toolDedupEnabled, mode: toolDedupMode });
+  // ToolDedup: collapse identical repeated tool results across turns & superseded file reads.
+  const dedupStats = preTranslateDedup || dedupeToolResultsInMessages(translatedBody, {
+    enabled: tokenSaverEnabled && toolDedupEnabled,
+    mode: toolDedupMode,
+    fileDedupEnabled: compactEnabled || toolDedupEnabled,
+    epochActive: compactStats?.triggered || epochActive,
+  });
 
-  // Headroom: optional external proxy compression; fail open if proxy is absent.
+  // Headroom: optional external proxy compression with smart gate for heavy payloads
   const headroomDiagnostics = {};
   const headroomStats = saverActive && headroomEnabled
     ? await compressWithHeadroom(translatedBody, {
@@ -432,8 +474,10 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       format: finalFormat,
       compressUserMessages: headroomCompressUserMessages,
       timeoutMs: headroomTimeoutMs,
-      minToolHistoryBytes: 1024,
+      minToolHistoryBytes: headroomSmartGate ? 1500 : 1024,
       minMessageBytes: 2048,
+      smartGate: Boolean(headroomSmartGate),
+      minEligibleBytes: 1500,
       diagnostics: headroomDiagnostics,
     })
     : null;
@@ -456,9 +500,14 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // Token-saver flags accumulator for the single "⚙" log line below.
   const xf = [];
 
+  if (compactStats?.tokensSaved > 0) xf.push(`COMPACT:${compactStats.tokensSaved}t`);
   if (rtkStats?.hits?.length) xf.push(`RTK:${rtkStats.hits.length}`);
+  if (jsonPruneStats?.hits) xf.push(`JSON_MIN:${jsonPruneStats.hits}`);
   if (toonStats?.hits) xf.push(`TOON:${toonStats.hits}`);
-  if (dedupStats?.hits) xf.push(`DEDUP:${dedupStats.hits}(${toolDedupMode})`);
+  if (dedupStats?.hits) {
+    const fileTag = dedupStats.fileDedupHits > 0 ? `+file:${dedupStats.fileDedupHits}` : "";
+    xf.push(`DEDUP:${dedupStats.hits}(${toolDedupMode}${fileTag})`);
+  }
 
   if (shortSkipReason && tokenSaverEnabled && (cavemanEnabled || ponytailEnabled || headroomEnabled)) {
     xf.push("SKIP_SHORT");
@@ -505,6 +554,10 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     try {
       const rtkBytesSaved = Math.max(0, (rtkStats?.bytesBefore || 0) - (rtkStats?.bytesAfter || 0));
       const rtkTokensSaved = Math.round(rtkBytesSaved / 4);
+      const jsonBytesSaved = Math.max(0, jsonPruneStats?.saved || 0);
+      const jsonTokensSaved = Math.round(jsonBytesSaved / 4);
+      const compactTokensSaved = Math.max(0, compactStats?.tokensSaved || 0);
+      const compactBytesSaved = Math.max(0, compactStats?.bytesSaved || 0);
       const toonBytesSaved = Math.max(0, toonStats?.saved ?? ((toonStats?.bytesBefore || 0) - (toonStats?.bytesAfter || 0)));
       const toonTokensSaved = Math.round(toonBytesSaved / 4);
       const dedupBytesSaved = Math.max(0, dedupStats?.saved ?? ((dedupStats?.bytesBefore || 0) - (dedupStats?.bytesAfter || 0)));
@@ -523,7 +576,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       const bytesAfter = pxpipeSummary?.applied
         ? (pxpipeSummary.originalChars || rawBodyBytesAfter)
         : (headroomDiagnostics?.after?.bodyBytes || rawBodyBytesAfter);
-      const bytesSaved = rtkBytesSaved + toonBytesSaved + dedupBytesSaved + headroomBytesSaved;
+      const bytesSaved = rtkBytesSaved + jsonBytesSaved + compactBytesSaved + toonBytesSaved + dedupBytesSaved + headroomBytesSaved;
       const layerBytesMax = Math.max(
         rtkStats?.bytesBefore || 0,
         toonStats?.bytesBefore || 0,
@@ -531,7 +584,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
         headroomDiagnostics?.before?.bodyBytes || 0
       );
       const bytesBefore = Math.max(bytesAfter + bytesSaved, layerBytesMax);
-      const tokensSaved = rtkTokensSaved + toonTokensSaved + dedupTokensSaved + headroomTokensSaved + pxpipeTokensSaved;
+      const tokensSaved = rtkTokensSaved + jsonTokensSaved + compactTokensSaved + toonTokensSaved + dedupTokensSaved + headroomTokensSaved + pxpipeTokensSaved;
       const baseTokensAfter = pxpipeSummary?.applied && typeof pxpipeSummary.tokensAfterEst === "number"
         ? pxpipeSummary.tokensAfterEst
         : Math.round(bytesAfter / 4);
@@ -540,7 +593,9 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       const savedPct = tokensBeforeEst > 0 ? +((tokensSaved / tokensBeforeEst) * 100).toFixed(1) : 0;
 
       const layers = [];
+      if (compactTokensSaved > 0) layers.push("COMPACT");
       if ((rtkStats?.hits?.length || 0) > 0 || rtkTokensSaved > 0) layers.push("RTK");
+      if (jsonTokensSaved > 0 || (jsonPruneStats?.hits || 0) > 0) layers.push("JSON_MIN");
       if ((toonStats?.hits || 0) > 0 || toonTokensSaved > 0) layers.push("TOON");
       if ((dedupStats?.hits || 0) > 0 || dedupTokensSaved > 0) layers.push("DEDUP");
       if (!headroomPhantom && (headroomTokensSaved > 0 || headroomBytesSaved > 0)) layers.push("HEADROOM");
@@ -548,7 +603,10 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       if (cavemanActive) layers.push("CAVEMAN");
       if (ponytailActive) layers.push("PONYTAIL");
 
+      const tokenSaverEventId = `ts_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      var emittedTokenSaverEventId = tokenSaverEventId;
       onTokenSaverEvent({
+        eventId: tokenSaverEventId,
         provider,
         model,
         format: finalFormat,
@@ -562,10 +620,22 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
         savedPct,
         compressMs,
         layers,
+        compact: {
+          hits: (compactStats?.thoughtPruned || 0) + (compactStats?.foldedTurns || 0),
+          thoughtPruned: compactStats?.thoughtPruned || 0,
+          foldedTurns: compactStats?.foldedTurns || 0,
+          tokensSaved: compactTokensSaved,
+          bytesSaved: compactBytesSaved,
+        },
         rtk: {
           hits: rtkStats?.hits?.length || 0,
           tokensSaved: rtkTokensSaved,
           bytesSaved: rtkBytesSaved,
+        },
+        jsonMin: {
+          hits: jsonPruneStats?.hits || 0,
+          tokensSaved: jsonTokensSaved,
+          bytesSaved: jsonBytesSaved,
         },
         toon: {
           hits: toonStats?.hits || 0,
@@ -575,6 +645,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
         dedup: {
           hits: dedupStats?.hits || 0,
           simhashHits: dedupStats?.simhashHits || 0,
+          fileDedupHits: dedupStats?.fileDedupHits || 0,
           mode: toolDedupMode,
           tokensSaved: dedupTokensSaved,
           bytesSaved: dedupBytesSaved,
@@ -584,6 +655,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
           tokensSaved: headroomTokensSaved,
           bytesSaved: headroomBytesSaved,
           phantom: headroomPhantom,
+          smartSkipped: Boolean(headroomDiagnostics?.smartSkipped),
         },
         pxpipe: {
           applied: Boolean(pxpipeSummary?.applied),
@@ -819,7 +891,35 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     return createErrorResult(statusCode, errMsg, resetsAtMs, upstreamResponseHeaders(providerResponse.headers, routerMeta));
   }
 
-  const sharedCtx = { provider, model, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, pxpipe: pxpipeSummary, reqTag, log, spans, routerMeta };
+  const recordTokenSaverUsage = (usage) => {
+    if (typeof onTokenSaverUsage !== "function" || !emittedTokenSaverEventId || !usage) return;
+    try {
+      const completionTokens = Math.max(0, Number(usage.completion_tokens ?? usage.output_tokens ?? 0));
+      if (!completionTokens) return;
+      const cavemanRatio = !cavemanActive ? 0
+        : cavemanLevel === "ultra" || cavemanLevel === "wenyan-ultra" ? 0.60
+        : cavemanLevel === "lite" || cavemanLevel === "wenyan-lite" ? 0.25
+        : 0.45;
+      const ponytailRatio = ponytailActive ? 0.20 : 0;
+      const combinedRatio = Math.min(0.62, cavemanRatio + (cavemanActive ? ponytailRatio * 0.4 : ponytailRatio));
+      const outputTokensSaved = combinedRatio > 0
+        ? Math.round(completionTokens * (combinedRatio / (1 - combinedRatio)))
+        : 0;
+      const cavemanOutputSaved = cavemanActive && combinedRatio > 0
+        ? Math.round(outputTokensSaved * (cavemanRatio / Math.max(0.01, cavemanRatio + (cavemanActive ? ponytailRatio * 0.4 : ponytailRatio))))
+        : 0;
+      const ponytailOutputSaved = Math.max(0, outputTokensSaved - cavemanOutputSaved);
+      onTokenSaverUsage({
+        eventId: emittedTokenSaverEventId,
+        completionTokens,
+        outputTokensSaved,
+        cavemanOutputSaved,
+        ponytailOutputSaved,
+      });
+    } catch { /* telemetry must never break responses */ }
+  };
+
+  const sharedCtx = { provider, model, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, onTokenSaverUsage: recordTokenSaverUsage, pxpipe: pxpipeSummary, reqTag, log, spans, routerMeta };
   const appendLog = (extra) => appendRequestLog({ model, provider, connectionId, ...extra }).catch(() => { });
   const trackDone = () => trackPendingRequest(model, provider, connectionId, false);
 

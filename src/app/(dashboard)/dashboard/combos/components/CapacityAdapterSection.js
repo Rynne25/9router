@@ -1,14 +1,69 @@
 "use client";
 
-import { useState } from "react";
-import { Button, ModelSelectModal, CapacityBadges, Toggle } from "@/shared/components";
+import { memo, useState } from "react";
+import { ModelSelectModal, CapacityBadges } from "@/shared/components";
+import { playHudSound } from "@/shared/utils/hudAudio";
+import { cn } from "@/shared/utils/cn";
 import {
   CAPACITY_ADAPTER_CAPS,
   DEFAULT_FALLBACK_MODEL,
   EMPTY_CAP_ENTRY,
 } from "../constants";
 
-function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) {
+function safePlayHudSound(type) {
+  if (typeof window === "undefined") return;
+  queueMicrotask(() => {
+    try {
+      playHudSound(type);
+    } catch {
+      // non-blocking audio cue
+    }
+  });
+}
+
+/**
+ * Unified Soft Toggle (`SoftToggle`):
+ * Active: border-sky-300/35 bg-sky-400/20 + bg-sky-100 pearl thumb
+ * Inactive: border-white/[0.10] bg-white/[0.05] + bg-slate-400 thumb
+ */
+function SoftToggle({ checked, onChange, disabled = false, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (disabled) return;
+        safePlayHudSound("click");
+        onChange?.(!checked);
+      }}
+      className={cn(
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed",
+        checked
+          ? "border-sky-300/35 bg-sky-400/20"
+          : "border-white/[0.10] bg-white/[0.05]"
+      )}
+    >
+      <span
+        className={cn(
+          "inline-block size-4 transform rounded-full shadow transition-transform",
+          checked ? "translate-x-5.5 bg-sky-100" : "translate-x-1 bg-slate-400"
+        )}
+      />
+    </button>
+  );
+}
+
+const CapacityAdapterCap = memo(function CapacityAdapterCap({
+  cap,
+  entry,
+  onChange,
+  activeProviders,
+  getCaps,
+}) {
   const [showModelSelect, setShowModelSelect] = useState(false);
   const { enabled, roundRobin, models } = entry;
 
@@ -54,121 +109,179 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
   };
 
   return (
-    <div className={`glass-panel rounded-2xl p-4 transition-all ${!enabled ? "opacity-55" : ""}`}>
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        "relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transition-opacity [touch-action:pan-y]",
+        !enabled && "opacity-65"
+      )}
+    >
+      {/* Signature Prismatic Edge Sheens */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+
+      <div className="relative z-10 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
-          <Toggle
+          <SoftToggle
             checked={enabled}
             onChange={(v) => patch({ enabled: v })}
-            aria-label={`Bật bộ điều hợp ${cap.label}`}
+            label={`Bật bộ điều hợp ${cap.label}`}
           />
-          <div className="size-9 rounded-xl bg-gradient-to-br from-sky-400/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-sky-300 text-[18px]">{cap.icon}</span>
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-sky-300/28 bg-gradient-to-br from-sky-400/20 to-indigo-500/20 text-sky-200 shadow-[inset_0_1px_0_rgba(186,230,253,0.20)]">
+            <span className="material-symbols-outlined text-[18px]">{cap.icon}</span>
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <code className="font-mono text-sm font-semibold text-text-main">{cap.label}</code>
-              <span className="text-xs text-text-muted">— {cap.desc}</span>
+              <span
+                className={cn(
+                  "rounded-full border px-2 py-0.5 text-[10.5px] font-medium",
+                  enabled
+                    ? "border-emerald-300/28 bg-emerald-400/[0.10] text-emerald-200"
+                    : "border-white/[0.10] bg-white/[0.04] text-slate-400"
+                )}
+              >
+                {enabled ? "Đang bảo vệ" : "Đang tắt"}
+              </span>
+              <span className="text-xs text-slate-300/80">— {cap.desc}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:shrink-0">
-          <label className="glass-well flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs text-text-muted cursor-pointer select-none">
-            <Toggle
+        <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end sm:shrink-0">
+          <div className="inline-flex items-center gap-2.5 rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs text-slate-200">
+            <SoftToggle
               checked={roundRobin}
               onChange={(v) => patch({ roundRobin: v })}
               disabled={!enabled}
-              aria-label={`Xoay vòng ${cap.label}`}
+              label={`Xoay vòng ${cap.label}`}
             />
-            <span>Xoay vòng</span>
-          </label>
-          <Button
-            icon="add"
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowModelSelect(true)}
+            <span className="font-medium select-none">Xoay vòng tải</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              safePlayHudSound("click");
+              setShowModelSelect(true);
+            }}
             disabled={!enabled}
             title={`Thêm model ${cap.label}`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-400/16 px-3 py-1.5 text-xs font-semibold text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.20)] transition-colors hover:border-sky-300/45 hover:bg-sky-400/24 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
           >
-            Thêm Model
-          </Button>
+            <span className="material-symbols-outlined text-[15px] text-sky-200">add</span>
+            <span>Thêm Model</span>
+          </button>
         </div>
       </div>
 
       {models.length === 0 ? (
-        <div className="glass-well mt-3 py-3 rounded-xl text-center text-xs text-text-muted italic">
-          Chưa có model trong pool (sẽ tự động chuyển về {DEFAULT_FALLBACK_MODEL})
+        <div className="relative z-10 mt-3.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] px-4 py-3.5 text-center text-xs text-slate-300/85">
+          <span className="material-symbols-outlined text-[16px] text-sky-300/85">shield_spark</span>
+          <span>
+            Chưa gán model riêng trong nhóm — tự động định tuyến an toàn về{" "}
+            <code className="rounded border border-emerald-300/28 bg-emerald-400/[0.12] px-1.5 py-0.5 font-mono text-[11px] text-emerald-200">
+              {DEFAULT_FALLBACK_MODEL}
+            </code>
+          </span>
         </div>
       ) : (
-        <div className="glass-well mt-3 overflow-hidden rounded-xl border border-white/[0.08]">
+        <div className="relative z-10 mt-3.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] [touch-action:pan-y]">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/[0.08] bg-white/[0.02] text-text-muted">
-                <th className="w-12 px-3 py-2 font-medium text-center">#</th>
-                <th className="px-3 py-2 font-medium">Model</th>
-                <th className="w-24 px-3 py-2 font-medium text-center">Thứ tự</th>
-                <th className="w-12 px-3 py-2 font-medium text-right"></th>
+              <tr className="border-b border-white/[0.10] bg-[rgba(18,28,62,0.72)] text-slate-300/85">
+                <th className="w-12 px-3 py-2.5 font-semibold text-center">#</th>
+                <th className="px-3 py-2.5 font-semibold">Model đảm nhiệm</th>
+                <th className="w-24 px-3 py-2.5 font-semibold text-center">Thứ tự</th>
+                <th className="w-12 px-3 py-2.5 font-semibold text-right" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.06] font-mono">
+            <tbody className="divide-y divide-white/[0.07] font-mono">
               {models.map((model, index) => (
-                <tr key={`${model}-${index}`} className="hover:bg-white/[0.02] transition-colors">
-                  <td className="px-3 py-2 text-center text-text-muted text-[11px] font-sans">#{index + 1}</td>
-                  <td className="px-3 py-2 text-text-main">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="truncate">{model}</span>
+                <tr
+                  key={`${model}-${index}`}
+                  className="even:bg-[rgba(16,26,58,0.45)] odd:bg-[rgba(11,19,44,0.55)] hover:bg-sky-400/[0.09] transition-colors"
+                >
+                  <td className="px-3 py-2.5 text-center font-sans">
+                    <span
+                      className={cn(
+                        "inline-flex items-center justify-center rounded-md border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold",
+                        index === 0
+                          ? "border-emerald-300/30 bg-emerald-400/15 text-emerald-200"
+                          : "border-sky-300/22 bg-sky-400/10 text-sky-200/90"
+                      )}
+                    >
+                      #{index + 1}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-text-main">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="truncate font-medium text-sky-50">{model}</span>
                       <CapacityBadges caps={getCaps?.(model)} />
                       {model === DEFAULT_FALLBACK_MODEL && (
-                        <span className="rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2 py-0.5 font-sans text-[10px] font-medium text-emerald-300">
+                        <span className="rounded-full border border-emerald-300/30 bg-emerald-400/15 px-2 py-0.5 font-sans text-[10px] font-medium text-emerald-200">
                           mặc định miễn phí
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-center">
+                  <td className="px-3 py-2.5 text-center">
                     <div className="inline-flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => handleMove(index, -1)}
                         disabled={!enabled || index === 0}
-                        className={`p-1 rounded-lg transition-colors ${
+                        className={cn(
+                          "rounded-lg p-1 transition-colors",
                           !enabled || index === 0
-                            ? "text-text-muted/20 cursor-not-allowed"
-                            : "text-text-muted hover:text-sky-300 hover:bg-white/10"
-                        }`}
+                            ? "text-slate-500/35 cursor-not-allowed"
+                            : "text-slate-300 hover:bg-sky-400/15 hover:text-sky-200 cursor-pointer"
+                        )}
                         title="Di chuyển lên"
                       >
-                        <span className="material-symbols-outlined text-[16px] leading-none">arrow_upward</span>
+                        <span className="material-symbols-outlined text-[16px] leading-none">
+                          arrow_upward
+                        </span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleMove(index, 1)}
                         disabled={!enabled || index === models.length - 1}
-                        className={`p-1 rounded-lg transition-colors ${
+                        className={cn(
+                          "rounded-lg p-1 transition-colors",
                           !enabled || index === models.length - 1
-                            ? "text-text-muted/20 cursor-not-allowed"
-                            : "text-text-muted hover:text-sky-300 hover:bg-white/10"
-                        }`}
+                            ? "text-slate-500/35 cursor-not-allowed"
+                            : "text-slate-300 hover:bg-sky-400/15 hover:text-sky-200 cursor-pointer"
+                        )}
                         title="Di chuyển xuống"
                       >
-                        <span className="material-symbols-outlined text-[16px] leading-none">arrow_downward</span>
+                        <span className="material-symbols-outlined text-[16px] leading-none">
+                          arrow_downward
+                        </span>
                       </button>
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
                       onClick={() => handleRemove(index)}
                       disabled={!enabled}
-                      className={`p-1 rounded-lg transition-colors ${
+                      className={cn(
+                        "rounded-lg p-1 transition-colors",
                         !enabled
-                          ? "text-text-muted/20 cursor-not-allowed"
-                          : "text-text-muted hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                      }`}
+                          ? "text-slate-500/35 cursor-not-allowed"
+                          : "text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"
+                      )}
                       title="Xóa model"
                     >
-                      <span className="material-symbols-outlined text-[16px] leading-none">close</span>
+                      <span className="material-symbols-outlined text-[16px] leading-none">
+                        close
+                      </span>
                     </button>
                   </td>
                 </tr>
@@ -195,17 +308,46 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
       )}
     </div>
   );
-}
+});
 
-export default function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, getCaps }) {
+export default function CapacityAdapterSection({
+  capacityAdapter,
+  onChange,
+  activeProviders,
+  getCaps,
+}) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold tracking-tight text-text-main">Bộ điều hợp Năng lực (Capacity Adapter)</h2>
-        <p className="text-xs text-text-muted">
-          Nếu model yêu cầu không đọc được hình ảnh hoặc âm thanh, hệ thống tự động định tuyến sang model trong nhóm dự phòng tương ứng bên dưới.
-        </p>
+    <section className="flex min-w-0 flex-col gap-3.5 transform-gpu [touch-action:pan-y]">
+      <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+          aria-hidden="true"
+        />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/25 bg-sky-400/[0.10] text-sky-200">
+                <span className="material-symbols-outlined text-[16px]">tune</span>
+              </span>
+              <h2 className="text-sm sm:text-base font-semibold tracking-tight text-text-main">
+                Bộ điều hợp Dung lượng Đa phương thức (Capacity Adapter)
+              </h2>
+            </div>
+            <p className="mt-1.5 text-xs text-slate-300/80 leading-relaxed">
+              Khi request gửi kèm ảnh (Vision) hoặc âm thanh (Audio) tới model/combo chỉ hỗ trợ văn bản, 9Router tự động bẻ luồng sang nhóm model chuyên trách bên dưới thay vì báo lỗi hoặc làm rơi dữ liệu.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/25 bg-emerald-400/[0.10] px-2.5 py-1 text-[11px] font-medium text-emerald-200">
+            <span className="size-1.5 rounded-full bg-emerald-300" />
+            <span>Tự động bẻ luồng 0ms</span>
+          </span>
+        </div>
       </div>
+
       <div className="flex flex-col gap-3">
         {CAPACITY_ADAPTER_CAPS.map((cap) => (
           <CapacityAdapterCap
@@ -218,6 +360,6 @@ export default function CapacityAdapterSection({ capacityAdapter, onChange, acti
           />
         ))}
       </div>
-    </div>
+    </section>
   );
 }

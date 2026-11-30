@@ -3,6 +3,7 @@
     [switch]$SkipBuild,
     [switch]$SyncDeps,
     [switch]$Force,
+    [switch]$ForceKillMitm,
     [switch]$DryRun,
     [string]$TargetRoot = "",
     [string]$TargetAppData = "$env:APPDATA",
@@ -158,6 +159,7 @@ if (-not $SkipServiceRestart -and -not $isAdmin) {
     Write-DeployLog "Yêu cầu quyền Administrator để dừng và cập nhật service 9Router..." "Yellow"
     $childArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode `"$resolvedMode`" -TargetRoot `"$TargetRoot`" -TargetAppData `"$TargetAppData`" -SkipBuild"
     if ($Force) { $childArgs += " -Force" }
+    if ($ForceKillMitm) { $childArgs += " -ForceKillMitm" }
     if ($SyncDeps -or $plan.syncDeps) { $childArgs += " -SyncDeps" }
 
     $elevatedProc = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList $childArgs
@@ -166,18 +168,25 @@ if (-not $SkipServiceRestart -and -not $isAdmin) {
 
 $swDowntime = [System.Diagnostics.Stopwatch]::StartNew()
 
+$mitmChanged = ($plan.buckets.mitm.Count -gt 0) -or [bool]$plan.rebuildMitm
+$shouldRestartMitm = $mitmChanged -or [bool]$ForceKillMitm
+
 # 7. Fast Service Stop (When not skipped)
 if (-not $SkipServiceRestart) {
     Write-DeployLog "Đang dừng 9Router service..." "Yellow"
     $taskExists = $false
+    $prevErr = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        $null = schtasks /query /tn "9Router-Admin" 2>$null
+        $null = & schtasks.exe /query /tn "9Router-Admin" 2>&1
         if ($LASTEXITCODE -eq 0) {
             $taskExists = $true
-            $null = schtasks /change /tn "9Router-Admin" /disable 2>$null
-            $null = schtasks /end /tn "9Router-Admin" 2>$null
+            $null = & schtasks.exe /change /tn "9Router-Admin" /disable 2>&1
+            $null = & schtasks.exe /end /tn "9Router-Admin" 2>&1
         }
-    } catch {}
+    } catch {} finally {
+        $ErrorActionPreference = $prevErr
+    }
 
     $pidsToStop = New-Object System.Collections.Generic.HashSet[int]
     $portConns = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
@@ -191,6 +200,7 @@ if (-not $SkipServiceRestart) {
     foreach ($proc in $allProcs) {
         if ($proc.ProcessId -eq $PID -or -not $proc.CommandLine) { continue }
         $cmd = $proc.CommandLine
+        if (-not $shouldRestartMitm -and $cmd -like "*runtime\mitm*") { continue }
         if (
             ($proc.Name -eq "node.exe" -and ($cmd -like "*9router*" -or $cmd -like "*custom-server*")) -or
             ($cmd -like "*node_modules\9router*" -and $cmd -notlike "*fast-deploy*")
@@ -199,12 +209,18 @@ if (-not $SkipServiceRestart) {
         }
     }
 
-    $mitmPidFile = Join-Path $TargetAppData "9router\mitm\.mitm.pid"
-    if (Test-Path $mitmPidFile) {
-        $mPid = 0
-        if ([int]::TryParse((Get-Content $mitmPidFile -Raw -ErrorAction SilentlyContinue).Trim(), [ref]$mPid) -and $mPid -ne $PID) {
-            [void]$pidsToStop.Add($mPid)
+    if ($shouldRestartMitm) {
+        foreach ($mitmPidName in @(".mitm.pid", ".guardian.pid")) {
+            $mitmPidFile = Join-Path $TargetAppData "9router\mitm\$mitmPidName"
+            if (Test-Path $mitmPidFile) {
+                $mPid = 0
+                if ([int]::TryParse((Get-Content $mitmPidFile -Raw -ErrorAction SilentlyContinue).Trim(), [ref]$mPid) -and $mPid -ne $PID) {
+                    [void]$pidsToStop.Add($mPid)
+                }
+            }
         }
+    } else {
+        Write-DeployLog "Giữ nguyên MITM :443 & Hosts Guardian đang chạy (không có thay đổi MITM)..." "DarkCyan"
     }
 
     foreach ($extraName in @("cloudflared", "tray_windows_release")) {
@@ -215,9 +231,15 @@ if (-not $SkipServiceRestart) {
     }
 
     if ($pidsToStop.Count -gt 0) {
-        foreach ($targetPid in $pidsToStop) {
-            & taskkill.exe /F /T /PID $targetPid 2>$null | Out-Null
-            Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+        $prevErr = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+        try {
+            foreach ($targetPid in $pidsToStop) {
+                $null = & taskkill.exe /F /T /PID $targetPid 2>&1
+                Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
+            }
+        } catch {} finally {
+            $ErrorActionPreference = $prevErr
         }
     }
 
@@ -295,18 +317,22 @@ if ($resolvedMode -eq "Smart") {
         Copy-Item $bgRefreshSrc $bgDestDir -Force
     }
 
-    $mitmBundled = Join-Path $cliAppDir "src\mitm\server.js"
-    if (Test-Path $mitmBundled) {
-        $mitmDest = Join-Path $targetAppDir "src\mitm"
-        if (-not (Test-Path $mitmDest)) { New-Item -ItemType Directory -Path $mitmDest -Force | Out-Null }
-        Copy-Item $mitmBundled $mitmDest -Force
+    $mitmDest = Join-Path $targetAppDir "src\mitm"
+    foreach ($mitmFile in @("server.js", "hostsGuardian.js")) {
+        $mitmBundled = Join-Path $cliAppDir "src\mitm\$mitmFile"
+        if (Test-Path $mitmBundled) {
+            if (-not (Test-Path $mitmDest)) { New-Item -ItemType Directory -Path $mitmDest -Force | Out-Null }
+            Copy-Item $mitmBundled $mitmDest -Force
+        }
     }
 }
 
-# Invalidate stale MITM runtime copy so manager.js loads the fresh server.js
-$runtimeMitmServer = Join-Path $TargetAppData "9router\runtime\mitm\server.js"
-if (Test-Path $runtimeMitmServer) {
-    Remove-Item $runtimeMitmServer -Force -ErrorAction SilentlyContinue
+# Invalidate stale MITM runtime copies only when MITM bundles changed or forced
+if ($shouldRestartMitm) {
+    $runtimeMitmDir = Join-Path $TargetAppData "9router\runtime\mitm"
+    if (Test-Path $runtimeMitmDir) {
+        Get-ChildItem -Path $runtimeMitmDir -Filter "*.js" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # Write fast deploy state file
@@ -329,14 +355,18 @@ Write-DeployLog ("Đồng bộ file hoàn tất trong {0:N1}s" -f ($syncTimeMs /
 if (-not $SkipServiceRestart) {
     Write-DeployLog "Đang khởi động lại 9Router service..." "Yellow"
     $taskExists = $false
+    $prevErr = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
     try {
-        $null = schtasks /query /tn "9Router-Admin" 2>$null
+        $null = & schtasks.exe /query /tn "9Router-Admin" 2>&1
         if ($LASTEXITCODE -eq 0) {
             $taskExists = $true
-            $null = schtasks /change /tn "9Router-Admin" /enable 2>$null
-            $null = schtasks /run /tn "9Router-Admin" 2>$null
+            $null = & schtasks.exe /change /tn "9Router-Admin" /enable 2>&1
+            $null = & schtasks.exe /run /tn "9Router-Admin" 2>&1
         }
-    } catch {}
+    } catch {} finally {
+        $ErrorActionPreference = $prevErr
+    }
 
     if (-not $taskExists) {
         $runner = Join-Path $TargetRoot "..\..\9router.cmd"

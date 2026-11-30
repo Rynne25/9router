@@ -155,11 +155,14 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
 /**
  * Build onStreamComplete callback for streaming usage tracking.
  */
-export function buildOnStreamComplete({ provider, model, connectionId, apiKey, requestStartTime, body, stream, finalBody, translatedBody, clientRawRequest, pxpipe, reqTag, log, spans }) {
+export function buildOnStreamComplete({ provider, model, connectionId, apiKey, requestStartTime, body, stream, finalBody, translatedBody, clientRawRequest, onTokenSaverUsage = null, pxpipe, reqTag, log, spans }) {
   const streamDetailId = `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
 
   const onStreamComplete = (contentObj, usage, ttftAt, abortMeta = null) => {
     const isAborted = abortMeta?.status === "aborted";
+    if (usage && !isAborted && typeof onTokenSaverUsage === "function") {
+      try { onTokenSaverUsage(usage); } catch { /* ignore telemetry errors */ }
+    }
     const now = Date.now();
     const totalMs = Math.max(0, now - requestStartTime);
     const ttftMs = ttftAt ? Math.max(0, ttftAt - requestStartTime) : (isAborted ? 0 : totalMs);

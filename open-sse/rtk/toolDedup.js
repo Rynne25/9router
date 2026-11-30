@@ -80,25 +80,223 @@ export function hammingDistance64(a, b) {
   return dist;
 }
 
+const FILE_READ_TOOL_RE = /^(?:read_file|view_file|read_slices|view_file_outline|view_code_item|read|cat|file_read|open_file|get_file_contents|read_resource)$/i;
+
+function normalizeFilePathKey(rawPath) {
+  if (typeof rawPath !== "string") return null;
+  const trimmed = rawPath.trim();
+  if (!trimmed) return null;
+  let norm = trimmed.replace(/\\/g, "/");
+  // Normalize Windows drive letter casing (D:/foo -> d:/foo)
+  if (/^[A-Za-z]:\//.test(norm)) {
+    norm = `${norm[0].toLowerCase()}${norm.slice(1)}`;
+  }
+  return norm.replace(/\/+$/, "");
+}
+
+function extractFileReadInfo(toolName, rawArgs) {
+  if (!toolName || !FILE_READ_TOOL_RE.test(String(toolName))) return null;
+  let args = rawArgs;
+  if (typeof args === "string") {
+    try { args = JSON.parse(args); } catch { return null; }
+  }
+  if (!args || typeof args !== "object") return null;
+
+  const rawPath = args.AbsolutePath || args.path || args.Path || args.file_path || args.filePath || args.target_file || args.TargetFile || args.filename || args.Uri;
+  const filePath = normalizeFilePathKey(rawPath);
+  if (!filePath) return null;
+
+  const startNum = Number(args.StartLine ?? args.start_line ?? args.startLine ?? args.offset ?? args.view_range?.[0]);
+  const endNum = Number(args.EndLine ?? args.end_line ?? args.endLine ?? (Number.isFinite(startNum) && Number.isFinite(Number(args.limit)) ? startNum + Number(args.limit) - 1 : args.view_range?.[1]));
+  const hasStart = Number.isFinite(startNum) && startNum > 0;
+  const hasEnd = Number.isFinite(endNum) && endNum >= (hasStart ? startNum : 1);
+
+  let rangeKey = "full";
+  let rangeLabel = "full";
+  if (Array.isArray(args.lineRanges) && args.lineRanges.length > 0) {
+    rangeKey = args.lineRanges.join(",");
+    rangeLabel = `ranges:${rangeKey}`;
+  } else if (hasStart && hasEnd) {
+    rangeKey = `L${startNum}-${endNum}`;
+    rangeLabel = `L${startNum}-${endNum}`;
+  } else if (hasStart) {
+    rangeKey = `L${startNum}-end`;
+    rangeLabel = `L${startNum}+`;
+  }
+
+  return {
+    toolName: String(toolName),
+    filePath,
+    startLine: hasStart ? startNum : 1,
+    endLine: hasEnd ? endNum : Number.POSITIVE_INFINITY,
+    isFull: rangeKey === "full",
+    rangeKey,
+    rangeLabel,
+  };
+}
+
+function doesLaterReadSupersede(laterMeta, earlierMeta) {
+  if (!laterMeta || !earlierMeta) return false;
+  if (laterMeta.isFull) return true;
+  if (laterMeta.rangeKey === earlierMeta.rangeKey) return true;
+  if (!earlierMeta.isFull && laterMeta.startLine <= earlierMeta.startLine && laterMeta.endLine >= earlierMeta.endLine) {
+    return true;
+  }
+  // If ranges overlap heavily (>= 50% of earlier lines), the newer file view covers the stale slice
+  if (!earlierMeta.isFull && Number.isFinite(earlierMeta.endLine) && Number.isFinite(laterMeta.endLine)) {
+    const overlap = Math.max(0, Math.min(laterMeta.endLine, earlierMeta.endLine) - Math.max(laterMeta.startLine, earlierMeta.startLine) + 1);
+    const earlierSpan = Math.max(1, earlierMeta.endLine - earlierMeta.startLine + 1);
+    return overlap / earlierSpan >= 0.5;
+  }
+  return false;
+}
+
+function attachToolCallMetadata(body, refs) {
+  if (!body || !refs.length) return;
+  const callsById = new Map();
+  const positionalCallsByName = new Map();
+
+  const pushCall = (id, name, args) => {
+    const info = extractFileReadInfo(name, args);
+    if (!info) return;
+    if (id) callsById.set(String(id), info);
+    const nameKey = String(name).toLowerCase();
+    if (!positionalCallsByName.has(nameKey)) positionalCallsByName.set(nameKey, []);
+    positionalCallsByName.get(nameKey).push(info);
+  };
+
+  // Scan Gemini/Antigravity
+  const geminiContents = Array.isArray(body.request?.contents)
+    ? body.request.contents
+    : Array.isArray(body.contents)
+      ? body.contents
+      : null;
+  if (geminiContents) {
+    const refOwnerInfo = new WeakMap();
+    const markSubtree = (node, info, depth = 0) => {
+      if (!node || typeof node !== "object" || depth > 8) return;
+      refOwnerInfo.set(node, info);
+      if (Array.isArray(node)) {
+        for (const el of node) markSubtree(el, info, depth + 1);
+      } else {
+        for (const k of Object.keys(node)) markSubtree(node[k], info, depth + 1);
+      }
+    };
+    for (const content of geminiContents) {
+      for (const part of content?.parts || []) {
+        if (part?.functionCall) {
+          pushCall(part.functionCall.id, part.functionCall.name, part.functionCall.args);
+        }
+        if (part?.functionResponse) {
+          const fr = part.functionResponse;
+          let info = fr.id ? callsById.get(String(fr.id)) : null;
+          if (!info && fr.name) {
+            const queue = positionalCallsByName.get(String(fr.name).toLowerCase());
+            if (queue?.length) info = queue.shift();
+          }
+          if (info) markSubtree(fr, info, 0);
+        }
+      }
+    }
+    for (const ref of refs) {
+      if (ref.shape !== "gemini-tool-result") continue;
+      const meta = refOwnerInfo.get(ref.container);
+      if (meta) ref.meta = meta;
+    }
+    return;
+  }
+
+  // Scan OpenAI Chat, Claude, OpenAI Responses
+  const items = Array.isArray(body.messages) ? body.messages : Array.isArray(body.input) ? body.input : [];
+  for (const msg of items) {
+    if (!msg || typeof msg !== "object") continue;
+    if (msg.type === "function_call") {
+      pushCall(msg.call_id || msg.id, msg.name, msg.arguments);
+    }
+    if (Array.isArray(msg.tool_calls)) {
+      for (const tc of msg.tool_calls) {
+        pushCall(tc?.id, tc?.function?.name, tc?.function?.arguments);
+      }
+    }
+    if (Array.isArray(msg.content)) {
+      for (const block of msg.content) {
+        if (block?.type === "tool_use") {
+          pushCall(block.id, block.name, block.input);
+        }
+      }
+    }
+  }
+
+  for (const msg of items) {
+    if (!msg || typeof msg !== "object") continue;
+    if (msg.type === "function_call_output" && msg.call_id && callsById.has(String(msg.call_id))) {
+      const meta = callsById.get(String(msg.call_id));
+      for (const ref of refs) {
+        if (ref.container === msg || (Array.isArray(msg.output) && msg.output.includes(ref.container))) {
+          ref.meta = meta;
+        }
+      }
+    } else if (msg.role === "tool" && msg.tool_call_id && callsById.has(String(msg.tool_call_id))) {
+      const meta = callsById.get(String(msg.tool_call_id));
+      for (const ref of refs) {
+        if (ref.container === msg || (Array.isArray(msg.content) && msg.content.includes(ref.container))) {
+          ref.meta = meta;
+        }
+      }
+    } else if (Array.isArray(msg.content)) {
+      for (const block of msg.content) {
+        if (block?.type === "tool_result" && block.tool_use_id && callsById.has(String(block.tool_use_id))) {
+          const meta = callsById.get(String(block.tool_use_id));
+          for (const ref of refs) {
+            if (ref.container === block || (Array.isArray(block.content) && block.content.includes(ref.container))) {
+              ref.meta = meta;
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 /**
- * Deduplicate identical and near-duplicate repeated tool_result blocks across conversation turns.
+ * Deduplicate identical and near-duplicate repeated tool_result blocks across conversation turns,
+ * plus File-Path Window Dedup for repeated reads of the same file.
  * - mode === "cache-safe" (default): preserves earliest occurrence (index 0) so
  *   prompt cache prefixes remain intact; replaces duplicates 1..k with a backward ref.
- * - mode === "recency": preserves latest occurrence (index k) for exact SHA-256 matches;
- *   64-bit SimHash near-duplicate fallback ALWAYS runs in "cache-safe" mode so prefix cache holds.
+ * - mode === "recency" (or epochActive): preserves latest occurrence for exact SHA-256 and
+ *   superseded file-path reads, collapsing stale earlier reads to 1-line summaries.
  * Returns stats or null if disabled/invalid/failed.
  */
 export function dedupeToolResultsInMessages(
   body,
-  { enabled = true, mode = "cache-safe", minChars = DEFAULT_MIN_CHARS } = {}
+  {
+    enabled = true,
+    mode = "cache-safe",
+    minChars = DEFAULT_MIN_CHARS,
+    fileDedupEnabled = true,
+    epochActive = false,
+  } = {}
 ) {
   if (!enabled || !body || typeof body !== "object") return null;
 
   const normalizedMode = mode === "recency" ? "recency" : "cache-safe";
-  const stats = { hits: 0, groups: 0, simhashHits: 0, mode: normalizedMode, bytesBefore: 0, bytesAfter: 0, saved: 0 };
+  const stats = {
+    hits: 0,
+    groups: 0,
+    simhashHits: 0,
+    fileDedupHits: 0,
+    fileDedupSaved: 0,
+    mode: normalizedMode,
+    bytesBefore: 0,
+    bytesAfter: 0,
+    saved: 0,
+  };
 
   try {
     const refs = collectToolResultTextRefs(body);
+    if (fileDedupEnabled) {
+      attachToolCallMetadata(body, refs);
+    }
     const groups = new Map();
     const allEntries = [];
 
@@ -111,6 +309,7 @@ export function dedupeToolResultsInMessages(
       stats.bytesAfter += text.length;
 
       if (text.length < minChars) continue;
+      if (text.trimStart().startsWith("[9router-")) continue;
       const { body: strippedBody } = stripAntigravityToolEnvelope(text);
       const normalized = strippedBody.replace(/\r\n/g, "\n").trim();
       if (normalized.length === 0) continue;
@@ -118,6 +317,7 @@ export function dedupeToolResultsInMessages(
       const fullHash = createHash("sha256").update(normalized, "utf8").digest("hex");
       const entry = {
         ref,
+        meta: ref.meta || null,
         text,
         normalized,
         slot: i + 1,
@@ -172,6 +372,73 @@ export function dedupeToolResultsInMessages(
       }
     }
 
+    // Tier 1.5: File-Path Window Dedup (repeated file reads for the same filePath)
+    if (fileDedupEnabled) {
+      const byFilePath = new Map();
+      for (const entry of allEntries) {
+        if (entry.replaced || !entry.meta?.filePath) continue;
+        if (!byFilePath.has(entry.meta.filePath)) byFilePath.set(entry.meta.filePath, []);
+        byFilePath.get(entry.meta.filePath).push(entry);
+      }
+
+      const foldEarlierFileReads = normalizedMode === "recency" || epochActive;
+      for (const entries of byFilePath.values()) {
+        if (entries.length < 2) continue;
+
+        if (foldEarlierFileReads) {
+          // Keep newest covering read(s); collapse superseded earlier reads of the same file
+          const latest = entries[entries.length - 1];
+          for (let j = 0; j < entries.length - 1; j++) {
+            const older = entries[j];
+            if (older.replaced) continue;
+            // Supersede if newer read covers older range or file was re-read later in full / matching slice
+            if (!doesLaterReadSupersede(latest.meta, older.meta)) continue;
+            const estTokens = Math.max(1, Math.round(older.text.length / 4));
+            const placeholder = `[9router-file-dedup: earlier read of ${older.meta.filePath} (${older.meta.rangeLabel}, ${older.lines} lines, sha256:${older.shortHash}, ~${estTokens} tokens saved) superseded by later tool_result #${latest.slot} (${latest.meta.rangeLabel}) — see latest version]`;
+            const saved = older.text.length - placeholder.length;
+            if (saved < MIN_SAVINGS_CHARS) continue;
+            older.ref.container[older.ref.key] = placeholder;
+            older.replaced = true;
+            stats.hits += 1;
+            stats.fileDedupHits += 1;
+            stats.fileDedupSaved += saved;
+            stats.bytesAfter -= saved;
+            stats.saved += saved;
+          }
+        } else {
+          // Cache-safe prefix preservation: only fold later reads that repeat an identical file range
+          // already cached earlier when content shifted negligibly (Hamming <= 6 on SimHash)
+          const earliestByRange = new Map();
+          for (const entry of entries) {
+            const rKey = entry.meta.rangeKey;
+            const anchor = earliestByRange.get(rKey);
+            if (!anchor) {
+              earliestByRange.set(rKey, entry);
+              continue;
+            }
+            if (entry.normalized.length < SIMHASH_MIN_CHARS || anchor.normalized.length < SIMHASH_MIN_CHARS) continue;
+            if (!anchor.simhash) anchor.simhash = computeSimHash64(anchor.normalized);
+            if (!entry.simhash) entry.simhash = computeSimHash64(entry.normalized);
+            const dist = hammingDistance64(anchor.simhash, entry.simhash);
+            if (dist <= 6) {
+              const estTokens = Math.max(1, Math.round(entry.text.length / 4));
+              const placeholder = `[9router-file-dedup: repeat read of ${entry.meta.filePath} (${entry.meta.rangeLabel}, ${entry.lines} lines, sha256:${entry.shortHash}, hamming=${dist}, ~${estTokens} tokens saved) matches earlier tool_result #${anchor.slot}]`;
+              const saved = entry.text.length - placeholder.length;
+              if (saved >= MIN_SAVINGS_CHARS) {
+                entry.ref.container[entry.ref.key] = placeholder;
+                entry.replaced = true;
+                stats.hits += 1;
+                stats.fileDedupHits += 1;
+                stats.fileDedupSaved += saved;
+                stats.bytesAfter -= saved;
+                stats.saved += saved;
+              }
+            }
+          }
+        }
+      }
+    }
+
     // Tier 2: 64-bit SimHash near-duplicate fallback (>= 900 chars, Hamming <= 3)
     // ALWAYS cache-safe: preserves the earliest live anchor to protect prompt cache prefixes.
     const simhashAnchors = [];
@@ -179,7 +446,7 @@ export function dedupeToolResultsInMessages(
       const entry = allEntries[i];
       if (entry.replaced || entry.normalized.length < SIMHASH_MIN_CHARS) continue;
 
-      entry.simhash = computeSimHash64(entry.normalized);
+      if (!entry.simhash) entry.simhash = computeSimHash64(entry.normalized);
       entry.simhashHex = entry.simhash.toString(16).padStart(16, "0");
 
       let matchedAnchor = null;

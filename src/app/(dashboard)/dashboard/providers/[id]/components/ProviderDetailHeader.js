@@ -9,7 +9,7 @@ import { NumberTicker } from "@/shared/components/hud";
 import { getProviderIconSrc, markProviderIconMissing } from "@/shared/utils/providerIcon";
 
 /**
- * Render provider detail page header, Obsidian Prism Glass Hero Bento card,
+ * Render provider detail page header, Luminous Sapphire-Indigo Obsidian Prism Glass Hero Bento card,
  * deprecation/notice banners, and compatible node details card.
  */
 export default function ProviderDetailHeader({
@@ -58,19 +58,33 @@ export default function ProviderDetailHeader({
         c.testStatus === "unavailable")
   ).length;
 
+  const deprecationText = providerInfo.deprecationNotice || providerInfo.deprecationReason;
+  const noticeMessage =
+    typeof providerInfo.notice === "string"
+      ? providerInfo.notice
+      : providerInfo.notice?.message || providerInfo.notice?.text;
+
   return (
     <>
       <div className="min-w-0 flex flex-col gap-4">
         <Link
           href="/dashboard/providers"
           data-cursor-target
-          className="glass-panel inline-flex w-fit items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-sky-400/40 hover:text-sky-300"
+          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-md transition-colors hover:border-sky-300/40 hover:text-sky-200"
         >
           <span className="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>
         </Link>
 
-        <section className="glass-panel-elevated relative overflow-hidden rounded-2xl p-5 sm:p-6">
+        <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-5 sm:p-6 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+            aria-hidden="true"
+          />
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -top-24 -right-20 size-64 rounded-full bg-sky-400/12 blur-3xl"
@@ -83,14 +97,14 @@ export default function ProviderDetailHeader({
           <div className="relative z-10 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               <div
-                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-sky-400/30 bg-slate-950/50 shadow-inner"
+                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-sky-300/30 bg-[rgba(14,22,48,0.78)] shadow-inner"
                 style={{
-                  backgroundColor: `${providerInfo.color}18`,
-                  boxShadow: `0 0 24px -8px ${providerInfo.color}66`,
+                  backgroundColor: providerInfo.color ? `${providerInfo.color}18` : undefined,
+                  boxShadow: providerInfo.color ? `0 0 24px -8px ${providerInfo.color}66` : undefined,
                 }}
               >
                 {headerImgError || !iconPath ? (
-                  <span className="font-mono text-base font-bold" style={{ color: providerInfo.color }}>
+                  <span className="font-mono text-base font-bold" style={{ color: providerInfo.color || "#7dd3fc" }}>
                     {providerInfo.textIcon || providerInfo.id.slice(0, 2).toUpperCase()}
                   </span>
                 ) : (
@@ -113,7 +127,7 @@ export default function ProviderDetailHeader({
 
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/30 bg-sky-400/12 px-2.5 py-0.5 text-[11px] font-medium text-sky-200">
                     <span className="size-1.5 rounded-full bg-sky-400 animate-pulse" />
                     {isAntigravity ? "Trung tâm tài khoản Antigravity" : `Hồ sơ nhà cung cấp · ${providerInfo.id}`}
                   </span>
@@ -123,7 +137,7 @@ export default function ProviderDetailHeader({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-cursor-target
-                      className="inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300 transition-colors hover:bg-indigo-500/20"
+                      className="inline-flex items-center gap-1 rounded-full border border-indigo-400/30 bg-indigo-500/12 px-2.5 py-0.5 text-[11px] font-medium text-indigo-200 transition-colors hover:bg-indigo-500/20"
                     >
                       <span className="material-symbols-outlined text-[13px]">open_in_new</span>
                       <span>{providerInfo.notice?.apiKeyUrl ? "Lấy API Key" : "Đăng ký / Tìm hiểu thêm"}</span>
@@ -131,15 +145,15 @@ export default function ProviderDetailHeader({
                   )}
                 </div>
 
-                <h1 className="truncate text-2xl font-semibold tracking-tight text-text-main sm:text-3xl">
+                <h1 className="truncate text-2xl font-semibold tracking-tight text-sky-50 sm:text-3xl">
                   {providerInfo.name}
                 </h1>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="glass-well inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-text-main">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] px-2.5 py-1 text-sky-100">
                     <span className="size-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
-                    <NumberTicker value={connectionsCount} className="font-mono font-semibold tabular-nums text-sky-300" />
-                    <span className="text-text-muted">kết nối</span>
+                    <NumberTicker value={connectionsCount} className="font-mono font-semibold tabular-nums text-sky-200" />
+                    <span className="text-slate-300">kết nối</span>
                   </span>
 
                   {connections.length > 0 && (
@@ -174,7 +188,7 @@ export default function ProviderDetailHeader({
                 <Link
                   href="/dashboard/mitm"
                   data-cursor-target
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-sky-400/40 bg-gradient-to-r from-sky-400/18 to-indigo-500/18 px-3.5 text-xs font-semibold text-sky-200 shadow-[0_0_18px_-6px_rgba(56,189,248,0.45)] transition-colors hover:border-sky-400/65"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-sky-300/40 bg-gradient-to-r from-sky-400/18 to-indigo-500/18 px-3.5 text-xs font-semibold text-sky-200 shadow-[0_0_18px_-6px_rgba(56,189,248,0.45)] transition-colors hover:border-sky-300/65"
                 >
                   <span className="material-symbols-outlined text-[16px]">security</span>
                   <span>Proxy MITM</span>
@@ -185,26 +199,34 @@ export default function ProviderDetailHeader({
         </section>
       </div>
 
-      {providerInfo.deprecated && (
-        <div className="glass-panel flex items-start gap-2.5 rounded-2xl border-amber-400/35 bg-amber-400/10 px-4 py-3">
+      {providerInfo.deprecated && deprecationText && (
+        <div className="relative overflow-hidden transform-gpu isolate flex items-start gap-2.5 rounded-2xl border border-amber-400/35 bg-gradient-to-b from-[rgba(46,32,16,0.72)] to-[rgba(24,18,12,0.86)] px-4 py-3 backdrop-blur-xl">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-amber-300/35 via-amber-400/10 to-transparent"
+            aria-hidden="true"
+          />
           <span className="material-symbols-outlined mt-0.5 shrink-0 text-[16px] text-amber-400">warning</span>
-          <p className="text-xs leading-relaxed text-amber-200">{providerInfo.deprecationNotice}</p>
+          <p className="text-xs leading-relaxed text-amber-200">{deprecationText}</p>
         </div>
       )}
 
-      {providerInfo.notice?.text && !providerInfo.deprecated && (
-        <div className="glass-panel flex flex-col gap-2 rounded-2xl border-sky-400/30 bg-sky-400/[0.08] px-4 py-3 sm:flex-row sm:items-center">
+      {Boolean(noticeMessage) && !providerInfo.deprecated && (
+        <div className="relative overflow-hidden transform-gpu isolate flex flex-col gap-2 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(18,32,68,0.78)] via-[rgba(12,22,48,0.84)] to-[rgba(8,15,35,0.92)] px-4 py-3 backdrop-blur-xl sm:flex-row sm:items-center">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+            aria-hidden="true"
+          />
           <span className="material-symbols-outlined shrink-0 text-[16px] text-sky-400">info</span>
-          <p className="min-w-0 flex-1 text-xs leading-relaxed text-sky-200">
-            {providerInfo.notice.text}
+          <p className="min-w-0 flex-1 text-xs leading-relaxed text-sky-100">
+            {noticeMessage}
           </p>
-          {providerInfo.notice.apiKeyUrl && (
+          {providerInfo.notice?.apiKeyUrl && (
             <a
               href={providerInfo.notice.apiKeyUrl}
               target="_blank"
               rel="noopener noreferrer"
               data-cursor-target
-              className="inline-flex justify-center rounded-lg bg-sky-500/25 border border-sky-400/40 px-3 py-1 text-xs font-medium text-sky-200 transition-colors hover:bg-sky-500/35"
+              className="inline-flex justify-center rounded-lg border border-sky-300/40 bg-sky-400/20 px-3 py-1 text-xs font-medium text-sky-100 transition-colors hover:bg-sky-400/30"
             >
               Lấy API Key →
             </a>
@@ -213,13 +235,21 @@ export default function ProviderDetailHeader({
       )}
 
       {isCompatible && providerNode && (
-        <div className="glass-panel rounded-2xl p-5">
+        <div className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+            aria-hidden="true"
+          />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold text-text-main">
+              <h2 className="text-base font-semibold text-sky-50">
                 {isAnthropicCompatible ? "Chi tiết Node Anthropic Compatible" : "Chi tiết Node OpenAI Compatible"}
               </h2>
-              <p className="break-all font-mono text-xs text-text-muted mt-1">
+              <p className="break-all font-mono text-xs text-slate-300 mt-1">
                 {isAnthropicCompatible
                   ? "Messages API"
                   : providerNode.apiType === "responses"

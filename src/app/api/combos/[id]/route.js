@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getComboById, updateCombo, deleteCombo, getComboByName } from "@/lib/localDb";
 import { resetComboRotation } from "open-sse/services/combo.js";
+import { reconcileMitmOnComboRename, reconcileMitmOnComboDelete } from "@/lib/mitmBridgeSync";
 
 // Validate combo name: only a-z, A-Z, 0-9, -, _
 const VALID_NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
@@ -53,7 +54,14 @@ export async function PUT(request, { params }) {
     if (prev?.name) resetComboRotation(prev.name);
     if (combo.name && combo.name !== prev?.name) resetComboRotation(combo.name);
 
-    return NextResponse.json(combo);
+    let mitmSync = null;
+    if (prev?.name && combo?.name && prev.name !== combo.name) {
+      mitmSync = await reconcileMitmOnComboRename(prev.name, combo.name).catch(() => null);
+    }
+
+    return NextResponse.json(
+      mitmSync && mitmSync.updatedSlots > 0 ? { ...combo, _mitmSync: mitmSync } : combo
+    );
   } catch (error) {
     console.log("Error updating combo:", error);
     return NextResponse.json({ error: "Failed to update combo" }, { status: 500 });
@@ -72,8 +80,13 @@ export async function DELETE(request, { params }) {
     }
 
     if (prev?.name) resetComboRotation(prev.name);
-    
-    return NextResponse.json({ success: true });
+
+    let mitmSync = null;
+    if (prev?.name) {
+      mitmSync = await reconcileMitmOnComboDelete(prev.name).catch(() => null);
+    }
+
+    return NextResponse.json({ success: true, mitmSync });
   } catch (error) {
     console.log("Error deleting combo:", error);
     return NextResponse.json({ error: "Failed to delete combo" }, { status: 500 });

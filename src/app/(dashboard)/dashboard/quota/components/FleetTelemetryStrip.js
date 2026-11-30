@@ -1,16 +1,17 @@
 "use client";
 
+import { memo } from "react";
 import { LED_CLASS, pctTone } from "./quotaTelemetry";
 
-function FleetMiniBar({ label, pct, toneLabel = "sky" }) {
+function FleetMiniBar({ label, pct }) {
   const tone = pctTone(pct);
   return (
-    <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl glass-well border border-white/[0.08] text-[11px] font-mono tabular-nums">
-      <span className="text-text-muted text-[10px] uppercase font-semibold">{label}</span>
-      <span className={`font-bold ${pct !== null ? tone.text : "text-zinc-500"}`}>
+    <div className="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-[rgba(14,23,52,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] text-[11px] font-mono tabular-nums">
+      <span className="text-sky-200/75 text-[10px] uppercase font-semibold">{label}</span>
+      <span className={`font-bold ${pct !== null ? tone.text : "text-slate-400/75"}`}>
         {pct !== null ? `${pct}%` : "--"}
       </span>
-      <div className="w-12 h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+      <div className="w-14 h-1.5 rounded-full bg-[rgba(16,26,56,0.82)] border border-white/[0.08] overflow-hidden">
         {pct !== null && (
           <div
             className={`h-full rounded-full transition-all duration-300 ${tone.bar}`}
@@ -22,7 +23,7 @@ function FleetMiniBar({ label, pct, toneLabel = "sky" }) {
   );
 }
 
-export default function FleetTelemetryStrip({
+const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
   telemetry = {},
   healthFilter = "all",
   accountFilter = "all",
@@ -87,15 +88,18 @@ export default function FleetTelemetryStrip({
   ];
 
   return (
-    <div className="px-4 py-2 border-b border-white/[0.08] bg-white/[0.02] flex flex-wrap items-center justify-between gap-3 text-xs">
+    <div className="relative overflow-hidden px-4 py-2.5 bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border-b border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] flex flex-wrap items-center justify-between gap-3 text-xs transform-gpu isolate">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
+
       {/* Fleet Averages */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <div className="relative z-10 flex items-center gap-2 flex-wrap">
         <FleetMiniBar label="Gemini" pct={geminiAvgPct} />
         <FleetMiniBar label="Claude" pct={claudeAvgPct} />
       </div>
 
       {/* Quick Filter Chips */}
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="relative z-10 flex items-center gap-1.5 flex-wrap">
         {chips.map((chip) => (
           <button
             key={chip.id}
@@ -103,8 +107,8 @@ export default function FleetTelemetryStrip({
             onClick={chip.onClick}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-medium transition-all cursor-pointer select-none ${
               chip.active
-                ? "bg-sky-400/[0.18] border border-sky-400/60 text-sky-200 shadow-[0_0_12px_rgba(56,189,248,0.25)]"
-                : "glass-well border border-white/[0.06] text-text-muted hover:text-text-main hover:border-white/15"
+                ? "bg-gradient-to-b from-sky-400/[0.22] to-indigo-500/[0.16] border border-sky-300/55 text-sky-100 shadow-[0_0_14px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(186,230,253,0.22)]"
+                : "bg-[rgba(14,22,48,0.74)] border border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35 hover:bg-[rgba(18,28,62,0.84)]"
             }`}
           >
             {chip.led && <span className={`size-1.5 rounded-full shrink-0 ${chip.led}`} />}
@@ -117,19 +121,20 @@ export default function FleetTelemetryStrip({
       </div>
 
       {/* Earliest Reset Status */}
-      <div className="flex items-center gap-1.5 text-text-muted font-mono text-[11px] tabular-nums">
+      <div className="relative z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[rgba(14,23,52,0.72)] border border-white/[0.09] text-slate-300/85 font-mono text-[11px] tabular-nums">
         <span
           suppressHydrationWarning
           translate="no"
-          className="material-symbols-outlined notranslate text-[14px] text-sky-400/80"
+          className="material-symbols-outlined notranslate text-[14px] text-sky-300"
         >
           schedule
         </span>
         <span className="text-[10.5px]">Reset gần nhất:</span>
-        <span className="text-text-main font-semibold">{earliestResetLabel}</span>
+        <span className="text-sky-100 font-semibold">{earliestResetLabel}</span>
       </div>
     </div>
   );
-}
+});
 
+export default FleetTelemetryStrip;
 export { FleetTelemetryStrip };

@@ -23,22 +23,30 @@ npm run build && PORT=20128 HOSTNAME=0.0.0.0 npm run start           # productio
 ```
 - Bun variants: `npm run dev:bun` / `build:bun` / `start:bun`.
 - Default runtime port is **20128** (dashboard at `/dashboard`, API at `/v1`).
-- Lint: `npx eslint .` (config `eslint.config.mjs`, extends `eslint-config-next`).
+- Lint: `npx eslint <changed-files>` (config `eslint.config.mjs`; global `npm run lint` has pre-existing upstream warnings/errors).
 
-CLI package (`cli/`):
+Fast Deploy to live Windows service (`:20128`) — **REQUIRED for all code edits**:
 ```bash
-npm run cli:pack       # build + npm pack from root
+npm run deploy:fast    # Auto: HotSync (~2-4s) or incremental Smart build (~15-25s, keeps .next-cli-build)
+npm run deploy:hot     # HotSync (~2-4s): MITM (esbuild), cli/*, custom-server.js, public/*, updater
+npm run deploy:sync    # Smart -SkipBuild (~3-5s): robocopy cli/app to live service without rebuilding
+```
+> **DO NOT** run the slow manual `npm run cli:pack` + `npm install -g ...tgz` workflow or wipe `.next-cli-build/` during iterative development. Only use `cli:pack` / `scripts/install-local-tgz.ps1` for initial bootstrap (missing `%APPDATA%\npm\node_modules\9router`) or cutting an offline release `.tgz`.
+
+CLI package (`cli/`, release-only):
+```bash
+npm run cli:pack       # Release/bootstrap ONLY: full pack into 9router-<ver>.tgz
 cd cli && npm run dev  # nodemon watch
 ```
 
-Tests (vitest, in `tests/`, an **independent** ESM package — not wired into root `npm test`):
+Tests (vitest, in `tests/`, configured in `tests/vitest.config.js` with `@/` and `open-sse/` aliases):
 ```bash
-npm install                             # ROOT deps first — tests import from src/ which needs `open`, `undici`, etc.
-cd tests && npm install                 # then tests' own deps (vitest) → tests/node_modules (allowed by tests/.gitignore)
-npx vitest run                          # all tests; auto-discovers tests/vitest.config.js
-npx vitest run unit/capabilities.test.js   # single file (path relative to tests/)
+npm install                                                # ROOT deps first — tests import from src/
+cd tests && npm install                                    # vitest into tests/node_modules
+npm --prefix tests test -- --maxWorkers=2 unit/fast-deploy.test.js   # run targeted test file(s) on Windows
+npm test                                                   # full suite via root package.json wrapper
 ```
-> The committed `tests/package.json` `test` script hardcodes Unix paths (`NODE_PATH=/tmp/node_modules …`) — a shared-install workaround from upstream. On Windows (or anywhere), ignore it and use the `npx vitest` form above; `vitest.config.js` resolves the `open-sse`/`@/` aliases from the repo root regardless of where vitest lives.
+> **IMPORTANT:** Do **NOT** run bare `npx vitest run` at the repo root (missing `tests/vitest.config.js` aliases). Use `npm --prefix tests test -- --maxWorkers=2 <file>` for fast targeted runs.
 >
 > **The suite is NOT expected to be all-green on a plain checkout.** ~938 pass, ~64 fail. Judge regressions with `tests/__baseline__/verify-no-regression.mjs`, not a raw run. Expected red:
 > - 26 catalogued in `tests/__baseline__/known-fails.txt` (rtk, oauth-cursor-auto-import, translator-request-normalization, …).
@@ -50,7 +58,8 @@ npx vitest run unit/capabilities.test.js   # single file (path relative to tests
 
 ## Architecture
 
-Two authoritative docs already exist — read them before working in these areas rather than re-deriving:
+Three authoritative docs already exist — read them before working in these areas rather than re-deriving:
+- `9ROUTER_HANDBOOK.md` — **Unified Operator & Agent Handbook** (Fast Deploy rules, Feature-to-File Matrix, request lifecycle, Windows `:20128` gotchas, cache hygiene).
 - `docs/ARCHITECTURE.md` — full system: request lifecycle, combo/account fallback, OAuth + token refresh, cloud sync, data model.
 - `open-sse/AGENTS.md` — the routing/translation engine's own conventions and "how to add a provider/executor/translator". **Read this before editing anything under `open-sse/`.**
 

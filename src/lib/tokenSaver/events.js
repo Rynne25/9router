@@ -35,8 +35,18 @@ function ensureLoaded() {
   if (loaded && loadedDir === dir) return;
 
   const events = [];
+  const byEventId = new Map();
   const tailLineCounts = new Map();
   const tailLines = [];
+
+  const applyUsagePatch = (patch) => {
+    const target = patch?.eventId ? byEventId.get(patch.eventId) : null;
+    if (!target) return;
+    if (typeof patch.completionTokens === "number") target.completionTokens = patch.completionTokens;
+    if (typeof patch.outputTokensSaved === "number") target.outputTokensSaved = patch.outputTokensSaved;
+    if (typeof patch.cavemanOutputSaved === "number") target.cavemanOutputSaved = patch.cavemanOutputSaved;
+    if (typeof patch.ponytailOutputSaved === "number") target.ponytailOutputSaved = patch.ponytailOutputSaved;
+  };
 
   for (const file of [rotatedFile, eventsFile]) {
     try {
@@ -46,7 +56,12 @@ function ensureLoaded() {
         if (!line) continue;
         try {
           const parsed = JSON.parse(line);
+          if (parsed?.op === "usagePatch") {
+            applyUsagePatch(parsed);
+            continue;
+          }
           events.push(parsed);
+          if (parsed?.eventId) byEventId.set(parsed.eventId, parsed);
           if (file === eventsFile) {
             tailLines.push(line);
           }
@@ -283,25 +298,38 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
   let tokensBeforeEst = 0;
   let tokensAfterEst = 0;
   let tokensSaved = 0;
+  let outputTokensSavedEst = 0;
   let bytesSaved = 0;
   let compressedTokensBefore = 0;
   let compressedSavedPctSum = 0;
   let compressedSavedPctCount = 0;
   let totalCompressMs = 0;
 
+  const diagnostics = {
+    headroomSmartSkipped: 0,
+    headroomPhantomCount: 0,
+    epochCompactions: 0,
+    thoughtPrunedCount: 0,
+    fileDedupHits: 0,
+    shortSkipped: 0,
+  };
+
   const byLayer = {
+    compact: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     rtk: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
+    jsonMin: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     toon: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
-    dedup: { hits: 0, simhashHits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
+    dedup: { hits: 0, simhashHits: 0, fileDedupHits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     headroom: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     pxpipe: { hits: 0, requests: 0, tokensSaved: 0 },
-    caveman: { requests: 0 },
-    ponytail: { requests: 0 },
+    caveman: { requests: 0, outputTokensSaved: 0 },
+    ponytail: { requests: 0, outputTokensSaved: 0 },
   };
 
   for (const ev of filtered) {
     requests += 1;
     const evTokensSaved = Math.max(0, Number(ev.tokensSaved) || 0);
+    const evOutputSaved = Math.max(0, Number(ev.outputTokensSaved) || 0);
     const evBytesSaved = Math.max(0, Number(ev.bytesSaved) || 0);
     const evTokensBefore = Math.max(0, Number(ev.tokensBeforeEst) || 0);
     const evTokensAfter = ev.tokensAfterEst != null
@@ -311,6 +339,7 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
     tokensBeforeEst += evTokensBefore;
     tokensAfterEst += evTokensAfter;
     tokensSaved += evTokensSaved;
+    outputTokensSavedEst += evOutputSaved;
     bytesSaved += evBytesSaved;
     totalCompressMs += Math.max(0, Number(ev.compressMs) || 0);
 
@@ -328,8 +357,43 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
     if (cavemanActive || ponytailActive) {
       outputCompressedRequests += 1;
     }
-    if (cavemanActive) byLayer.caveman.requests += 1;
-    if (ponytailActive) byLayer.ponytail.requests += 1;
+    if (cavemanActive) {
+      byLayer.caveman.requests += 1;
+      byLayer.caveman.outputTokensSaved += Math.max(0, Number(ev.cavemanOutputSaved) || (ponytailActive ? Math.round(evOutputSaved * 0.7) : evOutputSaved));
+    }
+    if (ponytailActive) {
+      byLayer.ponytail.requests += 1;
+      byLayer.ponytail.outputTokensSaved += Math.max(0, Number(ev.ponytailOutputSaved) || (cavemanActive ? Math.round(evOutputSaved * 0.3) : evOutputSaved));
+    }
+
+    if (ev.headroom?.smartSkipped) diagnostics.headroomSmartSkipped += 1;
+    if (ev.headroom?.phantom) diagnostics.headroomPhantomCount += 1;
+    if ((ev.compact?.tokensSaved || 0) > 0 || (ev.compact?.thoughtPruned || 0) > 0 || (ev.compact?.foldedTurns || 0) > 0) {
+      diagnostics.epochCompactions += 1;
+      diagnostics.thoughtPrunedCount += Number(ev.compact?.thoughtPruned) || 0;
+    }
+    if (ev.dedup?.fileDedupHits) diagnostics.fileDedupHits += Number(ev.dedup.fileDedupHits) || 0;
+    if (ev.shortSkipReason) diagnostics.shortSkipped += 1;
+
+    const compactHits = Number(ev.compact?.hits) || 0;
+    const compactTokens = Math.max(0, Number(ev.compact?.tokensSaved) || 0);
+    const compactBytes = Math.max(0, Number(ev.compact?.bytesSaved) || 0);
+    if (compactHits > 0 || compactTokens > 0 || compactBytes > 0) {
+      byLayer.compact.requests += 1;
+      byLayer.compact.hits += compactHits;
+      byLayer.compact.tokensSaved += compactTokens;
+      byLayer.compact.bytesSaved += compactBytes;
+    }
+
+    const jsonHits = Number(ev.jsonMin?.hits) || 0;
+    const jsonTokens = Math.max(0, Number(ev.jsonMin?.tokensSaved) || 0);
+    const jsonBytes = Math.max(0, Number(ev.jsonMin?.bytesSaved) || 0);
+    if (jsonHits > 0 || jsonTokens > 0 || jsonBytes > 0) {
+      byLayer.jsonMin.requests += 1;
+      byLayer.jsonMin.hits += jsonHits;
+      byLayer.jsonMin.tokensSaved += jsonTokens;
+      byLayer.jsonMin.bytesSaved += jsonBytes;
+    }
 
     const rtkHits = Number(ev.rtk?.hits) || 0;
     const rtkTokens = Math.max(0, Number(ev.rtk?.tokensSaved) || 0);
@@ -353,12 +417,14 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
 
     const dedupHits = Number(ev.dedup?.hits) || 0;
     const dedupSimhashHits = Number(ev.dedup?.simhashHits) || 0;
+    const dedupFileHits = Number(ev.dedup?.fileDedupHits) || 0;
     const dedupTokens = Math.max(0, Number(ev.dedup?.tokensSaved) || 0);
     const dedupBytes = Math.max(0, Number(ev.dedup?.bytesSaved) || 0);
     if (dedupHits > 0 || dedupTokens > 0 || dedupBytes > 0) {
       byLayer.dedup.requests += 1;
       byLayer.dedup.hits += dedupHits;
       byLayer.dedup.simhashHits += dedupSimhashHits;
+      byLayer.dedup.fileDedupHits += dedupFileHits;
       byLayer.dedup.tokensSaved += dedupTokens;
       byLayer.dedup.bytesSaved += dedupBytes;
     }
@@ -390,6 +456,8 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
   const avgCompressMs = requests > 0 ? +(totalCompressMs / requests).toFixed(1) : 0;
   const pagesEquivalent = Math.round(tokensSaved / 400);
   const estUsdSaved = +((tokensSaved / 1_000_000) * 3).toFixed(4);
+  const totalEffectiveSaved = tokensSaved + outputTokensSavedEst;
+  const estTotalUsdSaved = +(((tokensSaved / 1_000_000) * 3) + ((outputTokensSavedEst / 1_000_000) * 15)).toFixed(4);
 
   return {
     period: safePeriod,
@@ -400,14 +468,18 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
       tokensBeforeEst,
       tokensAfterEst,
       tokensSaved,
+      outputTokensSavedEst,
+      totalEffectiveSaved,
       bytesSaved,
       avgSavedPct,
       avgCompressMs,
       outputCompressedRequests,
       pagesEquivalent,
       estUsdSaved,
+      estTotalUsdSaved,
     },
     byLayer,
+    diagnostics,
     timeline: buildTimelineBuckets(safePeriod, filtered, now),
     recent: filtered.slice(-safeRecentLimit).reverse(),
   };
@@ -426,8 +498,55 @@ export function getTokenSaverStats({ period = "7d", recentLimit = 40 } = {}) {
 }
 
 /**
- * Reset in-memory buffer and delete persisted event logs (for automated tests).
+ * Patch output token savings onto an existing event (both ringBuffer and events.jsonl).
  */
+export function updateTokenSaverEventUsage(eventOrPatch, legacyUsage) {
+  try {
+    // New usagePatch object: { eventId, completionTokens, outputTokensSaved, cavemanOutputSaved, ponytailOutputSaved }
+    if (eventOrPatch && typeof eventOrPatch === "object" && typeof eventOrPatch.eventId === "string") {
+      const { eventId, completionTokens, outputTokensSaved, cavemanOutputSaved, ponytailOutputSaved } = eventOrPatch;
+      if (!completionTokens || completionTokens <= 0) return;
+
+      const { dir, eventsFile } = getPaths();
+      if (loaded && loadedDir === dir) {
+        const target = ringBuffer.find((ev) => ev?.eventId === eventId);
+        if (target) {
+          target.completionTokens = completionTokens;
+          if (typeof outputTokensSaved === "number") target.outputTokensSaved = outputTokensSaved;
+          if (typeof cavemanOutputSaved === "number") target.cavemanOutputSaved = cavemanOutputSaved;
+          if (typeof ponytailOutputSaved === "number") target.ponytailOutputSaved = ponytailOutputSaved;
+        }
+      }
+
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      const patchLine = JSON.stringify({
+        op: "usagePatch",
+        eventId,
+        completionTokens,
+        outputTokensSaved: outputTokensSaved || 0,
+        cavemanOutputSaved: cavemanOutputSaved || 0,
+        ponytailOutputSaved: ponytailOutputSaved || 0,
+      });
+      fs.appendFile(eventsFile, `${patchLine}\n`, () => {});
+      return;
+    }
+
+    // Legacy object reference signature fallback
+    if (!eventOrPatch || !legacyUsage) return;
+    const completion = Number(legacyUsage.completion_tokens || legacyUsage.output_tokens || 0);
+    if (!completion || completion <= 0) return;
+    eventOrPatch.completionTokens = completion;
+    let outputTokensSaved = 0;
+    if (eventOrPatch.caveman?.active) {
+      outputTokensSaved += Math.round(completion * (eventOrPatch.caveman.level === "ultra" ? 1.4 : 0.85));
+    }
+    if (eventOrPatch.ponytail?.active) {
+      outputTokensSaved += Math.round(completion * 0.25);
+    }
+    if (outputTokensSaved > 0) eventOrPatch.outputTokensSaved = outputTokensSaved;
+  } catch { /* fail-open */ }
+}
+
 export function clearTokenSaverEventsForTest() {
   ringBuffer = [];
   pendingInFlight.clear();

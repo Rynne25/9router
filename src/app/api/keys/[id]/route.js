@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deleteApiKey, getApiKeyById, updateApiKey } from "@/lib/localDb";
 import { validateKeyAccessInput } from "@/shared/utils/keyAccess.js";
+import { syncMitmRuntimeAuth } from "@/lib/mitmBridgeSync";
 
 // GET /api/keys/[id] - Get single key
 export async function GET(request, { params }) {
@@ -38,6 +39,7 @@ export async function PUT(request, { params }) {
     }
 
     const updated = await updateApiKey(id, updateData);
+    await syncMitmRuntimeAuth().catch(() => {});
 
     return NextResponse.json({ key: updated });
   } catch (error) {
@@ -55,6 +57,8 @@ export async function DELETE(request, { params }) {
     if (!deleted) {
       return NextResponse.json({ error: "Key not found" }, { status: 404 });
     }
+
+    await syncMitmRuntimeAuth().catch(() => {});
 
     return NextResponse.json({ message: "Key deleted successfully" });
   } catch (error) {

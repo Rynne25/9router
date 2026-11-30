@@ -1,5 +1,5 @@
 const { err } = require("../logger");
-const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeSSE } = require("./base");
+const { fetchRouterWithFailSafe, tryFailSafePassthrough, tryHttpFailSafePassthrough, pipeSSE } = require("./base");
 
 // Map Copilot endpoint → 9Router path
 const URL_MAP = {
@@ -19,14 +19,25 @@ function resolveRouterPath(reqUrl) {
  * Intercept Copilot request — replace model and forward to matching 9Router endpoint
  */
 async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
+  let originalModel = null;
   try {
     const body = JSON.parse(bodyBuffer.toString());
+    originalModel = body.model || null;
     body.model = mappedModel;
     const routerPath = resolveRouterPath(req.url);
     const routerRes = await fetchRouterWithFailSafe(body, routerPath, req.headers, res);
+    if (await tryHttpFailSafePassthrough("copilot", routerRes, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
+      return;
+    }
     await pipeSSE(routerRes, res);
   } catch (error) {
-    if (await tryFailSafePassthrough("copilot", error, req, res, bodyBuffer, passthrough)) {
+    if (await tryFailSafePassthrough("copilot", error, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
       return;
     }
     if ((error.name === "AbortError" && !error.__mitmRouterDown) || res.destroyed) {

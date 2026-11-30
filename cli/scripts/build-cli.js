@@ -486,7 +486,7 @@ function buildCliPackage() {
 
   const nonRuntimeEntries = [
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "DOCKER.md",
-    "HD_CAI_DAT_VA_CAP_NHAT.md", "AGENTS.md", "CLAUDE.md",
+    "HD_CAI_DAT_VA_CAP_NHAT.md", "9ROUTER_HANDBOOK.md", "AGENTS.md", "CLAUDE.md",
     "captain-definition", "docker-compose.yml", "Dockerfile",
     "eslint.config.mjs", "jsconfig.json", "postcss.config.mjs", "start.sh",
     "skills", "images",

@@ -1,6 +1,6 @@
 const { err, createResponseDumper } = require("../logger");
 const { IS_DEV } = require("../config");
-const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeSSE } = require("./base");
+const { fetchRouterWithFailSafe, tryFailSafePassthrough, tryHttpFailSafePassthrough, pipeSSE } = require("./base");
 
 /**
  * Intercept Antigravity request — forward Gemini body as-is to /v1/chat/completions.
@@ -10,8 +10,10 @@ const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeSSE } = require("./
 async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
   const dumper = IS_DEV ? createResponseDumper(req, "intercept-antigravity") : null;
   const isStream = req.url.includes(":streamGenerateContent");
+  let originalModel = null;
   try {
     const body = JSON.parse(bodyBuffer.toString());
+    originalModel = body.model || null;
     if (body.model) body.model = mappedModel;
     const tl = body.request?.generationConfig?.thinkingConfig?.thinkingLevel;
     if (tl) {
@@ -27,9 +29,19 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
     }
 
     const routerRes = await fetchRouterWithFailSafe(body, "/v1/chat/completions", req.headers, res);
+    if (await tryHttpFailSafePassthrough("antigravity", routerRes, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
+      if (dumper) dumper.end();
+      return;
+    }
     await pipeSSE(routerRes, res, dumper);
   } catch (error) {
-    if (await tryFailSafePassthrough("antigravity", error, req, res, bodyBuffer, passthrough)) {
+    if (await tryFailSafePassthrough("antigravity", error, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
       if (dumper) dumper.end();
       return;
     }

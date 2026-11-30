@@ -13,7 +13,7 @@ import { useBulkProxy } from "./hooks/useBulkProxy";
 import { useProviderModels } from "./hooks/useProviderModels";
 import { useProviderModals } from "./hooks/useProviderModals";
 import ProviderDetailHeader from "./components/ProviderDetailHeader";
-import AntigravityRotationCircuit from "./components/AntigravityRotationCircuit";
+import AntigravityFleetHangar from "./components/AntigravityFleetHangar";
 import ConnectionsCard from "./components/ConnectionsCard";
 import ProviderModelsCard from "./components/ProviderModelsCard";
 import ProviderTestModals from "./components/ProviderTestModals";
@@ -83,86 +83,121 @@ export default function ProviderDetailPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      <ProviderDetailHeader
-        providerInfo={providerInfo}
-        providerNode={providerNode}
-        connectionsCount={connections.length}
-        connections={connections}
-        isOpenAICompatible={isOpenAICompatible}
-        isAnthropicCompatible={isAnthropicCompatible}
-        isCompatible={isCompatible}
-        onOpenAddApiKey={triggerApiKeyConnection}
-        onOpenEditNode={() => modalState.setShowEditNodeModal(true)}
-        onDeleteNode={() => connState.handleDeleteNode(isAnthropicCompatible, () => router.push("/dashboard/providers"))}
-      />
-
-      {providerId === "antigravity" && (
-        <AntigravityRotationCircuit
+      {providerId === "antigravity" ? (
+        <AntigravityFleetHangar
+          providerId={providerId}
+          providerMeta={providerMeta}
           connections={connections}
+          filteredConnections={connState.filteredConnections}
+          proxyPools={proxyPools}
           tierCounts={connState.tierCounts}
           antigravityTierFilter={connState.antigravityTierFilter}
-          onSelectTierFilter={connState.setAntigravityTierFilter}
+          setAntigravityTierFilter={connState.setAntigravityTierFilter}
+          selectedConnectionIds={connState.selectedConnectionIds}
+          allFilteredSelected={connState.allFilteredSelected}
+          toggleSelectConnection={connState.toggleSelectConnection}
+          toggleSelectAllConnections={connState.toggleSelectAllConnections}
           providerStrategy={connState.providerStrategy}
-          onToggleRoundRobin={() =>
-            connState.handleRoundRobinToggle(connState.providerStrategy !== "round-robin")
-          }
+          providerStickyLimit={connState.providerStickyLimit}
+          thinkingMode={connState.thinkingMode}
+          autoPing={connState.autoPing}
+          oneByOne={oneByOne}
+          antigravity={antigravity}
+          modelsState={modelsState}
+          modalState={modalState}
+          copied={copied}
+          copy={copy}
+          getCaps={getCaps}
+          actions={{
+            onOpenBulkProxy: () => bulkProxy.setShowBulkProxyModal(true),
+            onBulkDelete: connState.handleBulkDelete,
+            onRoundRobinToggle: connState.handleRoundRobinToggle,
+            onSoonestResetToggle: connState.handleSoonestResetToggle,
+            onStickyLimitChange: connState.handleStickyLimitChange,
+            onToggleAutoPingEnabled: connState.handleToggleAutoPingEnabled,
+            onRefresh: fetchConnections,
+            onTriggerOAuth: triggerOAuthConnection,
+            onTriggerApiKey: triggerApiKeyConnection,
+            onTriggerAdd: triggerAddConnection,
+            onSwapPriority: connState.handleSwapPriority,
+            onToggleActive: connState.handleUpdateConnectionStatus,
+            onConfigureAutoPing: modalState.setScheduleConnection,
+            onUpdateProxy: connState.handleUpdateConnectionProxy,
+            onEditConnection: openEditConnection,
+            onDeleteConnection: connState.handleDelete,
+          }}
         />
+      ) : (
+        <>
+          <ProviderDetailHeader
+            providerInfo={providerInfo}
+            providerNode={providerNode}
+            connectionsCount={connections.length}
+            connections={connections}
+            isOpenAICompatible={isOpenAICompatible}
+            isAnthropicCompatible={isAnthropicCompatible}
+            isCompatible={isCompatible}
+            onOpenAddApiKey={triggerApiKeyConnection}
+            onOpenEditNode={() => modalState.setShowEditNodeModal(true)}
+            onDeleteNode={() => connState.handleDeleteNode(isAnthropicCompatible, () => router.push("/dashboard/providers"))}
+          />
+
+          <ConnectionsCard
+            providerId={providerId}
+            providerMeta={providerMeta}
+            connections={connections}
+            filteredConnections={connState.filteredConnections}
+            proxyPools={proxyPools}
+            tierCounts={connState.tierCounts}
+            antigravityTierFilter={connState.antigravityTierFilter}
+            setAntigravityTierFilter={connState.setAntigravityTierFilter}
+            selectedConnectionIds={connState.selectedConnectionIds}
+            allFilteredSelected={connState.allFilteredSelected}
+            toggleSelectConnection={connState.toggleSelectConnection}
+            toggleSelectAllConnections={connState.toggleSelectAllConnections}
+            providerStrategy={connState.providerStrategy}
+            providerStickyLimit={connState.providerStickyLimit}
+            autoPing={connState.autoPing}
+            oneByOne={oneByOne}
+            antigravity={antigravity}
+            actions={{
+              onOpenBulkProxy: () => bulkProxy.setShowBulkProxyModal(true),
+              onBulkDelete: connState.handleBulkDelete,
+              onRoundRobinToggle: connState.handleRoundRobinToggle,
+              onSoonestResetToggle: connState.handleSoonestResetToggle,
+              onStickyLimitChange: connState.handleStickyLimitChange,
+              onToggleAutoPingEnabled: connState.handleToggleAutoPingEnabled,
+              onRefresh: fetchConnections,
+              onTriggerOAuth: triggerOAuthConnection,
+              onTriggerApiKey: triggerApiKeyConnection,
+              onTriggerAdd: triggerAddConnection,
+              onOpenIFlowCookie: () => modalState.setShowIFlowCookieModal(true),
+              onOpenBulkCodex: () => modalState.setShowBulkImportCodex(true),
+              onOpenBulkGrokCli: () => modalState.setShowBulkImportGrokCli(true),
+              onSwapPriority: connState.handleSwapPriority,
+              onToggleActive: connState.handleUpdateConnectionStatus,
+              onConfigureAutoPing: modalState.setScheduleConnection,
+              onUpdateProxy: connState.handleUpdateConnectionProxy,
+              onEditConnection: openEditConnection,
+              onDeleteConnection: connState.handleDelete,
+            }}
+          />
+
+          <CustomConfigCard providerId={providerId} />
+
+          <ProviderModelsCard
+            providerId={providerId}
+            providerMeta={providerMeta}
+            connections={connections}
+            copied={copied}
+            onCopy={copy}
+            getCaps={getCaps}
+            modelsState={modelsState}
+            thinkingMode={connState.thinkingMode}
+            onOpenAddCustomModel={() => modalState.setShowAddCustomModel(true)}
+          />
+        </>
       )}
-
-      <ConnectionsCard
-        providerId={providerId}
-        providerMeta={providerMeta}
-        connections={connections}
-        filteredConnections={connState.filteredConnections}
-        proxyPools={proxyPools}
-        tierCounts={connState.tierCounts}
-        antigravityTierFilter={connState.antigravityTierFilter}
-        setAntigravityTierFilter={connState.setAntigravityTierFilter}
-        selectedConnectionIds={connState.selectedConnectionIds}
-        allFilteredSelected={connState.allFilteredSelected}
-        toggleSelectConnection={connState.toggleSelectConnection}
-        toggleSelectAllConnections={connState.toggleSelectAllConnections}
-        providerStrategy={connState.providerStrategy}
-        providerStickyLimit={connState.providerStickyLimit}
-        autoPing={connState.autoPing}
-        oneByOne={oneByOne}
-        antigravity={antigravity}
-        actions={{
-          onOpenBulkProxy: () => bulkProxy.setShowBulkProxyModal(true),
-          onBulkDelete: connState.handleBulkDelete,
-          onRoundRobinToggle: connState.handleRoundRobinToggle,
-          onSoonestResetToggle: connState.handleSoonestResetToggle,
-          onStickyLimitChange: connState.handleStickyLimitChange,
-          onToggleAutoPingEnabled: connState.handleToggleAutoPingEnabled,
-          onRefresh: fetchConnections,
-          onTriggerOAuth: triggerOAuthConnection,
-          onTriggerApiKey: triggerApiKeyConnection,
-          onTriggerAdd: triggerAddConnection,
-          onOpenIFlowCookie: () => modalState.setShowIFlowCookieModal(true),
-          onOpenBulkCodex: () => modalState.setShowBulkImportCodex(true),
-          onOpenBulkGrokCli: () => modalState.setShowBulkImportGrokCli(true),
-          onSwapPriority: connState.handleSwapPriority,
-          onToggleActive: connState.handleUpdateConnectionStatus,
-          onConfigureAutoPing: modalState.setScheduleConnection,
-          onUpdateProxy: connState.handleUpdateConnectionProxy,
-          onEditConnection: openEditConnection,
-          onDeleteConnection: connState.handleDelete,
-        }}
-      />
-
-      <CustomConfigCard providerId={providerId} />
-
-      <ProviderModelsCard
-        providerId={providerId}
-        providerMeta={providerMeta}
-        connections={connections}
-        copied={copied}
-        onCopy={copy}
-        getCaps={getCaps}
-        modelsState={modelsState}
-        thinkingMode={connState.thinkingMode}
-        onOpenAddCustomModel={() => modalState.setShowAddCustomModel(true)}
-      />
 
       <ProviderTestModals
         providerId={providerId}

@@ -374,10 +374,52 @@ function applyProjectedHeadroomMessages(projection, compressedMessages, diagnost
 }
 
 const DEFAULT_HEADROOM_CIRCUIT_TTL_MS = 15_000;
+const SMART_COOLDOWN_TTL_MS = 60_000;
+const SMART_MIN_ELIGIBLE_BYTES = 1500;
+const SMART_HEAVY_PAYLOAD_BYTES = 480_000;
 const headroomUnreachableUntil = new Map();
+const headroomSmartPhantomState = new Map();
 
 export function resetHeadroomCircuitForTests() {
   headroomUnreachableUntil.clear();
+  headroomSmartPhantomState.clear();
+}
+
+function getSmartGateKey(url, model) {
+  return `${maskEndpoint(buildCompressEndpoint(url))}::${model || "default"}`;
+}
+
+function checkSmartGateCooldown(key, snapshot, diagnostics) {
+  const entry = headroomSmartPhantomState.get(key);
+  if (!entry) return false;
+  if (entry.blockedUntil > Date.now() && snapshot.bodyBytes >= SMART_HEAVY_PAYLOAD_BYTES) {
+    if (diagnostics) {
+      diagnostics.smartSkipped = true;
+      diagnostics.circuitOpen = true;
+    }
+    setDiagnostic(diagnostics, "skipped: smart-gate cooldown after repeated phantom/low-yield responses");
+    return true;
+  }
+  return false;
+}
+
+function recordSmartGateOutcome(key, snapshot, stats, diagnostics) {
+  if (!key || !snapshot || snapshot.bodyBytes < SMART_HEAVY_PAYLOAD_BYTES) return;
+  const phantom = Boolean(stats && isHeadroomPhantomSavings(stats, diagnostics));
+  const bodyBefore = diagnostics?.before?.bodyBytes || 0;
+  const bodyAfter = diagnostics?.after?.bodyBytes || bodyBefore;
+  const actualDrop = Math.max(0, bodyBefore - bodyAfter);
+
+  if (!phantom && actualDrop >= 4096) {
+    headroomSmartPhantomState.delete(key);
+    return;
+  }
+  const prev = headroomSmartPhantomState.get(key) || { misses: 0, blockedUntil: 0 };
+  const misses = prev.misses + 1;
+  headroomSmartPhantomState.set(key, {
+    misses,
+    blockedUntil: misses >= 2 ? Date.now() + SMART_COOLDOWN_TTL_MS : 0,
+  });
 }
 
 function isConnectionRefusedError(error) {
@@ -432,7 +474,7 @@ async function callCompress(url, messages, model, timeoutMs, compressUserMessage
 // Compress request body via Headroom proxy. Fail-open: returns null on any error.
 // /v1/compress only understands OpenAI shape, so Claude bodies are translated
 // to OpenAI, compressed, then translated back using 9Router's own translators.
-export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, minToolHistoryBytes = 0, minMessageBytes = 0, enableCircuitBreaker = false, diagnostics = null } = {}) {
+export async function compressWithHeadroom(body, { enabled, url, model, format, compressUserMessages, timeoutMs = DEFAULT_TIMEOUT_MS, minToolHistoryBytes = 0, minMessageBytes = 0, enableCircuitBreaker = false, smartGate = false, minEligibleBytes = SMART_MIN_ELIGIBLE_BYTES, diagnostics = null } = {}) {
   timeoutMs = normalizeTimeout(timeoutMs);
   if (!enabled) {
     setDiagnostic(diagnostics, "disabled");
@@ -455,16 +497,41 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
       return null;
     }
 
+    const useSmartGate = Boolean(smartGate);
+    const smartKey = useSmartGate ? getSmartGateKey(url, model) : null;
+    const useCooldown = useSmartGate && (!process.env.VITEST || enableCircuitBreaker);
+    if (useCooldown && checkSmartGateCooldown(smartKey, snapshot, diagnostics)) {
+      return null;
+    }
+
+    const finishWithStats = (data) => {
+      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
+      if (useCooldown) recordSmartGateOutcome(smartKey, snapshot, data, diagnostics);
+      return data;
+    };
+
     const toolOutputs = collectToolOutputText(body, format);
     if (toolOutputs) {
       if (!toolOutputs.messages.length) {
         setDiagnostic(diagnostics, "no eligible plain-text tool output");
         return null;
       }
+      if (useSmartGate) {
+        const eligibleBytes = toolOutputs.messages.reduce((sum, m) => sum + (typeof m?.content === "string" ? m.content.length : 0), 0);
+        if (eligibleBytes < minEligibleBytes) {
+          if (diagnostics) diagnostics.smartSkipped = true;
+          setDiagnostic(diagnostics, "skipped: below 1.5KB eligible tool-text gate");
+          return null;
+        }
+        if (snapshot.bodyBytes >= SMART_HEAVY_PAYLOAD_BYTES && eligibleBytes < 16_384 && eligibleBytes / snapshot.bodyBytes < 0.03) {
+          if (diagnostics) diagnostics.smartSkipped = true;
+          setDiagnostic(diagnostics, "skipped: heavy payload (<3% compressible plain text)");
+          return null;
+        }
+      }
       const data = await callCompress(url, toolOutputs.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data || !applyToolOutputText(toolOutputs, data.messages, diagnostics)) return null;
-      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-      return data;
+      return finishWithStats(data);
     }
 
     // Keep Claude's documents, tool blocks and signatures in their native form.
@@ -478,8 +545,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
       const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "Claude")) return null;
-      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-      return data;
+      return finishWithStats(data);
     }
 
     // OpenAI Responses shape (Codex): body.input holds Responses items, NOT OpenAI
@@ -505,8 +571,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
         false
       );
       if (Array.isArray(responsesBody?.input)) body.input = responsesBody.input;
-      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-      return data;
+      return finishWithStats(data);
     }
 
     // Kiro shape: conversationState.history/currentMessage are projected to
@@ -521,8 +586,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
       const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "Kiro")) return null;
-      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-      return data;
+      return finishWithStats(data);
     }
 
     // CommandCode keeps native blocks under params. Project text for Headroom,
@@ -536,8 +600,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
       const data = await callCompress(url, projection.messages, model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
       if (!data) return null;
       if (!applyProjectedHeadroomMessages(projection, data.messages, diagnostics, "CommandCode")) return null;
-      if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-      return data;
+      return finishWithStats(data);
     }
 
     // OpenAI shape: messages/input go straight to the proxy.
@@ -551,8 +614,7 @@ export async function compressWithHeadroom(body, { enabled, url, model, format, 
     const data = await callCompress(url, body[key], model, timeoutMs, compressUserMessages, diagnostics || {}, enableCircuitBreaker);
     if (!data) return null;
     body[key] = data.messages;
-    if (diagnostics) diagnostics.after = captureSizeSnapshot(body);
-    return data;
+    return finishWithStats(data);
   } catch (error) {
     setDiagnostic(diagnostics, `unexpected error: ${error?.message || String(error)}`);
     return null;
@@ -580,6 +642,23 @@ export function formatHeadroomSizeLog(diagnostics) {
 
 export function isHeadroomPhantomSavings(stats, diagnostics, minShrinkRatio = 0.05) {
   if (!stats?.tokens_saved || stats.tokens_saved <= 0) return false;
+  const bodyBefore = diagnostics?.before?.bodyBytes || 0;
+  const bodyAfter = diagnostics?.after?.bodyBytes || 0;
+  const actualBodyDelta = bodyBefore > 0 && bodyAfter > 0 ? Math.max(0, bodyBefore - bodyAfter) : 0;
+
+  // On huge prompts (e.g. >100KB), saving >= 4KB (~1,000+ real tokens) or >= 5% of toolHistory
+  // is genuine byte savings even when < 5% of the full conversation body.
+  const toolBefore = diagnostics?.before?.toolHistoryBytes || 0;
+  const toolAfter = diagnostics?.after?.toolHistoryBytes || 0;
+  if (actualBodyDelta >= 4096) {
+    if (toolBefore > 0 && toolAfter > 0 && toolAfter <= toolBefore * (1 - minShrinkRatio)) {
+      return false;
+    }
+    if (actualBodyDelta >= Math.max(4096, Math.round(stats.tokens_saved * 1.5))) {
+      return false;
+    }
+  }
+
   // Keep the body check for savings in Claude's top-level system prompt.
   return ["bodyBytes", "messageBytes"].every((key) => {
     const before = diagnostics?.before?.[key] || 0;

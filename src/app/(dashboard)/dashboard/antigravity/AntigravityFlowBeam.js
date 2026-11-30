@@ -1,73 +1,210 @@
 "use client";
 
-import { useId, useState } from "react";
+import { memo, useId, startTransition } from "react";
 import Link from "next/link";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
-import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import { cn } from "@/shared/utils/cn";
 
-function formatGatewayHost(mitmRouterBaseUrl) {
-  const raw = (mitmRouterBaseUrl || "http://localhost:20128").trim().replace(/\/+$/, "");
-  const cleanHost = raw.replace(/^https?:\/\//i, "");
-  return {
-    fullUrl: `${raw}/v1`,
-    displayUrl: `${cleanHost}/v1`,
-  };
+function safePlaySound(type) {
+  if (typeof window === "undefined") return;
+  queueMicrotask(() => {
+    try {
+      playHudSound(type);
+    } catch {
+      // non-blocking audio feedback
+    }
+  });
 }
 
-function PrismPillSwitch({ checked, busy = false, disabled = false, label, title, onClick }) {
+function fmtCompactTokens(num) {
+  const n = Math.max(0, Number(num) || 0);
+  if (n >= 1_000_000_000) return `${(n / 1_000_000_000).toFixed(2)}B`;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return n.toLocaleString();
+}
+
+/**
+ * Unified Soft Toggle (v0.5.148 Luminous Sapphire-Indigo Obsidian Prism Glass).
+ * Active: border-sky-300/35 bg-sky-400/20 + bg-sky-100 pearl thumb.
+ * Inactive: border-white/[0.10] bg-white/[0.05] + bg-slate-400 thumb.
+ */
+export const SoftToggle = memo(function SoftToggle({
+  checked = false,
+  busy = false,
+  disabled = false,
+  label,
+  title,
+  onClick,
+  className,
+}) {
+  const isDisabled = busy || disabled;
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
-      aria-label={label}
-      title={title}
+      aria-label={label || title || "Chuyển đổi"}
+      title={title || (checked ? "Nhấp để tắt" : "Nhấp để bật")}
       data-cursor-target
-      disabled={busy || disabled}
-      onClick={onClick}
+      disabled={isDisabled}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (isDisabled) return;
+        safePlaySound("toggle");
+        startTransition(() => {
+          onClick?.();
+        });
+      }}
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all duration-200",
-        "focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/70",
+        "relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border p-[2px] transition-colors duration-200 ease-out select-none",
+        "focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/40",
         checked
-          ? "border-sky-400/60 bg-gradient-to-r from-sky-400/85 to-indigo-500/85 shadow-[0_0_12px_rgba(56,189,248,0.45)]"
-          : "border-white/[0.12] bg-white/[0.06] hover:border-white/25",
-        busy || disabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer"
+          ? "border-sky-300/35 bg-sky-400/20 shadow-[0_0_10px_rgba(56,189,248,0.18)]"
+          : "border-white/[0.10] bg-white/[0.05] hover:border-white/[0.18]",
+        isDisabled ? "cursor-not-allowed opacity-45" : "cursor-pointer",
+        className
       )}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          "inline-block size-3.5 rounded-full bg-white shadow-sm transition-transform duration-200",
-          checked ? "translate-x-[18px]" : "translate-x-[2px]"
+          "pointer-events-none block size-3 rounded-full transition-transform duration-200 ease-out",
+          checked ? "translate-x-3.5 bg-sky-100" : "translate-x-0 bg-slate-400",
+          busy && "animate-pulse"
         )}
       />
     </button>
   );
-}
+});
 
-function StationBeacon({ active = false, tone = "cyan", pulse = false }) {
+const StationDot = memo(function StationDot({ active = false, tone = "sky", pulse = false }) {
   const tones = {
-    cyan: "bg-sky-400 shadow-[0_0_10px_2px_rgba(56,189,248,0.65)]",
-    emerald: "bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,0.65)]",
-    indigo: "bg-indigo-400 shadow-[0_0_10px_2px_rgba(99,102,241,0.65)]",
-    amber: "bg-amber-400 shadow-[0_0_10px_2px_rgba(251,191,36,0.65)]",
-    rose: "bg-rose-400 shadow-[0_0_10px_2px_rgba(251,113,133,0.65)]",
-    off: "bg-slate-600",
+    emerald: "bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.6)]",
+    sky: "bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.6)]",
+    indigo: "bg-indigo-300 shadow-[0_0_8px_rgba(165,180,252,0.6)]",
+    violet: "bg-violet-300 shadow-[0_0_8px_rgba(196,181,253,0.6)]",
+    amber: "bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.6)]",
+    rose: "bg-rose-300 shadow-[0_0_8px_rgba(253,164,175,0.6)]",
+    off: "bg-slate-500",
   };
   return (
     <span
       aria-hidden="true"
       className={cn(
-        "inline-block size-2 shrink-0 rounded-full",
-        active ? (tones[tone] || tones.cyan) : tones.off,
+        "inline-block size-1.5 shrink-0 rounded-full",
+        active ? tones[tone] || tones.sky : tones.off,
         active && pulse && "animate-pulse"
       )}
     />
   );
-}
+});
 
-export default function AntigravityFlowBeam({
+const BezierWaveguide = memo(function BezierWaveguide({
+  idPrefix,
+  active = false,
+  animate = false,
+  startColor = "#7DD3FC",
+  endColor = "#818CF8",
+  label = "",
+}) {
+  const gradA = `${idPrefix}-ga`;
+  const gradB = `${idPrefix}-gb`;
+  const primaryPath = "M 2 22 C 13 10, 23 34, 34 22";
+  const secondaryPath = "M 2 22 C 13 34, 23 10, 34 22";
+
+  return (
+    <div className="hidden lg:flex flex-col items-center justify-center h-14 select-none pointer-events-none transform-gpu">
+      <svg
+        viewBox="0 0 36 44"
+        className="w-9 h-11 overflow-visible transform-gpu"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={gradA} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={startColor} stopOpacity={active ? "0.85" : "0.28"} />
+            <stop offset="100%" stopColor={endColor} stopOpacity={active ? "0.9" : "0.28"} />
+          </linearGradient>
+          <linearGradient id={gradB} x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor={startColor} stopOpacity={active ? "0.35" : "0.14"} />
+            <stop offset="100%" stopColor={endColor} stopOpacity={active ? "0.45" : "0.14"} />
+          </linearGradient>
+        </defs>
+
+        {/* Ambient sapphire fiber glow */}
+        <path
+          d={primaryPath}
+          fill="none"
+          stroke={startColor}
+          strokeOpacity={active ? "0.18" : "0.06"}
+          strokeWidth="4.5"
+          strokeLinecap="round"
+        />
+
+        {/* Harmonic counter-wave fiber */}
+        <path
+          d={secondaryPath}
+          fill="none"
+          stroke={`url(#${gradB})`}
+          strokeWidth="1.1"
+          strokeLinecap="round"
+          strokeDasharray="2 3"
+        />
+
+        {/* Primary Bézier optical core */}
+        <path
+          d={primaryPath}
+          fill="none"
+          stroke={`url(#${gradA})`}
+          strokeWidth={active ? "1.65" : "1.15"}
+          strokeLinecap="round"
+          strokeDasharray={active ? "4 5" : "2 4"}
+          className={cn(animate && "hud-flow-beam-active")}
+        />
+
+        <circle cx="2.5" cy="22" r="2" fill={active ? startColor : "#64748B"} />
+        <circle cx="33.5" cy="22" r="2" fill={active ? endColor : "#64748B"} />
+
+        {animate && (
+          <g className="hud-flow-packet">
+            <circle r="3" fill={startColor} fillOpacity="0.28">
+              <animateMotion dur="2.3s" repeatCount="indefinite" path={primaryPath} />
+            </circle>
+            <circle r="1.4" fill="#E0F2FE">
+              <animateMotion dur="2.3s" repeatCount="indefinite" path={primaryPath} />
+            </circle>
+          </g>
+        )}
+      </svg>
+      {label ? (
+        <span className="font-mono text-[9px] tabular-nums text-sky-200/60 -mt-1.5 whitespace-nowrap">
+          {label}
+        </span>
+      ) : null}
+    </div>
+  );
+});
+
+const MobileVerticalFiber = memo(function MobileVerticalFiber({ active = false, color = "#7DD3FC" }) {
+  return (
+    <div className="lg:hidden flex justify-center h-4 select-none pointer-events-none transform-gpu">
+      <svg viewBox="0 0 120 18" className="w-28 h-4 overflow-visible" aria-hidden="true">
+        <path
+          d="M 60 1 C 54 6, 66 12, 60 17"
+          fill="none"
+          stroke={color}
+          strokeOpacity={active ? "0.75" : "0.28"}
+          strokeWidth="1.5"
+          strokeDasharray={active ? "3 3" : "2 3"}
+          strokeLinecap="round"
+        />
+      </svg>
+    </div>
+  );
+});
+
+const AntigravityFlowBeam = memo(function AntigravityFlowBeam({
   mitmStatus = {},
   mitmLoading = false,
   dnsBusy = false,
@@ -75,466 +212,478 @@ export default function AntigravityFlowBeam({
   onToggleDns,
   mitmBusy = false,
   onToggleMitm,
+  bypassBusy = false,
+  onToggleBypass,
   headroomStatus = null,
+  headroomBusy = false,
+  onToggleHeadroom,
   armedSaversCount = null,
+  savedTokensTotal = 0,
   agAccountsCount = 0,
   activeAgCount = 0,
   avgQuotaPct = null,
   healthyCount = 0,
   exhaustedCount = 0,
   tokenSaversCount = 0,
+  combosCount = 0,
+  connectedProvidersCount = 0,
 }) {
   const { motionPaused } = useHudPrefs();
-  const { copied, copy } = useCopyToClipboard(1800);
-  const [hoveredStation, setHoveredStation] = useState(null);
-  const conduitId = useId();
+  const uid = useId();
 
   const mitmRunning = Boolean(mitmStatus?.running);
+  const isBypass = mitmRunning && (mitmStatus?.mode === "bypass" || Boolean(mitmStatus?.bypass));
   const certTrusted = Boolean(mitmStatus?.certTrusted);
   const certExists = mitmStatus?.certExists !== false;
+  const guardianAlive = Boolean(mitmStatus?.guardianAlive);
+  const h2Enabled = mitmStatus?.h2 !== false;
   const dnsActive = Boolean(mitmStatus?.dnsStatus?.antigravity);
-  const gateway = formatGatewayHost(mitmStatus?.mitmRouterBaseUrl);
   const saversActive = armedSaversCount !== null ? armedSaversCount : tokenSaversCount;
+  const headroomRunning = Boolean(headroomStatus?.running);
   const poolOnline = activeAgCount > 0;
-  const ideBeamActive = mitmRunning && dnsActive;
+  const ideInterceptLive = mitmRunning && dnsActive && !isBypass;
   const pulse = !motionPaused;
+  const animateIdeToMitm = mitmRunning && dnsActive && !motionPaused;
+  const animateMitmToCore = mitmRunning && !isBypass && !motionPaused;
+  const animateCoreToFleet = (mitmRunning || poolOnline) && !isBypass && !motionPaused;
 
-  const handleCopyGateway = () => {
-    playHudSound("click");
-    copy(gateway.fullUrl, "gateway-url");
-  };
-
-  const stationCardClass = (idx, isLive, isWarn = false) =>
-    cn(
-      "glass-well relative flex flex-col justify-between gap-3 rounded-2xl p-3.5 transition-all duration-200 min-w-0 z-10",
-      "border backdrop-blur-md",
-      hoveredStation === idx
-        ? "border-sky-400/70 ring-1 ring-sky-400/40 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-        : isWarn
-          ? "border-rose-400/45 shadow-[0_0_18px_rgba(251,113,133,0.16)]"
-          : isLive
-            ? "border-sky-400/35 shadow-[0_0_20px_rgba(56,189,248,0.12)]"
-            : "border-white/[0.08] hover:border-indigo-400/40"
-    );
+  const stationWellBase =
+    "relative overflow-hidden transform-gpu isolate rounded-xl border p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors duration-200 bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)]";
 
   return (
-    <div className="relative flex flex-col gap-3.5">
-      {/* Top Topology Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 px-0.5 border-b border-white/[0.08]">
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          <StationBeacon active={true} tone={ideBeamActive ? "emerald" : mitmRunning ? "cyan" : "indigo"} pulse={pulse} />
-          <span className="text-xs font-bold tracking-wide text-slate-100 whitespace-nowrap">
-            Đường ray tín hiệu quang học · Luồng định tuyến trực tiếp
+    <section
+      className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.82)] via-[rgba(12,20,46,0.86)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)] p-3.5 sm:p-4 min-w-0"
+      aria-label="Mạch quang học điều phối 4 trạm"
+    >
+      {/* Signature Prismatic Edge Sheens */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+
+      {/* Soft Ambient Sapphire-Indigo Waveguide Haloes */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 36% 70% at 15% 50%, rgba(52,211,153,0.08), transparent 72%), radial-gradient(ellipse 40% 70% at 50% 50%, rgba(56,189,248,0.10), transparent 75%), radial-gradient(ellipse 38% 70% at 86% 50%, rgba(129,140,248,0.10), transparent 72%)",
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Compact Circuit Strip Header */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/[0.08]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <StationDot
+            active={mitmRunning || poolOnline}
+            tone={ideInterceptLive ? "emerald" : isBypass ? "sky" : "indigo"}
+            pulse={pulse}
+          />
+          <span className="text-xs font-semibold tracking-tight text-slate-100 whitespace-nowrap">
+            Mạch Quang học 4 Trạm
           </span>
-          <span className="hidden sm:inline-flex items-center rounded-full border border-sky-400/25 bg-sky-400/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 whitespace-nowrap">
-            Không cần khởi động lại IDE
+          <span className="hidden sm:inline-flex items-center rounded-full border border-sky-300/20 bg-sky-400/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-sky-200/90 whitespace-nowrap">
+            Đổi nóng 0ms · Không cần khởi động lại IDE
           </span>
         </div>
 
         <div className="flex items-center gap-2 text-[11px] shrink-0">
+          {mitmRunning && onToggleBypass ? (
+            <button
+              type="button"
+              data-cursor-target
+              disabled={bypassBusy}
+              onClick={() => {
+                safePlaySound("toggle");
+                onToggleBypass();
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap",
+                isBypass
+                  ? "border-sky-300/35 bg-sky-400/15 text-sky-100 hover:border-sky-300/55"
+                  : "border-white/[0.10] bg-white/[0.05] text-slate-200 hover:border-sky-300/35 hover:text-sky-100",
+                bypassBusy && "opacity-50 cursor-not-allowed"
+              )}
+              title="Chuyển nhanh giữa Đang định tuyến và Hot-Bypass 0ms"
+            >
+              <span className="material-symbols-outlined text-[13px]">swap_horiz</span>
+              <span>{isBypass ? "Đang Bypass 0ms · Bật định tuyến" : "Chuyển Hot-Bypass 0ms"}</span>
+            </button>
+          ) : null}
+
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-medium whitespace-nowrap",
-              ideBeamActive
-                ? "border-emerald-400/35 bg-emerald-400/10 text-emerald-300"
-                : mitmRunning
-                  ? "border-sky-400/30 bg-sky-400/10 text-sky-300"
-                  : "border-white/[0.1] bg-white/[0.04] text-slate-300"
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium whitespace-nowrap",
+              ideInterceptLive
+                ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200"
+                : isBypass
+                  ? "border-sky-300/30 bg-sky-400/10 text-sky-200"
+                  : mitmRunning
+                    ? "border-indigo-300/25 bg-indigo-400/10 text-indigo-200"
+                    : "border-white/[0.10] bg-white/[0.04] text-slate-300"
             )}
           >
-            {ideBeamActive
-              ? "Đang chặn IDE → Cụm tài khoản"
-              : mitmRunning
-                ? "Sẵn sàng Passthrough thông minh"
-                : "Chế độ Gateway trực tiếp"}
+            {ideInterceptLive
+              ? "IDE → :443 → Nén → Hạm đội"
+              : isBypass
+                ? "Hot-Bypass 0ms → CloudCode"
+                : mitmRunning
+                  ? "Cổng :443 sẵn sàng"
+                  : "Gateway :20128 trực tiếp"}
           </span>
         </div>
       </div>
 
-      {/* Optical Signal Rail Stage */}
-      <div className="relative rounded-2xl border border-white/[0.1] bg-slate-950/40 p-3 sm:p-4 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-        {/* Continuous Optical Fiber Conduit Spine (Visible on xl) */}
+      {/* 4-Station Optical Waveguide Grid */}
+      <div className="relative z-10 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_36px_minmax(0,1fr)_36px_minmax(0,1fr)_36px_minmax(0,1fr)] items-stretch gap-y-0 min-w-0">
+        {/* STATION 01: IDE Antigravity 2.0 */}
         <div
-          aria-hidden="true"
-          className="hidden xl:block absolute top-[78px] left-12 right-12 h-1 rounded-full bg-gradient-to-r from-sky-500/25 via-indigo-500/35 to-sky-500/25 pointer-events-none z-0"
+          className={cn(
+            stationWellBase,
+            dnsError
+              ? "border-rose-300/35 hover:border-rose-300/50"
+              : ideInterceptLive
+                ? "border-emerald-300/30 hover:border-emerald-300/45"
+                : "border-white/[0.09] hover:border-sky-300/30"
+          )}
         >
-          <svg className="w-full h-full overflow-visible">
-            <defs>
-              <linearGradient id={conduitId} x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.3" />
-                <stop offset="50%" stopColor="#818CF8" stopOpacity="0.8" />
-                <stop offset="100%" stopColor="#38BDF8" stopOpacity="0.3" />
-              </linearGradient>
-            </defs>
-            <line
-              x1="0"
-              y1="2"
-              x2="100%"
-              y2="2"
-              stroke={`url(#${conduitId})`}
-              strokeWidth="2"
-              strokeDasharray="6 8"
-              className={!motionPaused ? "hud-flow-beam-active" : undefined}
+          <div
+            className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-emerald-400/10 blur-xl"
+            aria-hidden="true"
+          />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300/80 truncate">
+              <StationDot
+                active={dnsActive && mitmRunning}
+                tone={dnsError ? "rose" : isBypass ? "sky" : "emerald"}
+                pulse={pulse}
+              />
+              <span>01 · Nguồn IDE</span>
+            </span>
+            <SoftToggle
+              checked={dnsActive}
+              busy={dnsBusy}
+              disabled={mitmLoading || !mitmRunning}
+              label="Bật hoặc tắt chặn DNS cho IDE Antigravity 2.0"
+              title={
+                !mitmRunning
+                  ? "Hãy bật Cổng HTTP/2 :443 trước"
+                  : dnsActive
+                    ? "Tắt chặn DNS (Passthrough)"
+                    : "Bật chặn DNS cho IDE Antigravity 2.0"
+              }
+              onClick={onToggleDns}
             />
-          </svg>
-        </div>
-
-        {/* 5 Spacious Optical Station Nodes */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 relative z-10">
-          {/* TRẠM 01: Antigravity IDE */}
-          <div
-            onMouseEnter={() => setHoveredStation(0)}
-            onMouseLeave={() => setHoveredStation(null)}
-            className={stationCardClass(0, ideBeamActive)}
-          >
-            {/* Station Header */}
-            <div className="flex h-6 items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-slate-400 truncate min-w-0">
-                Trạm 01 · Client
-              </span>
-              <StationBeacon active={ideBeamActive} tone="emerald" pulse={pulse} />
-            </div>
-
-            {/* Station Title */}
-            <div className="flex min-h-[36px] items-center gap-2.5 pt-0.5">
-              <div
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl border",
-                  ideBeamActive
-                    ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-300"
-                    : "border-sky-400/30 bg-sky-400/10 text-sky-300"
-                )}
-              >
-                <span className="material-symbols-outlined text-[18px]">terminal</span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-100 truncate">
-                  Antigravity IDE
-                </h3>
-                <p className="font-mono text-[11px] text-slate-400 truncate">
-                  daily-cloudcode-pa
-                </p>
-              </div>
-            </div>
-
-            {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-1.5 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
-              <code
-                className="font-mono text-[10px] sm:text-[10.5px] tracking-tight text-slate-200 truncate min-w-0"
-                title={gateway.fullUrl}
-              >
-                {gateway.displayUrl}
-              </code>
-              <button
-                type="button"
-                data-cursor-target
-                onClick={handleCopyGateway}
-                aria-label="Sao chép URL Gateway"
-                className="inline-flex size-6 items-center justify-center rounded-md text-sky-300 hover:bg-sky-400/15 shrink-0 cursor-pointer transition-colors"
-                title={copied === "gateway-url" ? "Đã chép URL Gateway" : "Sao chép URL Gateway"}
-              >
-                <span className="material-symbols-outlined text-[14px]">
-                  {copied === "gateway-url" ? "check" : "content_copy"}
-                </span>
-              </button>
-            </div>
-
-            {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[11px] text-slate-400 pt-0.5">
-              <span className="truncate min-w-0">
-                {ideBeamActive ? "Đang qua 9Router" : "Đi thẳng Google Cloud"}
-              </span>
-            </div>
           </div>
 
-          {/* TRẠM 02: DNS :53 */}
-          <div
-            onMouseEnter={() => setHoveredStation(1)}
-            onMouseLeave={() => setHoveredStation(null)}
-            className={stationCardClass(1, ideBeamActive, Boolean(dnsError))}
-          >
-            {/* Station Header */}
-            <div className="flex h-6 items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-slate-400 truncate min-w-0">
-                Trạm 02 · DNS Hosts
-              </span>
-              <StationBeacon active={dnsActive} tone={dnsError ? "rose" : "emerald"} pulse={pulse} />
-            </div>
-
-            {/* Station Title */}
-            <div className="flex min-h-[36px] items-center gap-2.5 pt-0.5">
-              <div
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl border",
-                  dnsError
-                    ? "border-rose-400/40 bg-rose-400/15 text-rose-300"
-                    : ideBeamActive
-                      ? "border-emerald-400/40 bg-emerald-400/15 text-emerald-300"
-                      : "border-indigo-400/30 bg-indigo-400/10 text-indigo-300"
-                )}
-              >
-                <span className="material-symbols-outlined text-[18px]">dns</span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-100 truncate">
-                  DNS :53
-                </h3>
-                <p className="font-mono text-[11px] text-slate-400 truncate">
-                  Chặn tên miền IDE
-                </p>
-              </div>
-            </div>
-
-            {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2.5 min-w-0 overflow-hidden">
-              <span className="font-mono text-[11px] text-slate-200 truncate min-w-0">
-                {dnsActive ? "Hosts → 127.0.0.1" : mitmRunning ? "Passthrough" : "Chờ MITM :443"}
-              </span>
-              <div className="shrink-0">
-                <PrismPillSwitch
-                  checked={dnsActive}
-                  busy={dnsBusy}
-                  disabled={mitmLoading || !mitmRunning}
-                  label="Bật / Tắt chặn DNS cho Antigravity"
-                  title={
-                    !mitmRunning
-                      ? "Hãy bật Proxy MITM :443 trước"
-                      : dnsActive
-                        ? "Tắt chặn DNS (chuyển sang Passthrough)"
-                        : "Bật chặn DNS Antigravity"
-                  }
-                  onClick={() => {
-                    playHudSound("toggle");
-                    onToggleDns?.();
-                  }}
-                />
-              </div>
-            </div>
-
-            {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[11px] pt-0.5">
-              {dnsError ? (
-                <Link
-                  href="/dashboard/mitm"
-                  data-cursor-target
-                  className="font-medium text-rose-300 hover:underline truncate min-w-0"
-                  title={dnsError}
-                >
-                  Lỗi DNS (Mở MITM →)
-                </Link>
-              ) : !mitmRunning ? (
-                <span className="text-slate-400 truncate min-w-0">Cần bật cổng :443</span>
-              ) : (
-                <span className="text-slate-400 truncate min-w-0">
-                  {dnsActive ? "Đang chặn tên miền" : "Chưa bật chặn DNS"}
-                </span>
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-lg border",
+                ideInterceptLive
+                  ? "border-emerald-300/30 bg-emerald-400/12 text-emerald-200"
+                  : "border-sky-300/25 bg-sky-400/10 text-sky-200"
               )}
+            >
+              <span className="material-symbols-outlined text-[16px]">terminal</span>
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-slate-100 truncate">
+                IDE Antigravity 2.0
+              </h3>
+              <p className="font-mono text-[10.5px] text-slate-400 truncate">
+                daily-cloudcode-pa
+              </p>
             </div>
           </div>
 
-          {/* TRẠM 03: Proxy MITM :443 */}
-          <div
-            onMouseEnter={() => setHoveredStation(2)}
-            onMouseLeave={() => setHoveredStation(null)}
-            className={stationCardClass(2, mitmRunning, mitmRunning && !certExists)}
-          >
-            {/* Station Header */}
-            <div className="flex h-6 items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-slate-400 truncate min-w-0">
-                Trạm 03 · Proxy TLS
-              </span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {certTrusted && (
-                  <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold text-sky-300">
-                    CA OK
-                  </span>
-                )}
-                <StationBeacon active={mitmRunning} tone={!certExists ? "rose" : "cyan"} pulse={pulse} />
-              </div>
-            </div>
-
-            {/* Station Title */}
-            <div className="flex min-h-[36px] items-center gap-2.5 pt-0.5">
-              <div
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl border",
-                  mitmRunning
-                    ? "border-sky-400/40 bg-sky-400/15 text-sky-300"
-                    : "border-white/[0.1] bg-white/[0.04] text-slate-400"
-                )}
-              >
-                <span className="material-symbols-outlined text-[18px]">hub</span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-100 truncate">
-                  Proxy MITM :443
-                </h3>
-                <p className="font-mono text-[11px] text-slate-400 truncate">
-                  Proxy TLS Trung tâm
-                </p>
-              </div>
-            </div>
-
-            {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
-              <span className="font-mono text-[10.5px] tracking-tight text-slate-200 truncate min-w-0">
-                {mitmLoading ? "Đang quét…" : mitmRunning ? ":443 Hoạt động" : ":443 Đang dừng"}
-              </span>
-              {onToggleMitm ? (
-                <div className="shrink-0">
-                  <PrismPillSwitch
-                    checked={mitmRunning}
-                    busy={mitmBusy}
-                    disabled={mitmLoading}
-                    label="Bật / Tắt Proxy MITM :443"
-                    title={mitmRunning ? "Dừng Proxy MITM :443" : "Khởi động Proxy MITM :443"}
-                    onClick={() => onToggleMitm()}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[10.5px] pt-0.5">
-              <span className="text-slate-400 truncate min-w-0">
-                {mitmRunning ? (certTrusted ? "CA đã tin cậy" : "CA chưa tin cậy") : "HTTP/2 Pool"}
-              </span>
+          <div className="flex items-center justify-between gap-1.5 border-t border-white/[0.07] pt-1.5 text-[10.5px] min-w-0">
+            {dnsError ? (
               <Link
                 href="/dashboard/mitm"
                 data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="font-semibold text-sky-300 hover:text-sky-200 hover:underline shrink-0 whitespace-nowrap"
+                onClick={() => safePlaySound("click")}
+                className="font-medium text-rose-200 hover:underline truncate"
+                title={dnsError}
               >
-                Bảng MITM →
+                Lỗi DNS · Mở MITM →
               </Link>
+            ) : (
+              <span className="font-mono text-slate-300/90 truncate">
+                {dnsActive
+                  ? "DNS → 127.0.0.1"
+                  : mitmRunning
+                    ? "Passthrough gốc"
+                    : "Chờ cổng :443"}
+              </span>
+            )}
+            <span className="font-mono text-[10px] text-sky-200/80 shrink-0">
+              {dnsActive ? "Đã chặn" : "Tự nhiên"}
+            </span>
+          </div>
+        </div>
+
+        <BezierWaveguide
+          idPrefix={`${uid}-w1`}
+          active={mitmRunning && dnsActive}
+          animate={animateIdeToMitm}
+          startColor="#6EE7B7"
+          endColor="#7DD3FC"
+          label=":443"
+        />
+        <MobileVerticalFiber active={mitmRunning && dnsActive} color="#6EE7B7" />
+
+        {/* STATION 02: Cổng HTTP/2 :443 */}
+        <div
+          className={cn(
+            stationWellBase,
+            mitmRunning && !certExists
+              ? "border-rose-300/35"
+              : mitmRunning
+                ? "border-sky-300/35 hover:border-sky-300/50"
+                : "border-white/[0.09] hover:border-sky-300/30"
+          )}
+        >
+          <div
+            className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-sky-400/12 blur-xl"
+            aria-hidden="true"
+          />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300/80 truncate">
+              <StationDot
+                active={mitmRunning}
+                tone={!certExists ? "rose" : "sky"}
+                pulse={pulse}
+              />
+              <span>02 · Lăng kính TLS</span>
+            </span>
+            {onToggleMitm ? (
+              <SoftToggle
+                checked={mitmRunning}
+                busy={mitmBusy}
+                disabled={mitmLoading}
+                label="Bật hoặc tắt Cổng HTTP/2 :443"
+                title={mitmRunning ? "Dừng Cổng HTTP/2 :443" : "Khởi động Cổng HTTP/2 :443"}
+                onClick={onToggleMitm}
+              />
+            ) : null}
+          </div>
+
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-lg border",
+                mitmRunning
+                  ? "border-sky-300/30 bg-sky-400/12 text-sky-200"
+                  : "border-white/[0.10] bg-white/[0.05] text-slate-300"
+              )}
+            >
+              <span className="material-symbols-outlined text-[16px]">
+                {certTrusted ? "verified_user" : "hub"}
+              </span>
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-slate-100 truncate">
+                Cổng {h2Enabled ? "HTTP/2" : "TLS"} :443
+              </h3>
+              <p className="font-mono text-[10.5px] text-slate-400 truncate">
+                {certTrusted ? "CA Tin cậy" : "Chứng chỉ CA"} · {guardianAlive ? "Guardian 3s" : "Fail-Safe"}
+              </p>
             </div>
           </div>
 
-          {/* TRẠM 04: Tiết kiệm Token */}
+          <div className="flex items-center justify-between gap-1.5 border-t border-white/[0.07] pt-1.5 text-[10.5px] min-w-0">
+            <span className="font-mono text-slate-300/90 truncate">
+              {mitmLoading
+                ? "Đang kiểm tra…"
+                : isBypass
+                  ? "Hot-Bypass 0ms"
+                  : mitmRunning
+                    ? "Đang định tuyến"
+                    : "Đang dừng"}
+            </span>
+            <Link
+              href="/dashboard/mitm"
+              data-cursor-target
+              onClick={() => safePlaySound("click")}
+              className="font-medium text-sky-200/90 hover:text-sky-100 hover:underline shrink-0 whitespace-nowrap"
+            >
+              Bảng MITM →
+            </Link>
+          </div>
+        </div>
+
+        <BezierWaveguide
+          idPrefix={`${uid}-w2`}
+          active={mitmRunning && !isBypass && saversActive > 0}
+          animate={animateMitmToCore}
+          startColor="#7DD3FC"
+          endColor="#A5B4FC"
+          label={`${saversActive}/6`}
+        />
+        <MobileVerticalFiber active={saversActive > 0} color="#7DD3FC" />
+
+        {/* STATION 03: Lõi Nén 6 Tầng */}
+        <div
+          className={cn(
+            stationWellBase,
+            saversActive > 0
+              ? "border-indigo-300/30 hover:border-indigo-300/45"
+              : "border-white/[0.09] hover:border-sky-300/30"
+          )}
+        >
           <div
-            onMouseEnter={() => setHoveredStation(3)}
-            onMouseLeave={() => setHoveredStation(null)}
-            className={stationCardClass(3, saversActive > 0)}
-          >
-            {/* Station Header */}
-            <div className="flex h-6 items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-slate-400 truncate min-w-0">
-                Trạm 04 · Nén ngữ cảnh
+            className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-indigo-400/12 blur-xl"
+            aria-hidden="true"
+          />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300/80 truncate">
+              <StationDot active={saversActive > 0} tone="indigo" pulse={pulse} />
+              <span>03 · Nén ngữ cảnh</span>
+            </span>
+            {onToggleHeadroom ? (
+              <SoftToggle
+                checked={headroomRunning}
+                busy={headroomBusy}
+                label="Bật hoặc tắt Sidecar Headroom :8787"
+                title={
+                  headroomRunning
+                    ? "Sidecar Headroom :8787 đang bật (Nhấp để tắt)"
+                    : "Bật Sidecar nén ngữ nghĩa Headroom :8787"
+                }
+                onClick={onToggleHeadroom}
+              />
+            ) : (
+              <span className="rounded-full border border-indigo-300/30 bg-indigo-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200 shrink-0">
+                {saversActive}/6
               </span>
-              <StationBeacon active={saversActive > 0} tone="indigo" pulse={pulse} />
-            </div>
+            )}
+          </div>
 
-            {/* Station Title */}
-            <div className="flex min-h-[36px] items-center gap-2.5 pt-0.5">
-              <div
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-xl border",
-                  saversActive > 0
-                    ? "border-indigo-400/40 bg-indigo-400/15 text-indigo-300"
-                    : "border-white/[0.1] bg-white/[0.04] text-slate-400"
-                )}
-              >
-                <span className="material-symbols-outlined text-[18px]">compress</span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-100 truncate">
-                  Tiết kiệm Token
-                </h3>
-                <p className="font-mono text-[11px] text-slate-400 truncate">
-                  6 Lớp nén ngữ cảnh
-                </p>
-              </div>
-            </div>
-
-            {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 min-w-0 overflow-hidden">
-              <span className="font-mono text-[10.5px] tracking-tight text-slate-200 truncate min-w-0">
-                {headroomStatus?.running ? "Headroom :8787" : "Nén trực tiếp"}
-              </span>
-              <span className="rounded-full border border-indigo-400/35 bg-indigo-400/12 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-200 shrink-0 whitespace-nowrap">
-                {saversActive}/6 Bật
-              </span>
-            </div>
-
-            {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[11px] pt-0.5">
-              <span className="text-slate-400 truncate min-w-0">RTK · TOON · Dedup</span>
-              <Link
-                href="/dashboard/token-saver"
-                data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="font-semibold text-sky-300 hover:text-sky-200 hover:underline shrink-0 whitespace-nowrap"
-              >
-                Cấu hình →
-              </Link>
+          <div className="flex items-center gap-2 min-w-0">
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-lg border",
+                saversActive > 0
+                  ? "border-indigo-300/30 bg-indigo-400/12 text-indigo-200"
+                  : "border-white/[0.10] bg-white/[0.05] text-slate-300"
+              )}
+            >
+              <span className="material-symbols-outlined text-[16px]">compress</span>
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-slate-100 truncate">
+                Lõi Nén 6 Tầng
+              </h3>
+              <p className="font-mono text-[10.5px] text-slate-400 truncate">
+                {saversActive}/6 bật · {headroomRunning ? ":8787 Online" : "Trực tiếp"}
+              </p>
             </div>
           </div>
 
-          {/* TRẠM 05: Cụm tài khoản */}
+          <div className="flex items-center justify-between gap-1.5 border-t border-white/[0.07] pt-1.5 text-[10.5px] min-w-0">
+            <span className="font-mono text-emerald-200/90 truncate">
+              {savedTokensTotal > 0
+                ? `${fmtCompactTokens(savedTokensTotal)} tok`
+                : "RTK · TOON · Dedup"}
+            </span>
+            <Link
+              href="/dashboard/token-saver"
+              data-cursor-target
+              onClick={() => safePlaySound("click")}
+              className="font-medium text-sky-200/90 hover:text-sky-100 hover:underline shrink-0 whitespace-nowrap"
+            >
+              Tinh chỉnh →
+            </Link>
+          </div>
+        </div>
+
+        <BezierWaveguide
+          idPrefix={`${uid}-w3`}
+          active={poolOnline}
+          animate={animateCoreToFleet}
+          startColor="#A5B4FC"
+          endColor="#6EE7B7"
+          label=":20128"
+        />
+        <MobileVerticalFiber active={poolOnline} color="#A5B4FC" />
+
+        {/* STATION 04: Cụm Tài khoản & Combo */}
+        <div
+          className={cn(
+            stationWellBase,
+            agAccountsCount > 0 && healthyCount === 0
+              ? "border-rose-300/35"
+              : poolOnline
+                ? "border-sky-300/30 hover:border-sky-300/45"
+                : "border-white/[0.09] hover:border-sky-300/30"
+          )}
+        >
           <div
-            onMouseEnter={() => setHoveredStation(4)}
-            onMouseLeave={() => setHoveredStation(null)}
-            className={stationCardClass(4, poolOnline, agAccountsCount > 0 && healthyCount === 0)}
-          >
-            {/* Station Header */}
-            <div className="flex h-6 items-center justify-between gap-1.5 pb-2 border-b border-white/[0.07]">
-              <span className="font-mono text-[10.5px] font-bold uppercase tracking-wide text-slate-400 truncate min-w-0">
-                Trạm 05 · Tài khoản
-              </span>
-              <StationBeacon active={poolOnline} tone={agAccountsCount > 0 && healthyCount === 0 ? "rose" : "cyan"} pulse={pulse} />
-            </div>
+            className="pointer-events-none absolute -top-8 -right-8 size-20 rounded-full bg-violet-400/10 blur-xl"
+            aria-hidden="true"
+          />
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-300/80 truncate">
+              <StationDot
+                active={poolOnline}
+                tone={agAccountsCount > 0 && healthyCount === 0 ? "rose" : "emerald"}
+                pulse={pulse}
+              />
+              <span>04 · Đích thực thi</span>
+            </span>
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums shrink-0",
+                avgQuotaPct === null
+                  ? "border-white/[0.10] bg-white/[0.04] text-slate-300"
+                  : avgQuotaPct >= 50
+                    ? "border-emerald-300/30 bg-emerald-400/12 text-emerald-200"
+                    : avgQuotaPct >= 20
+                      ? "border-amber-300/30 bg-amber-400/12 text-amber-200"
+                      : "border-rose-300/30 bg-rose-400/12 text-rose-200"
+              )}
+            >
+              {avgQuotaPct !== null ? `${avgQuotaPct}%` : "--"}
+            </span>
+          </div>
 
-            {/* Station Title */}
-            <div className="flex min-h-[36px] items-center gap-2.5 pt-0.5">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-sky-400/35 bg-sky-400/12 text-sky-300">
-                <span className="material-symbols-outlined text-[18px]">layers</span>
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-bold text-slate-100 truncate">
-                  Cụm tài khoản
-                </h3>
-                <p className="font-mono text-[11px] text-slate-400 truncate">
-                  {activeAgCount}/{agAccountsCount} tài khoản bật
-                </p>
-              </div>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/25 bg-sky-400/12 text-sky-200">
+              <span className="material-symbols-outlined text-[16px]">layers</span>
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-slate-100 truncate">
+                Cụm Tài khoản &amp; Combo
+              </h3>
+              <p className="font-mono text-[10.5px] text-slate-400 truncate">
+                {healthyCount}/{agAccountsCount} tốt
+                {exhaustedCount > 0 ? ` · ${exhaustedCount} cạn` : ""} · {combosCount} combo
+              </p>
             </div>
+          </div>
 
-            {/* Station Control / Info */}
-            <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-slate-950/60 px-2 font-mono text-[10.5px] min-w-0 overflow-hidden">
-              <span className="text-slate-200 truncate min-w-0">
-                {healthyCount} tốt · {exhaustedCount} cạn
-              </span>
-              <span
-                className={cn(
-                  "rounded-full border px-2 py-0.5 font-bold shrink-0 whitespace-nowrap text-[10px]",
-                  avgQuotaPct === null
-                    ? "border-white/[0.1] bg-white/[0.04] text-slate-300"
-                    : avgQuotaPct > 70
-                      ? "border-emerald-400/35 bg-emerald-400/12 text-emerald-300"
-                      : avgQuotaPct >= 30
-                        ? "border-amber-400/35 bg-amber-400/12 text-amber-300"
-                        : "border-rose-400/35 bg-rose-400/12 text-rose-300"
-                )}
-              >
-                {avgQuotaPct !== null ? `${avgQuotaPct}%` : "--"}
-              </span>
-            </div>
-
-            {/* Station Footer */}
-            <div className="flex min-h-[20px] items-center justify-between gap-1.5 text-[10.5px] pt-0.5">
-              <span className="text-slate-400 truncate min-w-0">Xoay tải tự động</span>
-              <Link
-                href="/dashboard/quota?provider=antigravity"
-                data-cursor-target
-                onClick={() => playHudSound("click")}
-                className="font-semibold text-sky-300 hover:text-sky-200 hover:underline shrink-0 whitespace-nowrap"
-              >
-                Bảng Quota →
-              </Link>
-            </div>
+          <div className="flex items-center justify-between gap-1.5 border-t border-white/[0.07] pt-1.5 text-[10.5px] min-w-0">
+            <span className="font-mono text-slate-300/90 whitespace-nowrap">
+              {connectedProvidersCount} provider
+            </span>
+            <Link
+              href="/dashboard/quota?provider=antigravity"
+              data-cursor-target
+              onClick={() => safePlaySound("click")}
+              className="font-medium text-sky-200/90 hover:text-sky-100 hover:underline shrink-0 whitespace-nowrap"
+            >
+              Bảng Quota →
+            </Link>
           </div>
         </div>
       </div>
-    </div>
+    </section>
   );
-}
+});
+
+export default AntigravityFlowBeam;

@@ -44,34 +44,62 @@ async function resolveMitmRouterBaseUrl() {
 const MITM_PORT = 443;
 const MITM_WIN_NODE_PORT = 8443;
 const PID_FILE = path.join(MITM_DIR, ".mitm.pid");
+const GUARDIAN_PID_FILE = path.join(MITM_DIR, ".guardian.pid");
 const LOCK_FILE = path.join(MITM_DIR, ".mitm.lock");
 const TOKEN_FILE = path.join(MITM_DIR, ".mitm.token");
 
 const MITM_MAX_RESTARTS = 5;
 const MITM_RESTART_DELAYS_MS = [5000, 10000, 20000, 30000, 60000];
 const MITM_RESTART_RESET_MS = 60000;
-const MITM_WATCHDOG_INTERVAL_MS = 30000;
 
 let mitmRestartCount = 0;
 let mitmLastStartTime = 0;
 let mitmIsRestarting = false;
-let mitmWatchdogTimer = null;
-let lastMitmApiKey = null;
 
-function resolveBundledServerPath() {
-  if (process.env.MITM_SERVER_PATH) return process.env.MITM_SERVER_PATH;
-  const sibling = path.join(__dirname, "server.js");
+function sha256File(filePath) {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return null;
+    return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+  } catch {
+    return null;
+  }
+}
+
+function resolveBundledPath(entryName = "server.js") {
+  if (entryName === "server.js" && process.env.MITM_SERVER_PATH) {
+    return process.env.MITM_SERVER_PATH;
+  }
+  if (entryName === "hostsGuardian.js" && process.env.MITM_GUARDIAN_PATH) {
+    return process.env.MITM_GUARDIAN_PATH;
+  }
+  const sibling = path.join(__dirname, entryName);
   if (fs.existsSync(sibling)) return sibling;
-  const fromCwd = path.join(process.cwd(), "src", "mitm", "server.js");
+  const fromCwd = path.join(process.cwd(), "src", "mitm", entryName);
   if (fs.existsSync(fromCwd)) return fromCwd;
-  const fromNext = path.join(process.cwd(), "..", "src", "mitm", "server.js");
+  const fromNext = path.join(process.cwd(), "..", "src", "mitm", entryName);
   if (fs.existsSync(fromNext)) return fromNext;
   return fromCwd;
 }
 
-// Copy bundled server.js into DATA_DIR so MITM doesn't lock node_modules
+function isRuntimeBundleFresh(entryName = "server.js") {
+  try {
+    const bundledPath = resolveBundledPath(entryName);
+    if (!bundledPath || !fs.existsSync(bundledPath)) return false;
+    if (!bundledPath.includes(`${path.sep}node_modules${path.sep}`)) return true;
+    const runtimeFile = path.join(DATA_DIR, "runtime", "mitm", entryName);
+    if (!fs.existsSync(runtimeFile)) return false;
+    const bundledHash = sha256File(bundledPath);
+    const runtimeHash = sha256File(runtimeFile);
+    return Boolean(bundledHash && runtimeHash && bundledHash === runtimeHash);
+  } catch {
+    return false;
+  }
+}
+
+// Copy bundled MITM entry into DATA_DIR so MITM doesn't lock node_modules
 // (prevents EBUSY on `npm i -g 9router@latest` while MITM is running).
-function ensureRuntimeServer(bundledPath) {
+function ensureRuntimeBundle(entryName = "server.js", explicitBundledPath = null) {
+  const bundledPath = explicitBundledPath || resolveBundledPath(entryName);
   try {
     if (!bundledPath || !fs.existsSync(bundledPath)) return bundledPath;
 
@@ -82,25 +110,34 @@ function ensureRuntimeServer(bundledPath) {
     }
 
     const runtimeDir = path.join(DATA_DIR, "runtime", "mitm");
-    const runtimeServer = path.join(runtimeDir, "server.js");
+    const runtimeFile = path.join(runtimeDir, entryName);
 
-    // Skip copy if sizes match (bundle unchanged since last run)
-    if (fs.existsSync(runtimeServer)) {
-      try {
-        if (fs.statSync(bundledPath).size === fs.statSync(runtimeServer).size) return runtimeServer;
-      } catch { /* recopy */ }
+    const bundledHash = sha256File(bundledPath);
+    const runtimeHash = sha256File(runtimeFile);
+    if (bundledHash && runtimeHash && bundledHash === runtimeHash) {
+      return runtimeFile;
     }
 
     fs.mkdirSync(runtimeDir, { recursive: true });
-    fs.copyFileSync(bundledPath, runtimeServer);
-    return runtimeServer;
+    const tmp = `${runtimeFile}.tmp`;
+    fs.copyFileSync(bundledPath, tmp);
+    fs.renameSync(tmp, runtimeFile);
+    return runtimeFile;
   } catch (e) {
-    try { log(`[MITM] runtime copy failed: ${e.message}`); } catch { /* ignore */ }
+    try { log(`[MITM] runtime copy failed (${entryName}): ${e.message}`); } catch { /* ignore */ }
     return bundledPath;
   }
 }
 
-const SERVER_PATH = ensureRuntimeServer(resolveBundledServerPath());
+function resolveBundledServerPath() {
+  return resolveBundledPath("server.js");
+}
+
+function ensureRuntimeServer(bundledPath) {
+  return ensureRuntimeBundle("server.js", bundledPath);
+}
+
+const SERVER_PATH = ensureRuntimeBundle("server.js");
 let serverProcess = null;
 let serverPid = null;
 const {
@@ -117,6 +154,8 @@ const {
   loadDnsToolState,
   hasDnsPrivilege,
   loadFailSafeSetting,
+  syncRuntimeConfigFile,
+  saveMitmModeSetting,
 } = require("./credentialStore");
 
 const {
@@ -148,7 +187,94 @@ function readShutdownToken() {
   return null;
 }
 
-function requestGracefulMitmShutdown(timeoutMs = 1000) {
+function fetchMitmHealth(timeoutMs = 1200, port = MITM_PORT) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+    const req = https.request(
+      { hostname: "127.0.0.1", port, path: "/_mitm_health", method: "GET", rejectUnauthorized: false, timeout: timeoutMs },
+      (res) => {
+        let body = "";
+        res.on("data", (d) => { body += d; });
+        res.on("end", () => {
+          try {
+            const json = JSON.parse(body);
+            finish(json && json.ok === true ? json : null);
+          } catch {
+            finish(null);
+          }
+        });
+      }
+    );
+    req.on("timeout", () => {
+      req.destroy();
+      finish(null);
+    });
+    req.on("error", () => finish(null));
+    req.end();
+  });
+}
+
+function readGuardianPid() {
+  try {
+    if (!fs.existsSync(GUARDIAN_PID_FILE)) return null;
+    const pid = parseInt(fs.readFileSync(GUARDIAN_PID_FILE, "utf8").trim(), 10);
+    if (pid && isProcessAlive(pid)) return pid;
+    try { fs.unlinkSync(GUARDIAN_PID_FILE); } catch { /* ignore */ }
+  } catch { /* ignore */ }
+  return null;
+}
+
+function isGuardianRunning() {
+  return Boolean(readGuardianPid());
+}
+
+function ensureHostsGuardianRunning() {
+  const existingPid = readGuardianPid();
+  if (existingPid) return { running: true, pid: existingPid };
+  try {
+    const guardianPath = ensureRuntimeBundle("hostsGuardian.js");
+    if (!guardianPath || !fs.existsSync(guardianPath)) {
+      return { running: false, pid: null };
+    }
+    const child = spawn(process.execPath, [guardianPath], {
+      detached: true,
+      windowsHide: true,
+      cwd: os.tmpdir(),
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        MITM_PORT: String(MITM_PORT),
+        DATA_DIR,
+      },
+    });
+    if (typeof child.unref === "function") child.unref();
+    return { running: true, pid: child.pid || null };
+  } catch (e) {
+    log(`[HostsGuardian] Spawn failed: ${e.message}`);
+    return { running: false, pid: null };
+  }
+}
+
+function stopHostsGuardian() {
+  const pid = readGuardianPid();
+  if (pid && isProcessAlive(pid)) {
+    try {
+      if (IS_WIN) {
+        execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 2000 });
+      } else {
+        process.kill(pid, "SIGTERM");
+      }
+    } catch { /* ignore */ }
+  }
+  try { fs.unlinkSync(GUARDIAN_PID_FILE); } catch { /* ignore */ }
+}
+
+function requestGracefulMitmShutdown(timeoutMs = 1000, { keepHosts = false } = {}) {
   return new Promise((resolve) => {
     const token = readShutdownToken();
     if (!token) {
@@ -161,6 +287,13 @@ function requestGracefulMitmShutdown(timeoutMs = 1000) {
       settled = true;
       resolve(ok);
     };
+    const headers = {
+      "x-mitm-shutdown-token": token,
+      "content-length": "0",
+    };
+    if (keepHosts) {
+      headers["x-mitm-keep-hosts"] = "1";
+    }
     const req = https.request(
       {
         hostname: "127.0.0.1",
@@ -169,10 +302,7 @@ function requestGracefulMitmShutdown(timeoutMs = 1000) {
         method: "POST",
         rejectUnauthorized: false,
         timeout: timeoutMs,
-        headers: {
-          "x-mitm-shutdown-token": token,
-          "content-length": "0",
-        },
+        headers,
       },
       (res) => {
         res.resume();
@@ -239,6 +369,39 @@ async function killLeftoverMitm(sudoPassword) {
   }
 }
 
+function isNodeExtraCaConfigured(rootCACertPath) {
+  if (!rootCACertPath) return false;
+  const targetNorm = path.resolve(rootCACertPath);
+  const matchesTarget = (val) => {
+    if (!val || typeof val !== "string") return false;
+    const cleaned = val.trim().replace(/^["']|["']$/g, "");
+    if (!cleaned) return false;
+    const resolved = path.resolve(cleaned);
+    return IS_WIN ? resolved.toLowerCase() === targetNorm.toLowerCase() : resolved === targetNorm;
+  };
+
+  if (matchesTarget(process.env.NODE_EXTRA_CA_CERTS)) return true;
+
+  if (IS_WIN) {
+    for (const regKey of [
+      "HKCU\\Environment",
+      "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment",
+    ]) {
+      try {
+        const out = execSync(`reg query "${regKey}" /v NODE_EXTRA_CA_CERTS`, {
+          encoding: "utf8",
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 1000,
+        });
+        const m = out.match(/NODE_EXTRA_CA_CERTS\s+REG_\w+\s+(.+)/i);
+        if (m && matchesTarget(m[1])) return true;
+      } catch { /* key not set */ }
+    }
+  }
+  return false;
+}
+
 async function getMitmStatus() {
   let running = serverProcess !== null && !serverProcess.killed;
   let pid = serverPid;
@@ -257,6 +420,7 @@ async function getMitmStatus() {
     } catch { /* ignore */ }
   }
 
+  const health = running ? await fetchMitmHealth(700, MITM_PORT) : null;
   const rawDns = checkAllDNSStatus();
   const toolRouting = await loadDnsToolState();
   const dnsStatus = {};
@@ -268,7 +432,28 @@ async function getMitmStatus() {
   const { checkCertInstalled } = require("./cert/install");
   const certTrusted = certExists ? await checkCertInstalled(rootCACertPath) : false;
 
-  return { running, pid, certExists, certTrusted, dnsStatus };
+  const bypass = Boolean(running && (health?.bypass || health?.mode === "bypass"));
+  const mode = !running ? "off" : (bypass ? "bypass" : "intercept");
+  const h2 = Boolean(health?.h2);
+  const routerHealthy = running ? (health?.routerHealthy !== false) : true;
+  const guardianAlive = isGuardianRunning();
+  const orphanedHosts = !running && Object.values(rawDns).some(Boolean);
+  const nodeExtraCaConfigured = isNodeExtraCaConfigured(rootCACertPath);
+
+  return {
+    running,
+    pid,
+    mode,
+    bypass,
+    h2,
+    routerHealthy,
+    guardianAlive,
+    orphanedHosts,
+    nodeExtraCaConfigured,
+    certExists,
+    certTrusted,
+    dnsStatus,
+  };
 }
 
 async function scheduleMitmRestart(apiKey) {
@@ -335,6 +520,13 @@ function startMitmWatchdog(apiKey) {
 
 async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   await loadFailSafeSetting();
+  const mitmRouterBase = await resolveMitmRouterBaseUrl();
+  syncRuntimeConfigFile({
+    mode: "intercept",
+    bypass: false,
+    routerApiKey: apiKey,
+    routerBaseUrl: mitmRouterBase,
+  });
 
   let replacedOldParent = false;
   if (!serverProcess || serverProcess.killed) {
@@ -342,17 +534,25 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
       if (fs.existsSync(PID_FILE)) {
         const savedPid = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
         if (savedPid && isProcessAlive(savedPid)) {
-          const existingHealth = await pollMitmHealth(1200, MITM_PORT);
-          if (existingHealth?.ok && (!existingHealth.parentPid || existingHealth.parentPid === process.pid)) {
+          const [pollRes, fullHealth] = await Promise.all([
+            pollMitmHealth(1200, MITM_PORT),
+            fetchMitmHealth(1200, MITM_PORT),
+          ]);
+          const existingHealth = fullHealth || pollRes;
+          const bundleFresh = isRuntimeBundleFresh("server.js");
+          if (existingHealth?.ok && existingHealth.h2 === true && bundleFresh) {
             serverPid = savedPid;
-            log(`♻️ Reusing existing process (PID: ${savedPid})`);
+            log(`♻️ Reusing existing H2 process (PID: ${savedPid})`);
             await saveMitmSettings(true, sudoPassword);
+            await saveMitmModeSetting("intercept");
             if (sudoPassword) setCachedPassword(sudoPassword);
+            ensureHostsGuardianRunning();
+            startMitmWatchdog(apiKey);
             return { running: true, pid: savedPid };
           }
-          log(`♻️ Existing MITM process (PID: ${savedPid}) bound to old parent ${existingHealth?.parentPid || "unknown"} → restarting`);
+          log(`♻️ Existing MITM process (PID: ${savedPid}) needs upgrade/restart (h2=${Boolean(existingHealth?.h2)}, fresh=${bundleFresh}) → restarting`);
           replacedOldParent = true;
-          await requestGracefulMitmShutdown(800);
+          await requestGracefulMitmShutdown(800, { keepHosts: true });
           await new Promise((r) => setTimeout(r, 400));
         } else {
           fs.unlinkSync(PID_FILE);
@@ -447,16 +647,11 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   }
 
   // Step 2: Spawn server (Root CA already installed in Step 1.5)
-  // Verify server.js exists — recopy if runtime file was deleted (antivirus/cleanup)
-  let effectiveServerPath = SERVER_PATH;
+  // Always ensure runtime server.js & hostsGuardian.js match latest bundle SHA-256
+  let effectiveServerPath = ensureRuntimeBundle("server.js");
   if (!effectiveServerPath || !fs.existsSync(effectiveServerPath)) {
-    log(`[MITM] server.js missing at ${effectiveServerPath} → recopying`);
-    effectiveServerPath = ensureRuntimeServer(resolveBundledServerPath());
-    if (!effectiveServerPath || !fs.existsSync(effectiveServerPath)) {
-      throw new Error(`MITM server.js not found at ${effectiveServerPath}. Reinstall 9router.`);
-    }
+    throw new Error(`MITM server.js not found at ${effectiveServerPath}. Reinstall 9router.`);
   }
-  const mitmRouterBase = await resolveMitmRouterBaseUrl();
   const shutdownToken = crypto.randomBytes(16).toString("hex");
   currentShutdownToken = shutdownToken;
   try {
@@ -480,16 +675,16 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
       }
     }
 
-    // Spawn directly — process already has admin rights
+    // Spawn detached & unref'd on Windows so :20128 restarts never drop :443 sockets
     // cwd=tmpdir so process doesn't lock the install dir on Windows (EBUSY on update)
     serverProcess = spawn(
       process.execPath,
       [effectiveServerPath],
       {
-        detached: false,
+        detached: true,
         windowsHide: true,
         cwd: os.tmpdir(),
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: "ignore",
         env: {
           ...process.env,
           ROUTER_API_KEY: apiKey,
@@ -497,9 +692,13 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
           MITM_ROUTER_BASE: mitmRouterBase,
           MITM_PARENT_PID: String(process.pid),
           MITM_SHUTDOWN_TOKEN: shutdownToken,
+          MITM_LOG_TO_FILE: "1",
         },
       }
     );
+    if (serverProcess && typeof serverProcess.unref === "function") {
+      serverProcess.unref();
+    }
 
     if (_updateSettings) await _updateSettings({ mitmCertInstalled: true }).catch(() => { });
   } else if (isSudoAvailable()) {
@@ -566,24 +765,28 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
 
   let startError = null;
   if (serverProcess) {
-    serverProcess.stdout.on("data", (data) => {
-      // server.js already formats its own logs — print as-is
-      process.stdout.write(data);
-    });
-    serverProcess.stderr.on("data", (data) => {
-      const msg = data.toString().trim();
-      // Mac/Linux: filter sudo password prompt noise
-      if (msg && (IS_WIN || (!msg.includes("Password:") && !msg.includes("password for")))) {
-        err(msg);
-        startError = msg;
-      }
-      // Detect wrong/missing password — clear cache and stop retry loop
-      if (!IS_WIN && (msg.includes("incorrect password") || msg.includes("no password was provided"))) {
-        setCachedPassword(null);
-        clearEncryptedPassword();
-        mitmIsRestarting = true; // prevent scheduleMitmRestart from firing
-      }
-    });
+    if (serverProcess.stdout) {
+      serverProcess.stdout.on("data", (data) => {
+        // server.js already formats its own logs — print as-is
+        process.stdout.write(data);
+      });
+    }
+    if (serverProcess.stderr) {
+      serverProcess.stderr.on("data", (data) => {
+        const msg = data.toString().trim();
+        // Mac/Linux: filter sudo password prompt noise
+        if (msg && (IS_WIN || (!msg.includes("Password:") && !msg.includes("password for")))) {
+          err(msg);
+          startError = msg;
+        }
+        // Detect wrong/missing password — clear cache and stop retry loop
+        if (!IS_WIN && (msg.includes("incorrect password") || msg.includes("no password was provided"))) {
+          setCachedPassword(null);
+          clearEncryptedPassword();
+          mitmIsRestarting = true; // prevent scheduleMitmRestart from firing
+        }
+      });
+    }
     serverProcess.on("exit", (code) => {
       log(`Server exited (code: ${code})`);
       serverProcess = null;
@@ -615,6 +818,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   }
 
   await saveMitmSettings(true, sudoPassword);
+  await saveMitmModeSetting("intercept");
   if (sudoPassword) setCachedPassword(sudoPassword);
   if (replacedOldParent) {
     await restoreToolDNS(sudoPassword).catch((e) => err(`DNS restore failed: ${e.message}`));
@@ -622,6 +826,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
 
   // Server is healthy — remove lock file (PID file persists as the marker)
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
+  ensureHostsGuardianRunning();
   startMitmWatchdog(apiKey);
 
   return { running: true, pid: serverPid };
@@ -632,12 +837,81 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   }
 }
 
+async function cleanOrphanedHosts(sudoPassword) {
+  if (IS_WIN) {
+    const hostsFile = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "drivers", "etc", "hosts");
+    const allHosts = Object.values(TOOL_HOSTS).flat();
+    try {
+      const { isAdmin: isWinAdmin, runElevatedPowerShell, quotePs } = require("./winElevated.js");
+      if (isWinAdmin()) {
+        // Direct fs write — bypass PowerShell to avoid parser pitfalls
+        const content = fs.readFileSync(hostsFile, "utf8");
+        const filtered = content.split(/\r?\n/).filter(l => !allHosts.some(h => l.includes(h))).join("\r\n");
+        const next = filtered.replace(/[\r\n\s]+$/g, "") + "\r\n";
+        if (next !== content) fs.writeFileSync(hostsFile, next, "utf8");
+        try { require("child_process").execSync("ipconfig /flushdns", { windowsHide: true, stdio: "ignore" }); } catch { /* ignore */ }
+        log("🌐 DNS: ✅ all tool hosts removed");
+      } else {
+        const hostsList = allHosts.map(quotePs).join(",");
+        const script = `
+          $hosts = @(${hostsList})
+          $lines = Get-Content -LiteralPath ${quotePs(hostsFile)}
+          $filtered = $lines | Where-Object {
+            $line = $_
+            -not ($hosts | Where-Object { $line -match [regex]::Escape($_) })
+          }
+          Set-Content -LiteralPath ${quotePs(hostsFile)} -Value $filtered
+          ipconfig /flushdns | Out-Null
+        `;
+        await runElevatedPowerShell(script);
+      }
+    } catch (e) { err(`Failed to clean hosts: ${e.message}`); }
+  } else {
+    await removeAllDNSEntries(sudoPassword);
+  }
+  return getMitmStatus();
+}
+
 /**
- * Stop MITM server — removes ALL tool DNS entries first, then kills server
+ * Hot-Bypass 0ms switch between intercept and bypass mode without restarting :443.
+ */
+async function setBypassMode(bypass) {
+  const nextBypass = Boolean(bypass);
+  const nextMode = nextBypass ? "bypass" : "intercept";
+
+  let isRunning = serverProcess !== null && !serverProcess.killed;
+  if (!isRunning) {
+    try {
+      if (fs.existsSync(PID_FILE)) {
+        const savedPid = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
+        if (savedPid && isProcessAlive(savedPid)) isRunning = true;
+      }
+    } catch { /* ignore */ }
+  }
+  if (!isRunning) {
+    const health = await fetchMitmHealth(600, MITM_PORT);
+    if (health?.ok) isRunning = true;
+  }
+
+  if (!nextBypass && !isRunning) {
+    const e = new Error("MITM_NOT_RUNNING");
+    e.code = "MITM_NOT_RUNNING";
+    throw e;
+  }
+
+  syncRuntimeConfigFile({ mode: nextMode, bypass: nextBypass });
+  await saveMitmModeSetting(nextMode);
+  log(`🔀 Mode switched to ${nextMode} (0ms hot-config)`);
+  return { success: true, mode: nextMode, bypass: nextBypass };
+}
+
+/**
+ * Stop MITM server — stops guardian, kills server, removes ALL tool DNS entries, sets mode "off"
  */
 async function stopServer(sudoPassword) {
   // Prevent auto-restart from triggering on intentional stop
   stopMitmWatchdog();
+  stopHostsGuardian();
   mitmIsRestarting = true;
   mitmRestartCount = 0;
   log("⏹ Stopping server...");
@@ -666,37 +940,7 @@ async function stopServer(sudoPassword) {
   serverPid = null;
   currentShutdownToken = null;
 
-  if (IS_WIN) {
-    const hostsFile = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "drivers", "etc", "hosts");
-    const allHosts = Object.values(TOOL_HOSTS).flat();
-    try {
-      const { isAdmin, runElevatedPowerShell, quotePs } = require("./winElevated.js");
-      if (isAdmin()) {
-        // Direct fs write — bypass PowerShell to avoid parser pitfalls
-        const content = fs.readFileSync(hostsFile, "utf8");
-        const filtered = content.split(/\r?\n/).filter(l => !allHosts.some(h => l.includes(h))).join("\r\n");
-        const next = filtered.replace(/[\r\n\s]+$/g, "") + "\r\n";
-        if (next !== content) fs.writeFileSync(hostsFile, next, "utf8");
-        try { require("child_process").execSync("ipconfig /flushdns", { windowsHide: true, stdio: "ignore" }); } catch { /* ignore */ }
-        log("🌐 DNS: ✅ all tool hosts removed");
-      } else {
-        const hostsList = allHosts.map(quotePs).join(",");
-        const script = `
-          $hosts = @(${hostsList})
-          $lines = Get-Content -LiteralPath ${quotePs(hostsFile)}
-          $filtered = $lines | Where-Object {
-            $line = $_
-            -not ($hosts | Where-Object { $line -match [regex]::Escape($_) })
-          }
-          Set-Content -LiteralPath ${quotePs(hostsFile)} -Value $filtered
-          ipconfig /flushdns | Out-Null
-        `;
-        await runElevatedPowerShell(script);
-      }
-    } catch (e) { err(`Failed to clean hosts: ${e.message}`); }
-  } else {
-    await removeAllDNSEntries(sudoPassword);
-  }
+  await cleanOrphanedHosts(sudoPassword);
 
   // Keep NODE_EXTRA_CA_CERTS persistent so applications like Antigravity
   // do not require restart across MITM stop/start cycles.
@@ -705,6 +949,7 @@ async function stopServer(sudoPassword) {
   try { fs.unlinkSync(TOKEN_FILE); } catch { /* ignore */ }
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
   await saveMitmSettings(false, null);
+  await saveMitmModeSetting("off");
   mitmIsRestarting = false;
 
   return { running: false, pid: null };
@@ -749,8 +994,17 @@ async function trustCert(sudoPassword) {
   if (password) setCachedPassword(password);
 }
 
-function shutdownMitmOnExitSync() {
+function shouldKeepMitmOnExit() {
+  if (process.env.NINEROUTER_CLEAN_SHUTDOWN === "1") return false;
+  return Boolean(globalThis.__keepMitmAliveOnExit);
+}
+
+function shutdownMitmOnExitSync(force = false) {
   stopMitmWatchdog();
+  if (!force && shouldKeepMitmOnExit()) {
+    return;
+  }
+  stopHostsGuardian();
   mitmIsRestarting = true;
   const proc = serverProcess;
   const pidToKill = proc && !proc.killed
@@ -784,6 +1038,16 @@ module.exports = {
   enableToolDNS,
   disableToolDNS,
   trustCert,
+  setBypassMode,
+  cleanOrphanedHosts,
+  ensureHostsGuardianRunning,
+  stopHostsGuardian,
+  isGuardianRunning,
+  ensureRuntimeBundle,
+  isRuntimeBundleFresh,
+  fetchMitmHealth,
+  isNodeExtraCaConfigured,
+  shouldKeepMitmOnExit,
   // Legacy
   startMitm,
   stopMitm,

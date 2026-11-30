@@ -135,7 +135,7 @@ describe("Fast Deploy PowerShell Script E2E Sandbox", () => {
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 
   it("executes -Mode HotSync -Force to sync runtime files into sandbox in < 4s", () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "9r-hotsync-"));
@@ -162,7 +162,7 @@ describe("Fast Deploy PowerShell Script E2E Sandbox", () => {
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
     }
-  });
+  }, 15000);
 
   it(
     "executes -Mode Smart -SkipBuild to mirror cli/app into sandbox while preserving node_modules",

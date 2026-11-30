@@ -14,7 +14,7 @@ import {
   initDbHooks,
 } from "@/mitm/manager";
 import { getSettings, updateSettings, getApiKeys, createApiKey } from "@/lib/localDb";
-import { syncFailSafeConfigFile } from "@/mitm/credentialStore";
+import * as credentialStore from "@/mitm/credentialStore";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
 
 initDbHooks(getSettings, updateSettings);
@@ -71,15 +71,48 @@ function checkPrivilege(pwd) {
   return !!pwd;
 }
 
-// GET - Full MITM status (server + per-tool DNS)
+// GET - Full MITM status (server + per-tool DNS + mode + events + mapping health)
 export async function GET() {
   try {
     const status = await getMitmStatus();
     const settings = await getSettings();
     const hasCachedPassword = !!getCachedPassword() || !!(await loadEncryptedPassword());
+
+    let recentBridgeEvents = [];
+    let mappingHealth = { totalMapped: 0, healthyCount: 0, staleTargets: [] };
+    try {
+      const [dbReader, syncMod] = await Promise.all([
+        import("@/mitm/dbReader"),
+        import("@/lib/mitmBridgeSync"),
+      ]);
+      recentBridgeEvents = dbReader.readBridgeEvents?.(25) || [];
+      mappingHealth = (await syncMod.inspectMitmMappingsHealth?.()) || mappingHealth;
+    } catch {
+      /* best effort */
+    }
+
+    const running = Boolean(status.running);
+    const bypass = Boolean(status.bypass);
+    const mode = !running
+      ? "off"
+      : status.mode === "bypass" || bypass
+        ? "bypass"
+        : status.mode === "intercept"
+          ? "intercept"
+          : settings?.mitmMode === "bypass"
+            ? "bypass"
+            : "intercept";
+
     return NextResponse.json({
-      running: status.running,
+      running,
       pid: status.pid || null,
+      mode,
+      bypass: mode === "bypass",
+      h2: Boolean(status.h2),
+      routerHealthy: status.routerHealthy !== false,
+      guardianAlive: Boolean(status.guardianAlive),
+      orphanedHosts: Boolean(status.orphanedHosts),
+      nodeExtraCaConfigured: Boolean(status.nodeExtraCaConfigured),
       certExists: status.certExists || false,
       certTrusted: status.certTrusted || false,
       dnsStatus: status.dnsStatus || {},
@@ -91,6 +124,9 @@ export async function GET() {
         (settings.mitmRouterBaseUrl && String(settings.mitmRouterBaseUrl).trim()) ||
         DEFAULT_MITM_ROUTER_BASE,
       autoFailSafe: settings.mitmAutoFailSafe !== false,
+      fallbackOn429: settings.mitmFallbackOn429 === true,
+      recentBridgeEvents,
+      mappingHealth,
     });
   } catch (error) {
     console.log("Error getting MITM status:", error.message);
@@ -122,55 +158,86 @@ async function resolveMitmApiKey(providedKey) {
   return trimmed || "sk_9router";
 }
 
+async function startMitmBridge({ apiKey, sudoPassword, mitmRouterBaseUrl, forceKillPort443 }) {
+  const pwd = getPassword(sudoPassword) || (await loadEncryptedPassword()) || "";
+
+  if (requiresSudoPassword(pwd)) {
+    return { errorResponse: NextResponse.json({ error: "Missing sudoPassword" }, { status: 400 }) };
+  }
+
+  const resolvedApiKey = await resolveMitmApiKey(apiKey);
+  if (!resolvedApiKey) {
+    return { errorResponse: NextResponse.json({ error: "Missing apiKey" }, { status: 400 }) };
+  }
+
+  if (!checkPrivilege(pwd)) {
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error: isWin
+            ? "Administrator required — restart 9Router as Administrator"
+            : "Root or sudo password required to start MITM",
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  if (mitmRouterBaseUrl !== undefined && mitmRouterBaseUrl !== null) {
+    try {
+      const normalized = normalizeMitmRouterBaseUrlInput(mitmRouterBaseUrl);
+      await updateSettings({ mitmRouterBaseUrl: normalized });
+    } catch (e) {
+      return {
+        errorResponse: NextResponse.json(
+          { error: e.message || "Invalid MITM router URL" },
+          { status: 400 }
+        ),
+      };
+    }
+  }
+
+  try {
+    const currentSettings = await getSettings();
+    credentialStore.syncFailSafeConfigFile?.(
+      currentSettings?.mitmAutoFailSafe !== false,
+      currentSettings?.mitmFallbackOn429 === true
+    );
+  } catch { /* best effort */ }
+
+  const result = await startServer(resolvedApiKey, pwd, !!forceKillPort443);
+  if (!isWin) setCachedPassword(pwd);
+
+  try {
+    const { syncMitmRuntimeAuth } = await import("@/lib/mitmBridgeSync");
+    await syncMitmRuntimeAuth();
+  } catch { /* best effort */ }
+
+  try {
+    credentialStore.syncRuntimeConfigFile?.({
+      mode: "intercept",
+      bypass: false,
+      routerApiKey: resolvedApiKey,
+    });
+    await credentialStore.saveMitmModeSetting?.("intercept");
+  } catch { /* best effort */ }
+
+  return { result };
+}
+
 // POST - Start MITM server (cert + server, no DNS)
 export async function POST(request) {
   try {
-    const { apiKey, sudoPassword, mitmRouterBaseUrl, forceKillPort443 } = await request.json();
-    const pwd = getPassword(sudoPassword) || await loadEncryptedPassword() || "";
+    const body = await request.json();
+    const { errorResponse, result } = await startMitmBridge(body || {});
+    if (errorResponse) return errorResponse;
 
-    if (requiresSudoPassword(pwd)) {
-      return NextResponse.json(
-        { error: "Missing sudoPassword" },
-        { status: 400 }
-      );
-    }
-
-    const resolvedApiKey = await resolveMitmApiKey(apiKey);
-    if (!resolvedApiKey) {
-      return NextResponse.json(
-        { error: "Missing apiKey" },
-        { status: 400 }
-      );
-    }
-
-    if (!checkPrivilege(pwd)) {
-      return NextResponse.json(
-        { error: isWin ? "Administrator required — restart 9Router as Administrator" : "Root or sudo password required to start MITM" },
-        { status: 403 }
-      );
-    }
-
-    if (mitmRouterBaseUrl !== undefined && mitmRouterBaseUrl !== null) {
-      try {
-        const normalized = normalizeMitmRouterBaseUrlInput(mitmRouterBaseUrl);
-        await updateSettings({ mitmRouterBaseUrl: normalized });
-      } catch (e) {
-        return NextResponse.json(
-          { error: e.message || "Invalid MITM router URL" },
-          { status: 400 },
-        );
-      }
-    }
-
-    try {
-      const currentSettings = await getSettings();
-      syncFailSafeConfigFile(currentSettings?.mitmAutoFailSafe !== false);
-    } catch { /* best effort */ }
-
-    const result = await startServer(resolvedApiKey, pwd, !!forceKillPort443);
-    if (!isWin) setCachedPassword(pwd);
-
-    return NextResponse.json({ success: true, running: result.running, pid: result.pid });
+    return NextResponse.json({
+      success: true,
+      running: result.running,
+      pid: result.pid,
+      mode: "intercept",
+    });
   } catch (error) {
     console.log("Error starting MITM server:", error.message);
     if (error.code === "PORT_443_BUSY") {
@@ -183,7 +250,7 @@ export async function POST(request) {
   }
 }
 
-// DELETE - Stop MITM server (removes all DNS first, then kills server)
+// DELETE - Stop MITM server (Full Unload: removes all DNS first, then kills server)
 export async function DELETE(request) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -196,24 +263,112 @@ export async function DELETE(request) {
 
     await stopServer(pwd);
     if (!isWin && sudoPassword) setCachedPassword(sudoPassword);
+    try {
+      await credentialStore.saveMitmModeSetting?.("off");
+    } catch { /* best effort */ }
 
-    return NextResponse.json({ success: true, running: false });
+    return NextResponse.json({ success: true, running: false, mode: "off" });
   } catch (error) {
     console.log("Error stopping MITM server:", error.message);
     return NextResponse.json({ error: error.message || "Failed to stop MITM server" }, { status: 500 });
   }
 }
 
-// PATCH - Toggle DNS for a specific tool (enable/disable) or Fail-Safe setting
+// PATCH - Toggle DNS, Fail-Safe, 429 fallback, Hot-Bypass mode, orphaned hosts, or clear events
 export async function PATCH(request) {
   try {
-    const { tool, action, sudoPassword, enabled } = await request.json();
+    const body = await request.json();
+    const { tool, action, sudoPassword, enabled, mode } = body || {};
 
     if (action === "set-failsafe") {
       const nextEnabled = enabled !== false;
+      if (body.fallbackOn429 !== undefined) {
+        const nextFallback = Boolean(body.fallbackOn429);
+        await updateSettings({ mitmAutoFailSafe: nextEnabled, mitmFallbackOn429: nextFallback });
+        credentialStore.syncFailSafeConfigFile?.(nextEnabled, nextFallback);
+        return NextResponse.json({
+          success: true,
+          autoFailSafe: nextEnabled,
+          fallbackOn429: nextFallback,
+        });
+      }
       await updateSettings({ mitmAutoFailSafe: nextEnabled });
-      syncFailSafeConfigFile(nextEnabled);
+      credentialStore.syncFailSafeConfigFile?.(nextEnabled);
       return NextResponse.json({ success: true, autoFailSafe: nextEnabled });
+    }
+
+    if (action === "set-fallback-429") {
+      const nextFallback = Boolean(enabled);
+      const currentSettings = await getSettings();
+      const autoFailSafe = currentSettings?.mitmAutoFailSafe !== false;
+      await updateSettings({ mitmFallbackOn429: nextFallback });
+      credentialStore.syncFailSafeConfigFile?.(autoFailSafe, nextFallback);
+      return NextResponse.json({ success: true, fallbackOn429: nextFallback });
+    }
+
+    if (action === "set-mode") {
+      if (mode !== "intercept" && mode !== "bypass") {
+        return NextResponse.json({ error: "mode must be intercept or bypass" }, { status: 400 });
+      }
+      const managerMod = await import("@/mitm/manager");
+      if (mode === "bypass") {
+        if (typeof managerMod.setBypassMode === "function") {
+          await managerMod.setBypassMode(true);
+        } else {
+          credentialStore.syncRuntimeConfigFile?.({ mode: "bypass", bypass: true });
+          await credentialStore.saveMitmModeSetting?.("bypass");
+        }
+        return NextResponse.json({ success: true, mode: "bypass", bypass: true });
+      }
+
+      const status = await getMitmStatus();
+      if (status.running) {
+        if (typeof managerMod.setBypassMode === "function") {
+          await managerMod.setBypassMode(false);
+        } else {
+          credentialStore.syncRuntimeConfigFile?.({ mode: "intercept", bypass: false });
+          await credentialStore.saveMitmModeSetting?.("intercept");
+        }
+        return NextResponse.json({ success: true, mode: "intercept", bypass: false, running: true });
+      }
+
+      const { errorResponse, result } = await startMitmBridge(body || {});
+      if (errorResponse) return errorResponse;
+      return NextResponse.json({
+        success: true,
+        mode: "intercept",
+        bypass: false,
+        running: result.running,
+        pid: result.pid,
+      });
+    }
+
+    if (action === "clean-orphaned-hosts") {
+      const pwd = getPassword(sudoPassword) || (await loadEncryptedPassword()) || "";
+      if (requiresSudoPassword(pwd)) {
+        return NextResponse.json({ error: "Missing sudoPassword" }, { status: 400 });
+      }
+      if (!checkPrivilege(pwd)) {
+        return NextResponse.json(
+          {
+            error: isWin
+              ? "Administrator required — restart 9Router as Administrator"
+              : "Root or sudo password required to clean hosts",
+          },
+          { status: 403 }
+        );
+      }
+      const managerMod = await import("@/mitm/manager");
+      await managerMod.cleanOrphanedHosts?.(pwd);
+      if (!isWin && sudoPassword) setCachedPassword(sudoPassword);
+      const status = await getMitmStatus();
+      return NextResponse.json({ success: true, ...status });
+    }
+
+    if (action === "clear-events") {
+      const dbReader = await import("@/mitm/dbReader");
+      dbReader.clearBridgeEvents?.();
+      return NextResponse.json({ success: true });
     }
 
     const pwd = getPassword(sudoPassword) || await loadEncryptedPassword() || "";
@@ -250,6 +405,12 @@ export async function PATCH(request) {
     return NextResponse.json({ success: true, dnsStatus: status.dnsStatus });
   } catch (error) {
     console.log("Error toggling DNS:", error.message);
+    if (error.code === "PORT_443_BUSY") {
+      return NextResponse.json(
+        { error: error.message, code: "PORT_443_BUSY", portOwner: error.portOwner },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: error.message || "Failed to toggle DNS" }, { status: 500 });
   }
 }

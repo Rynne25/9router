@@ -52,11 +52,16 @@ const DEFAULT_SETTINGS = {
   mitmAutoFailSafe: true,
   dnsToolEnabled: {},
   rtkEnabled: true,
+  jsonPruneEnabled: true,
+  compactEnabled: true,
   toonEnabled: true,
   toolDedupEnabled: true,
   toolDedupMode: "cache-safe",
   tokenSaverPreset: "balanced",
   headroomEnabled: false,
+  headroomSmartGate: true,
+  shortCallSkipEnabled: true,
+  shortCallMinChars: 1500,
   headroomUrl: DEFAULT_HEADROOM_URL,
   headroomCompressUserMessages: false,
   headroomTimeoutMs: 3000,
@@ -71,8 +76,8 @@ const DEFAULT_SETTINGS = {
   pxpipeAutoInstall: true,
   pxpipeMinChars: 25000,
   pxpipeTimeoutMs: 15000,
-  // Anthropic prompt-cache TTL for conversation breakpoints: "5m" or "1h". Defaults to the CLAUDE_CACHE_TTL env var (5m when unset); a saved dashboard choice overrides it. System/tools anchors are always 1h.
-  claudeCacheTtl: DEFAULT_CLAUDE_CACHE_TTL,
+  // Anthropic prompt-cache TTL for conversation breakpoints: "5m" or "1h". Defaults to 1h to maximize prompt-cache hit rate.
+  claudeCacheTtl: "1h",
   // Per-provider user header overrides applied at dispatch: { [providerId]: { headers: {..} } }
   providerOverrides: {},
   // Remote Account Sync Settings

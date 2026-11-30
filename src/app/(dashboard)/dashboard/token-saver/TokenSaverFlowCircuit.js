@@ -1,125 +1,235 @@
 "use client";
 
-import { useId } from "react";
-import { FlowDeck } from "@/shared/components/hud";
+import { memo, useCallback } from "react";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import { cn } from "@/shared/utils/cn";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 
-function SignalBeam({ active = false, paused = false, highlighted = false, dimmed = false, label = "" }) {
-  const gradId = useId();
-  const primary = active ? "#34D399" : "#38BDF8";
-  const secondary = active ? "#10B981" : "#6366F1";
-  const curveTop = "M 2 24 C 10 12, 18 12, 28 24";
-  const curveBottom = "M 2 24 C 10 36, 18 36, 28 24";
-  const dur = highlighted ? "1.0s" : "1.5s";
+function fmtCompact(num) {
+  const n = Number(num) || 0;
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return n.toLocaleString();
+}
+
+const SoftSwitch = memo(function SoftSwitch({ active = false, onClick, label }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={active}
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick?.();
+      }}
+      className={cn(
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/40 select-none",
+        active
+          ? "border-sky-300/35 bg-sky-400/20 shadow-[0_0_12px_rgba(56,189,248,0.22)]"
+          : "border-white/[0.10] bg-white/[0.05] hover:border-white/[0.18]"
+      )}
+      title={active ? "Nhấp để tắt" : "Nhấp để bật"}
+    >
+      <span
+        className={cn(
+          "inline-block size-3.5 transform rounded-full shadow-sm transition-transform duration-200",
+          active ? "bg-sky-100 translate-x-[18px]" : "bg-slate-400 translate-x-[2px]"
+        )}
+      />
+    </button>
+  );
+});
+
+const STAGE_THEMES = {
+  rtk: {
+    borderAccent: "border-l-2 border-l-emerald-400/60",
+    iconWellActive: "bg-emerald-500/15 border-emerald-400/30 text-emerald-200",
+    iconWellInactive: "border-emerald-500/20 bg-emerald-950/20 text-slate-400",
+  },
+  toon: {
+    borderAccent: "border-l-2 border-l-sky-400/60",
+    iconWellActive: "bg-sky-500/15 border-sky-400/30 text-sky-200",
+    iconWellInactive: "border-sky-500/20 bg-sky-950/20 text-slate-400",
+  },
+  toolDedup: {
+    borderAccent: "border-l-2 border-l-indigo-400/60",
+    iconWellActive: "bg-indigo-500/15 border-indigo-400/30 text-indigo-200",
+    iconWellInactive: "border-indigo-500/20 bg-indigo-950/20 text-slate-400",
+  },
+  headroom: {
+    borderAccent: "border-l-2 border-l-violet-400/60",
+    iconWellActive: "bg-violet-500/15 border-violet-400/30 text-violet-200",
+    iconWellInactive: "border-violet-500/20 bg-violet-950/20 text-slate-400",
+  },
+  caveman: {
+    borderAccent: "border-l-2 border-l-sky-300/60",
+    iconWellActive: "bg-sky-400/15 border-sky-300/30 text-sky-200",
+    iconWellInactive: "border-sky-400/20 bg-sky-950/20 text-slate-400",
+  },
+  ponytail: {
+    borderAccent: "border-l-2 border-l-teal-400/60",
+    iconWellActive: "bg-teal-500/15 border-teal-400/30 text-teal-200",
+    iconWellInactive: "border-teal-500/20 bg-teal-950/20 text-slate-400",
+  },
+};
+
+const StageItem = memo(function StageItem({
+  id,
+  code,
+  name,
+  role,
+  icon,
+  kind,
+  active,
+  onToggle,
+  hits,
+  tokensSaved,
+  requests,
+  levelLabel,
+  isSelected,
+  onSelectStage,
+  headroomRunning,
+  headroomStarting,
+  headroomPortLabel,
+}) {
+  const isOutput = kind === "output";
+  const isHeadroom = kind === "headroom";
+  const theme = STAGE_THEMES[id] || STAGE_THEMES.rtk;
+
+  const handleClick = useCallback(() => {
+    playHudSound("click");
+    onSelectStage?.(id);
+  }, [id, onSelectStage]);
 
   return (
     <div
+      role="button"
+      tabIndex={0}
+      onClick={handleClick}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
       className={cn(
-        "hidden xl:flex flex-col items-center justify-center w-full h-full select-none pointer-events-none transition-opacity duration-200 relative",
-        dimmed && "opacity-30"
+        "group relative rounded-xl border p-3 pl-3.5 transition-all duration-150 cursor-pointer select-none",
+        theme.borderAccent,
+        isSelected
+          ? "bg-gradient-to-r from-sky-500/15 via-[#0e193c]/85 to-[#0b1430]/85 border-sky-300/30 shadow-[0_0_24px_-4px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(186,230,253,0.18)]"
+          : "bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(12,20,44,0.75)] to-[rgba(15,24,52,0.70)] border-white/[0.11] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-sky-300/25 hover:from-[rgba(22,34,74,0.85)] hover:to-[rgba(18,28,62,0.75)]"
       )}
-      aria-hidden="true"
     >
-      <svg viewBox="0 0 30 48" className="w-full h-12 overflow-visible">
-        <defs>
-          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor={primary} stopOpacity="0.45" />
-            <stop offset="50%" stopColor="#BAE6FD" stopOpacity="1" />
-            <stop offset="100%" stopColor={secondary} stopOpacity="0.55" />
-          </linearGradient>
-        </defs>
+      {/* Left Active Cyan Indicator Bar (thin 2px soft left light bar) */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute left-0 top-2.5 bottom-2.5 w-[2px] rounded-r-full transition-all duration-150",
+          isSelected
+            ? "bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.6)] opacity-100"
+            : "bg-white/10 opacity-0 group-hover:opacity-40"
+        )}
+      />
 
-        <path
-          d={curveTop}
-          fill="none"
-          stroke={primary}
-          strokeOpacity={active || highlighted ? "0.24" : "0.12"}
-          strokeWidth="1.25"
-        />
-        <path
-          d={curveBottom}
-          fill="none"
-          stroke={secondary}
-          strokeOpacity={active || highlighted ? "0.22" : "0.1"}
-          strokeWidth="1.25"
-        />
-        <line
-          x1="2"
-          y1="24"
-          x2="28"
-          y2="24"
-          stroke="rgba(148, 163, 184, 0.25)"
-          strokeWidth="1"
-          strokeDasharray="2 3"
-        />
+      <div className="flex items-start justify-between gap-2.5 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+          {/* Bus Tap Node + Stage Icon */}
+          <div
+            className={cn(
+              "relative z-10 size-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors",
+              active ? theme.iconWellActive : theme.iconWellInactive
+            )}
+          >
+            <span className="material-symbols-outlined text-[17px]">
+              {icon}
+            </span>
+          </div>
 
-        {(active || highlighted) && (
-          <path
-            d={curveTop}
-            fill="none"
-            stroke={primary}
-            strokeOpacity={highlighted ? "0.4" : "0.25"}
-            strokeWidth="4.5"
-            strokeLinecap="round"
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+              <span className="font-mono text-[11px] font-bold text-slate-400 tabular-nums">
+                {code}
+              </span>
+              <span className="text-sm font-bold text-text-main leading-tight whitespace-normal">
+                {name}
+              </span>
+
+              {isHeadroom && (
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-1.5 py-[1px] font-mono text-[10px] font-semibold shrink-0",
+                    headroomRunning
+                      ? "border-sky-300/30 bg-sky-400/10 text-sky-200"
+                      : headroomStarting
+                        ? "border-amber-300/30 bg-amber-400/10 text-amber-200"
+                        : "border-white/[0.08] bg-white/[0.03] text-slate-400"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      headroomRunning
+                        ? "bg-sky-300/90 shadow-[0_0_6px_#38bdf8]"
+                        : headroomStarting
+                          ? "bg-amber-300 animate-pulse"
+                          : "bg-slate-500"
+                    )}
+                  />
+                  {headroomRunning
+                    ? `${headroomPortLabel} Online`
+                    : headroomStarting
+                      ? "Đang bật"
+                      : `${headroomPortLabel} Offline`}
+                </span>
+              )}
+            </div>
+
+            <p className="text-xs text-slate-400 leading-snug">
+              {role}
+            </p>
+
+            {/* Quiet Crisp Monospaced Inline Telemetry */}
+            {isOutput ? (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[11px] tabular-nums text-slate-400">
+                <span>{requests.toLocaleString()} lượt</span>
+                <span className="text-slate-600 select-none">·</span>
+                <span className={active ? "text-sky-200/90 font-medium" : "text-slate-500"}>
+                  {active ? levelLabel : "Tắt"}
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[11px] tabular-nums text-slate-400">
+                <span>{hits.toLocaleString()} lượt</span>
+                <span className="text-slate-600 select-none">·</span>
+                <span className={hits > 0 || tokensSaved > 0 ? "text-emerald-200/90 font-medium" : "text-slate-500"}>
+                  -{fmtCompact(tokensSaved)} tok
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Unified Soft Switch */}
+        <div className="pt-0.5 shrink-0">
+          <SoftSwitch
+            active={active}
+            onClick={onToggle}
+            label={`Bật hoặc tắt tầng ${code} ${name}`}
           />
-        )}
-
-        <path
-          d={curveTop}
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth={active || highlighted ? "2.1" : "1.2"}
-          strokeLinecap="round"
-          strokeDasharray="8 10"
-          className={cn(
-            (active || highlighted) && !paused ? "hud-flow-beam-active" : "opacity-35"
-          )}
-        />
-        <path
-          d={curveBottom}
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth={active || highlighted ? "1.6" : "1"}
-          strokeLinecap="round"
-          strokeDasharray="6 12"
-          className={cn(
-            (active || highlighted) && !paused ? "hud-flow-beam-slow" : "opacity-25"
-          )}
-        />
-
-        {(active || highlighted) && !paused && (
-          <g className="hud-flow-packet">
-            <circle r="3.6" fill={primary} fillOpacity="0.28">
-              <animateMotion dur={dur} repeatCount="indefinite" path={curveTop} />
-            </circle>
-            <circle r="1.8" fill="#BAE6FD">
-              <animateMotion dur={dur} repeatCount="indefinite" path={curveTop} />
-            </circle>
-            <circle r="1.3" fill={secondary} fillOpacity="0.85">
-              <animateMotion dur="2.0s" repeatCount="indefinite" path={curveBottom} />
-            </circle>
-          </g>
-        )}
-
-        <circle cx="3" cy="24" r="2.2" fill={active || highlighted ? primary : "rgba(148,163,184,0.4)"} />
-        <circle cx="27" cy="24" r="2.2" fill={active || highlighted ? secondary : "rgba(148,163,184,0.4)"} />
-      </svg>
-      {label && (
-        <span className="absolute bottom-1 z-10 rounded bg-black/75 px-1 py-[1px] font-mono text-[9px] font-bold text-emerald-300 border border-white/10 whitespace-nowrap">
-          {label}
-        </span>
-      )}
+        </div>
+      </div>
     </div>
   );
-}
+});
 
 /**
- * 5-station Optical Signal Rail for /dashboard/token-saver.
- * Zero text truncation on any station title or description.
+ * Interactive Vertical 6-Stage Sequential Optical Flow Circuit (01 -> 06)
+ * for /dashboard/token-saver.
  */
-export default function TokenSaverFlowCircuit({
+function TokenSaverFlowCircuit({
+  selectedStageId = "rtk",
+  onSelectStage,
   rtkEnabled = true,
   onToggleRtk,
   toonEnabled = true,
@@ -129,12 +239,15 @@ export default function TokenSaverFlowCircuit({
   onToggleToolDedup,
   headroomEnabled = false,
   headroomRunning = false,
+  headroomStarting = false,
+  headroomPortLabel = ":8787",
   onToggleHeadroom,
   cavemanEnabled = false,
   cavemanLevel = "full",
   onToggleCaveman,
   ponytailEnabled = false,
   ponytailLevel = "full",
+  onTogglePonytail,
   customPromptEnabled = false,
   claudeCacheTtl = "5m",
   realStats = null,
@@ -146,12 +259,10 @@ export default function TokenSaverFlowCircuit({
   const realSavedPct = hasRealStats
     ? Math.max(0, Math.min(100, Math.round(Number(realStats?.totals?.avgSavedPct) || 0)))
     : null;
-  const realLayer1Hits =
-    (Number(realStats?.byLayer?.rtk?.hits) || 0) +
-    (Number(realStats?.byLayer?.toon?.hits) || 0) +
-    (Number(realStats?.byLayer?.dedup?.hits) || 0);
-  const realHeadroomHits = Number(realStats?.byLayer?.headroom?.hits) || 0;
 
+  const byLayer = realStats?.byLayer || {};
+
+  // Theoretical estimate fallback when no measured requests in period
   let layer1Factor = 1;
   if (rtkEnabled) layer1Factor *= 0.55;
   if (toonEnabled) layer1Factor *= 0.85;
@@ -165,454 +276,206 @@ export default function TokenSaverFlowCircuit({
 
   const estimatedPct = Math.max(12, Math.round(ratio));
   const savedPct = Math.max(0, 100 - estimatedPct);
-  const layer1SavedPct = Math.max(0, Math.round((1 - layer1Factor) * 100));
-  const layer1ActiveCount = [rtkEnabled, toonEnabled, toolDedupEnabled].filter(Boolean).length;
-  const layer1Active = layer1ActiveCount > 0;
-  const outputEnabled = Boolean(cavemanEnabled || ponytailEnabled);
-  const activeCount = [
-    rtkEnabled,
-    toonEnabled,
-    toolDedupEnabled,
-    headroomEnabled,
-    cavemanEnabled,
-    ponytailEnabled,
-    customPromptEnabled,
-  ].filter(Boolean).length;
-
-  const layer1Parts = [
-    rtkEnabled && "RTK",
-    toonEnabled && "TOON",
-    toolDedupEnabled && (toolDedupMode === "recency" ? "Dedup (R)" : "Dedup (C)"),
-  ].filter(Boolean);
-
-  const layer1Subtitle = layer1Parts.length > 0
-    ? layer1Parts.join(" + ")
-    : "Chưa kích hoạt";
-
-  const outputSubtitle = cavemanEnabled && ponytailEnabled
-    ? `Caveman (${cavemanLevel}) + Ponytail`
-    : cavemanEnabled
-      ? `Caveman · ${cavemanLevel.toUpperCase()}`
-      : ponytailEnabled
-        ? `Ponytail · ${ponytailLevel.toUpperCase()}`
-        : "Chưa kích hoạt";
 
   const displaySavedPct = hasRealStats ? realSavedPct : savedPct;
   const displayEstimatedPct = hasRealStats ? Math.max(0, 100 - realSavedPct) : estimatedPct;
 
+  const stages = [
+    {
+      id: "rtk",
+      code: "01",
+      name: "RTK",
+      role: "Lọc lệnh & công cụ terminal",
+      icon: "terminal",
+      kind: "input",
+      active: rtkEnabled,
+      onToggle: onToggleRtk,
+      hits: Number(byLayer.rtk?.hits) || 0,
+      tokensSaved: Number(byLayer.rtk?.tokensSaved) || 0,
+    },
+    {
+      id: "toon",
+      code: "02",
+      name: "TOON",
+      role: "Nén mảng JSON dạng bảng",
+      icon: "table_chart",
+      kind: "input",
+      active: toonEnabled,
+      onToggle: onToggleToon,
+      hits: Number(byLayer.toon?.hits) || 0,
+      tokensSaved: Number(byLayer.toon?.tokensSaved) || 0,
+    },
+    {
+      id: "toolDedup",
+      code: "03",
+      name: "Tool Dedup",
+      role:
+        toolDedupMode === "recency"
+          ? "Khử trùng lặp · Ưu tiên mới nhất"
+          : "Khử trùng lặp · Giữ Cache-Safe",
+      icon: "content_copy",
+      kind: "input",
+      active: toolDedupEnabled,
+      onToggle: onToggleToolDedup,
+      hits: Number(byLayer.dedup?.hits) || 0,
+      tokensSaved: Number(byLayer.dedup?.tokensSaved) || 0,
+    },
+    {
+      id: "headroom",
+      code: "04",
+      name: `Headroom ${headroomPortLabel}`,
+      role: "Nén ngữ cảnh hội thoại đa tầng",
+      icon: "compress",
+      kind: "headroom",
+      active: headroomEnabled,
+      onToggle: onToggleHeadroom,
+      hits: Number(byLayer.headroom?.hits) || 0,
+      tokensSaved: Number(byLayer.headroom?.tokensSaved) || 0,
+    },
+    {
+      id: "caveman",
+      code: "05",
+      name: "Output Compressor",
+      role: "Nén phản hồi LLM (Caveman)",
+      icon: "psychology_alt",
+      kind: "output",
+      active: cavemanEnabled,
+      onToggle: onToggleCaveman,
+      requests: Number(byLayer.caveman?.requests) || 0,
+      levelLabel: String(cavemanLevel || "full").toUpperCase(),
+    },
+    {
+      id: "ponytail",
+      code: "06",
+      name: "Senior Code Opt",
+      role: "Code tối giản chuẩn Senior (Ponytail)",
+      icon: "code_blocks",
+      kind: "output",
+      active: ponytailEnabled,
+      onToggle: onTogglePonytail,
+      requests: Number(byLayer.ponytail?.requests) || 0,
+      levelLabel: String(ponytailLevel || "full").toUpperCase(),
+    },
+  ];
+
+  const activeStageCount = stages.filter((s) => s.active).length;
+
   return (
-    <FlowDeck
-      storageKey="token-saver"
-      title="Sơ đồ nén Token trực tiếp"
-      badge="Nhấp node để bật / tắt"
-      statusLabel={
-        hasRealStats
-          ? `Thực tế -${realSavedPct}%`
-          : savedPct > 0
-            ? `Giảm ~${savedPct}%`
-            : "Chưa nén"
-      }
-      statusAccent={displaySavedPct >= 45 ? "emerald" : displaySavedPct > 0 ? "cyan" : "amber"}
-      accent={displaySavedPct >= 45 ? "emerald" : "cyan"}
-      borderBeam={activeCount > 0}
-      className="glass-panel-elevated !rounded-2xl border-sky-400/20"
+    <aside
+      aria-label="Khung đường ống quang học 6 tầng nén"
+      className="relative rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)] overflow-hidden transform-gpu isolate"
     >
-      {({ hoveredIndex, setHoveredIndex }) => {
-        const isHighlighted = (idx) => hoveredIndex !== null && Math.abs(hoveredIndex - idx) <= 1;
-        const isDimmed = (idx) => hoveredIndex !== null && Math.abs(hoveredIndex - idx) > 1;
+      {/* Prismatic Sheen Signature Tokens */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
 
-        return (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)_22px_minmax(0,1fr)] items-stretch gap-3 xl:gap-0">
-            {/* Station 01: Prompt gốc */}
-            <div
-              onMouseEnter={() => setHoveredIndex(0)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              className={cn(
-                "glass-well relative flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all duration-200",
-                "border backdrop-blur-md",
-                isHighlighted(0)
-                  ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-                  : isDimmed(0)
-                    ? "opacity-60 border-white/[0.08]"
-                    : "border-white/10 hover:border-sky-400/40"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-text-muted">
-                    <span className="material-symbols-outlined text-[18px]">input</span>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      01 · Đầu vào
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      Prompt gốc
-                    </h3>
-                  </div>
-                </div>
-
-                <span className="shrink-0 rounded-full border border-white/12 bg-white/[0.04] px-2 py-0.5 font-mono text-[9.5px] font-bold text-text-muted">
-                  100%
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="text-[11px] text-text-muted">Ngữ cảnh &amp; log nguyên bản</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted">
-                <span>Luồng chuẩn</span>
-                <span className="font-mono text-slate-400">Không nén</span>
-              </div>
-            </div>
-
-            <SignalBeam
-              active={layer1Active || activeCount > 0}
-              paused={motionPaused}
-              highlighted={hoveredIndex === 0 || hoveredIndex === 1}
-              dimmed={hoveredIndex !== null && hoveredIndex > 2}
-              label={layer1SavedPct > 0 ? `-${layer1SavedPct}%` : ""}
-            />
-
-            {/* Station 02: Lọc tầng 1 */}
-            <div
-              onMouseEnter={() => setHoveredIndex(1)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => {
-                playHudSound("toggle");
-                onToggleRtk?.(!rtkEnabled);
-              }}
-              className={cn(
-                "glass-well relative flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all duration-200 cursor-pointer select-none",
-                "border backdrop-blur-md",
-                isHighlighted(1)
-                  ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-                  : isDimmed(1)
-                    ? "opacity-60 border-white/[0.08]"
-                    : layer1Active
-                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
-                      : "border-white/10 hover:border-sky-400/40"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      layer1Active
-                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                        : "border-white/10 bg-white/[0.04] text-text-muted"
-                    )}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">terminal</span>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      02 · Lọc tầng 1
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      RTK · TOON · Dedup
-                    </h3>
-                  </div>
-                </div>
-
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold",
-                    layer1Active
-                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                      : "border-white/12 bg-white/[0.04] text-text-muted"
-                  )}
-                >
-                  {layer1ActiveCount}/3 BẬT
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="font-mono text-[10.5px] text-emerald-300 truncate">
-                  {layer1Subtitle}
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <div className="flex flex-wrap items-center gap-1">
-                  {[
-                    { key: "rtk", label: "RTK", enabled: rtkEnabled, toggle: onToggleRtk },
-                    { key: "toon", label: "TOON", enabled: toonEnabled, toggle: onToggleToon },
-                    { key: "dedup", label: "Dedup", enabled: toolDedupEnabled, toggle: onToggleToolDedup },
-                  ].map((pill) => (
-                    <button
-                      key={pill.key}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        playHudSound("toggle");
-                        pill.toggle?.(!pill.enabled);
-                      }}
-                      className={cn(
-                        "rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] font-bold transition-colors cursor-pointer",
-                        pill.enabled
-                          ? "border-emerald-400/45 bg-emerald-500/15 text-emerald-300"
-                          : "border-white/10 bg-white/[0.04] text-text-muted hover:text-text-main"
-                      )}
-                      title={`Bật/tắt ${pill.label}`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
-                {hasRealStats && (
-                  <span className="font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
-                    {realLayer1Hits} hits
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <SignalBeam
-              active={headroomEnabled || outputEnabled}
-              paused={motionPaused}
-              highlighted={hoveredIndex === 1 || hoveredIndex === 2}
-              dimmed={hoveredIndex !== null && (hoveredIndex < 1 || hoveredIndex > 3)}
-              label={headroomEnabled ? "-35%" : ""}
-            />
-
-            {/* Station 03: Headroom :8787 */}
-            <div
-              onMouseEnter={() => setHoveredIndex(2)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => {
-                playHudSound("toggle");
-                onToggleHeadroom?.(!headroomEnabled);
-              }}
-              className={cn(
-                "glass-well relative flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all duration-200 cursor-pointer select-none",
-                "border backdrop-blur-md",
-                isHighlighted(2)
-                  ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-                  : isDimmed(2)
-                    ? "opacity-60 border-white/[0.08]"
-                    : headroomEnabled
-                      ? headroomRunning
-                        ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
-                        : "border-amber-400/40 shadow-[0_0_18px_rgba(251,191,36,0.16)]"
-                      : "border-white/10 hover:border-sky-400/40"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      headroomEnabled && headroomRunning
-                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                        : headroomEnabled
-                          ? "border-amber-400/35 bg-amber-500/12 text-amber-300"
-                          : "border-white/10 bg-white/[0.04] text-text-muted"
-                    )}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">compress</span>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      03 · Ngữ cảnh
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      Headroom :8787
-                    </h3>
-                  </div>
-                </div>
-
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase",
-                    headroomEnabled && headroomRunning
-                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                      : headroomEnabled
-                        ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
-                        : "border-white/12 bg-white/[0.04] text-text-muted"
-                  )}
-                >
-                  {headroomEnabled ? (headroomRunning ? "ONLINE" : "CHỜ PROXY") : "TẮT"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="text-[11px] text-sky-300 font-mono">
-                  {headroomEnabled ? (headroomRunning ? "Proxy :8787 đang nén" : "Proxy đang chờ bật") : "Nhấp để kích hoạt"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-text-muted">
-                  {hasRealStats ? `${realHeadroomHits} hits thực tế` : "Nén ngữ cảnh dài"}
-                </span>
-                <span className="text-sky-300 font-semibold">{headroomEnabled ? "Bật" : "Tắt"}</span>
-              </div>
-            </div>
-
-            <SignalBeam
-              active={outputEnabled || savedPct > 0}
-              paused={motionPaused}
-              highlighted={hoveredIndex === 2 || hoveredIndex === 3}
-              dimmed={hoveredIndex !== null && hoveredIndex < 2}
-              label={cavemanEnabled ? "-50%" : ponytailEnabled ? "-28%" : ""}
-            />
-
-            {/* Station 04: Caveman & Ponytail */}
-            <div
-              onMouseEnter={() => setHoveredIndex(3)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              onClick={() => {
-                playHudSound("toggle");
-                onToggleCaveman?.(!cavemanEnabled);
-              }}
-              className={cn(
-                "glass-well relative flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all duration-200 cursor-pointer select-none",
-                "border backdrop-blur-md",
-                isHighlighted(3)
-                  ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-                  : isDimmed(3)
-                    ? "opacity-60 border-white/[0.08]"
-                    : outputEnabled
-                      ? "border-indigo-400/40 shadow-[0_0_18px_rgba(99,102,241,0.16)]"
-                      : "border-white/10 hover:border-sky-400/40"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      outputEnabled
-                        ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-300"
-                        : "border-white/10 bg-white/[0.04] text-text-muted"
-                    )}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">psychology_alt</span>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      04 · Đầu ra
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      Caveman &amp; Ponytail
-                    </h3>
-                  </div>
-                </div>
-
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase",
-                    outputEnabled
-                      ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-300"
-                      : "border-white/12 bg-white/[0.04] text-text-muted"
-                  )}
-                >
-                  {outputEnabled ? "BẬT" : "TẮT"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.08] bg-black/35 px-2.5 py-1.5 min-w-0">
-                <span className="font-mono text-[10.5px] text-indigo-200 truncate">
-                  {outputSubtitle}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-text-muted">Cô đọng phản hồi</span>
-                <span className="text-sky-300 font-semibold">{cavemanEnabled ? "Caveman ON" : "Bật →"}</span>
-              </div>
-            </div>
-
-            <SignalBeam
-              active={savedPct > 0}
-              paused={motionPaused}
-              highlighted={hoveredIndex === 3 || hoveredIndex === 4}
-              dimmed={hoveredIndex !== null && hoveredIndex < 3}
-            />
-
-            {/* Station 05: Thực tế / Ước tính nén */}
-            <div
-              onMouseEnter={() => setHoveredIndex(4)}
-              onMouseLeave={() => setHoveredIndex(null)}
-              className={cn(
-                "glass-well relative flex flex-col justify-between gap-2.5 rounded-xl p-3.5 transition-all duration-200",
-                "border backdrop-blur-md",
-                isHighlighted(4)
-                  ? "border-sky-400/70 ring-1 ring-sky-400/35 shadow-[0_0_24px_rgba(56,189,248,0.22)] -translate-y-0.5"
-                  : isDimmed(4)
-                    ? "opacity-60 border-white/[0.08]"
-                    : displaySavedPct >= 45
-                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
-                      : "border-white/10 hover:border-sky-400/40"
-              )}
-            >
-              <div className="flex items-start justify-between gap-2 min-w-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className={cn(
-                      "flex size-8 shrink-0 items-center justify-center rounded-lg border",
-                      displaySavedPct >= 45
-                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                        : "border-sky-400/35 bg-sky-500/12 text-sky-300"
-                    )}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">speed</span>
-                  </div>
-                  <div className="min-w-0">
-                    <span className="block font-mono text-[9.5px] uppercase tracking-wider text-text-muted">
-                      {hasRealStats ? "05 · Thực tế" : "05 · Ước tính"}
-                    </span>
-                    <h3 className="text-xs sm:text-sm font-bold text-text-main whitespace-normal leading-tight">
-                      Đầu ra ~{displayEstimatedPct}%
-                    </h3>
-                  </div>
-                </div>
-
-                <span
-                  className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-bold whitespace-nowrap",
-                    displaySavedPct >= 45
-                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
-                      : "border-sky-400/35 bg-sky-500/12 text-sky-300"
-                  )}
-                >
-                  -{displaySavedPct}%
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
-                  <div
-                    className={cn(
-                      "h-full rounded-full transition-all duration-300",
-                      displaySavedPct >= 45
-                        ? "bg-gradient-to-r from-emerald-400 to-sky-400 shadow-[0_0_10px_#34d399]"
-                        : "bg-gradient-to-r from-sky-400 to-indigo-400"
-                    )}
-                    style={{ width: `${Math.max(12, displayEstimatedPct)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 text-[10.5px] text-text-muted">
-                {hasRealStats ? (
-                  <span className="font-mono text-emerald-300 font-semibold">
-                    {compressedRequests} req đã đo
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded border border-white/10 bg-white/[0.04] px-1.5 py-[1px] font-mono text-[9.5px] text-text-muted">
-                    Ước tính lý thuyết
-                  </span>
-                )}
-                <span className="font-mono text-slate-300">TTL {claudeCacheTtl.toUpperCase()}</span>
-              </div>
+      {/* Top Inlet Cap */}
+      <div className="px-4 py-3 border-b border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="relative flex items-center justify-center size-6 rounded-md border border-white/[0.08] bg-white/[0.04] text-slate-300 shrink-0">
+            <span className="material-symbols-outlined text-[15px]">input</span>
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
+                Prompt gốc
+              </span>
+              <span className="font-mono text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.08] text-slate-300 tabular-nums">
+                100%
+              </span>
             </div>
           </div>
-        );
-      }}
-    </FlowDeck>
+        </div>
+
+        <span className="text-[11px] text-slate-400 shrink-0">
+          Chọn tầng để tinh chỉnh
+        </span>
+      </div>
+
+      {/* Sequential 6-Stage Optical Signal Flow Rack */}
+      <div
+        className="relative p-3 sm:p-3.5 space-y-2 overscroll-contain touch-pan-y"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        {/* Delicate Luminous 1px Fiber Spine */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-[27px] sm:left-[29px] top-0 bottom-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+        />
+        {activeStageCount > 0 && !motionPaused && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[26px] sm:left-[28px] top-2 bottom-2 w-[3px] overflow-hidden opacity-50"
+          >
+            <span className="block w-full h-10 rounded-full bg-gradient-to-b from-transparent via-sky-300 to-transparent animate-pulse" />
+          </div>
+        )}
+
+        {stages.map((stage) => (
+          <StageItem
+            key={stage.id}
+            {...stage}
+            isSelected={selectedStageId === stage.id}
+            onSelectStage={onSelectStage}
+            headroomRunning={headroomRunning}
+            headroomStarting={headroomStarting}
+            headroomPortLabel={headroomPortLabel}
+          />
+        ))}
+      </div>
+
+      {/* Bottom Outlet Summary Gauge */}
+      <div className="px-4 py-3 border-t border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="material-symbols-outlined text-[16px] text-sky-300 shrink-0">
+              speed
+            </span>
+            <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
+              {hasRealStats ? "Đầu ra thực tế" : "Đầu ra ước tính"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 font-mono text-xs tabular-nums shrink-0">
+            <span className="font-bold text-text-main">~{displayEstimatedPct}%</span>
+            <span
+              className={cn(
+                "rounded-full border px-2 py-0.5 text-[11px] font-bold",
+                displaySavedPct >= 45
+                  ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200/90"
+                  : displaySavedPct > 0
+                    ? "border-sky-300/30 bg-sky-400/10 text-sky-200/90"
+                    : "border-white/10 bg-white/[0.04] text-slate-400"
+              )}
+            >
+              -{displaySavedPct}%
+            </span>
+          </div>
+        </div>
+
+        <div className="relative h-2 w-full rounded-full bg-[rgba(8,14,32,0.85)] border border-white/[0.10] overflow-hidden">
+          <div
+            className={cn(
+              "h-full rounded-full transition-all duration-300",
+              displaySavedPct >= 45
+                ? "bg-gradient-to-r from-sky-400/80 to-emerald-300/80 shadow-[0_0_8px_rgba(56,189,248,0.25)]"
+                : "bg-gradient-to-r from-sky-400/60 to-indigo-400/60"
+            )}
+            style={{ width: `${Math.max(10, displayEstimatedPct)}%` }}
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span className="font-mono tabular-nums">
+            {hasRealStats ? `${compressedRequests} req đã đo` : "Ước tính lý thuyết"}
+          </span>
+          <span className="font-mono text-slate-400 tabular-nums">
+            Claude Cache TTL {claudeCacheTtl.toUpperCase()}
+          </span>
+        </div>
+      </div>
+    </aside>
   );
 }
+
+export default memo(TokenSaverFlowCircuit);

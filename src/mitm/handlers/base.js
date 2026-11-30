@@ -1,5 +1,11 @@
-const { log, err } = require("../logger");
-const { isAutoFailSafeEnabled } = require("../dbReader");
+const { log } = require("../logger");
+const {
+  isAutoFailSafeEnabled,
+  isFallbackOn429Enabled,
+  getDynamicRouterApiKey,
+  getDynamicRouterBaseUrl,
+  appendBridgeEvent,
+} = require("../dbReader");
 const { isRouterTransportError } = require("../routerMonitor");
 
 const DEFAULT_LOCAL_ROUTER = "http://127.0.0.1:20128";
@@ -20,9 +26,24 @@ function getRouterMonitor() {
 
 // Headers that must not be forwarded to 9Router
 const STRIP_HEADERS = new Set([
-  "host", "content-length", "connection", "transfer-encoding",
-  "content-type", "authorization"
+  "host", "content-length", "connection", "keep-alive", "transfer-encoding",
+  "upgrade", "proxy-connection", "te", "content-type", "authorization"
 ]);
+
+const HTTP1_HOP_BY_HOP_HEADERS = new Set([
+  "connection", "keep-alive", "transfer-encoding", "upgrade", "proxy-connection"
+]);
+
+function buildClientResponseHeaders(baseHeaders, res) {
+  if (!res?.stream) return baseHeaders;
+  const out = {};
+  for (const [k, v] of Object.entries(baseHeaders)) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+    out[k] = v;
+  }
+  return out;
+}
 
 /**
  * Send body to 9Router at the given path and return the fetch Response object.
@@ -30,16 +51,21 @@ const STRIP_HEADERS = new Set([
  */
 async function fetchRouter(openaiBody, path = "/v1/chat/completions", clientHeaders = {}, signal = undefined) {
   const forwarded = {};
-  for (const [k, v] of Object.entries(clientHeaders)) {
-    if (!STRIP_HEADERS.has(k.toLowerCase())) forwarded[k] = v;
+  for (const [k, v] of Object.entries(clientHeaders || {})) {
+    const lk = k.toLowerCase();
+    if (lk.startsWith(":") || STRIP_HEADERS.has(lk)) continue;
+    forwarded[k] = v;
   }
 
-  const response = await fetch(`${ROUTER_BASE}${path}`, {
+  const baseUrl = getDynamicRouterBaseUrl() || ROUTER_BASE;
+  const apiKey = getDynamicRouterApiKey() || API_KEY;
+
+  const response = await fetch(`${baseUrl}${path}`, {
     method: "POST",
     headers: {
       ...forwarded,
       "Content-Type": "application/json",
-      ...(API_KEY && { "Authorization": `Bearer ${API_KEY}` })
+      ...(apiKey && { "Authorization": `Bearer ${apiKey}` })
     },
     body: JSON.stringify(openaiBody),
     ...(signal ? { signal } : {})
@@ -93,7 +119,17 @@ async function fetchRouterWithFailSafe(openaiBody, path = "/v1/chat/completions"
   }
 }
 
-async function tryFailSafePassthrough(toolName, error, req, res, bodyBuffer, passthrough) {
+const HTTP_FAILSAFE_STATUSES = new Set([401, 403, 404, 408, 500, 502, 503, 504, 529]);
+const HTTP_400_FAILSAFE_RE = /model.*not found|combo|no active|provider.*not found|unsupported model|invalid api key/i;
+
+function shouldTriggerHttpFailSafe(status, bodyText = "", fallbackOn429 = false) {
+  if (HTTP_FAILSAFE_STATUSES.has(status)) return true;
+  if (status === 400) return HTTP_400_FAILSAFE_RE.test(String(bodyText || ""));
+  if (status === 429) return fallbackOn429 === true;
+  return false;
+}
+
+async function tryFailSafePassthrough(toolName, error, req, res, bodyBuffer, passthrough, meta = {}) {
   if (
     !isAutoFailSafeEnabled() ||
     typeof passthrough !== "function" ||
@@ -107,11 +143,67 @@ async function tryFailSafePassthrough(toolName, error, req, res, bodyBuffer, pas
   }
 
   log(`⚡ [Fail-Safe] [${toolName}] 9Router unreachable (${error.message}) → direct passthrough`);
+  appendBridgeEvent({
+    type: "failsafe-transport",
+    tool: toolName,
+    status: null,
+    model: meta?.model || null,
+    mappedModel: meta?.mappedModel || null,
+    reason: error?.message || error?.code || "transport-error",
+  });
   const passthroughPromise = passthrough(req, res, bodyBuffer);
   if (activeRouterMonitor && typeof activeRouterMonitor.reportTransportFailure === "function") {
     activeRouterMonitor.reportTransportFailure(error.message || error.code || "transport-error");
   }
   await passthroughPromise;
+  return true;
+}
+
+async function tryHttpFailSafePassthrough(toolName, routerRes, req, res, bodyBuffer, passthrough, meta = {}) {
+  if (
+    !isAutoFailSafeEnabled() ||
+    typeof passthrough !== "function" ||
+    !routerRes ||
+    routerRes.ok ||
+    !res ||
+    res.headersSent ||
+    res.destroyed ||
+    res.writableEnded
+  ) {
+    return false;
+  }
+
+  let errText = "";
+  try {
+    if (typeof routerRes.clone === "function") {
+      errText = await routerRes.clone().text().catch(() => "");
+    } else if (typeof routerRes.text === "function") {
+      errText = await routerRes.text().catch(() => "");
+      routerRes.__cachedErrorText = errText;
+    }
+  } catch {
+    errText = "";
+  }
+
+  if (!shouldTriggerHttpFailSafe(routerRes.status, errText, isFallbackOn429Enabled())) {
+    return false;
+  }
+
+  try {
+    await routerRes.body?.cancel?.();
+  } catch { /* ignore */ }
+
+  log(`⚡ [Fail-Safe] [${toolName}] 9Router HTTP ${routerRes.status} → direct passthrough`);
+  appendBridgeEvent({
+    type: "failsafe-http",
+    tool: toolName,
+    status: routerRes.status,
+    model: meta?.model || null,
+    mappedModel: meta?.mappedModel || null,
+    reason: errText ? errText.slice(0, 200) : `HTTP ${routerRes.status}`,
+  });
+
+  await passthrough(req, res, bodyBuffer);
   return true;
 }
 
@@ -122,8 +214,9 @@ async function tryFailSafePassthrough(toolName, error, req, res, bodyBuffer, pas
 async function pipeSSE(routerRes, res, dumper) {
   const ct = routerRes.headers.get("content-type") || "application/json";
   const status = routerRes.status || 200;
-  const resHeaders = { "Content-Type": ct, "Cache-Control": "no-cache", "Connection": "keep-alive" };
-  if (ct.includes("text/event-stream")) resHeaders["X-Accel-Buffering"] = "no";
+  const rawHeaders = { "Content-Type": ct, "Cache-Control": "no-cache", "Connection": "keep-alive" };
+  if (ct.includes("text/event-stream")) rawHeaders["X-Accel-Buffering"] = "no";
+  const resHeaders = buildClientResponseHeaders(rawHeaders, res);
   res.writeHead(status, resHeaders);
   if (dumper) dumper.writeHeader(routerRes.status, Object.fromEntries(routerRes.headers));
 
@@ -132,8 +225,10 @@ async function pipeSSE(routerRes, res, dumper) {
     res.socket.setNoDelay(true);
   }
 
-  if (!routerRes.body) {
-    const text = await routerRes.text().catch(() => "");
+  if (routerRes.__cachedErrorText !== undefined || !routerRes.body) {
+    const text = routerRes.__cachedErrorText !== undefined
+      ? routerRes.__cachedErrorText
+      : await routerRes.text().catch(() => "");
     if (dumper) { dumper.writeChunk(text); dumper.end(); }
     res.end(text);
     return;
@@ -171,16 +266,20 @@ async function pipeSSE(routerRes, res, dumper) {
  */
 async function pipeTransformedSSE(routerRes, res, transformFn, state) {
   const ct = routerRes.headers.get("content-type") || "application/json";
-  const resHeaders = { "Content-Type": ct, "Cache-Control": "no-cache", "Connection": "keep-alive" };
-  if (ct.includes("text/event-stream")) resHeaders["X-Accel-Buffering"] = "no";
+  const rawHeaders = { "Content-Type": ct, "Cache-Control": "no-cache", "Connection": "keep-alive" };
+  if (ct.includes("text/event-stream")) rawHeaders["X-Accel-Buffering"] = "no";
+  const resHeaders = buildClientResponseHeaders(rawHeaders, res);
   res.writeHead(200, resHeaders);
 
   if (res.socket && typeof res.socket.setNoDelay === "function") {
     res.socket.setNoDelay(true);
   }
 
-  if (!routerRes.body) {
-    res.end(await routerRes.text().catch(() => ""));
+  if (routerRes.__cachedErrorText !== undefined || !routerRes.body) {
+    const text = routerRes.__cachedErrorText !== undefined
+      ? routerRes.__cachedErrorText
+      : await routerRes.text().catch(() => "");
+    res.end(text);
     return;
   }
 
@@ -253,19 +352,23 @@ async function pipeTransformedSSE(routerRes, res, transformFn, state) {
  * @param {object} state - Mutable state object shared across chunks and flush
  */
 async function pipeTransformedEventStream(routerRes, res, transformFn, state) {
-  const resHeaders = {
+  const rawHeaders = {
     "Content-Type": "application/vnd.amazon.eventstream",
     "Cache-Control": "no-cache",
     "Connection": "keep-alive"
   };
+  const resHeaders = buildClientResponseHeaders(rawHeaders, res);
   res.writeHead(200, resHeaders);
 
   if (res.socket && typeof res.socket.setNoDelay === "function") {
     res.socket.setNoDelay(true);
   }
 
-  if (!routerRes.body) {
-    res.end(await routerRes.text().catch(() => ""));
+  if (routerRes.__cachedErrorText !== undefined || !routerRes.body) {
+    const text = routerRes.__cachedErrorText !== undefined
+      ? routerRes.__cachedErrorText
+      : await routerRes.text().catch(() => "");
+    res.end(text);
     return;
   }
 
@@ -328,7 +431,9 @@ async function pipeTransformedEventStream(routerRes, res, transformFn, state) {
 module.exports = {
   fetchRouter,
   fetchRouterWithFailSafe,
+  shouldTriggerHttpFailSafe,
   tryFailSafePassthrough,
+  tryHttpFailSafePassthrough,
   setRouterMonitor,
   getRouterMonitor,
   pipeSSE,

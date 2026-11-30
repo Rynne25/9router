@@ -1,4 +1,5 @@
 import { ANTIGRAVITY_IDE_USER_AGENT, ANTIGRAVITY_IDE_VERSION } from "../../../open-sse/providers/shared.js";
+import { proxyAwareFetch } from "../../../open-sse/utils/proxyFetch.js";
 import { exchangeRefreshToken, checkErrorAndVerification } from "./antigravityOAuth.js";
 
 const GENERATE_CONTENT_ENDPOINT = "https://daily-cloudcode-pa.googleapis.com/v1internal:generateContent";
@@ -49,7 +50,7 @@ export async function warmupAccount(connection) {
         },
       };
 
-      const response = await fetch(GENERATE_CONTENT_ENDPOINT, {
+      const response = await proxyAwareFetch(GENERATE_CONTENT_ENDPOINT, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${accessToken}`,
@@ -57,6 +58,7 @@ export async function warmupAccount(connection) {
           "User-Agent": ANTIGRAVITY_IDE_USER_AGENT,
           "X-Client-Name": "antigravity",
           "X-Client-Version": ANTIGRAVITY_IDE_VERSION,
+          "x-request-source": "local",
         },
         body: JSON.stringify(payload),
       });

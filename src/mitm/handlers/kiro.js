@@ -1,6 +1,11 @@
 const { err } = require("../logger");
 const { IS_DEV } = require("../config");
-const { fetchRouterWithFailSafe, tryFailSafePassthrough, pipeTransformedEventStream } = require("./base");
+const {
+  fetchRouterWithFailSafe,
+  tryFailSafePassthrough,
+  tryHttpFailSafePassthrough,
+  pipeTransformedEventStream,
+} = require("./base");
 const fs = require("fs");
 const path = require("path");
 
@@ -516,6 +521,7 @@ function emitFinish(state) {
  * @param {string} mappedModel - Model name after MITM alias mapping
  */
 async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
+  let originalModel = null;
   try {
     // Detect and handle binary data (e.g., continuation requests with EventStream frames)
     if (isBinaryEventStream(bodyBuffer)) {
@@ -525,6 +531,7 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
     }
     
     const body = JSON.parse(bodyBuffer.toString());
+    originalModel = body.conversationState?.currentMessage?.userInputMessage?.modelId || null;
 
     // 1 + 2: CodeWhisperer → OpenAI messages + tools
     const messages = codeWhispererToMessages(body);
@@ -544,13 +551,22 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
 
     // 3: Forward to 9router
     const routerRes = await fetchRouterWithFailSafe(openaiBody, "/v1/chat/completions", req.headers, res);
+    if (await tryHttpFailSafePassthrough("kiro", routerRes, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
+      return;
+    }
 
     // 4 + 5: Re-encode response as AWS EventStream binary using standard pipeline
     const state = initKiroState(mappedModel);
 
     await pipeTransformedEventStream(routerRes, res, convertOpenAIToKiro, state);
   } catch (error) {
-    if (await tryFailSafePassthrough("kiro", error, req, res, bodyBuffer, passthrough)) {
+    if (await tryFailSafePassthrough("kiro", error, req, res, bodyBuffer, passthrough, {
+      model: originalModel,
+      mappedModel,
+    })) {
       return;
     }
     if ((error.name === "AbortError" && !error.__mitmRouterDown) || res.destroyed) {

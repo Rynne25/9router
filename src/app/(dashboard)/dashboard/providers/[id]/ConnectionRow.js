@@ -5,8 +5,9 @@ import { createPortal } from "react-dom";
 import { getStatusVariant as getConnectionStatusVariant } from "@/shared/utils/connectionStatus";
 import { getAntigravityEffectiveTier, getTierBadgeLabel } from "@/shared/utils/antigravityTier";
 import PropTypes from "prop-types";
-import { Badge, Toggle, Tooltip, Modal, Button } from "@/shared/components";
+import { Badge, Tooltip, Modal, Button } from "@/shared/components";
 import { cn } from "@/shared/utils/cn";
+import { SoftToggle } from "../components/ProviderCard";
 import CooldownTimer from "./CooldownTimer";
 
 function ConnectionRow({
@@ -417,19 +418,29 @@ function ConnectionRow({
           : undefined
       }
       className={cn(
-        "glass-well group relative flex min-w-0 flex-col gap-3 rounded-xl border border-white/10 p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
-        "hover:border-sky-400/40 hover:bg-white/[0.03]",
+        "group relative transform-gpu isolate [touch-action:pan-y] flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
+        "hover:border-sky-300/40 hover:from-[rgba(20,32,68,0.76)] hover:to-[rgba(10,18,40,0.88)]",
         showProxyDropdown && "z-30",
         connection.isActive === false && "opacity-60"
       )}
     >
+      {/* Signature Prismatic Edge Sheens */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
+        aria-hidden="true"
+      />
+
       {/* Subtle hover spotlight & top beam accent — isolated from focus-visible outlines */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl opacity-0 transition-opacity duration-300 group-hover:opacity-100"
       >
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-400/70 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-r from-brand-500/[0.04] via-transparent to-transparent" />
+        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-sky-300/65 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-sky-400/[0.05] via-transparent to-transparent" />
       </div>
 
       <div className="relative z-10 flex min-w-0 flex-1 items-start gap-2.5 sm:items-center sm:gap-3">
@@ -559,7 +570,7 @@ function ConnectionRow({
                 {proxyDisplayText}
               </span>
               {maskedProxyUrl && (
-                <code className="max-w-full truncate rounded bg-black/5 px-1 py-0.5 font-mono text-[10px] text-text-muted dark:bg-white/5 sm:max-w-[260px]">
+                <code className="max-w-full truncate rounded border border-white/[0.08] bg-[rgba(14,22,48,0.72)] px-1.5 py-0.5 font-mono text-[10px] text-sky-200/80 sm:max-w-[260px]">
                   {maskedProxyUrl}
                 </code>
               )}
@@ -575,8 +586,8 @@ function ConnectionRow({
 
       <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">
         {isAntigravity && (
-          <div className="mr-1 flex items-center gap-1.5 border-r border-black/10 pr-2 dark:border-white/10">
-            <div className="inline-flex items-center gap-0.5 rounded-lg border border-black/10 bg-black/[0.03] p-0.5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="mr-1 flex items-center gap-1.5 border-r border-white/[0.10] pr-2">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.10] bg-[rgba(14,22,48,0.72)] p-0.5 shadow-sm">
               <Tooltip
                 text={
                   isActive20
@@ -699,7 +710,7 @@ function ConnectionRow({
                   <div
                     ref={proxyDropdownRef}
                     style={proxyDropdownStyle}
-                    className="glass-panel-elevated z-50 min-w-[168px] max-w-[78vw] overflow-y-auto rounded-xl py-1 shadow-2xl"
+                    className="z-50 min-w-[168px] max-w-[78vw] overflow-y-auto rounded-xl border border-white/[0.14] bg-gradient-to-b from-[rgba(18,28,62,0.95)] via-[rgba(12,20,46,0.96)] to-[rgba(8,15,35,0.98)] py-1 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(186,230,253,0.18)]"
                   >
                     <button
                       type="button"
@@ -768,8 +779,7 @@ function ConnectionRow({
           </button>
         </div>
 
-        <Toggle
-          size="sm"
+        <SoftToggle
           checked={connection.isActive ?? true}
           onChange={onToggleActive}
           title={(connection.isActive ?? true) ? "Tắt kết nối" : "Bật kết nối"}
@@ -795,7 +805,7 @@ function ConnectionRow({
               <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Tài khoản
               </label>
-              <div className="rounded-lg border border-border-subtle bg-surface-2 px-3 py-2 font-mono text-xs text-text-main">
+              <div className="rounded-lg border border-white/[0.12] bg-[rgba(14,22,48,0.78)] px-3 py-2 font-mono text-xs text-sky-100">
                 {displayName}
               </div>
             </div>
@@ -830,7 +840,7 @@ function ConnectionRow({
                   {showRawReason ? "Thu gọn" : "Xem chi tiết"}
                 </button>
               </div>
-              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-red-500/30 bg-[#0d1117] p-3 font-mono text-xs text-red-400">
+              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-rose-400/30 bg-[rgba(12,18,40,0.90)] p-3 font-mono text-xs text-rose-300">
                 {showRawReason
                   ? connection.lastError || validationReason
                   : "Vui lòng xác minh tài khoản để tiếp tục."}
@@ -859,24 +869,24 @@ function ConnectionRow({
               </div>
             )}
 
-            <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface-2">
+            <div className="overflow-hidden rounded-lg border border-white/[0.11] bg-[rgba(14,22,48,0.78)]">
               <button
                 type="button"
                 onClick={() => setShowQuickFix(!showQuickFix)}
-                className="flex w-full cursor-pointer items-center justify-between p-2.5 text-xs font-medium text-text-main transition-colors hover:bg-black/5 dark:hover:bg-white/5"
+                className="flex w-full cursor-pointer items-center justify-between p-2.5 text-xs font-medium text-sky-100 transition-colors hover:bg-white/[0.04]"
               >
-                <span className="flex items-center gap-1.5 text-primary">
+                <span className="flex items-center gap-1.5 text-sky-300">
                   <span className="material-symbols-outlined text-[14px]">terminal</span>
                   <span>Sửa nhanh qua Terminal (Xử lý lỗi 403 nội bộ)</span>
                 </span>
-                <span className="material-symbols-outlined text-[16px] text-text-muted">
+                <span className="material-symbols-outlined text-[16px] text-slate-400">
                   {showQuickFix ? "expand_less" : "expand_more"}
                 </span>
               </button>
               {showQuickFix && (
-                <div className="flex flex-col gap-2 border-t border-border-subtle p-3 pt-1">
-                  <div className="flex items-center justify-between rounded border border-white/5 bg-black/40 p-2 font-mono text-[11px]">
-                    <code className="truncate text-primary">gcloud auth login --update-adc</code>
+                <div className="flex flex-col gap-2 border-t border-white/[0.08] p-3 pt-2">
+                  <div className="flex items-center justify-between rounded border border-white/[0.10] bg-[rgba(10,16,36,0.88)] p-2 font-mono text-[11px]">
+                    <code className="truncate text-sky-200">gcloud auth login --update-adc</code>
                     <Button
                       size="xs"
                       variant="ghost"
@@ -886,7 +896,7 @@ function ConnectionRow({
                       {copiedFixCmd ? "Đã chép" : "Chép"}
                     </Button>
                   </div>
-                  <p className="text-[10px] text-text-muted">
+                  <p className="text-[10px] text-slate-400">
                     Lệnh trên sẽ mở trình duyệt để xác thực lại Google Cloud Application Default Credentials (ADC).
                   </p>
                 </div>
