@@ -84,6 +84,16 @@ export function antigravityToOpenAIRequest(model, body, stream) {
   return result;
 }
 
+const GEMINI_PROTO_TYPE_MAP = {
+  0: "object",
+  1: "string",
+  2: "number",
+  3: "integer",
+  4: "boolean",
+  5: "array",
+  6: "object",
+};
+
 const PROTOJSON_INT64_SCHEMA_KEYS = new Set([
   "minLength",
   "maxLength",
@@ -108,9 +118,16 @@ function normalizeSchemaTypes(schema) {
     // enumDescriptions is a Gemini extension unsupported by downstream APIs.
     if (key === "enumDescriptions") continue;
 
-    if (key === "type" && typeof value === "string") {
-      result[key] = value.toLowerCase();
-      continue;
+    if (key === "type") {
+      if (typeof value === "number" && GEMINI_PROTO_TYPE_MAP[value]) {
+        result[key] = GEMINI_PROTO_TYPE_MAP[value];
+        continue;
+      }
+      if (typeof value === "string") {
+        const lower = value.toLowerCase();
+        result[key] = lower === "type_unspecified" ? "object" : lower;
+        continue;
+      }
     }
 
     if (

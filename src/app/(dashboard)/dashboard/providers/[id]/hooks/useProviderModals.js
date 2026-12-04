@@ -11,6 +11,7 @@ export function useProviderModals({ providerId, isOAuth, setShowAgRiskModal, fet
   const [showOAuthModal, setShowOAuthModal] = useState(false);
   const [showXiaomiMimoModal, setShowXiaomiMimoModal] = useState(false);
   const [showIFlowCookieModal, setShowIFlowCookieModal] = useState(false);
+  const [showAIStudio2ApiModal, setShowAIStudio2ApiModal] = useState(false);
   const [showAddApiKeyModal, setShowAddApiKeyModal] = useState(false);
   const [addConnectionError, setAddConnectionError] = useState("");
   const [showBulkImportCodex, setShowBulkImportCodex] = useState(false);
@@ -22,9 +23,13 @@ export function useProviderModals({ providerId, isOAuth, setShowAgRiskModal, fet
   const [scheduleConnection, setScheduleConnection] = useState(null);
 
   const triggerApiKeyConnection = useCallback(() => {
+    if (providerId === "aistudio2api") {
+      setShowAIStudio2ApiModal(true);
+      return;
+    }
     setAddConnectionError("");
     setShowAddApiKeyModal(true);
-  }, []);
+  }, [providerId]);
 
   const triggerOAuthConnection = useCallback(() => {
     if (providerId === "antigravity" && typeof window !== "undefined") {
@@ -37,6 +42,10 @@ export function useProviderModals({ providerId, isOAuth, setShowAgRiskModal, fet
       setShowXiaomiMimoModal(true);
       return;
     }
+    if (providerId === "aistudio2api") {
+      setShowAIStudio2ApiModal(true);
+      return;
+    }
     if (isOAuth) {
       setShowOAuthModal(true);
       return;
@@ -45,12 +54,16 @@ export function useProviderModals({ providerId, isOAuth, setShowAgRiskModal, fet
   }, [providerId, isOAuth, setShowAgRiskModal, triggerApiKeyConnection]);
 
   const triggerAddConnection = useCallback(() => {
+    if (providerId === "aistudio2api") {
+      setShowAIStudio2ApiModal(true);
+      return;
+    }
     if (isOAuth) {
       triggerOAuthConnection();
       return;
     }
     triggerApiKeyConnection();
-  }, [isOAuth, triggerOAuthConnection, triggerApiKeyConnection]);
+  }, [providerId, isOAuth, triggerOAuthConnection, triggerApiKeyConnection]);
 
   const handleAgRiskConfirm = useCallback(() => {
     if (typeof window !== "undefined") {
@@ -76,6 +89,8 @@ export function useProviderModals({ providerId, isOAuth, setShowAgRiskModal, fet
     setShowXiaomiMimoModal,
     showIFlowCookieModal,
     setShowIFlowCookieModal,
+    showAIStudio2ApiModal,
+    setShowAIStudio2ApiModal,
     showAddApiKeyModal,
     setShowAddApiKeyModal,
     addConnectionError,

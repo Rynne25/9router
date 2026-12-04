@@ -1,9 +1,13 @@
 const http = require("http");
 const https = require("https");
 
-const DEFAULT_CHECK_INTERVAL_MS = 2000;
-const DEFAULT_PROBE_TIMEOUT_MS = 1800;
+const DEFAULT_CHECK_INTERVAL_MS = 3000;
+const DEFAULT_PROBE_TIMEOUT_MS = 4500;
 const DEFAULT_FAILURE_THRESHOLD = 3;
+
+function isTransientTimeoutReason(reason) {
+  return reason === "timeout" || reason === "ETIMEDOUT";
+}
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "0.0.0.0"]);
 
@@ -239,6 +243,18 @@ function createRouterMonitor({
       const reason = probe?.reason || "router-unreachable";
       const wasHealthy = routerHealthy;
       consecutiveFailures += 1;
+
+      // Transient probe timeouts while 9Router is under heavy load must not
+      // immediately abort in-flight requests into direct passthrough (which
+      // drains the IDE's main account). Require failureThreshold consecutive
+      // timeouts before declaring the router unhealthy.
+      if (isTransientTimeoutReason(reason) && consecutiveFailures < failureThreshold) {
+        logFn(
+          `⏳ [Fail-Safe] 9Router health probe timed out (${consecutiveFailures}/${failureThreshold}) — keeping routing active`
+        );
+        return;
+      }
+
       routerHealthy = false;
       abortPreHeaderInFlight(reason);
 

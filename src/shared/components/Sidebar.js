@@ -2,19 +2,38 @@
 
 import { memo, useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import PropTypes from "prop-types";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG, UPDATER_CONFIG } from "@/shared/constants/config";
 import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { playHudSound } from "@/shared/utils/hudAudio";
+import { fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import AutoUpdateModal from "./AutoUpdateModal";
 import ThemeToggle from "./ThemeToggle";
 import HeaderLanguage from "./HeaderLanguage";
 import HeaderMenu from "./HeaderMenu";
+
+const ROUTE_WARM_ENDPOINTS = {
+  "/dashboard/mitm": ["/api/cli-tools/antigravity-mitm", "/api/keys", "/api/models/alias"],
+  "/dashboard/providers": ["/api/providers", "/api/provider-nodes"],
+  "/dashboard/providers/antigravity": ["/api/providers", "/api/provider-nodes"],
+  "/dashboard/combos": ["/api/combos", "/api/providers?summary=true"],
+};
+
+function LinkPendingDot() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span
+      aria-hidden="true"
+      className="ml-auto size-1.5 shrink-0 rounded-full bg-sky-300 animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.9)]"
+    />
+  );
+}
 
 const VISIBLE_MEDIA_KINDS = ["embedding", "image", "video", "tts", "stt", "systemone"];
 const IS_DEV = process.env.NODE_ENV === "development";
@@ -91,8 +110,12 @@ function Sidebar({ onClose }) {
   const [isUpdating, setIsUpdating] = useState(false);
   const [shutdownCountdown, setShutdownCountdown] = useState(0);
   const [enableTranslator, setEnableTranslator] = useState(false);
+  const [pendingState, setPendingState] = useState(null);
   const { copied, copy } = useCopyToClipboard(2000);
   const shutdownTimerRef = useRef(null);
+  const prefetchedRoutesRef = useRef(new Set());
+
+  const pendingHref = pendingState && pendingState.from === pathname ? pendingState.href : null;
 
   useEffect(() => {
     return () => {
@@ -136,24 +159,29 @@ function Sidebar({ onClose }) {
     }
   };
 
+  const effectivePath = pendingHref || pathname;
+
   const isActive = (href, exact = false) => {
-    if (!pathname) return false;
+    if (!effectivePath) return false;
     if (exact || href === "/dashboard") {
-      return pathname === "/dashboard";
+      return effectivePath === "/dashboard";
     }
     if (href === "/dashboard/endpoint") {
-      return pathname.startsWith("/dashboard/endpoint");
+      return effectivePath.startsWith("/dashboard/endpoint");
     }
     if (href === "/dashboard/providers") {
       return (
-        pathname.startsWith("/dashboard/providers") &&
-        !pathname.startsWith("/dashboard/providers/antigravity")
+        effectivePath.startsWith("/dashboard/providers") &&
+        !effectivePath.startsWith("/dashboard/providers/antigravity")
       );
     }
-    return pathname === href || pathname.startsWith(`${href}/`);
+    return effectivePath === href || effectivePath.startsWith(`${href}/`);
   };
 
-  const handleNavClick = () => {
+  const handleNavClick = (href) => {
+    if (href && href !== pathname) {
+      setPendingState({ href, from: pathname });
+    }
     playHudSound("click");
     onClose?.();
   };
@@ -207,11 +235,20 @@ function Sidebar({ onClose }) {
 
   const prefetchRoute = useCallback(
     (href) => {
-      if (IS_DEV) return;
-      try {
-        router.prefetch(href);
-      } catch {
-        /* ignore prefetch error */
+      if (!href) return;
+      if (!IS_DEV && !prefetchedRoutesRef.current.has(href)) {
+        prefetchedRoutesRef.current.add(href);
+        try {
+          router.prefetch(href);
+        } catch {
+          /* ignore prefetch error */
+        }
+      }
+      const warmUrls = ROUTE_WARM_ENDPOINTS[href];
+      if (warmUrls) {
+        for (const url of warmUrls) {
+          fetchWithCache(url, () => fetchJson(url), { ttlMs: 30000 }).catch(() => {});
+        }
       }
     },
     [router]
@@ -223,16 +260,21 @@ function Sidebar({ onClose }) {
 
   const renderNavLink = (item) => {
     const active = isActive(item.href, item.exact);
+    const optimisticActive = pendingHref === item.href;
     return (
       <Link
         key={item.href}
         href={item.href}
         prefetch={IS_DEV ? false : true}
-        onMouseEnter={IS_DEV ? undefined : () => prefetchRoute(item.href)}
-        onClick={handleNavClick}
+        aria-current={active ? "page" : undefined}
+        data-optimistic-active={optimisticActive ? "true" : undefined}
+        onMouseEnter={() => prefetchRoute(item.href)}
+        onFocus={() => prefetchRoute(item.href)}
+        onPointerDown={() => prefetchRoute(item.href)}
+        onClick={() => handleNavClick(item.href)}
         title={isCollapsed ? item.label : undefined}
         className={cn(
-          "relative flex items-center rounded-xl transition-all duration-150 group",
+          "relative flex items-center rounded-xl transition-colors duration-150 group",
           isCollapsed ? "justify-center h-9 w-full px-0" : "gap-2.5 h-8.5 px-2.5",
           active
             ? "bg-gradient-to-r from-indigo-500/22 via-indigo-500/14 to-sky-400/14 text-white border border-sky-400/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.20),0_6px_18px_-6px_rgba(56,189,248,0.32)] font-semibold"
@@ -256,7 +298,10 @@ function Sidebar({ onClose }) {
           {item.icon}
         </span>
         {!isCollapsed && (
-          <span className="text-[13px] leading-tight truncate">{item.label}</span>
+          <>
+            <span className="text-[13px] leading-tight truncate">{item.label}</span>
+            <LinkPendingDot />
+          </>
         )}
       </Link>
     );
@@ -266,7 +311,7 @@ function Sidebar({ onClose }) {
     <>
       <aside
         className={cn(
-          "relative flex flex-col glass-panel-elevated h-full select-none overflow-hidden transition-[width] duration-200 ease-out",
+          "relative flex flex-col glass-panel-elevated transform-gpu isolate [contain:paint] h-full select-none overflow-hidden transition-[width] duration-200 ease-out",
           isMobileDrawer ? "rounded-r-2xl w-[264px]" : "rounded-2xl",
           !isMobileDrawer && (isCollapsed ? "w-[68px]" : "w-[264px]")
         )}

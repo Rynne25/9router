@@ -4,6 +4,7 @@
  * minimax, perplexity.
  */
 import { PROVIDER_MEDIA } from "../../providers/index.js";
+import { resolveAIStudio2ApiBaseUrl } from "../../config/providers.js";
 import { ANTIGRAVITY_IDE_USER_AGENT } from "../../providers/shared.js";
 
 // Default search model + endpoint derive from registry searchViaChat (single source)
@@ -76,6 +77,35 @@ function normalizeCitation(c) {
  * more than a token (returns null when satisfied).
  */
 const CHAT_SEARCH_CONFIG = {
+  aistudio2api: {
+    optionalAuth: true,
+    endpoint: (model, credentials) => `${resolveAIStudio2ApiBaseUrl(credentials)}/v1beta/models/${encodeURIComponent(String(model || "").replace(/^models\//, ""))}:generateContent`,
+    buildBody: (query) => ({
+      contents: [{ role: "user", parts: [{ text: query }] }],
+      tools: [{ google_search: {} }],
+    }),
+    buildHeaders: (token, credentials) => {
+      const headers = { "Content-Type": "application/json" };
+      if (token) headers["x-goog-api-key"] = token;
+      const account = String(credentials?.providerSpecificData?.aistudioAccount || "").trim();
+      if (account) headers["X-AIStudio-Account"] = account;
+      return headers;
+    },
+    extractAnswer: (data) => {
+      const candidate = data?.candidates?.[0];
+      const parts = candidate?.content?.parts || [];
+      const text = parts.map((p) => p?.text || "").filter(Boolean).join("");
+      const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+      const citations = chunks
+        .map((ch) => ch?.web)
+        .filter(Boolean)
+        .map((w) => ({ url: w.uri || w.url, title: w.title || "" }))
+        .filter((c) => c.url);
+      const tokens = data?.usageMetadata?.totalTokenCount || 0;
+      return { text, citations, tokens };
+    },
+  },
+
   gemini: {
     endpoint: (model) => searchEndpoint("gemini", model),
     buildBody: (query) => ({
@@ -451,7 +481,7 @@ export async function handleChatSearch({
   }
 
   const token = credentials?.apiKey || credentials?.accessToken;
-  if (!token) {
+  if (!token && !cfg.optionalAuth) {
     return {
       success: false,
       status: 401,
@@ -469,9 +499,9 @@ export async function handleChatSearch({
       ? Math.floor(maxResults)
       : DEFAULT_MAX_RESULTS;
   const useModel = model || searchModel(provider);
-  const url = cfg.endpoint(useModel);
+  const url = cfg.endpoint(useModel, credentials);
   const body = cfg.buildBody(query, useModel, credentials);
-  const headers = cfg.buildHeaders(token);
+  const headers = cfg.buildHeaders(token, credentials);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);

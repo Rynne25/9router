@@ -105,7 +105,9 @@ export function extractValidationUrl(errorText, meta = {}) {
           d?.validationUrl ||
           d?.metadata?.validation_url ||
           d?.metadata?.validationUrl ||
-          d?.metadata?.verification_url;
+          d?.metadata?.verification_url ||
+          d?.metadata?.appeal_url ||
+          d?.metadata?.appealUrl;
         if (typeof u === "string" && u) return u;
       }
     }
@@ -114,6 +116,7 @@ export function extractValidationUrl(errorText, meta = {}) {
   }
   const match =
     raw.match(/https:\/\/(?:accounts\.google\.com|support\.google\.com)[^\s"'<>)]*(?:verify|validation|challenge|signin)[^\s"'<>)]*/i) ||
+    raw.match(/https:\/\/forms\.gle\/[^\s"'<>)]+/i) ||
     raw.match(/https:\/\/[^\s"'<>)]*(?:verify|validation|challenge)[^\s"'<>)]*/i);
   return match ? match[0] : null;
 }
@@ -214,6 +217,22 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     const availableConnections = connections.filter(c => {
       if (excludeSet.has(c.id)) return false;
       if (isModelLockActive(c, model)) return false;
+      // AIStudio2API: skip accounts that require verification, are restricted, or are disabled
+      if (providerId === "aistudio2api") {
+        const psd = c.providerSpecificData || {};
+        const isIndividual = Boolean(psd.aistudioAccount) && !psd.isPoolConnection;
+        if (
+          psd.verificationRequired === true ||
+          psd.enabled === false ||
+          c.testStatus === "verification_required" ||
+          c.testStatus === "disabled" ||
+          c.testStatus === "restricted" ||
+          (isIndividual && psd.state && psd.state !== "ready")
+        ) {
+          log.debug("AUTH", `aistudio2api | skip account ${psd.aistudioAccount || c.name || c.id?.slice(0, 8)} (state=${psd.state || c.testStatus}, verificationRequired=${Boolean(psd.verificationRequired)})`);
+          return false;
+        }
+      }
       if (checkEligibility) {
         const eligibility = isConnectionEligibleForModel(c, targetModel, {
           providerId,
@@ -496,20 +515,30 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     }
   }
 
-  // #3635: Extract validationUrl on 403 VALIDATION_REQUIRED and store in providerSpecificData.validationUrl
+  // #3635: Extract validationUrl / appeal_url on 403 VALIDATION_REQUIRED or TOS_VIOLATION
   const lowerReason = String(errorText || "").toLowerCase();
-  if (
+  const isTosViolation403 =
     Number(status) === 403 &&
-    (lowerReason.includes("validation_required") || lowerReason.includes("verify your account") || lowerReason.includes("validation_url"))
-  ) {
+    (lowerReason.includes("tos_violation") ||
+      lowerReason.includes("violation of terms of service") ||
+      lowerReason.includes("service has been disabled in this account"));
+  const isValidation403 =
+    Number(status) === 403 &&
+    (lowerReason.includes("validation_required") ||
+      lowerReason.includes("verify your account") ||
+      lowerReason.includes("validation_url"));
+
+  if (isTosViolation403 || isValidation403) {
     const validationUrl = extractValidationUrl(errorText, meta);
-    if (validationUrl) {
-      const psd = await loadLatestPsd();
-      updatedProviderSpecificData = {
-        ...psd,
-        validationUrl,
-      };
-    }
+    const psd = await loadLatestPsd();
+    updatedProviderSpecificData = {
+      ...psd,
+      ...(validationUrl ? { validationUrl } : {}),
+      validationBlocked: true,
+      ...(isTosViolation403
+        ? { validationReason: "Google khóa dịch vụ (403 TOS_VIOLATION) — cần gửi kháng nghị (Appeal)." }
+        : {}),
+    };
   }
 
   // Release cache affinity pin when account is rate-limited, unauthorized, forbidden, or exhausted
@@ -522,14 +551,21 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
   const connectionPatch = {
     ...lockUpdate,
     ...(updatedProviderSpecificData ? { providerSpecificData: updatedProviderSpecificData } : {}),
-    lastError: reason,
-    errorCode: status,
-    lastErrorAt: new Date().toISOString(),
-    backoffLevel: newBackoffLevel ?? backoffLevel,
   };
-  // For model-specific 404 (or unsupported model), NEVER mark the whole account testStatus = "unavailable"
-  if (!isModelScoped404 && !isUnsupported) {
+  if (isTosViolation403) {
+    connectionPatch.isActive = false;
+    connectionPatch.testStatus = "error";
+    connectionPatch.lastError = reason;
+    connectionPatch.errorCode = status;
+    connectionPatch.lastErrorAt = new Date().toISOString();
+  } else if (!isModelScoped404 && !isUnsupported) {
+    // For model-specific 404 (or unsupported model), NEVER pollute the healthy account's
+    // global testStatus / lastError / errorCode / backoffLevel — keep it scoped to modelLock_*.
     connectionPatch.testStatus = "unavailable";
+    connectionPatch.lastError = reason;
+    connectionPatch.errorCode = status;
+    connectionPatch.lastErrorAt = new Date().toISOString();
+    connectionPatch.backoffLevel = newBackoffLevel ?? backoffLevel;
   }
 
   await updateProviderConnection(connectionId, connectionPatch);

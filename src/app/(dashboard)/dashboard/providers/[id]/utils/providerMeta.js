@@ -14,7 +14,7 @@ export const MCODE_LEASE_PROVIDERS = new Set(["minimax-code", "minimax-code-glob
 // Providers whose registry list is only an offline fallback: the dashboard
 // renders the live per-connection catalog from GET /api/providers/[id]/models
 // when one resolves, and falls back to the static rows otherwise.
-export const LIVE_MODEL_CATALOG_PROVIDERS = new Set(["cursor", "zed", "claude", "commandcode"]);
+export const LIVE_MODEL_CATALOG_PROVIDERS = new Set(["cursor", "zed", "claude", "commandcode", "aistudio2api"]);
 
 export const AUTO_PING_SETTINGS_KEYS = {
   antigravity: "antigravityAutoPing",

@@ -215,13 +215,25 @@ export default function OrbitalShaderBg() {
       }
     };
 
+    let scrollResumeTimer = null;
+    let scrollPaused = false;
+
+    const handleScrollPause = () => {
+      scrollPaused = true;
+      if (scrollResumeTimer !== null) clearTimeout(scrollResumeTimer);
+      scrollResumeTimer = setTimeout(() => {
+        scrollPaused = false;
+        scrollResumeTimer = null;
+      }, 200);
+    };
+
     const tick = (now) => {
       if (disposed) return;
       if (document.hidden || motionPausedRef.current) {
         rafId = null;
         return;
       }
-      if (now - lastDrawTime >= FRAME_INTERVAL_MS) {
+      if (!scrollPaused && now - lastDrawTime >= FRAME_INTERVAL_MS) {
         const dt = Math.min(0.15, Math.max(0, (now - lastTimestamp) / 1000));
         lastTimestamp = now;
         lastDrawTime = now;
@@ -267,6 +279,7 @@ export default function OrbitalShaderBg() {
     syncLoop();
 
     window.addEventListener("resize", handleResize, { passive: true });
+    window.addEventListener("scroll", handleScrollPause, { passive: true, capture: true });
     document.addEventListener("visibilitychange", handleVisibility);
     canvas.addEventListener("webglcontextlost", handleContextLost);
     window.addEventListener("9router-hud-prefs-change", handleSyncEvent);
@@ -283,8 +296,10 @@ export default function OrbitalShaderBg() {
     return () => {
       disposed = true;
       stopLoop();
+      if (scrollResumeTimer !== null) clearTimeout(scrollResumeTimer);
       observer.disconnect();
       window.removeEventListener("resize", handleResize);
+      window.removeEventListener("scroll", handleScrollPause, { capture: true });
       document.removeEventListener("visibilitychange", handleVisibility);
       canvas.removeEventListener("webglcontextlost", handleContextLost);
       window.removeEventListener("9router-hud-prefs-change", handleSyncEvent);
@@ -299,7 +314,7 @@ export default function OrbitalShaderBg() {
     return (
       <div
         aria-hidden="true"
-        className="fixed inset-0 pointer-events-none z-0 liquid-aurora-canvas"
+        className="fixed inset-0 pointer-events-none z-0 liquid-aurora-canvas transform-gpu [contain:strict]"
       >
         <div className="absolute inset-0 hud-grid-overlay opacity-75" />
       </div>
@@ -310,7 +325,7 @@ export default function OrbitalShaderBg() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-0 w-full h-full pointer-events-none z-0"
+      className="fixed inset-0 w-full h-full pointer-events-none z-0 transform-gpu [contain:strict]"
     />
   );
 }

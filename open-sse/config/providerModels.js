@@ -116,7 +116,7 @@ export function getModelUpstreamId(aliasOrId, modelId, clientBody = null) {
     }
   }
 
-  // Look for tiered variant first if a tier was requested (e.g. gemini-3.8-flash-high)
+  // Look for tiered variant first if a tier was requested (e.g. gemini-4-hydrogen-high)
   const tieredId = tier ? `${baseId}-${tier}` : null;
   const found = (tieredId && findModel(models, tieredId, aliasOrId)) || findModel(models, baseId, aliasOrId);
   const resolvedId = found?.upstreamModelId || found?.id;

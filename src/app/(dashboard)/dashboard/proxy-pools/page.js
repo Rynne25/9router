@@ -46,6 +46,8 @@ export default function ProxyPoolsPage() {
         totalCount={pools.proxyPools.length}
         activeCount={pools.activeCount}
         visibleCount={pools.visiblePools.length}
+        sharedQuotaGroups={pools.sharedQuotaGroups}
+        onResetGroupUsage={pools.handleResetGroupUsage}
         statusFilter={pools.statusFilter}
         onStatusFilterChange={pools.setStatusFilter}
         allSelected={pools.allSelected}

@@ -13,6 +13,7 @@ export function useGroupedModels({
   effectiveConnections,
   kindFilter,
   capFilter,
+  providerFilter = null,
   modelAliases,
   providerNodes,
   customModels,
@@ -52,10 +53,10 @@ export function useGroupedModels({
 
   // Hide combos when kindFilter or capFilter is set — combos are LLM-only by design.
   const filteredCombos = useMemo(() => {
-    if (kindFilter || capFilter) return [];
+    if (kindFilter || capFilter || providerFilter) return [];
     if (parsedQuery.isEmpty) return combos;
     return combos.filter((c) => matchesSearch(c.name, parsedQuery));
-  }, [combos, parsedQuery, kindFilter, capFilter]);
+  }, [combos, parsedQuery, kindFilter, capFilter, providerFilter]);
 
   const sortModels = useCallback(
     (models) => {
@@ -73,6 +74,7 @@ export function useGroupedModels({
   const filteredGroups = useMemo(() => {
     const filtered = {};
     Object.entries(groupedModels).forEach(([providerId, group]) => {
+      if (providerFilter && providerId !== providerFilter) return;
       let models = group.models;
       if (capFilter) {
         models = models.filter((m) => getCaps(m.value)?.[capFilter] === true);
@@ -106,7 +108,7 @@ export function useGroupedModels({
     });
 
     return filtered;
-  }, [groupedModels, parsedQuery, allowProviderWildcard, capFilter, getCaps, sortModels]);
+  }, [groupedModels, parsedQuery, allowProviderWildcard, capFilter, providerFilter, getCaps, sortModels]);
 
   const visibleModels = useMemo(() => {
     const list = [];

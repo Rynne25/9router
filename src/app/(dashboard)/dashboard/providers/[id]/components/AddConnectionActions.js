@@ -46,8 +46,12 @@ export default function AddConnectionActions({
       ? "Thêm API Key"
       : providerId === "iflow"
         ? "OAuth"
-        : "Thêm kết nối"
-    : "Thêm kết nối";
+        : providerId === "aistudio2api"
+          ? "Thêm tài khoản Google"
+          : "Thêm kết nối"
+    : providerId === "aistudio2api"
+      ? "Thêm tài khoản Google"
+      : "Thêm kết nối";
 
   return (
     <>

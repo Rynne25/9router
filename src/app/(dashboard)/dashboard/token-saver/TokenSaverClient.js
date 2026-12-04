@@ -1238,15 +1238,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "rtk":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-emerald-300">
+                  <span className="font-mono text-xs font-semibold text-emerald-300 whitespace-nowrap">
                     Tầng 01 · RTK
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       rtkEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -1254,7 +1254,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   >
                     {rtkEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                     {(Number(byLayer.rtk?.hits) || 0).toLocaleString()} hits · -
                     {fmtCompact(byLayer.rtk?.tokensSaved)} tok
                   </span>
@@ -1264,8 +1264,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-xs text-slate-400">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                   {rtkEnabled ? "Đang bật" : "Đang tắt"}
                 </span>
                 <SoftSwitch
@@ -1277,16 +1277,16 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-text-main">
                   Bộ lọc chuyên biệt theo loại đầu ra
                 </span>
-                <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                   {Object.values(rtkFilters).filter(Boolean).length}/{RTK_FILTERS.length} bộ lọc bật
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-2.5">
                 {RTK_FILTERS.map((f) => {
                   const checked = Boolean(rtkFilters[f.id]);
                   return (
@@ -1343,15 +1343,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "toon":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-sky-300">
+                  <span className="font-mono text-xs font-semibold text-sky-300 whitespace-nowrap">
                     Tầng 02 · TOON
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       toonEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -1359,7 +1359,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   >
                     {toonEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                     {(Number(byLayer.toon?.hits) || 0).toLocaleString()} hits · -
                     {fmtCompact(byLayer.toon?.tokensSaved)} tok
                   </span>
@@ -1369,8 +1369,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-xs text-slate-400">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                   {toonEnabled ? "Đang bật" : "Đang tắt"}
                 </span>
                 <SoftSwitch
@@ -1381,7 +1381,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 @[440px]:grid-cols-2 @[620px]:grid-cols-3 gap-2.5">
               <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3 space-y-2">
                 <label className="block text-xs font-medium text-text-muted">
                   Ngưỡng số hàng tối thiểu
@@ -1440,11 +1440,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </div>
 
             <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-text-main">
                   Định dạng nén bảng TOON mẫu
                 </span>
-                <span className="font-mono text-[11px] text-emerald-300">
+                <span className="font-mono text-[11px] text-emerald-300 whitespace-nowrap">
                   Tiết kiệm ~45% ký tự khóa lặp
                 </span>
               </div>
@@ -1461,15 +1461,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "toolDedup":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-indigo-300">
+                  <span className="font-mono text-xs font-semibold text-indigo-300 whitespace-nowrap">
                     Tầng 03 · Tool Dedup
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       toolDedupEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -1477,7 +1477,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   >
                     {toolDedupEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                     {(Number(byLayer.dedup?.hits) || 0).toLocaleString()} hits · -
                     {fmtCompact(byLayer.dedup?.tokensSaved)} tok
                   </span>
@@ -1487,8 +1487,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-xs text-slate-400">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                   {toolDedupEnabled ? "Đang bật" : "Đang tắt"}
                 </span>
                 <SoftSwitch
@@ -1503,7 +1503,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               <div className="text-xs font-semibold text-text-main">
                 Chế độ khử trùng lặp
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3">
                 {TOOL_DEDUP_MODES.map((mode) => {
                   const isSelected = toolDedupMode === mode.id;
                   return (
@@ -1562,15 +1562,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "headroom":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 w-full">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-violet-300">
+                  <span className="font-mono text-xs font-semibold text-violet-300 whitespace-nowrap">
                     Tầng 04 · Headroom {headroomPortLabel}
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2.5 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2.5 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       headroomRunning
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : headroomStarting
@@ -1586,9 +1586,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 <div className="flex items-center gap-2 mr-1">
-                  <span className="font-mono text-xs text-slate-400">
+                  <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                     {headroomEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                   <SoftSwitch
@@ -1654,7 +1654,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     href="/api/headroom/proxy/dashboard"
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-mono text-xs text-sky-300 hover:text-sky-200 underline ml-1"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-sky-300 hover:text-sky-200 underline ml-1 whitespace-nowrap"
                   >
                     <span>Dashboard {headroomPortLabel}</span>
                     <span className="material-symbols-outlined text-[13px]">open_in_new</span>
@@ -1688,7 +1688,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             )}
 
             {/* Primary Headroom Controls Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
               {/* Compression Mode */}
               <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3 space-y-2">
                 <span className="text-xs font-medium text-text-muted">
@@ -1870,15 +1870,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
           CAVEMAN_SAMPLES[cavemanLevel] || CAVEMAN_SAMPLES.full;
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-sky-300">
+                  <span className="font-mono text-xs font-semibold text-sky-300 whitespace-nowrap">
                     Tầng 05 · Output Compressor (Caveman)
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       cavemanEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -1886,7 +1886,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   >
                     {cavemanEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                     {(Number(byLayer.caveman?.requests) || 0).toLocaleString()} lượt kích hoạt
                   </span>
                 </div>
@@ -1895,8 +1895,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-xs text-slate-400">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                   {cavemanEnabled ? "Đang bật" : "Đang tắt"}
                 </span>
                 <SoftSwitch
@@ -1911,7 +1911,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               <span className="text-xs font-semibold text-text-main">
                 Mức độ cô đọng phản hồi
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 @[520px]:grid-cols-3 gap-2.5">
                 {visibleCavemanLevels.map((lvl) => {
                   const isSelected = cavemanLevel === lvl.id;
                   return (
@@ -1950,11 +1950,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
             {/* Live Caveman Compression Style Preview */}
             <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3.5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-text-main">
                   Xem trước văn phong đầu ra ({cavemanLevel})
                 </span>
-                <span className="font-mono text-[11px] text-emerald-300">
+                <span className="font-mono text-[11px] text-emerald-300 whitespace-nowrap">
                   Giảm ~65% token đầu ra
                 </span>
               </div>
@@ -1973,15 +1973,15 @@ export default function TokenSaverClient({ initialSettings = null }) {
       case "ponytail":
         return (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
-              <div className="min-w-0">
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-indigo-300">
+                  <span className="font-mono text-xs font-semibold text-indigo-300 whitespace-nowrap">
                     Tầng 06 · Senior Code Opt (Ponytail)
                   </span>
                   <span
                     className={cn(
-                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold",
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       ponytailEnabled
                         ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
@@ -1989,7 +1989,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   >
                     {ponytailEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
-                  <span className="font-mono text-[11px] text-text-muted tabular-nums">
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
                     {(Number(byLayer.ponytail?.requests) || 0).toLocaleString()} lượt kích hoạt
                   </span>
                 </div>
@@ -1998,8 +1998,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="font-mono text-xs text-slate-400">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                   {ponytailEnabled ? "Đang bật" : "Đang tắt"}
                 </span>
                 <SoftSwitch
@@ -2014,7 +2014,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               <span className="text-xs font-semibold text-text-main">
                 Mức độ tối giản mã nguồn
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 @[520px]:grid-cols-3 gap-2.5">
                 {PONYTAIL_LEVELS.map((lvl) => {
                   const isSelected = ponytailLevel === lvl.id;
                   return (
@@ -2108,8 +2108,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
         {activeAuxSubTab === "customPrompt" && (
           <div className="space-y-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm sm:text-base font-bold text-text-main">
                   Chỉ thị hệ thống tùy biến toàn cục
                 </h3>
@@ -2117,17 +2117,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   Tự động chèn vào mọi yêu cầu, hoạt động độc lập với các tầng nén.
                 </p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 flex-wrap">
                 {promptSavedHint && (
-                  <span className="font-mono text-xs text-emerald-300 font-semibold">
+                  <span className="font-mono text-xs text-emerald-300 font-semibold whitespace-nowrap">
                     Đã lưu
                   </span>
                 )}
                 <Button size="xs" variant="primary" onClick={handleCustomPromptSave}>
                   Lưu prompt
                 </Button>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <span className="font-mono text-xs text-slate-400">
+                <div className="flex items-center gap-2.5">
+                  <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
                     {customPromptEnabled ? "Đang bật" : "Đang tắt"}
                   </span>
                   <SoftSwitch
@@ -2161,7 +2161,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 @[480px]:grid-cols-2 gap-3">
               {CLAUDE_CACHE_TTLS.map((opt) => {
                 const isSelected = claudeCacheTtl === opt.id;
                 return (
@@ -2201,8 +2201,8 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
         {activeAuxSubTab === "plugins" && (
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-col @[680px]:flex-row @[680px]:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <h3 className="text-sm sm:text-base font-bold text-text-main">
                   Trung tâm Plugin Antigravity &amp; MCP
                 </h3>
@@ -2211,7 +2211,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     "Cài đặt nhanh bộ mở rộng tối ưu ngữ cảnh IDE chỉ với 1 chạm."}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   size="xs"
                   variant="primary"
@@ -2251,7 +2251,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 Đang quét trạng thái Plugin Antigravity…
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 @[520px]:grid-cols-2 gap-3">
                 {pluginState.plugins.map((plugin) => (
                   <div
                     key={plugin.id}
@@ -2326,7 +2326,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             <h3 className="text-sm sm:text-base font-bold text-text-main truncate">
               Nhật ký nén trực tiếp
             </h3>
-            <span className="font-mono text-[11px] text-text-muted tabular-nums">
+            <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
               ({recentLogs.length} bản ghi)
             </span>
           </div>
@@ -2385,7 +2385,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               return (
                 <div
                   key={`${item.ts || idx}-${idx}`}
-                  className="rounded-xl border border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.65)] to-[rgba(12,20,44,0.60)] hover:border-sky-300/30 px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 min-w-0 transition-colors"
+                  className="rounded-xl border border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.65)] to-[rgba(12,20,44,0.60)] hover:border-sky-300/30 px-3 py-2 flex flex-col @[600px]:flex-row @[600px]:items-center justify-between gap-2 min-w-0 transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
                     <span className="font-mono text-[10.5px] text-text-subtle tabular-nums shrink-0">
@@ -2402,7 +2402,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     </span>
                     <span
                       className={cn(
-                        "font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border tabular-nums shrink-0",
+                        "font-mono text-[11px] font-bold px-1.5 py-0.5 rounded border tabular-nums shrink-0 whitespace-nowrap",
                         savedPct > 0
                           ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-300"
                           : "border-white/[0.09] bg-white/[0.04] text-text-muted"
@@ -2412,7 +2412,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {badges.map((b) => (
                       <span
                         key={b}
@@ -2488,7 +2488,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
         {/* Right Studio Workbench (7 cols): Single Precision Chassis with 4 Hairline Tabs */}
         <section
           aria-label="Bàn điều khiển tinh chỉnh Token Saver"
-          className="relative xl:col-span-7 min-w-0 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)] overflow-hidden transform-gpu isolate"
+          className="@container relative xl:col-span-7 min-w-0 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)] overflow-hidden transform-gpu isolate"
         >
           {/* Prismatic Sheen Signature Tokens */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/30 via-indigo-400/15 to-transparent" aria-hidden="true" />
@@ -2498,7 +2498,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           <div
             role="tablist"
             aria-label="Chức năng bàn làm việc Token Saver"
-            className="border-b border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] px-1.5 sm:px-2 pt-1 flex flex-wrap md:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
+            className="border-b border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] px-1.5 sm:px-2 pt-1 flex flex-wrap @[440px]:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
           >
             {WORKBENCH_TABS.map((tab) => {
               const active = activeWorkbenchTab === tab.id;

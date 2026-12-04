@@ -225,18 +225,30 @@ async function startMitmBridge({ apiKey, sudoPassword, mitmRouterBaseUrl, forceK
   return { result };
 }
 
-// POST - Start MITM server (cert + server, no DNS)
+// POST - Start MITM server (cert + server + sync Antigravity DNS)
 export async function POST(request) {
   try {
     const body = await request.json();
     const { errorResponse, result } = await startMitmBridge(body || {});
     if (errorResponse) return errorResponse;
 
+    if (body?.syncDns !== false) {
+      const pwd = getPassword(body?.sudoPassword) || (await loadEncryptedPassword()) || "";
+      try {
+        await enableToolDNS("antigravity", pwd);
+      } catch (dnsErr) {
+        console.warn("[MITM] Auto-enable Antigravity DNS failed:", dnsErr.message);
+      }
+    }
+
+    const updatedStatus = await getMitmStatus().catch(() => ({}));
+
     return NextResponse.json({
       success: true,
       running: result.running,
       pid: result.pid,
       mode: "intercept",
+      dnsStatus: updatedStatus.dnsStatus || {},
     });
   } catch (error) {
     console.log("Error starting MITM server:", error.message);
@@ -267,7 +279,7 @@ export async function DELETE(request) {
       await credentialStore.saveMitmModeSetting?.("off");
     } catch { /* best effort */ }
 
-    return NextResponse.json({ success: true, running: false, mode: "off" });
+    return NextResponse.json({ success: true, running: false, mode: "off", dnsStatus: {} });
   } catch (error) {
     console.log("Error stopping MITM server:", error.message);
     return NextResponse.json({ error: error.message || "Failed to stop MITM server" }, { status: 500 });
@@ -322,6 +334,7 @@ export async function PATCH(request) {
       }
 
       const status = await getMitmStatus();
+      const pwd = getPassword(sudoPassword) || (await loadEncryptedPassword()) || "";
       if (status.running) {
         if (typeof managerMod.setBypassMode === "function") {
           await managerMod.setBypassMode(false);
@@ -329,17 +342,40 @@ export async function PATCH(request) {
           credentialStore.syncRuntimeConfigFile?.({ mode: "intercept", bypass: false });
           await credentialStore.saveMitmModeSetting?.("intercept");
         }
-        return NextResponse.json({ success: true, mode: "intercept", bypass: false, running: true });
+        if (body?.syncDns !== false) {
+          try {
+            await enableToolDNS("antigravity", pwd);
+          } catch (dnsErr) {
+            console.warn("[MITM] Auto-enable Antigravity DNS on intercept mode failed:", dnsErr.message);
+          }
+        }
+        const updatedStatus = await getMitmStatus().catch(() => ({}));
+        return NextResponse.json({
+          success: true,
+          mode: "intercept",
+          bypass: false,
+          running: true,
+          dnsStatus: updatedStatus.dnsStatus || {},
+        });
       }
 
       const { errorResponse, result } = await startMitmBridge(body || {});
       if (errorResponse) return errorResponse;
+      if (body?.syncDns !== false) {
+        try {
+          await enableToolDNS("antigravity", pwd);
+        } catch (dnsErr) {
+          console.warn("[MITM] Auto-enable Antigravity DNS on start failed:", dnsErr.message);
+        }
+      }
+      const updatedStatus = await getMitmStatus().catch(() => ({}));
       return NextResponse.json({
         success: true,
         mode: "intercept",
         bypass: false,
         running: result.running,
         pid: result.pid,
+        dnsStatus: updatedStatus.dnsStatus || {},
       });
     }
 

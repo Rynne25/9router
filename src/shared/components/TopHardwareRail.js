@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { fetchWithCache, fetchJson, getCachedData, setCachedData, subscribeCache } from "@/shared/utils/swrCache";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
@@ -14,9 +14,10 @@ const HEADROOM_KEY = "/api/headroom/status";
 const PROVIDERS_KEY = "/api/providers?summary=true";
 const RAIL_SESSION_PREFIX = "9r_rail_cache:";
 const RAIL_LOCAL_EVENT = "9r-rail-cache-update";
-const POLL_MS = 15000;
+const POLL_MS = 30000;
 const BAD_STATUS = new Set(["error", "unavailable", "expired", "failed"]);
 const railSnapshotCache = new Map();
+const railSerializedCache = new Map();
 
 function readRailSessionCache(key) {
   if (railSnapshotCache.has(key)) return railSnapshotCache.get(key);
@@ -39,7 +40,7 @@ function readRailSessionCache(key) {
 }
 
 function writeRailSessionCache(key, data) {
-  if (!data || typeof data !== "object") return;
+  if (!data || typeof data !== "object") return false;
   const toStore = key === PROVIDERS_KEY && Array.isArray(data.connections)
     ? {
         connections: data.connections.map((c) => ({
@@ -49,15 +50,19 @@ function writeRailSessionCache(key, data) {
         })),
       }
     : data;
+  const serialized = JSON.stringify(toStore);
+  if (railSerializedCache.get(key) === serialized) return false;
+  railSerializedCache.set(key, serialized);
   railSnapshotCache.set(key, toStore);
   if (typeof window !== "undefined") {
     try {
-      window.sessionStorage.setItem(`${RAIL_SESSION_PREFIX}${key}`, JSON.stringify(toStore));
+      window.sessionStorage.setItem(`${RAIL_SESSION_PREFIX}${key}`, serialized);
       window.dispatchEvent(new CustomEvent(RAIL_LOCAL_EVENT, { detail: key }));
     } catch {
       /* ignore storage quota errors */
     }
   }
+  return true;
 }
 
 const PAGE_META = [
@@ -123,9 +128,6 @@ function useCachedStatus(key, ttlMs) {
   const refresh = useCallback(
     (force = false) =>
       fetchWithCache(key, () => fetchJson(key), { ttlMs, force })
-        .then((d) => {
-          if (d) writeRailSessionCache(key, d);
-        })
         .catch(() => {}),
     [key, ttlMs]
   );
@@ -133,7 +135,7 @@ function useCachedStatus(key, ttlMs) {
   useEffect(() => {
     refresh(false);
     const timer = setInterval(() => {
-      if (!document.hidden) refresh(true);
+      if (!document.hidden) refresh(false);
     }, POLL_MS);
     return () => {
       clearInterval(timer);
@@ -183,7 +185,7 @@ function RailToggle({ label, port, on, busy, onClick, title }) {
   );
 }
 
-export default function TopHardwareRail({ onMenuClick }) {
+function TopHardwareRail({ onMenuClick }) {
   const pathname = usePathname();
   const { openCommandPalette } = useHudPrefs();
   const addNotification = useNotificationStore((s) => s.addNotification);
@@ -254,7 +256,7 @@ export default function TopHardwareRail({ onMenuClick }) {
     );
 
   return (
-    <header className="relative z-30 mx-3 mt-3 mb-1 flex h-12 shrink-0 items-center gap-3 rounded-2xl glass-panel-elevated px-3.5">
+    <header className="relative z-30 mx-3 mt-3 mb-1 flex h-12 shrink-0 items-center gap-3 rounded-2xl glass-panel-elevated transform-gpu isolate px-3.5">
       {/* Left: mobile drawer button + active Vietnamese page title */}
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <button
@@ -367,3 +369,5 @@ export default function TopHardwareRail({ onMenuClick }) {
     </header>
   );
 }
+
+export default memo(TopHardwareRail);

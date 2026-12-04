@@ -21,6 +21,72 @@ function hasClaudeCliHeader(headers) {
 const proxyDispatchers = new Map();
 const directDispatchers = new Map();
 
+let proxyUsageListener = null;
+
+export function setProxyUsageListener(listener) {
+  proxyUsageListener = typeof listener === "function" ? listener : null;
+}
+
+function estimateBodyBytes(body) {
+  if (!body) return 0;
+  if (typeof body === "string") return Buffer.byteLength(body, "utf8");
+  if (typeof body?.byteLength === "number") return body.byteLength;
+  return 0;
+}
+
+function trackProxiedResponse(res, options, proxyPoolId, proxyUrl) {
+  if (!proxyUsageListener || !res) return res;
+  const txBytes = estimateBodyBytes(options?.body) + 512;
+  let rxBytes = 0;
+  let reported = false;
+  const report = () => {
+    if (reported) return;
+    reported = true;
+    try {
+      proxyUsageListener?.({
+        proxyPoolId: proxyPoolId || null,
+        proxyUrl: proxyUrl || "",
+        txBytes,
+        rxBytes,
+        status: res.status,
+      });
+    } catch {
+      // Never break response flow for usage telemetry
+    }
+  };
+
+  if (!res.body || typeof res.body.pipeThrough !== "function" || typeof TransformStream === "undefined") {
+    const contentLen = Number(res.headers?.get?.("content-length"));
+    if (Number.isFinite(contentLen) && contentLen > 0) rxBytes = contentLen;
+    report();
+    return res;
+  }
+
+  try {
+    const counter = new TransformStream({
+      transform(chunk, controller) {
+        rxBytes += chunk?.byteLength || 0;
+        controller.enqueue(chunk);
+      },
+      flush() {
+        report();
+      },
+      cancel() {
+        report();
+      },
+    });
+    const trackedBody = res.body.pipeThrough(counter);
+    return new Response(trackedBody, {
+      status: res.status,
+      statusText: res.statusText || "",
+      headers: res.headers,
+    });
+  } catch {
+    report();
+    return res;
+  }
+}
+
 export function resetDirectDispatchersForTests() {
   directDispatchers.clear();
   proxyDispatchers.clear();
@@ -1030,7 +1096,7 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
       if (!res.ok && (res.status === 502 || res.status === 504) && proxyOptions?.strictProxy !== true) {
         console.warn(`[ProxyFetch] Relay returned ${res.status} (gateway/timeout), falling back to direct fetch`);
       } else {
-        return res;
+        return trackProxiedResponse(res, options, proxyOptions?.proxyPoolId, vercelRelayUrl);
       }
     } catch (relayErr) {
       if (proxyOptions?.strictProxy === true) {
@@ -1048,7 +1114,9 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
   // Opt-in wreq-js TLS fingerprint impersonation for CloudCode (disabled by default)
   if (isCloudCodeHost(targetUrl) && isAntigravityTlsImpersonationEnabled(options, proxyOptions)) {
     const wreqRes = await tryCloudCodeWreqFetch(targetUrl, options, proxyUrl);
-    if (wreqRes) return wreqRes;
+    if (wreqRes) {
+      return proxyUrl ? trackProxiedResponse(wreqRes, options, proxyOptions?.proxyPoolId, proxyUrl) : wreqRes;
+    }
   }
 
   // Protocol adapters that own their transport (wreq-js TLS impersonation)
@@ -1062,7 +1130,7 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
       // Reported only after the adapter that holds the tunnel returned.
       const via = res?.headers?.get?.("x-9r-proxy-via");
       dbg("PROXY", `PROXY ROUTING VERIFIED | ${safeTargetHost(targetUrl)} | transport=adapter | proxy=${via || safeProxyHost(proxyUrl)} | status=${res?.status}`);
-      return res;
+      return trackProxiedResponse(res, options, proxyOptions?.proxyPoolId, proxyUrl);
     } catch (err) {
       if (proxyOptions?.strictProxy === true) {
         throw new Error(`[ProxyFetch] Proxy required but failed (strictProxy=true): ${err.message}`);
@@ -1076,7 +1144,8 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
     if (proxyUrl) {
       // Proxy resolves DNS externally (not affected by /etc/hosts) — use proxy directly
       try {
-        return await fetchWithTlsFallback(url, options, proxyUrl, forceFreshSocket);
+        const res = await fetchWithTlsFallback(url, options, proxyUrl, forceFreshSocket);
+        return trackProxiedResponse(res, options, proxyOptions?.proxyPoolId, proxyUrl);
       } catch (proxyError) {
         if (proxyOptions?.strictProxy === true) {
           throw new Error(`[ProxyFetch] Proxy required but failed (strictProxy=true): ${proxyError.message}`);
@@ -1108,7 +1177,8 @@ export async function proxyAwareFetch(url, options = {}, proxyOptions = null) {
 
   if (proxyUrl) {
     try {
-      return await fetchWithTlsFallback(url, options, proxyUrl, forceFreshSocket);
+      const res = await fetchWithTlsFallback(url, options, proxyUrl, forceFreshSocket);
+      return trackProxiedResponse(res, options, proxyOptions?.proxyPoolId, proxyUrl);
     } catch (proxyError) {
       // If strictProxy is enabled, fail hard instead of falling back to direct
       if (proxyOptions?.strictProxy === true) {

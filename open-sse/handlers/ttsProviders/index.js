@@ -6,6 +6,7 @@ import elevenlabs, { fetchElevenLabsVoices } from "./elevenlabs.js";
 import openai from "./openai.js";
 import openrouter from "./openrouter.js";
 import gemini, { fetchGeminiVoices } from "./gemini.js";
+import aistudio2api from "./aistudio2api.js";
 import xiaomiMimo from "./xiaomi-mimo.js";
 import selfhostedTts from "./selfhostedTts.js";
 import ollamaLocal from "./ollamaLocal.js";
@@ -21,6 +22,7 @@ const SPECIAL_ADAPTERS = {
   openai,
   openrouter,
   gemini,
+  aistudio2api,
   "xiaomi-mimo": xiaomiMimo,
   "selfhosted-tts": selfhostedTts,
   "ollama-local": ollamaLocal,

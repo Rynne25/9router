@@ -109,6 +109,23 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     };
   }
 
+  // AIStudio2API: account requires Google verification or is restricted -> immediate fallback & long cooldown
+  if (
+    provider === "aistudio2api" &&
+    lowerError &&
+    (lowerError.includes("verify-account") ||
+      lowerError.includes("verification_required") ||
+      lowerError.includes("account_restricted") ||
+      lowerError.includes("要求先验证") ||
+      lowerError.includes("已限制该账户"))
+  ) {
+    return {
+      shouldFallback: true,
+      cooldownMs: 3600000,
+      newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
+    };
+  }
+
   // 1. Text-based rules first (rate limit, quota, credit, provider-specific text)
   for (const rule of ERROR_RULES) {
     if (rule.provider && rule.provider !== provider) continue;

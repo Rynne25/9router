@@ -17,6 +17,7 @@ import {
   getConnectionLabel,
   getConnectionSecondaryLabel,
   getTierBadgeLabel,
+  isAccountLocked403,
   isConnectionValidationBlocked,
   kiroMethodLabel,
   kiroRegion,
@@ -143,7 +144,7 @@ export default function ProviderLimitHeader({
   const resetCreditCount = getCodexResetCreditCount(quota);
   const primaryLabel = getConnectionLabel(conn);
   const secondaryLabel = getConnectionSecondaryLabel(conn);
-  const isBlocked = isAntigravity && isConnectionValidationBlocked(conn);
+  const isBlocked = isAntigravity && (isAccountLocked403(conn) || isConnectionValidationBlocked(conn));
 
   const effectiveTier = isAntigravity ? getAntigravityEffectiveTier(conn, quota) : null;
   const healthStatus = getConnectionHealthStatus(conn, quota, error);
@@ -195,11 +196,16 @@ export default function ProviderLimitHeader({
                   title={
                     conn.providerSpecificData?.validationReason ||
                     conn.lastError ||
-                    "403: Tài khoản cần xác minh danh tính Google"
+                    "403: Tài khoản bị khóa hoặc cần xác minh Google"
                   }
                 >
                   <span className="material-symbols-outlined text-[10px]">lock</span>
                   403
+                </span>
+              )}
+              {isInactive && (
+                <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold bg-slate-500/15 text-slate-400 border border-slate-500/25">
+                  Tắt
                 </span>
               )}
             </div>

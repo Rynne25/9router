@@ -3,7 +3,7 @@ import { ACCEPT_ENCODING } from "open-sse/utils/zstdCompat.js";
 import { getProviderNodeById } from "@/models";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider, isCustomEmbeddingProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getDefaultModel } from "open-sse/config/providerModels.js";
-import { resolveOllamaLocalHost, resolveXiaomiTokenplanBaseUrl, PROVIDERS } from "open-sse/config/providers.js";
+import { resolveOllamaLocalHost, resolveXiaomiTokenplanBaseUrl, resolveAIStudio2ApiBaseUrl, PROVIDERS } from "open-sse/config/providers.js";
 import { openaiToCommandCodeRequest } from "open-sse/translator/request/openai-to-commandcode.js";
 import { buildCommandCodeHeaders } from "open-sse/shared/commandCodeHeaders.js";
 import { resolveQoderCredentials, resolveQoderModels } from "open-sse/services/qoderModels.js";
@@ -101,7 +101,7 @@ export async function POST(request) {
     // that replaces the API key (Bedrock's `profile`), so validating that setup must not 400.
     const apiKeySubstitute = AI_PROVIDERS[provider]?.apiKeyOptionalWith;
     const hasApiKeySubstitute = !!(apiKeySubstitute && providerSpecificData?.[apiKeySubstitute]);
-    if (!provider || (!apiKey && provider !== "ollama-local" && !isNoAuth && !hasApiKeySubstitute)) {
+    if (!provider || (!apiKey && provider !== "ollama-local" && provider !== "aistudio2api" && !isNoAuth && !hasApiKeySubstitute)) {
       return NextResponse.json({ error: "Provider and API key required" }, { status: 400 });
     }
 
@@ -439,6 +439,35 @@ export async function POST(request) {
             isValid = res.status !== 401;
           } else {
             isValid = res.ok;
+          }
+          break;
+        }
+
+        case "aistudio2api": {
+          const origin = resolveAIStudio2ApiBaseUrl({ providerSpecificData });
+          const headers = { Accept: "application/json" };
+          if (apiKey) {
+            headers["x-goog-api-key"] = apiKey;
+            headers["Authorization"] = `Bearer ${apiKey}`;
+          }
+          if (providerSpecificData?.aistudioAccount) {
+            headers["X-AIStudio-Account"] = String(providerSpecificData.aistudioAccount).trim();
+          }
+          try {
+            const res = await fetch(`${origin}/v1beta/models?pageSize=1`, {
+              headers,
+              signal: AbortSignal.timeout(8000),
+            });
+            if (res.status === 401 || res.status === 403) {
+              isValid = false;
+              error = "Invalid API key";
+            } else {
+              isValid = res.ok;
+              if (!isValid) error = `AIStudio2API returned HTTP ${res.status}`;
+            }
+          } catch (fetchErr) {
+            isValid = false;
+            error = `Cannot connect to AIStudio2API at ${origin} (${fetchErr.message})`;
           }
           break;
         }

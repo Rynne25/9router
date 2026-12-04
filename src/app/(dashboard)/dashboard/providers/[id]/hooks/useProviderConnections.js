@@ -331,6 +331,23 @@ export function useProviderConnections({ providerId }) {
     }
   }, [providerId]);
 
+  const handleUpdateConnectionHidden = useCallback(async (id, isHidden) => {
+    try {
+      const res = await fetch(`/api/providers/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isHidden }),
+      });
+      if (res.ok) {
+        const updater = (list) => list.map((c) => (c.id === id ? { ...c, isHidden } : c));
+        setConnections(updater);
+        patchCachedProviderConnections(providerId, updater);
+      }
+    } catch (error) {
+      console.log("Error updating connection hidden state:", error);
+    }
+  }, [providerId]);
+
   const handleUpdateConnectionProxy = useCallback(async (id, proxyPoolId) => {
     try {
       const res = await fetch(`/api/providers/${id}`, {
@@ -440,6 +457,7 @@ export function useProviderConnections({ providerId }) {
     handleSaveApiKey,
     handleUpdateConnection,
     handleUpdateConnectionStatus,
+    handleUpdateConnectionHidden,
     handleUpdateConnectionProxy,
     handleSwapPriority,
     toggleSelectConnection,

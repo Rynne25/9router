@@ -1,6 +1,7 @@
 import { createErrorResult, parseUpstreamError, formatProviderError } from "../utils/error.js";
 import { HTTP_STATUS, FETCH_CONNECT_TIMEOUT_MS } from "../config/runtimeConfig.js";
 import { PROVIDER_MEDIA } from "../providers/index.js";
+import { resolveAIStudio2ApiBaseUrl } from "../config/providers.js";
 import { getModelUpstreamId } from "../config/providerModels.js";
 import { generateSessionId } from "../executors/opencode-zen.js";
 
@@ -23,13 +24,6 @@ export function buildSystemoneUrl(override, cfg) {
   return host + path;
 }
 
-/**
- * Core System One (Jev) handler — native decision payload pass-through.
- * URL/headers come from the registry's systemoneConfig; body and JSON response
- * are forwarded untouched (decision models have no chat translation layer).
- *
- * @returns {Promise<{ success: boolean, response: Response, usage?: object, status?: number, error?: string }>}
- */
 export async function handleSystemoneCore({
   body,
   modelInfo,
@@ -39,7 +33,9 @@ export async function handleSystemoneCore({
 }) {
   const { provider, model } = modelInfo;
   const cfg = PROVIDER_MEDIA[provider]?.systemoneConfig;
-  let targetUrl = buildSystemoneUrl(credentials?.providerSpecificData?.baseUrl, cfg);
+  let targetUrl = provider === "aistudio2api"
+    ? `${resolveAIStudio2ApiBaseUrl(credentials)}/v1beta/decisions`
+    : buildSystemoneUrl(credentials?.providerSpecificData?.baseUrl, cfg);
   if (!targetUrl) {
     return createErrorResult(
       HTTP_STATUS.BAD_REQUEST,
@@ -61,8 +57,13 @@ export async function handleSystemoneCore({
     targetUrl = targetUrl.replace(/\{model\}/g, model);
   }
 
+  const isAIStudio2Api = provider === "aistudio2api";
   // Validate input at the trust boundary; question-level shape is upstream's job.
-  if (body.state === undefined || body.state === null) {
+  if (isAIStudio2Api) {
+    if ((body.input === undefined || body.input === null) && (body.state === undefined || body.state === null)) {
+      return createErrorResult(HTTP_STATUS.BAD_REQUEST, "Missing required field: input");
+    }
+  } else if (body.state === undefined || body.state === null) {
     return createErrorResult(HTTP_STATUS.BAD_REQUEST, "Missing required field: state");
   }
   if (!body.questions || typeof body.questions !== "object" || Array.isArray(body.questions)) {
@@ -70,16 +71,21 @@ export async function handleSystemoneCore({
   }
 
   // noAuth free lanes carry accessToken "public" from the credential stub.
-  const token = credentials?.apiKey || credentials?.accessToken;
+  const token = String(credentials?.apiKey || credentials?.accessToken || "").trim();
+  const account = String(credentials?.providerSpecificData?.aistudioAccount || "").trim();
   const headers = {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(token ? (isAIStudio2Api ? { "x-goog-api-key": token } : { Authorization: `Bearer ${token}` }) : {}),
+    ...(account ? { "X-AIStudio-Account": account } : {}),
     ...(cfg.headers || {}),
     // Zen lanes expect the official client session header; other providers don't need it.
     ...(OPENCODE_PROVIDERS.has(provider) ? { "x-opencode-session": generateSessionId() } : {}),
   };
   // Cloudflare validates the body model as a short selector (e.g. "clef-flash"), not the full id.
-  const requestBody = { ...body, model: getModelUpstreamId(provider, model) || model };
+  const resolvedModel = getModelUpstreamId(provider, model) || model;
+  const requestBody = isAIStudio2Api
+    ? { ...body, model: resolvedModel, input: body.input ?? body.state }
+    : { ...body, model: resolvedModel };
 
   log?.debug?.("SYSTEMONE", `${provider.toUpperCase()} | ${model}`);
 

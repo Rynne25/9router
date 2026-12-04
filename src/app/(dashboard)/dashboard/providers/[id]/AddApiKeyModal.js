@@ -11,12 +11,19 @@ const BULK_PLACEHOLDER = `name1|sk-key1\nname2|sk-key2\nsk-key-only-auto-named`;
 export default function AddApiKeyModal({ isOpen, provider, providerName, isCompatible, isAnthropic, authType, authHint, website, proxyPools, error, existingNames, onSave, onBulkDone, onClose }) {
   const NONE_PROXY_POOL_VALUE = "__none__";
   const isOllamaLocal = provider === "ollama-local";
+  const isAIStudio2Api = provider === "aistudio2api";
   const isCookie = authType === "cookie";
   const isXaiApiKey = provider === "xai" && !isCookie;
-  const credentialLabel = isCookie ? "Giá trị Cookie" : provider === "qoder" || provider === "qoder-cn" ? "Personal Access Token (PAT)" : "API Key";
+  const credentialLabel = isCookie
+    ? "Giá trị Cookie"
+    : provider === "qoder" || provider === "qoder-cn"
+      ? "Personal Access Token (PAT)"
+      : isAIStudio2Api
+        ? "API Key (Tùy chọn)"
+        : "API Key";
   const credentialPlaceholder = isCookie
     ? (provider === "grok-web" ? "sso=xxxxx... hoặc giá trị thô" : "eyJhbGciOi...")
-    : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : "");
+    : (isXaiApiKey ? "xai-..." : provider === "qoder" || provider === "qoder-cn" ? "pt-..." : isAIStudio2Api ? "Bỏ trống nếu không đặt PROXY_API_KEY" : "");
 
   const isAzure = provider === "azure";
   const isCloudflareAi = provider === "cloudflare-ai";
@@ -33,6 +40,8 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
     priority: 1,
     proxyPoolId: NONE_PROXY_POOL_VALUE,
     ollamaHostUrl: "",
+    aistudioHostUrl: "http://127.0.0.1:2048",
+    aistudioAccount: "",
   });
   const [azureData, setAzureData] = useState({
     azureEndpoint: "",
@@ -86,6 +95,15 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
   const [bulkResult, setBulkResult] = useState(null);
 
   const buildProviderSpecificData = () => {
+    if (isAIStudio2Api) {
+      const data = {
+        baseUrl: formData.aistudioHostUrl.trim() || "http://127.0.0.1:2048",
+      };
+      if (formData.aistudioAccount.trim()) {
+        data.aistudioAccount = formData.aistudioAccount.trim();
+      }
+      return data;
+    }
     if (isOllamaLocal && formData.ollamaHostUrl.trim()) {
       return { baseUrl: formData.ollamaHostUrl.trim() };
     }
@@ -140,8 +158,8 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
 
   const handleSubmit = async () => {
     if (!provider) return;
-    if (!isOllamaLocal && !apiKeySatisfied()) return;
-    if (!isOllamaLocal) {
+    if (!isOllamaLocal && !isAIStudio2Api && !apiKeySatisfied()) return;
+    if (!isOllamaLocal && !isAIStudio2Api) {
       if (!formData.name) return;
     }
     if (isCompatible && !formData.defaultModel.trim()) return;
@@ -167,7 +185,7 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
       }
 
       await onSave({
-        name: formData.name || (isOllamaLocal ? "Ollama Local" : ""),
+        name: formData.name || (isOllamaLocal ? "Ollama Local" : isAIStudio2Api ? "AIStudio2API Local" : ""),
         apiKey: formData.apiKey,
         defaultModel: isCompatible ? formData.defaultModel.trim() : undefined,
         priority: formData.priority,
@@ -273,8 +291,34 @@ export default function AddApiKeyModal({ isOpen, provider, providerName, isCompa
           label="Tên kết nối"
           value={formData.name}
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-          placeholder={isOllamaLocal ? "Ollama Local" : "Production Key"}
+          placeholder={isOllamaLocal ? "Ollama Local" : isAIStudio2Api ? "AIStudio2API Local" : "Production Key"}
         />
+        {isAIStudio2Api && (
+          <div className="flex flex-col gap-3 rounded-xl border border-sky-400/20 bg-sky-400/[0.04] p-3">
+            <div className="flex gap-2">
+              <Input
+                label="AIStudio2API Base URL"
+                value={formData.aistudioHostUrl}
+                onChange={(e) => setFormData({ ...formData, aistudioHostUrl: e.target.value })}
+                placeholder="http://127.0.0.1:2048"
+                hint="URL gốc của dịch vụ AIStudio2API (mặc định: http://127.0.0.1:2048)"
+                className="flex-1"
+              />
+              <div className="pt-6">
+                <Button onClick={handleValidate} disabled={validating || saving} variant="secondary">
+                  {validating ? "Đang kiểm..." : "Kiểm tra"}
+                </Button>
+              </div>
+            </div>
+            <Input
+              label="Tài khoản Google ghim (Tùy chọn)"
+              value={formData.aistudioAccount}
+              onChange={(e) => setFormData({ ...formData, aistudioAccount: e.target.value })}
+              placeholder="vidu@gmail.com (hoặc bỏ trống)"
+              hint="Gửi header X-AIStudio-Account để chỉ định 1 tài khoản cụ thể. Bỏ trống để dùng pool tự động."
+            />
+          </div>
+        )}
         {isOllamaLocal && (
           <div className="flex gap-2">
             <Input

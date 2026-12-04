@@ -38,6 +38,29 @@ export default function ProxyPoolFormModal({
           hint="Danh sách host/domain phân cách bằng dấu phẩy không đi qua proxy"
         />
 
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input
+            label="Giới hạn dung lượng (MB)"
+            type="number"
+            min="0"
+            step="0.1"
+            value={formData.quotaLimitMb ?? ""}
+            onChange={(e) => onChange?.("quotaLimitMb", e.target.value)}
+            placeholder="VD: 100 (trống = Không giới hạn)"
+          />
+          {isEdit && (
+            <Input
+              label="Đã dùng hiện tại (MB)"
+              type="number"
+              min="0"
+              step="0.01"
+              value={formData.usedMb ?? "0"}
+              onChange={(e) => onChange?.("usedMb", e.target.value)}
+              placeholder="0"
+            />
+          )}
+        </div>
+
         <div className="glass-well flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold text-text-main">Kích hoạt</p>

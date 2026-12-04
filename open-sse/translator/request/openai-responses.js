@@ -445,6 +445,12 @@ export function openaiToOpenAIResponsesRequest(model, body, stream, credentials)
   }
 
   // Pass through other relevant fields
+  if (body.parallel_tool_calls !== undefined) result.parallel_tool_calls = body.parallel_tool_calls;
+  if (body.tool_choice !== undefined) {
+    result.tool_choice = body.tool_choice?.type === OPENAI_BLOCK.FUNCTION && body.tool_choice.function
+      ? { type: OPENAI_BLOCK.FUNCTION, name: body.tool_choice.function.name }
+      : body.tool_choice;
+  }
   if (body.temperature !== undefined) result.temperature = body.temperature;
   if (body.max_output_tokens !== undefined) {
     result.max_output_tokens = body.max_output_tokens;

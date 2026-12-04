@@ -33,6 +33,9 @@ export {
 export {
   writeSystemKeyring,
   readSystemKeyring,
+  computePluginCredentialScope,
+  readSavedPluginCredentialScope,
+  syncPluginCredentialsToScope,
 } from "./antigravityKeyring.js";
 
 export {

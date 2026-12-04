@@ -1,4 +1,8 @@
 import { getProxyPoolById } from "@/models";
+import { setProxyUsageListener } from "open-sse/utils/proxyFetch.js";
+import { recordProxyUsage } from "./proxyUsageTracker";
+
+setProxyUsageListener(recordProxyUsage);
 
 // Safely normalize any value into a trimmed string.
 function normalizeString(value) {

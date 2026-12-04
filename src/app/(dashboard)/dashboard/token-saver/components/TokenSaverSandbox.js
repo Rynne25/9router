@@ -182,13 +182,13 @@ function TokenSaverSandbox({
   return (
     <div
       aria-label="Khung X-Ray Sandbox kiểm thử nén trực tiếp"
-      className="rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl p-4 sm:p-5 space-y-4 transform-gpu isolate shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)]"
+      className="@container rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl p-4 sm:p-5 space-y-4 transform-gpu isolate shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)]"
     >
       {/* Header: Title + Active Pipeline Indicator */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
-        <div className="space-y-0.5">
+      <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-[18px] text-sky-300">
+            <span className="material-symbols-outlined text-[18px] text-sky-300 shrink-0">
               science
             </span>
             <h2 className="text-sm font-bold text-text-main">
@@ -206,7 +206,7 @@ function TokenSaverSandbox({
             <span
               key={badge.label}
               className={cn(
-                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums",
+                "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums whitespace-nowrap",
                 badge.on
                   ? "border-sky-300/25 bg-sky-400/10 text-sky-200/90"
                   : "border-white/[0.09] bg-[rgba(14,22,48,0.75)] text-slate-400"
@@ -274,7 +274,7 @@ function TokenSaverSandbox({
       </div>
 
       {/* Action Bar */}
-      <div className="flex items-center justify-between gap-3 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <Button
           size="sm"
           variant="primary"
@@ -287,7 +287,7 @@ function TokenSaverSandbox({
         </Button>
 
         {result && (
-          <span className="text-xs text-emerald-200/90 font-mono tabular-nums">
+          <span className="text-xs text-emerald-200/90 font-mono tabular-nums whitespace-nowrap">
             Đã giảm {result.savedPct}% tokens (~${result.estUsdSaved})
           </span>
         )}
@@ -298,21 +298,21 @@ function TokenSaverSandbox({
         <div className="space-y-3 pt-2 border-t border-white/[0.07]">
           {/* Calm Telemetry Gauge */}
           <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3.5 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-[18px] text-emerald-300">
+            <div className="flex flex-col @[560px]:flex-row @[560px]:items-center justify-between gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="material-symbols-outlined text-[18px] text-emerald-300 shrink-0">
                   check_circle
                 </span>
-                <span className="font-mono text-sm font-semibold text-emerald-200/90 tabular-nums">
+                <span className="font-mono text-sm font-semibold text-emerald-200/90 tabular-nums whitespace-nowrap">
                   {result.originalTokens.toLocaleString()} → {result.compressedTokens.toLocaleString()} tokens
                 </span>
-                <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-200/90 tabular-nums">
+                <span className="rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-200/90 tabular-nums whitespace-nowrap">
                   -{result.savedPct}% ({result.tokensSaved.toLocaleString()} tok)
                 </span>
               </div>
 
               <div className="flex items-center gap-2 font-mono text-xs text-slate-400 tabular-nums">
-                <span className="rounded-md border border-amber-300/25 bg-amber-400/10 px-2 py-0.5 text-amber-200/90 font-medium">
+                <span className="rounded-md border border-amber-300/25 bg-amber-400/10 px-2 py-0.5 text-amber-200/90 font-medium whitespace-nowrap">
                   Tiết kiệm ~${result.estUsdSaved}
                 </span>
               </div>
@@ -352,7 +352,7 @@ function TokenSaverSandbox({
           </div>
 
           {/* Diff Preview Side-by-Side */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3">
             <div className="rounded-xl border border-white/[0.12] bg-[rgba(13,21,46,0.75)] shadow-md overflow-hidden">
               <div className="px-3 py-1.5 border-b border-white/[0.10] bg-[rgba(18,28,62,0.80)] font-mono text-[11px] font-semibold text-slate-300 flex items-center justify-between">
                 <span>GỐC ({result.originalTokens} tokens)</span>

@@ -1,5 +1,6 @@
 // Image provider adapter registry
 import createOpenAIAdapter from "./openai.js";
+import aistudio2api from "./aistudio2api.js";
 import gemini from "./gemini.js";
 import codex from "./codex.js";
 import sdwebui from "./sdwebui.js";
@@ -21,6 +22,7 @@ import ucWeb from "./uc-web.js";
 
 const ADAPTERS = {
   openai: createOpenAIAdapter("openai"),
+  aistudio2api,
   minimax: createOpenAIAdapter("minimax"),
   openrouter: createOpenAIAdapter("openrouter"),
   recraft: createOpenAIAdapter("recraft"),

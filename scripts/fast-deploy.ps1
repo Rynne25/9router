@@ -13,6 +13,13 @@
 
 $ErrorActionPreference = "Stop"
 
+try {
+    $null = chcp 65001
+    [Console]::InputEncoding  = [System.Text.UTF8Encoding]::new($false)
+    [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+} catch {}
+
 $repoRoot = (Split-Path -Parent $PSScriptRoot)
 if ([string]::IsNullOrWhiteSpace($TargetRoot)) {
     $TargetRoot = Join-Path $TargetAppData "npm\node_modules\9router"

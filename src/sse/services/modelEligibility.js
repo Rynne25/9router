@@ -98,14 +98,22 @@ export function clearUnsupportedModelsCache(connectionId = null) {
 
 /**
  * Extract normalized Set of model IDs from an array of strings or model objects.
+ * When `options.excludeDisabled` is true, entries ending in "-disabled" are skipped.
  */
-export function extractModelIdSet(rawList) {
+export function extractModelIdSet(rawList, options = {}) {
   if (!Array.isArray(rawList) || rawList.length === 0) return null;
+  const excludeDisabled = options?.excludeDisabled === true;
   const out = new Set();
   for (const item of rawList) {
     const rawId = typeof item === "string" ? item : (item?.id || item?.modelId || item?.name || "");
-    const clean = normalizeEligibilityModelId(rawId);
-    if (rawId && typeof rawId === "string") out.add(rawId.trim());
+    const trimmed = typeof rawId === "string" ? rawId.trim() : "";
+    const clean = normalizeEligibilityModelId(trimmed);
+    if (excludeDisabled) {
+      if (trimmed.toLowerCase().endsWith("-disabled") || clean.toLowerCase().endsWith("-disabled")) {
+        continue;
+      }
+    }
+    if (trimmed) out.add(trimmed);
     if (clean) out.add(clean);
   }
   return out.size > 0 ? out : null;
@@ -161,11 +169,22 @@ const ULTRA_OR_EXPLICIT_MODELS = new Set([
 
 function resolveSimpleConnectionTier(connection) {
   const psd = connection?.providerSpecificData;
+  const subInfo = psd?.subscriptionInfo;
+  if (subInfo && typeof subInfo === "object") {
+    const paidRaw = (subInfo?.paidTier?.id || subInfo?.paidTier?.name || "").toLowerCase().trim();
+    const curRaw = (subInfo?.currentTier?.id || subInfo?.currentTier?.name || "").toLowerCase().trim();
+    const candidate = paidRaw || curRaw;
+    if (!candidate) return "free";
+    if (candidate === "pro_jiro" || candidate === "pro jiro" || candidate === "pro-jiro") return "pro_jiro";
+    if (candidate.includes("enterprise")) return "enterprise";
+    if (candidate.includes("ultra")) return "ultra";
+    if (candidate.includes("plus") || candidate.includes("g1-plus")) return "plus";
+    if (candidate === "free" || candidate.includes("free-tier") || candidate.includes("starter") || candidate.includes("legacy")) return "free";
+    if (candidate.includes("pro") || candidate.includes("g1-pro")) return "pro";
+    return "free";
+  }
+
   const subTier = (
-    psd?.subscriptionInfo?.paidTier?.id ||
-    psd?.subscriptionInfo?.paidTier?.name ||
-    psd?.subscriptionInfo?.currentTier?.id ||
-    psd?.subscriptionInfo?.currentTier?.name ||
     psd?.subscriptionTier ||
     psd?.tier ||
     connection?.subscriptionTier ||
@@ -178,7 +197,7 @@ function resolveSimpleConnectionTier(connection) {
   if (subTier.includes("ultra")) return "ultra";
   if (subTier.includes("plus") || subTier.includes("g1-plus")) return "plus";
   if (subTier.includes("pro") || subTier.includes("g1-pro")) return "pro";
-  if (subTier === "free" || subTier.includes("legacy")) return "free";
+  if (subTier === "free" || subTier.includes("legacy") || subTier.includes("starter")) return "free";
   return null;
 }
 
@@ -224,7 +243,7 @@ export function isConnectionEligibleForModel(connection, model, options = {}) {
     const allowListRaw = Array.isArray(psd.enabledModels) && psd.enabledModels.length > 0
       ? psd.enabledModels
       : (Array.isArray(psd.supportedModels) && psd.supportedModels.length > 0 ? psd.supportedModels : null);
-    const allowSet = extractModelIdSet(allowListRaw);
+    const allowSet = extractModelIdSet(allowListRaw, { excludeDisabled: true });
     if (allowSet && !matchesAnyCandidate(allowSet, candidates)) {
       return { eligible: false, reason: "not_in_enabled_models" };
     }
@@ -248,7 +267,8 @@ export function isConnectionEligibleForModel(connection, model, options = {}) {
       (Array.isArray(psd?.enabledModels) && psd.enabledModels.length > 0 && psd.enabledModels) ||
       (Array.isArray(psd?.models) && psd.models.length > 0 && psd.models) ||
       (Array.isArray(connection?.models) && connection.models.length > 0 && connection.models) ||
-      null
+      null,
+      { excludeDisabled: true }
     );
     const hasExplicitMatch = explicitAvailable ? matchesAnyCandidate(explicitAvailable, candidates) : false;
     if (!hasExplicitMatch && knownTier && knownTier !== "ultra" && knownTier !== "enterprise") {
@@ -269,7 +289,7 @@ export function isConnectionEligibleForModel(connection, model, options = {}) {
     const fetchedRaw = Array.isArray(psd.availableModels) && psd.availableModels.length > 0
       ? psd.availableModels
       : (Array.isArray(psd.models) && psd.models.length > 0 ? psd.models : null);
-    const fetchedSet = extractModelIdSet(fetchedRaw);
+    const fetchedSet = extractModelIdSet(fetchedRaw, { excludeDisabled: true });
     if (fetchedSet && !matchesAnyCandidate(fetchedSet, candidates)) {
       return { eligible: false, reason: "not_in_available_models" };
     }

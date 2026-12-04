@@ -484,4 +484,48 @@ describe("End-to-end handleChat cold-start fallback & pre-flight skip", () => {
     expect(res.status).toBe(404);
     expect(mocks.handleChatCore).not.toHaveBeenCalled();
   });
+
+  it("caps consecutive 404/unsupported fallbacks at 3 accounts and does not pollute account-level errorCode/lastError", async () => {
+    const conns = Array.from({ length: 5 }, (_, i) => ({
+      id: `ag-cap-${i + 1}`,
+      email: `cap${i + 1}@example.com`,
+      isActive: true,
+      priority: i + 1,
+      accessToken: `tok-${i + 1}`,
+    }));
+
+    mocks.getModelInfo.mockResolvedValue({ provider: "antigravity", model: "gemini-4-hydrogen-medium" });
+    mocks.getProviderConnections.mockResolvedValue(conns);
+    mocks.handleChatCore.mockResolvedValue({
+      success: false,
+      status: 404,
+      error: "[404]: Requested entity was not found.",
+      response: new Response(JSON.stringify({ error: { code: 404, message: "Requested entity was not found.", status: "NOT_FOUND" } }), { status: 404 }),
+    });
+
+    const req = new Request("http://localhost/v1/chat/completions", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "ag/gemini-4-hydrogen-medium",
+        messages: [{ role: "user", content: "hi" }],
+      }),
+    });
+
+    const res = await handleChat(req);
+    expect(res.status).toBe(404);
+    expect(mocks.handleChatCore).toHaveBeenCalledTimes(3);
+    expect(mocks.handleChatCore.mock.calls.map((c) => c[0].connectionId)).toEqual([
+      "ag-cap-1",
+      "ag-cap-2",
+      "ag-cap-3",
+    ]);
+
+    for (const call of mocks.updateProviderConnection.mock.calls) {
+      const patch = call[1];
+      expect(patch.testStatus).toBeUndefined();
+      expect(patch.errorCode).toBeUndefined();
+      expect(patch.lastError).toBeUndefined();
+    }
+  });
 });

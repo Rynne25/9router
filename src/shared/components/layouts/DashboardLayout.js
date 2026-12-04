@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNotificationStore } from "@/store/notificationStore";
 import { fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
@@ -15,9 +15,13 @@ import LiveConsoleDrawer from "../LiveConsoleDrawer";
 const IS_DEV = process.env.NODE_ENV === "development";
 
 const CORE_PREFETCH_ROUTES = [
-  "/dashboard/providers/antigravity",
-  "/dashboard/usage",
+  "/dashboard",
   "/dashboard/mitm",
+  "/dashboard/token-saver",
+  "/dashboard/providers/antigravity",
+  "/dashboard/providers",
+  "/dashboard/combos",
+  "/dashboard/quota",
 ];
 
 function getToastStyle(type) {
@@ -60,7 +64,10 @@ export default function DashboardLayout({ children }) {
   const notifications = useNotificationStore((state) => state.notifications);
   const removeNotification = useNotificationStore((state) => state.removeNotification);
 
-  // Lightly prefetch at most 2-3 core pages in staggered order after idle, plus slim summary status
+  const handleOpenSidebar = useCallback(() => setSidebarOpen(true), []);
+  const handleCloseSidebar = useCallback(() => setSidebarOpen(false), []);
+
+  // Prefetch core sidebar routes once after idle, plus slim summary status
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
     const timers = [];
@@ -73,24 +80,23 @@ export default function DashboardLayout({ children }) {
       }).catch(() => {});
 
       if (!IS_DEV) {
-        const targets = CORE_PREFETCH_ROUTES.filter((r) => r !== pathname).slice(0, 3);
-        targets.forEach((route, idx) => {
+        CORE_PREFETCH_ROUTES.forEach((route, idx) => {
           const t = setTimeout(() => {
             try {
               router.prefetch(route);
             } catch {
               /* ignore prefetch error */
             }
-          }, (idx + 1) * 500);
+          }, (idx + 1) * 180);
           timers.push(t);
         });
       }
     };
 
     if ("requestIdleCallback" in window) {
-      idleId = window.requestIdleCallback(startPrefetch, { timeout: 2500 });
+      idleId = window.requestIdleCallback(startPrefetch, { timeout: 1500 });
     } else {
-      timers.push(setTimeout(startPrefetch, 1200));
+      timers.push(setTimeout(startPrefetch, 600));
     }
 
     return () => {
@@ -99,7 +105,7 @@ export default function DashboardLayout({ children }) {
       }
       timers.forEach((t) => clearTimeout(t));
     };
-  }, [router, pathname]);
+  }, [router]);
 
   const isBasicChat = pathname === "/dashboard/basic-chat";
   const isConsoleLog = pathname?.startsWith("/dashboard/console-log");
@@ -113,10 +119,13 @@ export default function DashboardLayout({ children }) {
       <CommandPalette />
 
       {/* Ambient Cobalt / Cyan / Indigo Optical Glows */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute -top-44 left-1/2 -translate-x-1/2 h-[360px] w-[820px] rounded-full bg-blue-700/15 blur-[130px]" />
-        <div className="absolute top-[18%] -left-24 h-[320px] w-[420px] rounded-full bg-cyan-500/10 blur-[120px]" />
-        <div className="absolute -bottom-32 right-[10%] h-[340px] w-[520px] rounded-full bg-indigo-600/12 blur-[130px]" />
+      <div
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden transform-gpu isolate [contain:strict]"
+        aria-hidden="true"
+      >
+        <div className="absolute -top-44 left-1/2 -translate-x-1/2 h-[360px] w-[820px] rounded-full bg-blue-700/15 blur-[110px] transform-gpu" />
+        <div className="absolute top-[18%] -left-24 h-[320px] w-[420px] rounded-full bg-cyan-500/10 blur-[100px] transform-gpu" />
+        <div className="absolute -bottom-32 right-[10%] h-[340px] w-[520px] rounded-full bg-indigo-600/12 blur-[110px] transform-gpu" />
       </div>
 
       {/* Prism Glass Toast Stack */}
@@ -159,28 +168,24 @@ export default function DashboardLayout({ children }) {
         <Sidebar />
       </div>
 
-      {/* Mobile sidebar overlay */}
+      {/* Mobile sidebar overlay & drawer (mounted only when open to avoid duplicate Sidebar hooks/DOM) */}
       {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-[#040712]/70 backdrop-blur-sm lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-[#040712]/70 backdrop-blur-sm lg:hidden"
+            onClick={handleCloseSidebar}
+          />
+          <div className="fixed inset-y-0 left-0 z-50 transform lg:hidden transition-transform duration-200 ease-out translate-x-0">
+            <Sidebar onClose={handleCloseSidebar} />
+          </div>
+        </>
       )}
-
-      {/* Sidebar - Mobile slide-out drawer */}
-      <div
-        className={`fixed inset-y-0 left-0 z-50 transform lg:hidden transition-transform duration-200 ease-out ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <Sidebar onClose={() => setSidebarOpen(false)} />
-      </div>
 
       {/* Main content */}
       <main className="flex flex-col flex-1 h-full min-w-0 relative z-10 bg-transparent transition-colors duration-200 isolate">
-        <TopHardwareRail onMenuClick={() => setSidebarOpen(true)} />
+        <TopHardwareRail onMenuClick={handleOpenSidebar} />
         <div
-          className={`flex-1 min-h-0 custom-scrollbar ${
+          className={`flex-1 min-h-0 custom-scrollbar overscroll-contain ${
             isBasicChat ? "p-3" : "p-3 sm:p-4 lg:p-5 pb-6"
           } ${isBoundedViewport ? "flex flex-col overflow-hidden" : "overflow-auto"}`}
         >

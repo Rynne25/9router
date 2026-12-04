@@ -11,12 +11,13 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
   const dumper = IS_DEV ? createResponseDumper(req, "intercept-antigravity") : null;
   const isStream = req.url.includes(":streamGenerateContent");
   let originalModel = null;
+  const isExternalProvider = Boolean(mappedModel && !String(mappedModel).startsWith("ag/"));
   try {
     const body = JSON.parse(bodyBuffer.toString());
     originalModel = body.model || null;
-    if (body.model) body.model = mappedModel;
+    body.model = mappedModel;
     const tl = body.request?.generationConfig?.thinkingConfig?.thinkingLevel;
-    if (tl) {
+    if (tl && !isExternalProvider) {
       const lower = String(tl).toLowerCase().trim();
       const modelLower = String(body.model || mappedModel || "").toLowerCase();
       const isNeon = modelLower.includes("neon");
@@ -29,7 +30,7 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
     }
 
     const routerRes = await fetchRouterWithFailSafe(body, "/v1/chat/completions", req.headers, res);
-    if (await tryHttpFailSafePassthrough("antigravity", routerRes, req, res, bodyBuffer, passthrough, {
+    if (!isExternalProvider && await tryHttpFailSafePassthrough("antigravity", routerRes, req, res, bodyBuffer, passthrough, {
       model: originalModel,
       mappedModel,
     })) {
@@ -38,7 +39,7 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
     }
     await pipeSSE(routerRes, res, dumper);
   } catch (error) {
-    if (await tryFailSafePassthrough("antigravity", error, req, res, bodyBuffer, passthrough, {
+    if (!isExternalProvider && await tryFailSafePassthrough("antigravity", error, req, res, bodyBuffer, passthrough, {
       model: originalModel,
       mappedModel,
     })) {

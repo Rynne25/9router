@@ -89,174 +89,27 @@ export async function getUserInfo(accessToken) {
 }
 
 /**
- * Normalizes any raw tier identifier into one of: 'free', 'pro', 'ultra', 'enterprise'.
+ * Normalizes any raw tier identifier into one of: 'free', 'plus', 'pro', 'pro_jiro', 'ultra', 'enterprise'.
  *
  * @param {string} rawTier
- * @returns {"free" | "pro" | "ultra" | "enterprise"}
+ * @returns {"free" | "plus" | "pro" | "pro_jiro" | "ultra" | "enterprise"}
  */
 export function normalizeTier(rawTier) {
   if (!rawTier || typeof rawTier !== "string") return "free";
   const s = rawTier.toLowerCase().trim();
+  if (s === "pro_jiro" || s === "pro jiro" || s === "pro-jiro") return "pro_jiro";
   if (s.includes("enterprise")) return "enterprise";
   if (s.includes("ultra")) return "ultra";
   if (s.includes("plus") || s.includes("g1-plus")) return "plus";
   if (s.includes("pro") || s.includes("g1-pro") || s.includes("advanced") || s.includes("premium")) return "pro";
-  if (s.includes("free") || s.includes("legacy")) return "free";
+  if (s.includes("free") || s.includes("legacy") || s.includes("starter")) return "free";
   return "free";
 }
 
-/**
- * Detects whether an Antigravity connection has access to Argon or G1 Pro models.
- * @param {object} connection
- * @param {object} [quotaEntry]
- * @returns {boolean}
- */
-export function hasArgonOrG1Pro(connection, quotaEntry = null) {
-  if (!connection && !quotaEntry) return false;
-
-  // 1. Check connection.providerSpecificData.quotas
-  const psdQuotas =
-    connection?.providerSpecificData?.quotas ||
-    connection?.providerSpecificData?.rawQuotas ||
-    connection?.quotas;
-  if (psdQuotas && typeof psdQuotas === "object") {
-    if (Array.isArray(psdQuotas)) {
-      if (
-        psdQuotas.some((q) => {
-          const k = String(q.modelKey || q.id || q.name || "").toLowerCase();
-          return k.includes("argon") || k.includes("orchestrator") || k.includes("g1-pro") || k.includes("g1pro") || k.includes("g1 pro");
-        })
-      ) {
-        return true;
-      }
-    } else {
-      const keys = Object.keys(psdQuotas);
-      if (
-        keys.some((k) => {
-          const lk = k.toLowerCase();
-          return lk.includes("argon") || lk.includes("orchestrator") || lk.includes("g1-pro") || lk.includes("g1pro");
-        })
-      ) {
-        return true;
-      }
-    }
-  }
-
-  // 2. Check live / cached quotaData in ProviderLimits
-  const qList = quotaEntry?.quotas;
-  if (Array.isArray(qList)) {
-    if (
-      qList.some((q) => {
-        const k = String(q.modelKey || q.id || q.name || "").toLowerCase();
-        return k.includes("argon") || k.includes("orchestrator") || k.includes("g1-pro") || k.includes("g1pro") || k.includes("g1 pro");
-      })
-    ) {
-      return true;
-    }
-  }
-
-  const rawObj = quotaEntry?.raw?.quotas || quotaEntry?.raw?.models;
-  if (rawObj && typeof rawObj === "object") {
-    const keys = Object.keys(rawObj);
-    if (
-      keys.some((k) => {
-        const lk = k.toLowerCase();
-        return lk.includes("argon") || lk.includes("orchestrator") || lk.includes("g1-pro") || lk.includes("g1pro");
-      })
-    ) {
-      return true;
-    }
-  }
-
-  // 3. Check models list if available
-  const models = connection?.providerSpecificData?.models || connection?.models;
-  if (Array.isArray(models)) {
-    if (
-      models.some((m) => {
-        const id = String(typeof m === "string" ? m : m.id || m.name || "").toLowerCase();
-        return id.includes("argon") || id.includes("orchestrator") || id.includes("g1-pro") || id.includes("g1pro");
-      })
-    ) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * Returns the resolved effective tier for an Antigravity account:
- * - "pro": Has Argon / G1 Pro latest models
- * - "pro_jiro": Pro tier without Argon / G1 Pro latest models
- * - "ultra": Ultra tier
- * - "enterprise": Enterprise tier
- * - "free": Free tier
- *
- * @param {object} connection
- * @param {object} [quotaEntry]
- * @returns {"pro" | "pro_jiro" | "ultra" | "enterprise" | "free"}
- */
-export function getAntigravityEffectiveTier(connection, quotaEntry = null) {
-  if (!connection && !quotaEntry) return "free";
-
-  // 1. Check official paid subscription info (from Google loadCodeAssist)
-  const subInfo =
-    quotaEntry?.subscriptionInfo ||
-    quotaEntry?.raw?.subscriptionInfo ||
-    connection?.providerSpecificData?.subscriptionInfo;
-
-  const paidTierCandidate = (
-    subInfo?.paidTier?.id ||
-    subInfo?.paidTier?.name ||
-    subInfo?.currentTier?.id ||
-    subInfo?.currentTier?.name ||
-    quotaEntry?.plan ||
-    ""
-  ).toLowerCase().trim();
-
-  if (paidTierCandidate && !["free", "free-tier", "unknown"].includes(paidTierCandidate)) {
-    if (paidTierCandidate.includes("enterprise")) return "enterprise";
-    if (paidTierCandidate.includes("ultra")) return "ultra";
-    if (paidTierCandidate.includes("plus") || paidTierCandidate.includes("g1-plus")) return "plus";
-    if (
-      paidTierCandidate.includes("pro") ||
-      paidTierCandidate.includes("advanced") ||
-      paidTierCandidate.includes("premium") ||
-      paidTierCandidate.includes("google-one") ||
-      paidTierCandidate.includes("g1-pro")
-    ) {
-      return "pro";
-    }
-  }
-
-  // 2. Check explicit raw tier from connection or providerSpecificData
-  const rawTier = (
-    connection?.providerSpecificData?.subscriptionTier ||
-    connection?.providerSpecificData?.tier ||
-    connection?.subscriptionTier ||
-    connection?.tier ||
-    "free"
-  ).toLowerCase().trim();
-
-  if (rawTier === "pro_jiro" || rawTier === "pro jiro" || rawTier === "pro-jiro") {
-    return "pro_jiro";
-  }
-  if (rawTier === "enterprise" || rawTier.includes("enterprise")) return "enterprise";
-  if (rawTier === "ultra" || rawTier.includes("ultra")) return "ultra";
-  if (rawTier === "plus" || rawTier.includes("plus") || rawTier === "g1-plus" || rawTier === "g1-plus-tier") {
-    return "plus";
-  }
-  if (rawTier === "pro" || rawTier.includes("pro") || rawTier === "g1-pro" || rawTier === "g1-pro-tier") {
-    return "pro";
-  }
-
-  // 3. Heuristic deduction: If account has access to Argon or G1 Pro -> PRO
-  if (hasArgonOrG1Pro(connection, quotaEntry)) {
-    return "pro";
-  }
-
-  return "free";
-}
+export {
+  hasArgonOrG1Pro,
+  getAntigravityEffectiveTier,
+} from "../../shared/utils/antigravityTier.js";
 
 /**
  * 3. fetchProjectAndTier(accessToken)
@@ -389,14 +242,39 @@ export function checkErrorAndVerification(error) {
     /verify\s+your\s+account\s+to\s+continue/i.test(messageStr) ||
     /verification\s+required/i.test(messageStr) ||
     /account\s+suspended/i.test(messageStr) ||
+    /tos_violation/i.test(messageStr) ||
+    /violation\s+of\s+terms\s+of\s+service/i.test(messageStr) ||
     /appeal/i.test(messageStr) ||
     /unauthorized_client/i.test(messageStr);
+
+  const isTosViolation =
+    /tos_violation/i.test(messageStr) ||
+    /violation\s+of\s+terms\s+of\s+service/i.test(messageStr);
+  const isValidation =
+    /validation_required/i.test(messageStr) ||
+    /verify\s+your\s+account\s+to\s+continue/i.test(messageStr);
+
+  const reasonCode = isTosViolation
+    ? "TOS_VIOLATION"
+    : isValidation
+      ? "VALIDATION_REQUIRED"
+      : null;
+
+  const displayReason = isTosViolation
+    ? "Google khóa dịch vụ (403 TOS_VIOLATION) — cần gửi kháng nghị (Appeal)."
+    : isValidation
+      ? "Google yêu cầu xác minh danh tính (403 VALIDATION_REQUIRED)."
+      : is403
+        ? "Tài khoản bị Google từ chối quyền truy cập (HTTP 403)."
+        : messageStr.trim();
 
   const isVerificationRequired = is403 || hasVerifyText || Boolean(validationUrl || appealUrl);
 
   return {
     isVerificationRequired,
     status: status ? Number(status) : is403 ? 403 : null,
+    reasonCode,
+    displayReason,
     message: messageStr.trim(),
     validationUrl,
     appealUrl,

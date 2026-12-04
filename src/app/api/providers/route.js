@@ -84,6 +84,7 @@ function toSummaryConnection(safeConn, name) {
     globalPriority: safeConn.globalPriority,
     defaultModel: safeConn.defaultModel,
     isActive: safeConn.isActive,
+    isHidden: Boolean(safeConn.isHidden),
     testStatus: safeConn.testStatus,
     lastError: safeConn.lastError ? String(safeConn.lastError).slice(0, 160) : null,
     lastErrorAt: safeConn.lastErrorAt || null,

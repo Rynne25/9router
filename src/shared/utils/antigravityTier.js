@@ -3,20 +3,64 @@
  * Shared between client (React) and server (Next.js API routes).
  */
 
-const ARGON_OR_G1_PRO_REGEX = /(?:argon|orchestrator|g1[- ]?pro)/i;
+const PRO_CAPABILITY_MODEL_REGEX = /(?:argon|neon|carbon|orchestrator|g1[- ]?pro|claude-(?:opus|sonnet)-5-5)/i;
 
 /**
- * Tests whether a model identifier or quota name represents an Argon or G1 Pro model.
+ * Tests whether a model identifier is a disabled placeholder (e.g. "gemini-4-argon-disabled").
+ * Disabled entries must never count as capability evidence.
+ * @param {unknown} val
+ * @returns {boolean}
+ */
+export function isDisabledModelKey(val) {
+  if (!val) return false;
+  return String(val).trim().toLowerCase().endsWith("-disabled");
+}
+
+/**
+ * Tests whether a model identifier or quota name represents a Pro-exclusive capability
+ * (Argon, Neon, Carbon, Orchestrator, G1 Pro, or Claude 5.5).
  * @param {unknown} val
  * @returns {boolean}
  */
 export function isArgonOrG1ProKey(val) {
   if (!val) return false;
-  return ARGON_OR_G1_PRO_REGEX.test(String(val));
+  const str = String(val).trim();
+  if (!str || isDisabledModelKey(str)) return false;
+  return PRO_CAPABILITY_MODEL_REGEX.test(str);
+}
+
+function hasQuotaCollectionEntries(collection) {
+  if (!collection || typeof collection !== "object") return false;
+  if (Array.isArray(collection)) return collection.length > 0;
+  return Object.keys(collection).length > 0;
+}
+
+function quotaCollectionHasProKey(collection) {
+  if (!collection || typeof collection !== "object") return false;
+  if (Array.isArray(collection)) {
+    return collection.some(
+      (q) =>
+        isArgonOrG1ProKey(q?.modelKey) ||
+        isArgonOrG1ProKey(q?.id) ||
+        isArgonOrG1ProKey(q?.name)
+    );
+  }
+  return Object.keys(collection).some((k) => isArgonOrG1ProKey(k));
+}
+
+function hasPopulatedQuotas(connection, quotaEntry = null) {
+  if (hasQuotaCollectionEntries(quotaEntry?.quotas)) return true;
+  if (hasQuotaCollectionEntries(quotaEntry?.raw?.quotas)) return true;
+  if (hasQuotaCollectionEntries(quotaEntry?.raw?.models)) return true;
+  if (hasQuotaCollectionEntries(connection?.providerSpecificData?.quotas)) return true;
+  if (hasQuotaCollectionEntries(connection?.providerSpecificData?.rawQuotas)) return true;
+  if (hasQuotaCollectionEntries(connection?.quotas)) return true;
+  return false;
 }
 
 /**
- * Detects whether an Antigravity connection has access to Argon or G1 Pro models.
+ * Detects whether an Antigravity connection has real per-model quota access to
+ * Argon, Neon, Carbon, G1 Pro, or Claude 5.5 models.
  * @param {object} connection - Provider connection object
  * @param {object} [quotaEntry] - Optional live/cached quota object from ProviderLimits
  * @returns {boolean}
@@ -24,58 +68,26 @@ export function isArgonOrG1ProKey(val) {
 export function hasArgonOrG1Pro(connection, quotaEntry = null) {
   if (!connection && !quotaEntry) return false;
 
-  // 1. Check connection.providerSpecificData.quotas or connection.quotas
+  // 1. Prefer live/fresh quotaEntry snapshot when populated (overrides stale persisted quotas)
+  const qList = quotaEntry?.quotas;
+  const rawObj = quotaEntry?.raw?.quotas || quotaEntry?.raw?.models;
+  const hasLiveQuotas = hasQuotaCollectionEntries(qList) || hasQuotaCollectionEntries(rawObj);
+  if (hasLiveQuotas) {
+    if (quotaCollectionHasProKey(qList)) return true;
+    if (quotaCollectionHasProKey(rawObj)) return true;
+    return false;
+  }
+
+  // 2. Check persisted connection quotas
   const psdQuotas =
     connection?.providerSpecificData?.quotas ||
     connection?.providerSpecificData?.rawQuotas ||
     connection?.quotas;
-  if (psdQuotas && typeof psdQuotas === "object") {
-    if (Array.isArray(psdQuotas)) {
-      if (
-        psdQuotas.some((q) =>
-          isArgonOrG1ProKey(q?.modelKey) ||
-          isArgonOrG1ProKey(q?.id) ||
-          isArgonOrG1ProKey(q?.name)
-        )
-      ) {
-        return true;
-      }
-    } else {
-      const keys = Object.keys(psdQuotas);
-      if (keys.some((k) => isArgonOrG1ProKey(k))) {
-        return true;
-      }
-    }
+  if (quotaCollectionHasProKey(psdQuotas)) {
+    return true;
   }
 
-  // 2. Check live / cached quotaData in ProviderLimits
-  const qList = quotaEntry?.quotas;
-  if (Array.isArray(qList)) {
-    if (
-      qList.some((q) =>
-        isArgonOrG1ProKey(q?.modelKey) ||
-        isArgonOrG1ProKey(q?.id) ||
-        isArgonOrG1ProKey(q?.name)
-      )
-    ) {
-      return true;
-    }
-  } else if (qList && typeof qList === "object") {
-    const keys = Object.keys(qList);
-    if (keys.some((k) => isArgonOrG1ProKey(k))) {
-      return true;
-    }
-  }
-
-  const rawObj = quotaEntry?.raw?.quotas || quotaEntry?.raw?.models;
-  if (rawObj && typeof rawObj === "object") {
-    const keys = Object.keys(rawObj);
-    if (keys.some((k) => isArgonOrG1ProKey(k))) {
-      return true;
-    }
-  }
-
-  // 3. Check models list if available
+  // 3. Check models list if available (disabled entries already excluded by isArgonOrG1ProKey)
   const models = connection?.providerSpecificData?.models || connection?.models;
   if (Array.isArray(models)) {
     if (
@@ -166,52 +178,84 @@ export function hasClaudeOrSessionQuota(connection, quotaEntry = null) {
   return false;
 }
 
+function classifyProVsJiro(connection, quotaEntry) {
+  return hasArgonOrG1Pro(connection, quotaEntry) ? "pro" : "pro_jiro";
+}
+
+function classifySubscriptionTierString(raw, connection, quotaEntry) {
+  if (!raw) return null;
+  if (raw === "pro_jiro" || raw === "pro jiro" || raw === "pro-jiro") return "pro_jiro";
+  if (raw.includes("enterprise")) return "enterprise";
+  if (raw.includes("ultra")) return "ultra";
+  if (raw.includes("plus") || raw.includes("g1-plus")) return "plus";
+  if (
+    raw === "free" ||
+    raw === "free-tier" ||
+    raw.includes("free-tier") ||
+    raw.includes("starter") ||
+    raw.includes("legacy")
+  ) {
+    return "free";
+  }
+  if (
+    raw.includes("pro") ||
+    raw.includes("advanced") ||
+    raw.includes("premium") ||
+    raw.includes("google-one") ||
+    raw.includes("g1-pro")
+  ) {
+    return classifyProVsJiro(connection, quotaEntry);
+  }
+  return null;
+}
+
 /**
  * Returns the resolved effective tier for an Antigravity account:
- * - "pro": Has Argon / G1 Pro latest models
- * - "pro_jiro": Pro tier without Argon / G1 Pro latest models
+ * - "pro": paidTier g1-pro-tier AND real per-model quota for Argon/Neon/Carbon or Claude 5.5
+ * - "pro_jiro": paidTier g1-pro-tier without those (Hydrogen + Claude 4.6)
+ * - "plus": paidTier g1-plus-tier
  * - "ultra": Ultra tier
  * - "enterprise": Enterprise tier
- * - "free": Free tier
+ * - "free": paidTier free-tier (or missing paidTier)
  *
  * @param {object} connection
  * @param {object} [quotaEntry]
- * @returns {"pro" | "pro_jiro" | "ultra" | "enterprise" | "free"}
+ * @returns {"pro" | "pro_jiro" | "plus" | "ultra" | "enterprise" | "free"}
  */
 export function getAntigravityEffectiveTier(connection, quotaEntry = null) {
   if (!connection && !quotaEntry) return "free";
 
-  // 1. Check official paid subscription info (from Google loadCodeAssist)
+  // 1. Authoritative subscription info from Google loadCodeAssist (overrides stale psd.tier/subscriptionTier)
   const subInfo =
     quotaEntry?.subscriptionInfo ||
     quotaEntry?.raw?.subscriptionInfo ||
     connection?.providerSpecificData?.subscriptionInfo;
 
-  const paidTierCandidate = (
-    subInfo?.paidTier?.id ||
-    subInfo?.paidTier?.name ||
-    subInfo?.currentTier?.id ||
-    subInfo?.currentTier?.name ||
-    quotaEntry?.plan ||
-    ""
-  ).toLowerCase().trim();
-
-  if (paidTierCandidate && !["free", "free-tier", "unknown"].includes(paidTierCandidate)) {
-    if (paidTierCandidate.includes("enterprise")) return "enterprise";
-    if (paidTierCandidate.includes("ultra")) return "ultra";
-    if (paidTierCandidate.includes("plus") || paidTierCandidate.includes("g1-plus")) return "plus";
-    if (
-      paidTierCandidate.includes("pro") ||
-      paidTierCandidate.includes("advanced") ||
-      paidTierCandidate.includes("premium") ||
-      paidTierCandidate.includes("google-one") ||
-      paidTierCandidate.includes("g1-pro")
-    ) {
-      return "pro";
+  if (subInfo && typeof subInfo === "object") {
+    const paidRaw = (subInfo?.paidTier?.id || subInfo?.paidTier?.name || "").toLowerCase().trim();
+    if (paidRaw) {
+      const resolved = classifySubscriptionTierString(paidRaw, connection, quotaEntry);
+      if (resolved) return resolved;
     }
+
+    const currentRaw = (subInfo?.currentTier?.id || subInfo?.currentTier?.name || "").toLowerCase().trim();
+    if (currentRaw) {
+      const resolved = classifySubscriptionTierString(currentRaw, connection, quotaEntry);
+      if (resolved) return resolved;
+    }
+
+    // subscriptionInfo present without a paid tier => authoritative free
+    return "free";
   }
 
-  // 2. Check explicit raw tier from connection or providerSpecificData
+  // 1b. Explicit plan string on live quotaEntry when subscriptionInfo is absent
+  const planRaw = (quotaEntry?.plan || "").toLowerCase().trim();
+  if (planRaw && planRaw !== "unknown") {
+    const resolved = classifySubscriptionTierString(planRaw, connection, quotaEntry);
+    if (resolved) return resolved;
+  }
+
+  // 2. Explicit raw tier from connection or providerSpecificData (only when no subscriptionInfo/plan)
   const rawTier = (
     connection?.providerSpecificData?.subscriptionTier ||
     connection?.providerSpecificData?.tier ||
@@ -229,16 +273,18 @@ export function getAntigravityEffectiveTier(connection, quotaEntry = null) {
     return "plus";
   }
   if (rawTier === "pro" || rawTier.includes("pro") || rawTier === "g1-pro" || rawTier === "g1-pro-tier") {
+    if (hasPopulatedQuotas(connection, quotaEntry) && !hasArgonOrG1Pro(connection, quotaEntry)) {
+      return "pro_jiro";
+    }
     return "pro";
   }
 
-  // 3. Heuristic deduction: If account has access to Argon or G1 Pro -> PRO
+  // 3. Heuristic deduction when no subscriptionInfo and no explicit paid rawTier
   if (hasArgonOrG1Pro(connection, quotaEntry)) {
     return "pro";
   }
 
-  // 4. Heuristic deduction: If account has Claude or 5h rolling session windows -> PRO JIRO
-  // (Free tier accounts on Google Antigravity only have weekly limits and cannot access Claude)
+  // 4. Heuristic deduction: paid 5h Claude/session rolling windows -> PRO JIRO
   if (hasClaudeOrSessionQuota(connection, quotaEntry)) {
     return "pro_jiro";
   }

@@ -83,10 +83,12 @@ export function extractThinking(body) {
   // Gemini shape (top-level, generationConfig, or request envelope)
   const tc = body.thinkingConfig || body.generationConfig?.thinkingConfig || body.request?.generationConfig?.thinkingConfig;
   if (tc && typeof tc === "object") {
-    if (typeof tc.thinkingLevel === "string") {
-      let lvl = tc.thinkingLevel.toLowerCase().trim();
-      if (lvl === "extra_high" || lvl === "extra-high" || lvl === "extra high") lvl = "extra";
-      return { mode: "level", level: lvl };
+    if (tc.thinkingLevel !== undefined && tc.thinkingLevel !== null) {
+      let lvl = String(tc.thinkingLevel).toLowerCase().trim();
+      if (lvl === "1") lvl = "minimal";
+      else if (lvl === "100") lvl = "xhigh";
+      else if (lvl === "extra_high" || lvl === "extra-high" || lvl === "extra high") lvl = "extra";
+      if (lvl) return { mode: "level", level: lvl };
     }
     const tb = Number(tc.thinkingBudget);
     if (Number.isFinite(tb)) {
@@ -185,9 +187,27 @@ function normalizeOpenAILevel(level, supportedLevels) {
   return "xhigh";
 }
 
-function toGeminiThinkingLevel(cfg) {
+function toGeminiThinkingLevel(cfg, supportedLevels = null) {
   const raw = cfg.mode === "auto" ? "high" : (toLevel(cfg) || "high");
+  const norm = String(raw).toLowerCase().trim();
+  if ((norm === "xhigh" || norm === "max" || norm === "extra" || norm === "extra_high" || norm === "extra-high" || norm === "extra high")
+      && supportedLevels?.includes("extra")) {
+    return "extra";
+  }
   return effortToThinkingLevel(raw);
+}
+
+const AISTUDIO2API_GEMINI_LEVEL_WIRE = {
+  minimal: "MINIMAL",
+  low: "LOW",
+  medium: "MEDIUM",
+  high: "HIGH",
+  extra: "EXTRA_HIGH",
+};
+
+function normalizeAIStudio2ApiOpenAILevel(level, supportedLevels) {
+  if (level === "extra") return "extra_high";
+  return normalizeOpenAILevel(level, supportedLevels);
 }
 
 function toKimiReasoningEffort(cfg) {
@@ -269,17 +289,22 @@ function stripAll(body) {
 }
 
 // Apply unified thinking config to body in the resolved provider-native format.
-function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "", budgetPassthrough = false) {
+function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "", budgetPassthrough = false, provider = null) {
   const none = cfg.mode === "none";
   const canDisable = caps.thinkingCanDisable !== false;
   // Model cannot disable thinking → clamp "none" to minimal effort instead.
   const eff = none && !canDisable ? { mode: "level", level: "minimal" } : cfg;
+  const isAIStudio2Api = provider === "aistudio2api" || provider === "as2a" || provider === "aistudio";
 
   switch (fmt) {
     case "openai": {
       if (none && canDisable) { body.reasoning_effort = "none"; break; }
       const level = toLevel(eff);
-      if (level) body.reasoning_effort = normalizeOpenAILevel(level, supportedLevels);
+      if (level) {
+        body.reasoning_effort = isAIStudio2Api
+          ? normalizeAIStudio2ApiOpenAILevel(level, supportedLevels)
+          : normalizeOpenAILevel(level, supportedLevels);
+      }
       break;
     }
     case "openai-responses": {
@@ -292,7 +317,10 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
         const current = body.reasoning && typeof body.reasoning === "object" && !Array.isArray(body.reasoning)
           ? body.reasoning
           : {};
-        body.reasoning = { ...current, effort: normalizeOpenAILevel(level, supportedLevels) };
+        const resolved = isAIStudio2Api
+          ? normalizeAIStudio2ApiOpenAILevel(level, supportedLevels)
+          : normalizeOpenAILevel(level, supportedLevels);
+        body.reasoning = { ...current, effort: resolved };
         if (!body.reasoning.summary) body.reasoning.summary = "auto";
       }
       delete body.reasoning_effort;
@@ -311,9 +339,11 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
       else delete body.thinking;
       // xhigh is model-gated (Opus/Sonnet 4.6 reject it) — clamp when not advertised.
       // Claude effort has no "minimal" (always-on models clamp "none" to it).
-      body.output_config = { effort: level === "auto" ? "high"
+      const claudeEffort = level === "auto" ? "high"
         : level === "minimal" ? "low"
-        : level === "xhigh" && !supportedLevels?.includes("xhigh") ? "high" : level };
+        : isAIStudio2Api && level === "extra" ? "extra_high"
+        : level === "xhigh" && !supportedLevels?.includes("xhigh") ? "high" : level;
+      body.output_config = { effort: claudeEffort };
       break;
     }
     case "claude-budget": {
@@ -323,13 +353,14 @@ function applyFormat(fmt, body, cfg, caps, supportedLevels, display, model = "",
       break;
     }
     case "gemini-level": {
-      let level = none ? "minimal" : toGeminiThinkingLevel(eff);
+      let level = none ? "minimal" : toGeminiThinkingLevel(eff, supportedLevels);
       // Models without a "minimal" tier (Gemini 4) reject it with 400 — clamp to the lowest supported level.
       const lowest = supportedLevels?.find((l) => l !== "none");
       if (supportedLevels?.length && lowest && !supportedLevels.includes(level)) {
         level = level === "extra" && supportedLevels.includes("high") ? "high" : lowest;
       }
-      setGeminiThinking(body, { thinkingLevel: level, includeThoughts: level !== "minimal" });
+      const wireLevel = isAIStudio2Api ? (AISTUDIO2API_GEMINI_LEVEL_WIRE[level] || level.toUpperCase()) : level;
+      setGeminiThinking(body, { thinkingLevel: wireLevel, includeThoughts: level !== "minimal" });
       ensureGeminiOutputFloor(body, geminiLevelOutputFloor(level), caps);
       break;
     }
@@ -479,6 +510,6 @@ export function applyThinking(targetFormat, model, body, provider = null, intent
   // An OpenAI-shaped client's ask arrives via the captured intent instead.
   const display = typeof body.thinking?.display === "string" ? body.thinking.display : intent?.display;
   stripAll(body);
-  applyFormat(fmt, body, cfg, caps, supportedLevels, display, cleanModel, isOpenAICompatibleNode(provider));
+  applyFormat(fmt, body, cfg, caps, supportedLevels, display, cleanModel, isOpenAICompatibleNode(provider), provider);
   return body;
 }

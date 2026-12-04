@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import PropTypes from "prop-types";
 import { NoAuthProxyCard } from "@/shared/components";
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
@@ -33,6 +34,7 @@ export default function ConnectionsCard({
   antigravity,
   actions,
 }) {
+  const [showHidden, setShowHidden] = useState(false);
   const { isOAuth, isFreeNoAuth, isCompatible, hasDualAuthModes, oauthConnectionLabel, apiKeyConnectionLabel } =
     providerMeta;
 
@@ -49,6 +51,11 @@ export default function ConnectionsCard({
     { key: "enterprise", label: "Enterprise", count: tierCounts.enterprise || 0 },
     { key: "free", label: "Miễn phí", count: tierCounts.free || 0 },
   ];
+
+  const hiddenCount = connections.filter((c) => Boolean(c.isHidden)).length;
+  const visibleConnections = showHidden
+    ? filteredConnections
+    : filteredConnections.filter((c) => !c.isHidden);
 
   const selectedSet = new Set(selectedConnectionIds);
   const isAntigravity = providerId === "antigravity";
@@ -210,20 +217,40 @@ export default function ConnectionsCard({
               />
               <span>Chọn tất cả</span>
             </label>
-            {selectedConnectionIds.length > 0 && (
-              <span className="rounded-full border border-sky-300/35 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sky-200">
-                Đã chọn {selectedConnectionIds.length}
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowHidden((prev) => !prev)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer",
+                    showHidden
+                      ? "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                      : "border-white/[0.12] bg-white/[0.04] text-slate-300 hover:text-white"
+                  )}
+                  title={showHidden ? "Ẩn lại các tài khoản đã ẩn" : "Hiển thị các tài khoản đã ẩn"}
+                >
+                  <span className="material-symbols-outlined text-[13px]">
+                    {showHidden ? "visibility" : "visibility_off"}
+                  </span>
+                  <span>Đã ẩn ({hiddenCount})</span>
+                </button>
+              )}
+              {selectedConnectionIds.length > 0 && (
+                <span className="rounded-full border border-sky-300/35 bg-sky-400/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-sky-200">
+                  Đã chọn {selectedConnectionIds.length}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="relative transform-gpu isolate flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-1.5 custom-scrollbar">
-            {filteredConnections.length === 0 ? (
+            {visibleConnections.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
                 Không có kết nối nào phù hợp với bộ lọc gói.
               </div>
             ) : (
-              filteredConnections.map((conn) => {
+              visibleConnections.map((conn) => {
                 const origIndex = connections.findIndex((c) => c.id === conn.id);
                 const disablePriorityMove = isAntigravity && antigravityTierFilter !== "all";
                 return (
@@ -251,6 +278,7 @@ export default function ConnectionsCard({
                           origIndex < connections.length - 1 && actions.onSwapPriority(origIndex, origIndex + 1)
                         }
                         onToggleActive={(isActive) => actions.onToggleActive(conn.id, isActive)}
+                        onToggleHidden={(isHidden) => actions.onToggleHidden?.(conn.id, isHidden)}
                         providerId={providerId}
                         onRefresh={actions.onRefresh}
                         activeClients={antigravity?.activeClients || null}

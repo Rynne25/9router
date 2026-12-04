@@ -8,8 +8,7 @@ import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { getAntigravityUsage } from "open-sse/services/usage/google.js";
 import {
   isArgonOrG1ProKey,
-  hasArgonOrG1Pro,
-  hasClaudeOrSessionQuota,
+  isDisabledModelKey,
   getAntigravityEffectiveTier,
 } from "@/shared/utils/antigravityTier.js";
 import {
@@ -98,7 +97,6 @@ const ANTIGRAVITY_MODEL_ALIASES = {
   "gpt-oss-120b": "gpt-oss-120b-medium",
   "claude-sonnet-5-5": "claude-sonnet-5-5-high",
   "claude-opus-5-5": "claude-opus-5-5-high",
-  "gemini-3.8-flash": "gemini-3.8-flash-medium",
   "gemini-3.7-flash": "gemini-3.7-flash-medium",
   "gemini-3.6-flash": "gemini-3.6-flash-medium",
 };
@@ -153,17 +151,32 @@ export function getAntigravityModelCandidates(model) {
   return candidates;
 }
 
-function isArgonOrHydrogenModel(cleanModel) {
+function isProExclusiveModel(cleanModel) {
   if (!cleanModel) return false;
-  const lower = cleanModel.toLowerCase();
-  return isArgonOrG1ProKey(cleanModel) || lower.includes("hydrogen") || lower.includes("neon") || lower.includes("carbon");
+  return isArgonOrG1ProKey(cleanModel);
 }
 
-function resolveKnownAntigravityTier(connectionId, connection, availableSet, quotasSnapshot) {
+function isHydrogenModel(cleanModel) {
+  if (!cleanModel || isDisabledModelKey(cleanModel)) return false;
+  return cleanModel.toLowerCase().includes("hydrogen");
+}
+
+function resolveKnownAntigravityTier(connectionId, connection, quotasSnapshot) {
   if (connectionId && tierCache.has(connectionId)) {
     return tierCache.get(connectionId);
   }
   const psd = connection?.providerSpecificData;
+  const hasQuotas = Boolean(
+    quotasSnapshot && typeof quotasSnapshot === "object" && Object.keys(quotasSnapshot).length > 0
+  );
+
+  if (psd?.subscriptionInfo) {
+    return getAntigravityEffectiveTier(connection, {
+      subscriptionInfo: psd.subscriptionInfo,
+      quotas: hasQuotas ? quotasSnapshot : undefined,
+    });
+  }
+
   const rawTier = (
     psd?.subscriptionTier ||
     psd?.tier ||
@@ -172,45 +185,8 @@ function resolveKnownAntigravityTier(connectionId, connection, availableSet, quo
     ""
   ).toLowerCase().trim();
 
-  const hasAvailableArgon = availableSet
-    ? [...availableSet].some((id) => isArgonOrHydrogenModel(id))
-    : false;
-  const hasSnapshotData = Boolean(
-    (availableSet && availableSet.size > 0) ||
-    (quotasSnapshot && typeof quotasSnapshot === "object" && Object.keys(quotasSnapshot).length > 0)
-  );
-
-  if (psd?.subscriptionInfo) {
-    return getAntigravityEffectiveTier(connection, {
-      subscriptionInfo: psd.subscriptionInfo,
-      quotas: quotasSnapshot || undefined,
-    });
-  }
-
-  if (rawTier === "pro_jiro" || rawTier === "pro jiro" || rawTier === "pro-jiro") {
-    return "pro_jiro";
-  }
-  if (rawTier.includes("enterprise")) return "enterprise";
-  if (rawTier.includes("ultra")) return "ultra";
-  if (rawTier.includes("plus") || rawTier.includes("g1-plus")) return "plus";
-  if (rawTier.includes("pro") || rawTier.includes("g1-pro")) {
-    return "pro";
-  }
-  if (rawTier === "free" || rawTier.includes("legacy")) {
-    if (hasAvailableArgon || hasArgonOrG1Pro(connection, quotasSnapshot ? { quotas: quotasSnapshot } : null)) {
-      return "pro";
-    }
-    if (hasClaudeOrSessionQuota(connection, quotasSnapshot ? { quotas: quotasSnapshot } : null)) {
-      return "pro_jiro";
-    }
-    return "free";
-  }
-
-  // No explicit tier string on connection — only infer from persisted/full quota snapshot
-  if (quotasSnapshot && typeof quotasSnapshot === "object" && Object.keys(quotasSnapshot).length > 0) {
-    if (hasArgonOrG1Pro(connection, { quotas: quotasSnapshot })) return "pro";
-    if (hasClaudeOrSessionQuota(connection, { quotas: quotasSnapshot })) return "pro_jiro";
-    if (Object.keys(quotasSnapshot).length >= 1 && psd?.quotas) return "free";
+  if (rawTier || hasQuotas) {
+    return getAntigravityEffectiveTier(connection, hasQuotas ? { quotas: quotasSnapshot } : null);
   }
 
   return null;
@@ -219,14 +195,15 @@ function resolveKnownAntigravityTier(connectionId, connection, availableSet, quo
 /**
  * Check whether an Antigravity connection supports the given model.
  * Evaluates runtime unsupported cache, explicit connection allow/deny lists,
- * modelLimits, fetched availableModels (live RAM or persisted), subscription tier
- * compatibility (free / pro_jiro / pro / ultra / enterprise), and quota map.
- * Fail-open on cold start when no capability/tier info has been fetched yet.
+ * modelLimits, fetched availableModels (live RAM or persisted, excluding -disabled),
+ * subscription tier compatibility (free / plus / pro_jiro / pro / ultra / enterprise),
+ * and quota map. Fail-open on cold start when no capability/tier info has been fetched yet.
  */
 export function isAntigravityModelSupported(connectionId, model, connection = null) {
   if (!model || typeof model !== "string") return true;
   const cleanModel = normalizeAntigravityModelId(model);
   if (!cleanModel) return true;
+  if (isDisabledModelKey(cleanModel)) return false;
   const candidates = getAntigravityModelCandidates(model);
   const psd = connection?.providerSpecificData;
 
@@ -244,7 +221,7 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
   const allowRaw = Array.isArray(psd?.enabledModels) && psd.enabledModels.length > 0
     ? psd.enabledModels
     : (Array.isArray(psd?.supportedModels) && psd.supportedModels.length > 0 ? psd.supportedModels : null);
-  const allowSet = extractModelIdSet(allowRaw);
+  const allowSet = extractModelIdSet(allowRaw, { excludeDisabled: true });
   if (allowSet && !matchesAnyCandidate(allowSet, candidates)) {
     return false;
   }
@@ -258,9 +235,11 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
     return false;
   }
 
-  // 3. Available models snapshot (live RAM cache first, then persisted providerSpecificData)
+  // 3. Available models snapshot (live RAM cache first, then persisted providerSpecificData, excluding -disabled)
   const liveAvailable = connectionId ? availableModelsCache.get(connectionId) : null;
-  const persistedAvailable = extractModelIdSet(psd?.availableModels) || extractModelIdSet(psd?.models || connection?.models);
+  const persistedAvailable =
+    extractModelIdSet(psd?.availableModels, { excludeDisabled: true }) ||
+    extractModelIdSet(psd?.models || connection?.models, { excludeDisabled: true });
   const availableSet = liveAvailable && liveAvailable.size > 0 ? liveAvailable : persistedAvailable;
 
   // Authoritative quota snapshot (persisted psd.quotas, or live quotaCache when backed by usage sync)
@@ -271,8 +250,9 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
   const quotasSnapshot = (liveQuotas && Object.keys(liveQuotas).length > 0) ? liveQuotas : persistedQuotas;
 
   // 4. Tier compatibility check (when tier is explicitly known or derived from real usage data)
-  const knownTier = resolveKnownAntigravityTier(connectionId, connection, availableSet, quotasSnapshot);
-  const isArgonModel = isArgonOrHydrogenModel(cleanModel);
+  const knownTier = resolveKnownAntigravityTier(connectionId, connection, quotasSnapshot);
+  const isProOnlyModel = isProExclusiveModel(cleanModel);
+  const isHydroModel = isHydrogenModel(cleanModel);
   const isClaudeModel = cleanModel.toLowerCase().startsWith("claude-") || cleanModel.toLowerCase() === "claude";
   const lowerClean = cleanModel.toLowerCase();
   const isXhighOrExtraNeonCarbon =
@@ -281,10 +261,10 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
     lowerClean === "gemini-4-carbon-xhigh" ||
     lowerClean === "gemini-4-carbon-extra";
 
-  if ((knownTier === "free" || knownTier === "plus") && (isArgonModel || isClaudeModel)) {
+  if (knownTier === "free" && (isProOnlyModel || isHydroModel || isClaudeModel)) {
     return false;
   }
-  if (knownTier === "pro_jiro" && isArgonModel) {
+  if ((knownTier === "pro_jiro" || knownTier === "plus") && isProOnlyModel) {
     return false;
   }
   if (isXhighOrExtraNeonCarbon && knownTier && knownTier !== "ultra" && knownTier !== "enterprise") {
@@ -293,16 +273,16 @@ export function isAntigravityModelSupported(connectionId, model, connection = nu
     }
   }
 
-  // 5. Fetched availableModels allowlist check
+  // 5. Fetched availableModels allowlist check (disabled entries already stripped)
   if (availableSet && availableSet.size > 0) {
     if (!matchesAnyCandidate(availableSet, candidates)) {
       return false;
     }
-  } else if (isArgonModel && quotasSnapshot && typeof quotasSnapshot === "object") {
+  } else if (isProOnlyModel && quotasSnapshot && typeof quotasSnapshot === "object") {
     // 6. Fallback to populated quota map when availableModels wasn't saved
     if (knownTier !== "ultra" && knownTier !== "enterprise") {
       const keys = Object.keys(quotasSnapshot);
-      if (keys.length >= 2 && !keys.some((k) => isArgonOrHydrogenModel(k))) {
+      if (keys.length >= 2 && !keys.some((k) => isProExclusiveModel(k))) {
         return false;
       }
     }
@@ -392,9 +372,6 @@ export function getAntigravityModelQuota(quotas, model) {
   }
   if (cleanModel === "gpt-oss-120b" && quotas["gpt-oss-120b-medium"]) {
     candidates.push(quotas["gpt-oss-120b-medium"]);
-  }
-  if (cleanModel === "gemini-3.8-flash" && quotas["gemini-3.8-flash-medium"]) {
-    candidates.push(quotas["gemini-3.8-flash-medium"]);
   }
   if (cleanModel === "gemini-3.7-flash" && quotas["gemini-3.7-flash-medium"]) {
     candidates.push(quotas["gemini-3.7-flash-medium"]);
@@ -514,10 +491,12 @@ export function syncAntigravityUsageCache(connectionId, usage) {
   }
 
   if (Array.isArray(usage.availableModels) && usage.availableModels.length > 0) {
-    const modelSet = new Set(usage.availableModels);
-    availableModelsCache.set(connectionId, modelSet);
-    for (const m of modelSet) {
-      clearModelUnsupportedForConnection(connectionId, m);
+    const modelSet = extractModelIdSet(usage.availableModels, { excludeDisabled: true });
+    if (modelSet && modelSet.size > 0) {
+      availableModelsCache.set(connectionId, modelSet);
+      for (const m of modelSet) {
+        clearModelUnsupportedForConnection(connectionId, m);
+      }
     }
   }
 
@@ -577,6 +556,7 @@ async function _doRefresh(connectionId, accessToken, providerSpecificData, now) 
   try {
     const proxyCfg = await resolveConnectionProxyConfig(providerSpecificData || {});
     const proxyOptions = {
+      proxyPoolId: proxyCfg.proxyPoolId || null,
       connectionProxyEnabled: proxyCfg.connectionProxyEnabled === true,
       connectionProxyUrl: proxyCfg.connectionProxyUrl || "",
       connectionNoProxy: proxyCfg.connectionNoProxy || "",

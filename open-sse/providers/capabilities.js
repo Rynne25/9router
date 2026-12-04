@@ -491,6 +491,61 @@ PROVIDER_CAPABILITIES["sensenova-intl"] = {
   "sensenova-6.7-flash-lite": SENSENOVA_INTL_CHAT,
 };
 
+// AIStudio2API handles output_continuation natively in its Go server, so longDecode stays false.
+const AS2A_GEMINI_4_PRO = { vision: true, pdf: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536, longDecode: false };
+const AS2A_GEMINI_4_ARGON = { ...AS2A_GEMINI_4_PRO, maxOutput: 32768 };
+const AS2A_GEMINI_3_STD = { vision: true, pdf: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536 };
+const AS2A_GEMINI_25 = { vision: true, pdf: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-budget", thinkingRange: { min: 0, max: 24576 }, contextWindow: 1048576, maxOutput: 65536 };
+const AS2A_IMAGE = { vision: true, imageOutput: true, search: true, tools: false, contextWindow: 65536, maxOutput: 65536 };
+const AS2A_TTS = { audioOutput: true, tools: false, contextWindow: 8192, maxOutput: 16384 };
+
+PROVIDER_CAPABILITIES["aistudio2api"] = {
+  "gemini-4-neon": AS2A_GEMINI_4_PRO,
+  "gemini-4-neon-search": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen-search": AS2A_GEMINI_4_PRO,
+  "gemini-4-argon": AS2A_GEMINI_4_ARGON,
+  "gemini-4-argon-search": AS2A_GEMINI_4_ARGON,
+  "gemini-4-carbon": AS2A_GEMINI_4_ARGON,
+  "gemini-4-carbon-search": AS2A_GEMINI_4_ARGON,
+  "gemini-3.8-flash": AS2A_GEMINI_3_STD,
+  "gemini-3.8-flash-search": AS2A_GEMINI_3_STD,
+  "gemini-3.5-flash-lite": AS2A_GEMINI_3_STD,
+  "gemini-3.5-flash-lite-search": AS2A_GEMINI_3_STD,
+  "gemini-3.1-pro-preview": AS2A_GEMINI_3_STD,
+  "gemini-3.1-pro-preview-search": AS2A_GEMINI_3_STD,
+  "gemini-3.6-flash": AS2A_GEMINI_3_STD,
+  "gemini-3.6-flash-search": AS2A_GEMINI_3_STD,
+  "gemini-3.1-flash-lite": AS2A_GEMINI_3_STD,
+  "gemini-3.1-flash-lite-search": AS2A_GEMINI_3_STD,
+  "gemini-3-flash-preview": AS2A_GEMINI_3_STD,
+  "gemini-3-flash-preview-search": AS2A_GEMINI_3_STD,
+  "gemini-pro-latest": AS2A_GEMINI_3_STD,
+  "gemini-pro-latest-search": AS2A_GEMINI_3_STD,
+  "gemini-flash-latest": AS2A_GEMINI_3_STD,
+  "gemini-flash-latest-search": AS2A_GEMINI_3_STD,
+  "gemini-flash-lite-latest": AS2A_GEMINI_3_STD,
+  "gemini-flash-lite-latest-search": AS2A_GEMINI_3_STD,
+  "gemini-robotics-er-2-preview": { ...AS2A_GEMINI_3_STD, contextWindow: 131072 },
+  "gemini-robotics-er-2-preview-search": { ...AS2A_GEMINI_3_STD, contextWindow: 131072 },
+  "gemma-4-31b-it": { vision: true, reasoning: true, thinkingFormat: "gemini-level", thinkingCanDisable: true, contextWindow: 262144, maxOutput: 32768 },
+  "gemini-2.5-pro": AS2A_GEMINI_25,
+  "gemini-2.5-flash": AS2A_GEMINI_25,
+  "gemini-nano-banana-2.1": AS2A_IMAGE,
+  "gemini-3.1-flash-lite-image": AS2A_IMAGE,
+  "gemini-3.1-flash-image": AS2A_IMAGE,
+  "gemini-3-pro-image": { ...AS2A_IMAGE, contextWindow: 131072, maxOutput: 32768 },
+  "gemini-2.5-flash-image": { ...AS2A_IMAGE, search: false, contextWindow: 32768, maxOutput: 32768 },
+  "gemini-3.8-flash-tts": AS2A_TTS,
+  "gemini-3.8-flash-lite-tts": AS2A_TTS,
+  "gemini-3.1-flash-tts-preview": AS2A_TTS,
+  "gemini-3.5-transcribe": { audioInput: true, tools: false, contextWindow: 98304, maxOutput: 32768 },
+  "gemini-omni-1.2-flash": { vision: true, audioInput: true, videoInput: true, tools: true, contextWindow: 131072, maxOutput: 65536 },
+  "gemini-decision-1": { vision: true, pdf: true, audioInput: true, videoInput: true, tools: false, contextWindow: 262144, maxOutput: 1 },
+};
+PROVIDER_CAPABILITIES["as2a"] = PROVIDER_CAPABILITIES["aistudio2api"];
+PROVIDER_CAPABILITIES["aistudio"] = PROVIDER_CAPABILITIES["aistudio2api"];
+
 /**
  * Pattern fallback — glob (* = wildcard), matched case-insensitively and
  * anchored (^...$) so a pattern must match the full model id. ORDER MATTERS:
@@ -867,8 +922,12 @@ export function getCapabilitiesForModel(provider, model) {
   // 1. Provider-specific override
   if (provider) {
     const providerCaps = PROVIDER_CAPABILITIES[provider];
+    const cleanBaseModel = baseModel.replace(/\([^()]+\)\s*$/, "").trim();
     if (providerCaps?.[model]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[model] };
     if (providerCaps?.[baseModel]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[baseModel] };
+    if (cleanBaseModel !== baseModel && providerCaps?.[cleanBaseModel]) {
+      return { ...DEFAULT_CAPABILITIES, ...providerCaps[cleanBaseModel] };
+    }
   }
 
   // 2. Canonical exact, then catalog overlay so provider-scoped models.dev

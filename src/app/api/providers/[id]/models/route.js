@@ -15,6 +15,7 @@ import { resolveZedModels } from "open-sse/shared/zedAuth.js";
 import { resolveClineModels, resolveClinepassModels } from "open-sse/services/clinepassModels.js";
 import { NOUS_MODELS_URL, normalizeNousModels } from "open-sse/services/nous.js";
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
+import { resolveAIStudio2ApiModels } from "open-sse/services/aistudio2apiModels.js";
 import codexProvider from "open-sse/providers/registry/codex.js";
 
 const GEMINI_CLI_MODELS_URL = "https://cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels";
@@ -277,6 +278,24 @@ const PROVIDER_MODELS_CONFIG = {
         models: getStaticProviderModels("commandcode"),
         warning: "CommandCode returned no live models; falling back to static catalog.",
       };
+    },
+  },
+  aistudio2api: {
+    customResolver: async (connection) => {
+      try {
+        const result = await resolveAIStudio2ApiModels(connection);
+        if (result?.models?.length) return { models: result.models };
+        return {
+          models: getStaticProviderModels("aistudio2api"),
+          warning: "AIStudio2API returned no live models; falling back to static catalog.",
+        };
+      } catch (error) {
+        console.log("Failed to fetch AIStudio2API models dynamically:", error.message);
+        return {
+          models: getStaticProviderModels("aistudio2api"),
+          warning: `Failed to fetch AIStudio2API models (${error.message}); falling back to static catalog.`,
+        };
+      }
     },
   },
   anthropic: {

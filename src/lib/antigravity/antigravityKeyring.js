@@ -1,4 +1,7 @@
-import { platform as getOsPlatform } from "os";
+import crypto from "crypto";
+import { existsSync, readFileSync } from "fs";
+import { homedir, platform as getOsPlatform } from "os";
+import { join } from "path";
 import { execFile, spawn } from "child_process";
 import { promisify } from "util";
 
@@ -6,6 +9,8 @@ const execFileAsync = promisify(execFile);
 
 export const KEYRING_TARGET = "gemini:antigravity";
 export const KEYRING_USER = "antigravity";
+export const PLUGIN_KEYRING_PREFIX = "antigravity.plugins:";
+const PLUGIN_SCOPE_REGEX = /^u[0-9a-f]{16}$/;
 
 /**
  * Executes a PowerShell script reliably via -EncodedCommand (UTF-16LE Base64).
@@ -298,5 +303,269 @@ export async function readSystemKeyring() {
     return { refreshToken, accessToken, email };
   } catch {
     return null;
+  }
+}
+
+/**
+ * Computes the Antigravity 2.0 plugin credential namespace (`u<first-16-hex-of-sha256(googleUserId)>`).
+ * Matches Antigravity's `authstore.scopeForUserID` stored in `credential-user-scope`.
+ *
+ * @param {string|number} googleUserId - Google OAuth `sub` / numeric user ID
+ * @returns {string|null}
+ */
+export function computePluginCredentialScope(googleUserId) {
+  if (googleUserId === null || googleUserId === undefined) return null;
+  const normalized = String(googleUserId).trim();
+  if (!normalized) return null;
+  const hex = crypto.createHash("sha256").update(normalized, "utf8").digest("hex").slice(0, 16);
+  return `u${hex}`;
+}
+
+/**
+ * Resolves Antigravity's `credential-user-scope` file path for the current OS.
+ */
+export function getPluginScopeFilePath() {
+  const osType = getOsPlatform();
+  if (osType === "win32") {
+    const appData = process.env.APPDATA || join(homedir(), "AppData", "Roaming");
+    return join(appData, "Antigravity", "credential-user-scope");
+  }
+  if (osType === "darwin") {
+    return join(homedir(), "Library", "Application Support", "Antigravity", "credential-user-scope");
+  }
+  const xdgConfig = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  return join(xdgConfig, "Antigravity", "credential-user-scope");
+}
+
+/**
+ * Reads the currently saved Antigravity plugin credential scope (e.g. `u054aaea57d4dcf33`).
+ * Returns null if the file does not exist or has an unexpected format.
+ */
+export function readSavedPluginCredentialScope() {
+  try {
+    const scopePath = getPluginScopeFilePath();
+    if (!existsSync(scopePath)) return null;
+    const raw = readFileSync(scopePath, "utf8").trim();
+    return PLUGIN_SCOPE_REGEX.test(raw) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Clones missing `antigravity.plugins:<scope>/<key>` OAuth credentials in the OS keyring
+ * into `targetScope` so switching Antigravity IDE accounts does not log out installed plugins
+ * (Cloudflare, Better Stack, Context7, Google Workspace, Figma, Canva, etc.).
+ *
+ * Never logs or exposes any credential bytes; only returns aggregate counts.
+ *
+ * @param {string} targetScope - Destination scope (`u<16-hex>`)
+ * @param {object} [options]
+ * @param {string|null} [options.preferredSourceScope] - Source scope to prefer when multiple scopes hold the same key
+ * @param {boolean} [options.overwriteExisting=false] - Overwrite keys that already exist under targetScope
+ * @returns {Promise<{supported: boolean, targetScope: string, synced: number, skipped: number, totalKeys: number, error?: string}>}
+ */
+export async function syncPluginCredentialsToScope(
+  targetScope,
+  { preferredSourceScope = null, overwriteExisting = false } = {}
+) {
+  const normalizedTarget = typeof targetScope === "string" ? targetScope.trim().toLowerCase() : "";
+  if (!PLUGIN_SCOPE_REGEX.test(normalizedTarget)) {
+    return {
+      supported: false,
+      targetScope: normalizedTarget,
+      synced: 0,
+      skipped: 0,
+      totalKeys: 0,
+      error: "Invalid target plugin credential scope",
+    };
+  }
+
+  const normalizedPref =
+    typeof preferredSourceScope === "string" && PLUGIN_SCOPE_REGEX.test(preferredSourceScope.trim().toLowerCase())
+      ? preferredSourceScope.trim().toLowerCase()
+      : "";
+
+  const osType = getOsPlatform();
+  if (osType !== "win32") {
+    return {
+      supported: false,
+      targetScope: normalizedTarget,
+      synced: 0,
+      skipped: 0,
+      totalKeys: 0,
+    };
+  }
+
+  const psScript = [
+    "$ErrorActionPreference = 'Stop'",
+    "$code = @'",
+    "using System;",
+    "using System.Collections.Generic;",
+    "using System.Diagnostics;",
+    "using System.Runtime.InteropServices;",
+    "using System.Text.RegularExpressions;",
+    "public class WinCredPluginSyncer {",
+    "  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]",
+    "  public struct CREDENTIAL {",
+    "    public uint Flags; public uint Type; public IntPtr TargetName; public IntPtr Comment;",
+    "    public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;",
+    "    public uint CredentialBlobSize; public IntPtr CredentialBlob; public uint Persist;",
+    "    public uint AttributeCount; public IntPtr Attributes; public IntPtr TargetAlias; public IntPtr UserName;",
+    "  }",
+    '  [DllImport("advapi32.dll", EntryPoint = "CredEnumerateW", CharSet = CharSet.Unicode, SetLastError = true)]',
+    "  public static extern bool CredEnumerate(string filter, uint flags, out uint count, out IntPtr credentials);",
+    '  [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]',
+    "  public static extern bool CredWrite([In] ref CREDENTIAL credential, uint flags);",
+    '  [DllImport("advapi32.dll", SetLastError = true)]',
+    "  public static extern void CredFree(IntPtr buffer);",
+    '  [DllImport("kernel32.dll", SetLastError = true)]',
+    "  public static extern IntPtr OpenProcess(uint access, bool inherit, int pid);",
+    '  [DllImport("kernel32.dll", SetLastError = true)]',
+    "  public static extern bool CloseHandle(IntPtr h);",
+    '  [DllImport("advapi32.dll", SetLastError = true)]',
+    "  public static extern bool OpenProcessToken(IntPtr proc, uint access, out IntPtr token);",
+    '  [DllImport("advapi32.dll", SetLastError = true)]',
+    "  public static extern bool DuplicateToken(IntPtr existing, int level, out IntPtr dup);",
+    '  [DllImport("advapi32.dll", SetLastError = true)]',
+    "  public static extern bool ImpersonateLoggedOnUser(IntPtr token);",
+    '  [DllImport("advapi32.dll", SetLastError = true)]',
+    "  public static extern bool RevertToSelf();",
+    "  private static bool TryImpersonateExplorer() {",
+    '    var procs = Process.GetProcessesByName("explorer");',
+    "    foreach (var p in procs) {",
+    "      IntPtr hProc = IntPtr.Zero, hTok = IntPtr.Zero, hDup = IntPtr.Zero;",
+    "      try {",
+    "        hProc = OpenProcess(0x0400, false, p.Id);",
+    "        if (hProc == IntPtr.Zero) continue;",
+    "        if (!OpenProcessToken(hProc, 0x0002 | 0x0008, out hTok)) continue;",
+    "        if (!DuplicateToken(hTok, 2, out hDup)) continue;",
+    "        if (ImpersonateLoggedOnUser(hDup)) return true;",
+    "      } catch {} finally {",
+    "        if (hDup != IntPtr.Zero) CloseHandle(hDup);",
+    "        if (hTok != IntPtr.Zero) CloseHandle(hTok);",
+    "        if (hProc != IntPtr.Zero) CloseHandle(hProc);",
+    "      }",
+    "    }",
+    "    return false;",
+    "  }",
+    "  private class Entry {",
+    "    public string Scope; public string Suffix; public long Timestamp;",
+    "    public uint Type; public uint Persist; public byte[] Blob;",
+    "  }",
+    "  private static string RunCore(string targetScope, string prefScope, bool overwrite) {",
+    '    uint count; IntPtr ptr;',
+    '    if (!CredEnumerate("antigravity.plugins:*", 0, out count, out ptr)) {',
+    "      int err = Marshal.GetLastWin32Error();",
+    '      if (err == 1168) return "0,0,0";',
+    '      throw new Exception("CredEnumerate failed: " + err);',
+    "    }",
+    "    var existingTarget = new HashSet<string>(StringComparer.Ordinal);",
+    "    var bestBySuffix = new Dictionary<string, Entry>(StringComparer.Ordinal);",
+    '    var rx = new Regex(@"^antigravity\\.plugins:(u[0-9a-f]{16})/(.+)$");',
+    "    try {",
+    "      for (int i = 0; i < (int)count; i++) {",
+    "        IntPtr cPtr = Marshal.ReadIntPtr(ptr, i * IntPtr.Size);",
+    "        var cred = (CREDENTIAL)Marshal.PtrToStructure(cPtr, typeof(CREDENTIAL));",
+    "        string target = cred.TargetName != IntPtr.Zero ? Marshal.PtrToStringUni(cred.TargetName) : null;",
+    "        if (string.IsNullOrEmpty(target)) continue;",
+    "        var m = rx.Match(target);",
+    "        if (!m.Success) continue;",
+    "        string scope = m.Groups[1].Value;",
+    "        string suffix = m.Groups[2].Value;",
+    "        if (scope == targetScope) { existingTarget.Add(suffix); continue; }",
+    "        if (cred.CredentialBlobSize == 0 || cred.CredentialBlob == IntPtr.Zero) continue;",
+    "        byte[] blob = new byte[cred.CredentialBlobSize];",
+    "        Marshal.Copy(cred.CredentialBlob, blob, 0, (int)cred.CredentialBlobSize);",
+    "        long ts = (((long)cred.LastWritten.dwHighDateTime) << 32) | (uint)cred.LastWritten.dwLowDateTime;",
+    "        var entry = new Entry { Scope = scope, Suffix = suffix, Timestamp = ts, Type = cred.Type, Persist = cred.Persist, Blob = blob };",
+    "        Entry prev;",
+    "        if (!bestBySuffix.TryGetValue(suffix, out prev)) {",
+    "          bestBySuffix[suffix] = entry;",
+    "        } else {",
+    "          bool curIsPref = !string.IsNullOrEmpty(prefScope) && scope == prefScope;",
+    "          bool prevIsPref = !string.IsNullOrEmpty(prefScope) && prev.Scope == prefScope;",
+    "          if ((curIsPref && !prevIsPref) || (curIsPref == prevIsPref && ts > prev.Timestamp)) {",
+    "            bestBySuffix[suffix] = entry;",
+    "          }",
+    "        }",
+    "      }",
+    "    } finally {",
+    "      CredFree(ptr);",
+    "    }",
+    "    int synced = 0, skipped = 0;",
+    "    foreach (var kv in bestBySuffix) {",
+    "      if (!overwrite && existingTarget.Contains(kv.Key)) { skipped++; continue; }",
+    "      var e = kv.Value;",
+    '      string newTarget = "antigravity.plugins:" + targetScope + "/" + kv.Key;',
+    '      string newUser = targetScope + "/" + kv.Key;',
+    "      IntPtr tPtr = IntPtr.Zero, uPtr = IntPtr.Zero, bPtr = IntPtr.Zero;",
+    "      try {",
+    "        tPtr = Marshal.StringToCoTaskMemUni(newTarget);",
+    "        uPtr = Marshal.StringToCoTaskMemUni(newUser);",
+    "        bPtr = Marshal.AllocCoTaskMem(e.Blob.Length);",
+    "        Marshal.Copy(e.Blob, 0, bPtr, e.Blob.Length);",
+    "        var nc = new CREDENTIAL();",
+    "        nc.Type = e.Type != 0 ? e.Type : 1;",
+    "        nc.TargetName = tPtr;",
+    "        nc.UserName = uPtr;",
+    "        nc.CredentialBlobSize = (uint)e.Blob.Length;",
+    "        nc.CredentialBlob = bPtr;",
+    "        nc.Persist = e.Persist != 0 ? e.Persist : 2;",
+    "        if (CredWrite(ref nc, 0)) synced++;",
+    "      } finally {",
+    "        if (tPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(tPtr);",
+    "        if (uPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(uPtr);",
+    "        if (bPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(bPtr);",
+    "      }",
+    "    }",
+    '    return synced + "," + skipped + "," + bestBySuffix.Count;',
+    "  }",
+    "  public static string Sync(string targetScope, string prefScope, bool overwrite) {",
+    "    try {",
+    "      return RunCore(targetScope, prefScope, overwrite);",
+    "    } catch (Exception ex) {",
+    '      if (ex.Message.Contains("1312") && TryImpersonateExplorer()) {',
+    "        try { return RunCore(targetScope, prefScope, overwrite); } finally { RevertToSelf(); }",
+    "      }",
+    "      throw;",
+    "    }",
+    "  }",
+    "}",
+    "'@",
+    "Add-Type -TypeDefinition $code -Language CSharp",
+    `$res = [WinCredPluginSyncer]::Sync('${normalizedTarget}', '${normalizedPref}', $${overwriteExisting ? "true" : "false"})`,
+    'Write-Output "SYNC:$res"',
+  ].join("\n");
+
+  try {
+    const stdout = await runPowerShellScript(psScript);
+    const match = String(stdout || "").match(/SYNC:(\d+),(\d+),(\d+)/);
+    if (!match) {
+      return {
+        supported: true,
+        targetScope: normalizedTarget,
+        synced: 0,
+        skipped: 0,
+        totalKeys: 0,
+        error: `Unexpected WinCredPluginSyncer output`,
+      };
+    }
+    return {
+      supported: true,
+      targetScope: normalizedTarget,
+      synced: Number(match[1]),
+      skipped: Number(match[2]),
+      totalKeys: Number(match[3]),
+    };
+  } catch (err) {
+    return {
+      supported: true,
+      targetScope: normalizedTarget,
+      synced: 0,
+      skipped: 0,
+      totalKeys: 0,
+      error: err?.message || "Failed to sync plugin credentials",
+    };
   }
 }

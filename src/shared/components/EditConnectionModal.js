@@ -23,6 +23,7 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
   });
   const [cloudflareData, setCloudflareData] = useState({ accountId: "" });
   const [awsData, setAwsData] = useState({ profile: "", region: "", accessKeyId: "", sessionToken: "" });
+  const [aistudioData, setAistudioData] = useState({ baseUrl: "http://127.0.0.1:2048", aistudioAccount: "" });
   const [clearAwsSessionToken, setClearAwsSessionToken] = useState(false);
   const [region, setRegion] = useState("");
   const [disabledModels, setDisabledModels] = useState([]);
@@ -53,6 +54,12 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
       if (connection.provider === "cloudflare-ai" && connection.providerSpecificData) {
         setCloudflareData({ accountId: connection.providerSpecificData.accountId || "" });
       }
+      if (connection.provider === "aistudio2api" && connection.providerSpecificData) {
+        setAistudioData({
+          baseUrl: connection.providerSpecificData.baseUrl || "http://127.0.0.1:2048",
+          aistudioAccount: connection.providerSpecificData.aistudioAccount || "",
+        });
+      }
       if (AI_PROVIDERS?.[connection.provider]?.credentialForm === "aws") {
         const psd = connection.providerSpecificData || {};
         setAwsData({
@@ -81,6 +88,7 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
   const isOAuth = connection?.authType === "oauth";
   const isAzure = connection?.provider === "azure";
   const isCloudflareAi = connection?.provider === "cloudflare-ai";
+  const isAIStudio2Api = connection?.provider === "aistudio2api";
   const usesAwsCredentialForm = AI_PROVIDERS?.[connection?.provider]?.credentialForm === "aws";
   const isCompatible = connection
     ? (isOpenAICompatibleProvider(connection.provider) || isAnthropicCompatibleProvider(connection.provider))
@@ -198,6 +206,12 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
       if (isCloudflareAi) {
         updates.providerSpecificData = { accountId: cloudflareData.accountId };
       }
+      if (isAIStudio2Api) {
+        updates.providerSpecificData = {
+          baseUrl: aistudioData.baseUrl.trim() || "http://127.0.0.1:2048",
+          aistudioAccount: aistudioData.aistudioAccount.trim(),
+        };
+      }
       if (usesAwsCredentialForm) {
         updates.providerSpecificData = buildAwsSpecificData();
       }
@@ -300,6 +314,28 @@ export default function EditConnectionModal({ isOpen, connection, proxyPools, on
                 onChange={(e) => setAzureData({ ...azureData, organization: e.target.value })}
                 placeholder="Organization ID"
                 hint="Required for billing"
+              />
+            </div>
+          </div>
+        )}
+
+        {isAIStudio2Api && (
+          <div className="bg-sidebar/50 p-4 rounded-lg border border-sky-400/20">
+            <h3 className="font-semibold mb-3 text-sm text-sky-200">AIStudio2API Server Configuration</h3>
+            <div className="flex flex-col gap-3">
+              <Input
+                label="AIStudio2API Base URL"
+                value={aistudioData.baseUrl}
+                onChange={(e) => setAistudioData({ ...aistudioData, baseUrl: e.target.value })}
+                placeholder="http://127.0.0.1:2048"
+                hint="Địa chỉ URL của AIStudio2API (mặc định: http://127.0.0.1:2048)"
+              />
+              <Input
+                label="Tài khoản Google ghim (Tùy chọn)"
+                value={aistudioData.aistudioAccount}
+                onChange={(e) => setAistudioData({ ...aistudioData, aistudioAccount: e.target.value })}
+                placeholder="vidu@gmail.com (hoặc bỏ trống)"
+                hint="Gửi header X-AIStudio-Account để chỉ định 1 tài khoản cụ thể. Bỏ trống để dùng pool tự động."
               />
             </div>
           </div>

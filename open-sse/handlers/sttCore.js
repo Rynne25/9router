@@ -3,6 +3,7 @@ import { createErrorResult } from "../utils/error.js";
 import { transcribeGeminiLive } from "./geminiLiveStt.js";
 import { transcribeCodex } from "./codexStt.js";
 import { PROVIDER_MODELS, PROVIDER_ID_TO_ALIAS } from "../config/providerModels.js";
+import { resolveAIStudio2ApiBaseUrl } from "../config/providers.js";
 import { HTTP_STATUS } from "../config/runtimeConfig.js";
 
 // Next.js polyfills globalThis.FormData with a Web API implementation that lacks
@@ -240,7 +241,7 @@ async function transcribeHuggingFace(cfg, file, model, token) {
 }
 
 // Default: OpenAI/Groq/Whisper-compatible multipart
-async function transcribeOpenAICompatible(cfg, file, model, token, formData) {
+async function transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders = {}) {
   const fd = new FormData();
   fd.append("file", file, file.name || "audio.wav");
   fd.append("model", model);
@@ -248,7 +249,7 @@ async function transcribeOpenAICompatible(cfg, file, model, token, formData) {
     const v = formData.get(k);
     if (v !== null && v !== undefined && v !== "") fd.append(k, v);
   }
-  const res = await fetch(cfg.baseUrl, { method: "POST", headers: buildAuthHeaders(cfg, token), body: fd });
+  const res = await fetch(cfg.baseUrl, { method: "POST", headers: { ...buildAuthHeaders(cfg, token), ...extraHeaders }, body: fd });
   if (!res.ok) return upstreamError(res);
   const ct = res.headers.get("content-type") || "application/json";
   const txt = await res.text();
@@ -296,17 +297,27 @@ export async function handleSttCore({ provider, model, formData, credentials, st
     return transcribeCodex({ formData, credentials, signal, proxyOptions });
   }
 
-  // Per-connection endpoint override. Registry entries carry a fixed baseUrl,
-  // which is right for a named cloud service but useless for a self-hosted one
-  // whose address only the operator knows. Opt-in: absent unless the connection
-  // sets it, so cloud providers are untouched. Mirrors the custom embedding
-  // providers, which already resolve baseUrl the same way.
-  const overrideUrl = credentials?.providerSpecificData?.baseUrl;
-  if (overrideUrl) cfg = { ...cfg, baseUrl: String(overrideUrl).replace(/\/+$/, "") };
+  const isAIStudio2Api = provider === "aistudio2api";
+  if (isAIStudio2Api) {
+    cfg = { ...cfg, baseUrl: `${resolveAIStudio2ApiBaseUrl(credentials)}/v1/audio/transcriptions` };
+  } else {
+    // Per-connection endpoint override. Registry entries carry a fixed baseUrl,
+    // which is right for a named cloud service but useless for a self-hosted one
+    // whose address only the operator knows. Opt-in: absent unless the connection
+    // sets it, so cloud providers are untouched. Mirrors the custom embedding
+    // providers, which already resolve baseUrl the same way.
+    const overrideUrl = credentials?.providerSpecificData?.baseUrl;
+    if (overrideUrl) cfg = { ...cfg, baseUrl: String(overrideUrl).replace(/\/+$/, "") };
+  }
 
   const token = cfg.authType === "none" ? null : (credentials?.apiKey || credentials?.accessToken);
-  if (cfg.authType !== "none" && !token) {
+  if (cfg.authType !== "none" && !isAIStudio2Api && !token) {
     return createErrorResult(HTTP_STATUS.UNAUTHORIZED, `No credentials for STT provider: ${provider}`);
+  }
+  const extraHeaders = {};
+  const account = String(credentials?.providerSpecificData?.aistudioAccount || "").trim();
+  if (isAIStudio2Api && account) {
+    extraHeaders["X-AIStudio-Account"] = account;
   }
 
   // Format-switch extension: an explicit caller marker wins over the registry
@@ -338,7 +349,7 @@ export async function handleSttCore({ provider, model, formData, credentials, st
       case "huggingface-asr": return await transcribeHuggingFace(cfg, file, model, token);
       case "gemini-stt":      return await transcribeGemini(cfg, file, model, token, formData);
       case "elevenlabs-stt":  return await transcribeElevenLabs(cfg, file, model, token, formData);
-      default:                return await transcribeOpenAICompatible(cfg, file, model, token, formData);
+      default:                return await transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders);
     }
   } catch (err) {
     return createErrorResult(err.status || HTTP_STATUS.BAD_GATEWAY, err.message || "STT request failed");

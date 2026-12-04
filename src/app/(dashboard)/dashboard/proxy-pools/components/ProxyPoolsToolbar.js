@@ -3,10 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, Button } from "@/shared/components";
 
+function formatQuotaBytes(bytes) {
+  const v = Number(bytes) || 0;
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2)} GB`;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)} MB`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)} KB`;
+  return `${Math.round(v)} B`;
+}
+
 export default function ProxyPoolsToolbar({
   totalCount = 0,
   activeCount = 0,
   visibleCount = 0,
+  sharedQuotaGroups = [],
+  onResetGroupUsage,
   statusFilter = "all",
   onStatusFilterChange,
   allSelected = false,
@@ -180,6 +190,155 @@ export default function ProxyPoolsToolbar({
           Hiển thị {visibleCount}
         </span>
       </div>
+
+      {/* Shared Proxy Bandwidth & Remaining Quota Summary */}
+      {sharedQuotaGroups.length > 0 && (
+        <div
+          className={
+            sharedQuotaGroups.length === 1
+              ? "grid grid-cols-1 gap-3"
+              : "grid grid-cols-1 gap-3 lg:grid-cols-2"
+          }
+        >
+          {sharedQuotaGroups.map((grp) => {
+            const hasLimit = grp.quotaLimitBytes != null && grp.quotaLimitBytes > 0;
+            const pct = grp.remainingPct ?? 100;
+            const usedPct = Math.max(0, Math.min(100, Number((100 - pct).toFixed(1))));
+            const displayTitle =
+              grp.host && grp.label?.endsWith(` (${grp.host})`)
+                ? grp.label.slice(0, -(grp.host.length + 3))
+                : grp.label;
+            const barTone = !hasLimit
+              ? "bg-sky-400"
+              : pct > 30
+                ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)]"
+                : pct > 10
+                  ? "bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.45)]"
+                  : "bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,0.45)]";
+            const textTone = !hasLimit
+              ? "text-sky-300"
+              : pct > 30
+                ? "text-emerald-300"
+                : pct > 10
+                  ? "text-amber-300"
+                  : "text-rose-300";
+
+            return (
+              <div
+                key={grp.key}
+                className="glass-panel flex flex-col gap-3.5 rounded-2xl border border-white/[0.08] p-4 sm:p-5"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-sky-400/20 bg-sky-400/10 text-sky-300">
+                      <span className="material-symbols-outlined text-[18px]">monitoring</span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-text-main">
+                          {displayTitle}
+                        </span>
+                        {grp.host && (
+                          <span className="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 font-mono text-[11px] text-text-muted">
+                            {grp.host}
+                          </span>
+                        )}
+                        {grp.poolCount > 1 && (
+                          <span className="rounded-md border border-sky-400/25 bg-sky-400/10 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                            {grp.poolCount} pools dùng chung
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-text-muted">
+                        Đo lưu lượng thực tế qua proxy + mốc khởi tạo từ nhà cung cấp
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => onResetGroupUsage?.(grp.poolIds)}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-white/20 hover:bg-white/[0.09] hover:text-text-main cursor-pointer disabled:opacity-40"
+                    title="Đặt lại bộ đếm đã dùng về 0"
+                  >
+                    <span className="material-symbols-outlined text-[15px]">restart_alt</span>
+                    Đặt lại
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Đã dùng
+                    </p>
+                    <p className="mt-1 font-mono text-base font-semibold text-text-main tabular-nums">
+                      {formatQuotaBytes(grp.usedBytes)}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-text-muted tabular-nums">
+                      ↑ {formatQuotaBytes(grp.txBytes)} · ↓ {formatQuotaBytes(grp.rxBytes)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Còn lại
+                    </p>
+                    <p className={`mt-1 font-mono text-base font-semibold tabular-nums ${textTone}`}>
+                      {hasLimit ? formatQuotaBytes(grp.remainingBytes) : "Không giới hạn"}
+                    </p>
+                    <p className="mt-0.5 font-mono text-[11px] text-text-muted tabular-nums">
+                      {hasLimit ? `${pct}% dung lượng còn` : "Chưa đặt hạn mức"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Giới hạn gói
+                    </p>
+                    <p className="mt-1 font-mono text-base font-semibold text-text-main tabular-nums">
+                      {hasLimit ? formatQuotaBytes(grp.quotaLimitBytes) : "—"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      {hasLimit ? "Hạn mức chung nhóm" : "Sửa pool để đặt MB"}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/[0.06] bg-white/[0.025] px-3.5 py-2.5">
+                    <p className="text-[10px] font-medium uppercase tracking-wider text-text-muted">
+                      Yêu cầu
+                    </p>
+                    <p className="mt-1 font-mono text-base font-semibold text-text-main tabular-nums">
+                      {(grp.requestCount || 0).toLocaleString("vi-VN")}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      {grp.poolCount > 1 ? `Trên ${grp.poolCount} proxy pools` : "1 proxy pool"}
+                    </p>
+                  </div>
+                </div>
+
+                {hasLimit && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+                      <span className="text-text-muted">
+                        Đã tiêu thụ {usedPct}% ({formatQuotaBytes(grp.usedBytes)})
+                      </span>
+                      <span className={`font-semibold ${textTone}`}>
+                        Còn {pct}% ({formatQuotaBytes(grp.remainingBytes)})
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-white/[0.07] ring-1 ring-inset ring-white/[0.05]">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${barTone}`}
+                        style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Bulk Action Bar */}
       {(selectedCount > 0 || healthChecking) && (

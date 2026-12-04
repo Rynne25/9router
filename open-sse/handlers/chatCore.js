@@ -28,6 +28,7 @@ import { injectCustomPrompt } from "../rtk/customPrompt.js";
 import { compressMessages, formatRtkLog } from "../rtk/index.js";
 import { compressToonInMessages, formatToonLog } from "../rtk/toon.js";
 import { dedupeToolResultsInMessages, formatToolDedupLog } from "../rtk/toolDedup.js";
+import { compactResponsesInputForTurnLimit } from "../rtk/turnCompactor.js";
 import { pruneJsonInMessages, formatJsonPruneLog } from "../rtk/jsonPrune.js";
 import { compactHybridContext, formatCompactContextLog } from "../rtk/contextCompactor.js";
 import { compressWithHeadroom, formatHeadroomLog, formatHeadroomSizeLog, isHeadroomPhantomSavings } from "../rtk/headroom.js";
@@ -226,7 +227,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // OpenAI clients should stay on /chat/completions; other clients can fall
   // back to its declared Claude target).
   const targetFormat = useTransport?.format || modelTargetFormat || getTargetFormat(provider, credentials);
-  if (useTransport && credentials) credentials.runtimeTransport = useTransport;
+  if (credentials) credentials.runtimeTransport = useTransport || null;
   const stripList = getModelStrip(alias, model);
 
   // Inject provider-level thinking config override (only if client hasn't set)
@@ -342,7 +343,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   if (passthrough) {
     log?.debug?.("PASSTHROUGH", `${clientTool} → ${provider} | native lossless`);
     translatedBody = { ...body, model: stripThinkingSuffix(upstreamModel) };
-    if (provider === "codex") {
+    if (provider === "codex" || provider === "xingchiapi") {
       const suffixThinking = {};
       applyThinking(sourceFormat, upstreamModel, suffixThinking, provider);
       if (suffixThinking.reasoning_effort) {
@@ -679,6 +680,14 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // Pin cache breakpoints to the final body — every saver above can reshape
   // system/tools/messages, and a stale anchor costs a full prefix rewrite.
   if (passthrough && clientTool === "claude") anchorClaudeCache(translatedBody, { messageCacheTtl: claudeCacheTtl });
+
+  if (provider === "xingchiapi" && Array.isArray(translatedBody.input)) {
+    const turnCompact = compactResponsesInputForTurnLimit(translatedBody.input);
+    if (turnCompact.compacted) {
+      translatedBody.input = turnCompact.input;
+      log?.info?.("TURN_COMPACT", `${provider.toUpperCase()} | ${model} | turns=${turnCompact.beforeAssistantTurns}->${turnCompact.afterAssistantTurns}`);
+    }
+  }
 
   const executor = getExecutor(provider);
   trackPendingRequest(model, provider, connectionId, true);

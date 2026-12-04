@@ -2,6 +2,12 @@ import crypto from "crypto";
 import { getSettings, updateSettings } from "@/lib/db/repos/settingsRepo.js";
 import { getProviderConnections, createProviderConnection, updateProviderConnection } from "@/lib/db/repos/connectionsRepo.js";
 import { isMasterReceiverMachine } from "@/shared/utils/machineId";
+import {
+  syncLocalAIStudio2ApiToDb,
+  readLocalAccountCookiesGzip,
+  importRemoteAIStudio2ApiAccount,
+} from "@/lib/aistudio2apiSync";
+import { getAIStudio2ApiConfig } from "@/lib/aistudio2apiClient";
 
 let _isSyncingInProgress = false;
 
@@ -42,30 +48,50 @@ export function verifySyncToken(providedToken, expectedToken) {
  * Export accounts for a remote peer, filtered by provider list if specified.
  */
 export async function getExportableAccounts(filterProviders = []) {
-  const connections = await getProviderConnections();
   const allowed = Array.isArray(filterProviders) && filterProviders.length > 0
     ? new Set(filterProviders.map((p) => String(p).toLowerCase().trim()))
     : null;
 
+  if (!allowed || allowed.has("aistudio2api") || allowed.has("as2a") || allowed.has("aistudio")) {
+    await syncLocalAIStudio2ApiToDb().catch(() => {});
+  }
+
+  const connections = await getProviderConnections();
   const filtered = allowed
     ? connections.filter((c) => allowed.has((c.provider || "").toLowerCase()))
     : connections;
 
-  return filtered.map((c) => ({
-    provider: c.provider,
-    authType: c.authType || "oauth",
-    name: c.name || null,
-    email: c.email || null,
-    displayName: c.displayName || null,
-    accessToken: c.accessToken || null,
-    refreshToken: c.refreshToken || null,
-    expiresAt: c.expiresAt || null,
-    tokenType: c.tokenType || null,
-    scope: c.scope || null,
-    projectId: c.projectId || null,
-    apiKey: c.apiKey || null,
-    providerSpecificData: c.providerSpecificData || {},
-  }));
+  const results = [];
+  for (const c of filtered) {
+    const psd = { ...(c.providerSpecificData || {}) };
+    if ((c.provider || "").toLowerCase() === "aistudio2api" && psd.aistudioAccount && c.isActive !== false) {
+      const cookiesGzip = await readLocalAccountCookiesGzip(psd.aistudioAccount).catch(() => null);
+      if (cookiesGzip) {
+        psd.aistudioCookiesGzip = cookiesGzip;
+      }
+    }
+
+    results.push({
+      provider: c.provider,
+      authType: c.authType || "oauth",
+      name: c.name || null,
+      email: c.email || null,
+      displayName: c.displayName || null,
+      accessToken: c.accessToken || null,
+      refreshToken: c.refreshToken || null,
+      expiresAt: c.expiresAt || null,
+      tokenType: c.tokenType || null,
+      scope: c.scope || null,
+      projectId: c.projectId || null,
+      apiKey: c.apiKey || null,
+      isActive: c.isActive !== false,
+      testStatus: c.testStatus || "active",
+      lastError: c.lastError || null,
+      lastErrorType: c.lastErrorType || null,
+      providerSpecificData: psd,
+    });
+  }
+  return results;
 }
 
 /**
@@ -80,16 +106,32 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
   }
 
   const localAccounts = await getProviderConnections();
+  const hasAIStudio = remoteAccounts.some((r) => String(r?.provider || "").toLowerCase() === "aistudio2api");
+  const localAIStudioOrigin = hasAIStudio ? (await getAIStudio2ApiConfig()).origin : null;
   const added = [];
   const updated = [];
   const skipped = [];
 
-  for (const remote of remoteAccounts) {
-    if (!remote || !remote.provider) {
+  for (const rawRemote of remoteAccounts) {
+    if (!rawRemote || !rawRemote.provider) {
       continue;
     }
 
-    const provider = String(remote.provider).toLowerCase();
+    const provider = String(rawRemote.provider).toLowerCase();
+    let remote = rawRemote;
+    if (provider === "aistudio2api" && rawRemote.providerSpecificData) {
+      // Auto-import portable Google account cookies into local AIStudio2API (:2048) if present
+      if (rawRemote.providerSpecificData.aistudioCookiesGzip) {
+        importRemoteAIStudio2ApiAccount(rawRemote).catch(() => {});
+      }
+      const cleanPsd = { ...rawRemote.providerSpecificData };
+      delete cleanPsd.aistudioCookiesGzip;
+      if (localAIStudioOrigin) {
+        cleanPsd.baseUrl = localAIStudioOrigin;
+      }
+      remote = { ...rawRemote, providerSpecificData: cleanPsd };
+    }
+
     const authType = remote.authType || "oauth";
     const remoteEmail = remote.email ? String(remote.email).toLowerCase().trim() : null;
 
@@ -120,6 +162,27 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
 
         return false;
       });
+    } else if (provider === "aistudio2api") {
+      const remoteAccount = remote.providerSpecificData?.aistudioAccount
+        ? String(remote.providerSpecificData.aistudioAccount).toLowerCase().trim()
+        : "";
+      const remoteIsPool = Boolean(remote.providerSpecificData?.isPoolConnection);
+      existing = localAccounts.find((local) => {
+        if ((local.provider || "").toLowerCase() !== "aistudio2api") return false;
+        const localAccount = local.providerSpecificData?.aistudioAccount
+          ? String(local.providerSpecificData.aistudioAccount).toLowerCase().trim()
+          : "";
+        if (remoteAccount && localAccount) {
+          return remoteAccount === localAccount;
+        }
+        if (remoteIsPool && local.providerSpecificData?.isPoolConnection) {
+          return true;
+        }
+        if (!remoteAccount && !localAccount && remote.name && local.name) {
+          return remote.name.trim() === local.name.trim();
+        }
+        return false;
+      });
     } else if (authType === "apikey") {
       existing = localAccounts.find((local) => {
         if ((local.provider || "").toLowerCase() !== provider) return false;
@@ -137,21 +200,44 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
     }
 
     if (existing) {
-      // Check if remote has newer tokens or refresh token to update
-      let needsTokenUpdate = false;
+      // Check if remote has newer tokens, apiKey, or providerSpecificData to update
+      let needsUpdate = false;
       const patch = {};
 
       if (remote.refreshToken && remote.refreshToken !== existing.refreshToken) {
         patch.refreshToken = remote.refreshToken;
-        needsTokenUpdate = true;
+        needsUpdate = true;
       }
       if (remote.accessToken && (!existing.accessToken || (remote.expiresAt && remote.expiresAt > (existing.expiresAt || 0)))) {
         patch.accessToken = remote.accessToken;
         patch.expiresAt = remote.expiresAt;
-        needsTokenUpdate = true;
+        needsUpdate = true;
+      }
+      if (remote.apiKey && remote.apiKey !== existing.apiKey) {
+        patch.apiKey = remote.apiKey;
+        needsUpdate = true;
+      }
+      if (remote.providerSpecificData && typeof remote.providerSpecificData === "object") {
+        const mergedPsd = {
+          ...(existing.providerSpecificData || {}),
+          ...remote.providerSpecificData,
+        };
+        if (JSON.stringify(mergedPsd) !== JSON.stringify(existing.providerSpecificData || {})) {
+          patch.providerSpecificData = mergedPsd;
+          needsUpdate = true;
+        }
+      }
+      if (typeof remote.isActive === "boolean" && remote.isActive !== (existing.isActive !== false)) {
+        patch.isActive = remote.isActive;
+        needsUpdate = true;
+      }
+      if (remote.testStatus && remote.testStatus !== existing.testStatus) {
+        patch.testStatus = remote.testStatus;
+        patch.lastError = remote.lastError ?? null;
+        needsUpdate = true;
       }
 
-      if (needsTokenUpdate) {
+      if (needsUpdate) {
         await updateProviderConnection(existing.id, { ...patch, _skipBroadcast: true });
         updated.push({ provider, email: remoteEmail, name: existing.name });
       } else {
@@ -166,8 +252,8 @@ export async function smartMergeRemoteAccounts(remoteAccounts = []) {
         ...remote,
         priority: null, // Automatically receives MAX(priority) + 1
         allowOverwrite: false,
-        testStatus: "active",
-        isActive: true,
+        testStatus: remote.testStatus || "active",
+        isActive: remote.isActive ?? true,
         _skipBroadcast: true,
       });
 

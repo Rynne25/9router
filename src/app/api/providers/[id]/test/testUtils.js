@@ -4,7 +4,7 @@ import { testProxyUrl } from "@/lib/network/proxyTest";
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getDefaultModel } from "open-sse/config/providerModels.js";
 import { probeBedrockCredentials } from "open-sse/executors/bedrock.js";
-import { resolveOllamaLocalHost, PROVIDERS } from "open-sse/config/providers.js";
+import { resolveOllamaLocalHost, resolveAIStudio2ApiBaseUrl, PROVIDERS } from "open-sse/config/providers.js";
 import { proxyAwareFetch } from "open-sse/utils/proxyFetch.js";
 import { CODEX_CLI_VERSION } from "open-sse/config/appConstants.js";
 import { GROK_CLI_PAGER_USER_AGENT, GROK_CLI_VERSION } from "open-sse/config/grokCli.js";
@@ -30,7 +30,7 @@ import {
 } from "@/lib/oauth/constants/oauth";
 import { buildClineHeaders } from "@/shared/utils/clineAuth";
 import { hasWebIdentityProbe, fetchWebIdentity } from "open-sse/services/webIdentity.js";
-import { checkErrorAndVerification } from "@/lib/antigravity/accountService.js";
+import { checkErrorAndVerification, warmupAccount } from "@/lib/antigravity/accountService.js";
 
 // OAuth provider test endpoints
 const OAUTH_TEST_CONFIG = {
@@ -412,20 +412,57 @@ async function testOAuthConnection(connection, effectiveProxy = null) {
   }
 
   if (connection.provider === "gemini-cli" || connection.provider === "antigravity") {
-    const initial = await probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy);
-    if (initial.valid) return { valid: true, error: null, refreshed, newTokens };
-
-    if (initial.status === 401 && config.refreshable && !refreshed && connection.refreshToken) {
+    let initial = await probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy);
+    if (!initial.valid && initial.status === 401 && config.refreshable && !refreshed && connection.refreshToken) {
       const tokens = await refreshOAuthToken(connection);
       if (tokens?.accessToken) {
-        const retry = await probeCloudCodeAssistAccess(connection, tokens.accessToken, effectiveProxy);
-        if (retry.valid) return { valid: true, error: null, refreshed: true, newTokens: tokens };
-        return { valid: false, error: retry.error, status: retry.status, verification: retry.verification, refreshed: true, newTokens: tokens };
+        accessToken = tokens.accessToken;
+        refreshed = true;
+        newTokens = tokens;
+        initial = await probeCloudCodeAssistAccess(connection, accessToken, effectiveProxy);
+      } else {
+        return { valid: false, error: "Token invalid or revoked", refreshed: false };
       }
-      return { valid: false, error: "Token invalid or revoked", refreshed: false };
     }
 
-    return { valid: false, error: initial.error, status: initial.status, verification: initial.verification, refreshed };
+    if (!initial.valid) {
+      return { valid: false, error: initial.error, status: initial.status, verification: initial.verification, refreshed, newTokens };
+    }
+
+    // For Antigravity, loadCodeAssist returns 200 OK even when generateContent is 403-disabled (TOS_VIOLATION / VALIDATION_REQUIRED).
+    // Verify real generation permission before marking the account active.
+    if (connection.provider === "antigravity") {
+      try {
+        const probe = await warmupAccount({ ...connection, accessToken }, { proxyConfig: effectiveProxy });
+        if (probe.newTokens?.accessToken && !newTokens) {
+          refreshed = true;
+          newTokens = probe.newTokens;
+        }
+        if (!probe.ok) {
+          const isLocked = Boolean(probe.verification?.isVerificationRequired || Number(probe.status) === 403);
+          if (isLocked) {
+            return {
+              valid: false,
+              error: probe.verification?.displayReason || probe.error,
+              status: 403,
+              verification: probe.verification,
+              refreshed,
+              newTokens,
+            };
+          }
+          if (Number(probe.status) === 401) {
+            return { valid: false, error: "Token invalid or revoked", status: 401, refreshed, newTokens };
+          }
+          if (Number(probe.status) === 429) {
+            return { valid: true, error: "Hết hạn mức tạm thời (429), tài khoản vẫn hợp lệ.", warning: "Hết hạn mức tạm thời (429), tài khoản vẫn hợp lệ.", refreshed, newTokens };
+          }
+        }
+      } catch {
+        // Non-403/401 transport failure stays inconclusive after loadCodeAssist passed
+      }
+    }
+
+    return { valid: true, error: null, refreshed, newTokens };
   }
 
   if (connection.provider === "cline") {
@@ -765,6 +802,15 @@ async function testApiKeyConnection(connection, effectiveProxy = null) {
         const res = await fetchWithConnectionProxy("https://api.groq.com/openai/v1/models", { headers: { Authorization: `Bearer ${connection.apiKey}` } }, effectiveProxy);
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };
       }
+      case "xingchiapi": {
+        const res = await fetchWithConnectionProxy("https://api.xingchiapi.com/v1/models", {
+          headers: {
+            Authorization: `Bearer ${connection.apiKey}`,
+            "User-Agent": "codex_cli_rs/0.158.0",
+          },
+        }, effectiveProxy);
+        return { valid: res.ok, error: res.ok ? null : `Invalid API key (${res.status})` };
+      }
       case "mistral": {
         const res = await fetchWithConnectionProxy("https://api.mistral.ai/v1/models", { headers: { Authorization: `Bearer ${connection.apiKey}` } }, effectiveProxy);
         return { valid: res.ok, error: res.ok ? null : "Invalid API key" };
@@ -945,6 +991,32 @@ case "llm7": {
         }, effectiveProxy);
         return { valid: res.ok, error: res.ok ? null : "Invalid API key or base URL" };
       }
+      case "aistudio2api": {
+        const origin = resolveAIStudio2ApiBaseUrl(connection);
+        const headers = { Accept: "application/json" };
+        if (connection.apiKey) {
+          headers["x-goog-api-key"] = connection.apiKey;
+          headers["Authorization"] = `Bearer ${connection.apiKey}`;
+        }
+        if (connection.providerSpecificData?.aistudioAccount) {
+          headers["X-AIStudio-Account"] = String(connection.providerSpecificData.aistudioAccount).trim();
+        }
+        try {
+          const res = await fetchWithConnectionProxy(`${origin}/v1beta/models?pageSize=1`, {
+            headers,
+          }, effectiveProxy);
+          const valid = res.ok;
+          return {
+            valid,
+            error: valid ? null : (res.status === 401 || res.status === 403 ? "Invalid API key" : `AIStudio2API HTTP ${res.status}`),
+          };
+        } catch (fetchErr) {
+          return {
+            valid: false,
+            error: `Cannot connect to AIStudio2API at ${origin} (${fetchErr.message})`,
+          };
+        }
+      }
       case "sensenova":
       case "sensenova-intl": {
         // China and international sites are separate providers; each registry entry owns its host.
@@ -1042,7 +1114,7 @@ export async function testSingleConnection(id) {
     } else if (isVerif) {
       psdUpdates.validationBlocked = true;
       psdUpdates.isValidationBlocked = true;
-      psdUpdates.validationReason = result.verification?.message || "Verify your account to continue.";
+      psdUpdates.validationReason = result.verification?.displayReason || result.verification?.message || "Verify your account to continue.";
       psdUpdates.validationUrl = result.verification?.validationUrl || null;
       psdUpdates.appealUrl = result.verification?.appealUrl || null;
       psdUpdates.lastVerificationDetectedAt = new Date().toISOString();
@@ -1051,6 +1123,7 @@ export async function testSingleConnection(id) {
 
   const updateData = {
     testStatus: result.valid ? "active" : "error",
+    errorCode: result.valid ? null : (isVerif ? 403 : result.status || null),
     lastError: result.valid ? (softWarning || null) : result.error,
     lastErrorAt: result.valid
       ? softWarning

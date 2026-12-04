@@ -9,7 +9,7 @@ import { useGroupedModels } from "./model-select/useGroupedModels";
 import ModelSelectModalView from "./model-select/ModelSelectModalView";
 
 // Providers with per-account live catalogs via /api/providers/[id]/models.
-const LIVE_CATALOG_PROVIDERS = ["cursor", "cline", "clinepass", "zed"];
+const LIVE_CATALOG_PROVIDERS = ["cursor", "cline", "clinepass", "zed", "aistudio2api"];
 
 async function fetchJsonSafe(fetcher, pick, fallback, label) {
   try {
@@ -37,6 +37,7 @@ export default function ModelSelectModal({
   modelAliases = {},
   kindFilter = null,
   capFilter = null,
+  providerFilter = null,
   addedModelValues = [],
   closeOnSelect = true,
   allowProviderWildcard = false,
@@ -80,13 +81,16 @@ export default function ModelSelectModal({
 
   const filteredActiveProviders = useMemo(() => {
     const activeOnly = effectiveConnections.filter((p) => p && p.isActive !== false);
-    if (!kindFilter) return activeOnly;
-    return activeOnly.filter((p) => {
+    const byProvider = providerFilter
+      ? activeOnly.filter((p) => p.provider === providerFilter)
+      : activeOnly;
+    if (!kindFilter) return byProvider;
+    return byProvider.filter((p) => {
       const info = AI_PROVIDERS[p.provider];
       const kinds = info?.serviceKinds || ["llm"];
       return kinds.includes(kindFilter);
     });
-  }, [effectiveConnections, kindFilter]);
+  }, [effectiveConnections, kindFilter, providerFilter]);
 
   const liveConnectionIdsByProvider = useMemo(() => {
     const map = Object.fromEntries(LIVE_CATALOG_PROVIDERS.map((id) => [id, []]));
@@ -100,11 +104,13 @@ export default function ModelSelectModal({
   const clineConnectionIds = liveConnectionIdsByProvider.cline;
   const clinepassConnectionIds = liveConnectionIdsByProvider.clinepass;
   const zedConnectionIds = liveConnectionIdsByProvider.zed;
+  const aistudio2apiConnectionIds = liveConnectionIdsByProvider.aistudio2api;
 
   const cursorModels = useLiveProviderModels(isOpen, cursorConnectionIds, "Cursor");
   const clineModels = useLiveProviderModels(isOpen, clineConnectionIds, "Cline");
   const clinepassModels = useLiveProviderModels(isOpen, clinepassConnectionIds, "ClinePass");
   const zedModels = useLiveProviderModels(isOpen, zedConnectionIds, "Zed");
+  const aistudio2apiModels = useLiveProviderModels(isOpen, aistudio2apiConnectionIds, "AIStudio2API");
 
   const liveModels = useMemo(
     () => ({
@@ -112,8 +118,9 @@ export default function ModelSelectModal({
       cline: clineModels,
       clinepass: clinepassModels,
       zed: zedModels,
+      aistudio2api: aistudio2apiModels,
     }),
-    [cursorModels, clineModels, clinepassModels, zedModels]
+    [cursorModels, clineModels, clinepassModels, zedModels, aistudio2apiModels]
   );
 
   const {
@@ -128,6 +135,7 @@ export default function ModelSelectModal({
     effectiveConnections,
     kindFilter,
     capFilter,
+    providerFilter,
     modelAliases,
     providerNodes,
     customModels,
@@ -226,6 +234,7 @@ ModelSelectModal.propTypes = {
   modelAliases: PropTypes.object,
   kindFilter: PropTypes.string,
   capFilter: PropTypes.string,
+  providerFilter: PropTypes.string,
   addedModelValues: PropTypes.arrayOf(PropTypes.string),
   closeOnSelect: PropTypes.bool,
   allowProviderWildcard: PropTypes.bool,

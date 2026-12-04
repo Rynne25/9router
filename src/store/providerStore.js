@@ -3,6 +3,8 @@
 import { create } from "zustand";
 import { CLIENT_STORE_TTL_MS } from "@/shared/constants/config";
 
+let inFlightProvidersPromise = null;
+
 const useProviderStore = create((set, get) => ({
   providers: [],
   loading: false,
@@ -32,22 +34,28 @@ const useProviderStore = create((set, get) => ({
 
   setError: (error) => set({ error }),
 
-  // Skips network when cache is fresh (< CLIENT_STORE_TTL_MS). Pass {force:true} to override.
+  // Skips network when cache is fresh (< CLIENT_STORE_TTL_MS) and dedupes concurrent callers.
   fetchProviders: async ({ force = false } = {}) => {
     const { lastFetched, providers } = get();
     if (!force && providers.length > 0 && Date.now() - lastFetched < CLIENT_STORE_TTL_MS) return;
-    set({ loading: true, error: null });
-    try {
-      const response = await fetch("/api/providers");
-      const data = await response.json();
-      if (response.ok) {
-        set({ providers: data.connections || data.providers || [], loading: false, lastFetched: Date.now() });
-      } else {
-        set({ error: data.error, loading: false });
+    if (!force && inFlightProvidersPromise) return inFlightProvidersPromise;
+    set({ loading: providers.length === 0, error: null });
+    inFlightProvidersPromise = (async () => {
+      try {
+        const response = await fetch("/api/providers");
+        const data = await response.json();
+        if (response.ok) {
+          set({ providers: data.connections || data.providers || [], loading: false, lastFetched: Date.now() });
+        } else {
+          set({ error: data.error, loading: false });
+        }
+      } catch {
+        set({ error: "Failed to fetch providers", loading: false });
+      } finally {
+        inFlightProvidersPromise = null;
       }
-    } catch (error) {
-      set({ error: "Failed to fetch providers", loading: false });
-    }
+    })();
+    return inFlightProvidersPromise;
   },
 }));
 

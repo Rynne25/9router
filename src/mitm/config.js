@@ -51,13 +51,8 @@ function isChatRequest(tool, req) {
 // Synonym map: rawModel from request → canonical alias key in mitmAlias DB
 const MODEL_SYNONYMS = {
   antigravity: {
-    "gemini-default": "gemini-3.8-flash-medium",
+    "gemini-default": "gemini-4-hydrogen-medium",
     "gemini-3.5-flash-lite": "gemini-3.5-flash-lite",
-    "gemini-3.8-flash": "gemini-3.8-flash",
-    "gemini-3.8-flash-high": "gemini-3.8-flash-high",
-    "gemini-3.8-flash-medium": "gemini-3.8-flash-medium",
-    "gemini-3.8-flash-low": "gemini-3.8-flash-low",
-    "gemini-3.8-flash-tiered": "gemini-3.8-flash-tiered",
     "gemini-4-neon": "gemini-4-neon",
     "gemini-4-neon-extra": "gemini-4-neon-extra",
     "gemini-4-neon-high": "gemini-4-neon-high",
@@ -150,11 +145,10 @@ const MODEL_PATTERNS = {
     { match: /argon.*low|low.*argon/i,                             alias: "gemini-4-argon-low" },
     { match: /argon/i,                                             alias: "gemini-4-argon" },
     { match: /flash.*lite|lite.*flash/i,                           alias: "gemini-3.5-flash-lite" },
-    { match: /flash.*tiered|tiered.*flash/i,                       alias: "gemini-3.8-flash-tiered" },
-    { match: /flash.*low|low.*flash/i,                             alias: "gemini-3.8-flash-low" },
-    { match: /flash.*medium|medium.*flash/i,                       alias: "gemini-3.8-flash-medium" },
-    { match: /flash.*high|high.*flash|flash.*agent|agent.*flash/i, alias: "gemini-3.8-flash-high" },
-    { match: /flash/i,                                             alias: "gemini-3.8-flash" },
+    { match: /flash.*low|low.*flash/i,                             alias: "gemini-4-hydrogen-low" },
+    { match: /flash.*medium|medium.*flash/i,                       alias: "gemini-4-hydrogen-medium" },
+    { match: /flash.*high|high.*flash|flash.*agent|agent.*flash/i, alias: "gemini-4-hydrogen-high" },
+    { match: /flash/i,                                             alias: "gemini-4-hydrogen" },
     { match: /opus.*5[.-]5.*extra|5[.-]5.*opus.*extra/i,           alias: "claude-opus-5-5-extra" },
     { match: /opus.*5[.-]5.*high|5[.-]5.*opus.*high/i,             alias: "claude-opus-5-5-high" },
     { match: /opus.*5[.-]5.*medium|5[.-]5.*opus.*medium/i,         alias: "claude-opus-5-5-medium" },
@@ -228,16 +222,38 @@ function extractModel(url, body) {
       return parsed.conversationState.currentMessage?.userInputMessage?.modelId || null;
     }
     const model = urlModel || parsed.model || null;
-    const cleanModelName = String(model).replace(/^models\//, "");
-    if (cleanModelName === "gemini-3.6-flash-tiered" || cleanModelName === "gemini-3.7-flash-tiered" || cleanModelName === "gemini-3.8-flash-tiered") {
-      const ver = cleanModelName.includes("3.8") ? "3.8" : cleanModelName.includes("3.7") ? "3.7" : "3.6";
-      const rawLevel = parsed.request?.generationConfig?.thinkingConfig?.thinkingLevel
-        || parsed.generationConfig?.thinkingConfig?.thinkingLevel;
-      const lowerLevel = String(rawLevel).toLowerCase();
+    const cleanModelName = String(model || "").replace(/^models\//, "");
+    const rawLevel = parsed.request?.generationConfig?.thinkingConfig?.thinkingLevel
+      || parsed.generationConfig?.thinkingConfig?.thinkingLevel;
+    if (cleanModelName === "gemini-3.6-flash-tiered" || cleanModelName === "gemini-3.7-flash-tiered") {
+      const ver = cleanModelName.includes("3.7") ? "3.7" : "3.6";
+      const lowerLevel = String(rawLevel || "").toLowerCase();
       const level = ["high", "medium", "low"].includes(lowerLevel)
         ? lowerLevel
         : (lowerLevel === "xhigh" || lowerLevel === "extra" || lowerLevel === "max" ? "high" : "medium");
       return `gemini-${ver}-flash-${level}`;
+    }
+    const TIERED_BASE_MODELS = new Set([
+      "gemini-4-neon",
+      "gemini-4-hydrogen",
+      "gemini-4-argon",
+      "gemini-4-carbon",
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+    ]);
+    if (rawLevel !== undefined && rawLevel !== null && TIERED_BASE_MODELS.has(cleanModelName)) {
+      const lowerLevel = String(rawLevel).toLowerCase().trim();
+      let suffix = "";
+      if (lowerLevel === "low" || lowerLevel === "minimal" || lowerLevel === "1") {
+        suffix = "low";
+      } else if (lowerLevel === "medium") {
+        suffix = "medium";
+      } else if (lowerLevel === "high") {
+        suffix = "high";
+      } else if (lowerLevel === "xhigh" || lowerLevel === "extra" || lowerLevel === "max" || lowerLevel === "100") {
+        suffix = lowerLevel === "extra" ? "extra" : "xhigh";
+      }
+      if (suffix) return `${cleanModelName}-${suffix}`;
     }
     return model;
   } catch {

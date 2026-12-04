@@ -280,6 +280,19 @@ export function isConnectionValidationBlocked(connection) {
   );
 }
 
+export function isAccountLocked403(connection) {
+  if (!connection) return false;
+  if (isConnectionValidationBlocked(connection)) return true;
+  if (Number(connection.errorCode) === 403) return true;
+  const err = typeof connection.lastError === "string" ? connection.lastError : "";
+  return Boolean(
+    err &&
+      (err.includes("[403]") ||
+        err.includes("(403)") ||
+        /TOS_VIOLATION|VALIDATION_REQUIRED|Verify your account to continue/i.test(err)),
+  );
+}
+
 export function getConnectionValidationUrl(connection) {
   return (
     connection?.validationUrl ||
@@ -375,8 +388,11 @@ export function filterConnectionsClientSide(
       if (healthFilter === "exhausted" && status !== "exhausted") {
         return false;
       }
-      if (healthFilter === "blocked" && status !== "blocked" && status !== "error") {
-        return false;
+      if (healthFilter === "blocked") {
+        const isLocked = isAccountLocked403(conn);
+        if (!isLocked && status !== "blocked" && status !== "error") {
+          return false;
+        }
       }
     }
 
@@ -518,7 +534,7 @@ export function parseWarmupApiResponse(resOk, data = {}, connection = null) {
   );
 
   if (ok) {
-    const model = result?.model || "gemini-3.8-flash";
+    const model = result?.model || "gemini-4-hydrogen-low";
     return {
       ok: true,
       type: "success",
@@ -529,8 +545,12 @@ export function parseWarmupApiResponse(resOk, data = {}, connection = null) {
     };
   }
 
+  const isTos = /tos_violation|terms\s+of\s+service/i.test(String(rawError || verification?.message || ""));
   const message = isVerificationRequired
-    ? "Tài khoản cần xác minh Google (403) trước khi sử dụng."
+    ? verification?.displayReason ||
+      (isTos
+        ? "Google khóa dịch vụ (403 TOS_VIOLATION) — cần gửi kháng nghị (Appeal)."
+        : "Tài khoản cần xác minh Google (403) trước khi sử dụng.")
     : rawError || "Làm nóng tài khoản thất bại";
 
   return {

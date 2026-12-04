@@ -163,8 +163,17 @@ function getMappedModel(tool, model) {
     const normalizedModel = String(model).replace(/^models\//, "");
     const lookup = MODEL_SYNONYMS?.[tool]?.[normalizedModel] || normalizedModel;
     if (aliases[lookup]) return aliases[lookup];
-    // Prefix match fallback
-    const prefixKey = Object.keys(aliases).find(k => k && aliases[k] && (lookup.startsWith(k) || k.startsWith(lookup)));
+    if (lookup.endsWith("-xhigh")) {
+      const extraKey = lookup.replace(/-xhigh$/, "-extra");
+      if (aliases[extraKey]) return aliases[extraKey];
+    } else if (lookup.endsWith("-extra")) {
+      const xhighKey = lookup.replace(/-extra$/, "-xhigh");
+      if (aliases[xhighKey]) return aliases[xhighKey];
+    }
+    // Prefix match fallback (longest key first so tiered aliases win over base model)
+    const prefixKey = Object.keys(aliases)
+      .sort((a, b) => b.length - a.length)
+      .find(k => k && aliases[k] && (lookup.startsWith(k) || k.startsWith(lookup)));
     if (prefixKey) return aliases[prefixKey];
     // Pattern fallback: catches AG renamed variants (e.g. deprecated pro IDs → gemini-pro-agent)
     const patterns = MODEL_PATTERNS?.[tool] || [];

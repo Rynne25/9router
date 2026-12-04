@@ -30,6 +30,10 @@ import { checkAllDNSStatus } from "@/mitm/dns/dnsConfig";
 import { MITM_DIR } from "@/mitm/paths";
 import { syncToJson as syncMitmAliasCache } from "@/lib/mitmAliasCache";
 import { killAllBridges } from "@/lib/mcp/stdioSseBridge";
+import { setProxyUsageListener } from "open-sse/utils/proxyFetch.js";
+import { flushProxyUsage, recordProxyUsage } from "@/lib/network/proxyUsageTracker";
+
+try { setProxyUsageListener(recordProxyUsage); } catch { /* ignore */ }
 
 // Inject correct paths and DB hooks into manager.js (CJS) from ESM context
 (function bootstrapMitm() {
@@ -79,6 +83,7 @@ export async function initializeApp() {
         }
         try { killAllBridges(); } catch { /* best effort */ }
         killCloudflared();
+        void flushProxyUsage();
         process.exit();
       };
       process.on("SIGINT", cleanup);
@@ -171,6 +176,10 @@ async function runHeavyStartup() {
 
   if (settings.headroomEnabled) {
     autoStartHeadroom(settings).catch((e) => console.log("[InitApp] Headroom auto-start failed:", e.message));
+  }
+
+  if (settings.aistudio2apiAutoStart) {
+    autoStartAIStudio2Api(settings).catch((e) => console.log("[InitApp] AIStudio2API auto-start failed:", e.message));
   }
 
   configureTunnelMonitoring(settings);
@@ -271,6 +280,20 @@ async function autoStartHeadroom(settings) {
     console.log(`[InitApp] Headroom proxy active (${res.alreadyRunning ? "reused" : `pid=${res.pid}`})`);
   } catch (err) {
     console.log(`[InitApp] Headroom auto-start skipped: ${err.message}`);
+  }
+}
+
+async function autoStartAIStudio2Api(settings) {
+  try {
+    const { startAIStudio2Api } = await import("@/lib/aistudio2apiManager.js");
+    const res = await startAIStudio2Api({
+      origin: settings?.aistudio2apiOrigin || "http://127.0.0.1:2048",
+      autoInstall: false,
+      enableAutoStart: false,
+    });
+    console.log(`[InitApp] AIStudio2API active (${res.alreadyRunning ? "reused" : `pid=${res.pid}`})`);
+  } catch (err) {
+    console.log(`[InitApp] AIStudio2API auto-start skipped: ${err.message}`);
   }
 }
 

@@ -22,6 +22,7 @@ const NETWORK_TIMEOUT_MS = 30 * 1000;
 const AGY_DART_LATEST_API = "https://api.github.com/repos/zou172866/Antigravity-agy-dart/releases/latest";
 const AGY_DART_FALLBACK_TARBALL = "https://github.com/zou172866/Antigravity-agy-dart/archive/refs/tags/v1.10.0.tar.gz";
 const CBM_LATEST_API = "https://api.github.com/repos/DeusData/codebase-memory-mcp/releases/latest";
+const ENGRAM_LATEST_API = "https://api.github.com/repos/Gentleman-Programming/engram/releases/latest";
 
 const PYTHON_CANDIDATES = IS_WIN
   ? ["python", "python3"]
@@ -57,6 +58,7 @@ export function getPaths(options = {}) {
   const geminiLegacyDir = path.join(homeDir, ".gemini", "antigravity");
   const codegraphPrefixDir = path.join(pluginsDataDir, "codegraph");
   const cbmDir = path.join(pluginsDataDir, "codebase-memory-mcp");
+  const engramDir = path.join(pluginsDataDir, "engram");
 
   return {
     homeDir,
@@ -71,6 +73,9 @@ export function getPaths(options = {}) {
     codegraphShimPath: path.join(codegraphPrefixDir, "node_modules", "@colbymchenry", "codegraph", "npm-shim.js"),
     cbmDir,
     cbmBinPath: path.join(cbmDir, IS_WIN ? "codebase-memory-mcp.exe" : "codebase-memory-mcp"),
+    engramDir,
+    engramBinPath: path.join(engramDir, IS_WIN ? "engram.exe" : "engram"),
+    engramVersionPath: path.join(engramDir, "version.txt"),
     geminiConfigDir,
     geminiPluginsDir,
     geminiLegacyDir,
@@ -98,6 +103,7 @@ export function buildExtendedPath(options = {}) {
         path.join(paths.homeDir, ".local", "bin"),
         paths.codegraphBinDir,
         paths.cbmDir,
+        paths.engramDir,
       ]
     : [
         "/usr/local/bin",
@@ -111,6 +117,7 @@ export function buildExtendedPath(options = {}) {
         "/bin",
         paths.codegraphBinDir,
         paths.cbmDir,
+        paths.engramDir,
       ];
 
   return [...extraBins, process.env.PATH || ""].filter(Boolean).join(path.delimiter);
@@ -404,6 +411,30 @@ export function detectPluginState(plugin, env, options = {}) {
     mcpConfigured = Boolean(mcp);
     installed = Boolean(binaryInstalled && mcpConfigured);
     installPath = localExists ? paths.cbmBinPath : globalBin;
+  } else if (plugin.id === "engram") {
+    const localExists = fs.existsSync(paths.engramBinPath);
+    const globalBin = options.skipBinLookup ? null : findBinary("engram", extendedPath);
+    binaryInstalled = Boolean(localExists || globalBin);
+    const mcp = getMcpServerEntry("engram", paths);
+    mcpConfigured = Boolean(mcp);
+    installed = Boolean(binaryInstalled && mcpConfigured);
+    installPath = localExists ? paths.engramBinPath : globalBin;
+    if (localExists && fs.existsSync(paths.engramVersionPath)) {
+      try {
+        version = fs.readFileSync(paths.engramVersionPath, "utf8").trim() || null;
+      } catch {
+        version = null;
+      }
+    }
+  } else if (plugin.id === "context7") {
+    const marketplaceDir = path.join(paths.geminiPluginsDir, "context7");
+    const hasMarketplace = fs.existsSync(path.join(marketplaceDir, "plugin.json"));
+    const mcp = getMcpServerEntry("context7", paths);
+    mcpConfigured = Boolean(mcp || hasMarketplace);
+    binaryInstalled = Boolean(mcp || hasMarketplace);
+    installed = Boolean(mcp || hasMarketplace);
+    installPath = hasMarketplace ? marketplaceDir : mcp ? paths.unifiedMcpConfigPath : null;
+    version = hasMarketplace ? readPluginManifestVersion(marketplaceDir) : null;
   } else if (plugin.id === "mcptoon") {
     const bin = options.skipBinLookup ? null : findBinary("mcptoon", extendedPath);
     if (bin) {
@@ -698,6 +729,106 @@ async function installMcptoon(env, paths, options) {
   }
 }
 
+export function selectEngramAsset(assets = [], platform = process.platform, arch = process.arch) {
+  const osTag = platform === "win32" ? "windows" : platform === "darwin" ? "darwin" : "linux";
+  const archTag = arch === "arm64" ? "arm64" : "amd64";
+  const expectedExt = platform === "win32" ? ".zip" : ".tar.gz";
+  return (
+    assets.find((a) => {
+      const name = String(a?.name || "").toLowerCase();
+      return name.includes(`_${osTag}_${archTag}`) && name.endsWith(expectedExt);
+    }) ||
+    assets.find((a) => {
+      const name = String(a?.name || "").toLowerCase();
+      return name.includes(osTag) && name.includes(archTag) && (name.endsWith(".zip") || name.endsWith(".tar.gz"));
+    }) ||
+    null
+  );
+}
+
+async function installEngram(env, paths, options = {}) {
+  const fetchFn = options.fetchFn || fetch;
+  const runCmd = options.runCmd || execSafeCommand;
+  fs.mkdirSync(paths.engramDir, { recursive: true });
+
+  const res = await fetchFn(ENGRAM_LATEST_API, {
+    headers: { "User-Agent": "9Router-PluginManager/1.0", Accept: "application/vnd.github+json" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error(`Failed to fetch engram release (${res.status})`);
+  const release = await res.json();
+  const asset = selectEngramAsset(release?.assets || []);
+  if (!asset?.browser_download_url) {
+    throw new Error(`No prebuilt engram binary for ${process.platform}/${process.arch}`);
+  }
+
+  const archivePath = path.join(paths.engramDir, asset.name);
+  appendLog(paths.installLogPath, `Downloading ${asset.name}`);
+  await downloadFile(asset.browser_download_url, archivePath, fetchFn);
+
+  if (asset.name.endsWith(".zip")) {
+    await runCmd("tar", ["-xf", archivePath, "-C", paths.engramDir], { logPath: paths.installLogPath });
+  } else {
+    await runCmd("tar", ["-xzf", archivePath, "-C", paths.engramDir], { logPath: paths.installLogPath });
+  }
+
+  const binName = IS_WIN ? "engram.exe" : "engram";
+  if (!fs.existsSync(paths.engramBinPath)) {
+    const nested = findFileRecursive(paths.engramDir, binName, 2);
+    if (nested) fs.copyFileSync(nested, paths.engramBinPath);
+  }
+  if (!fs.existsSync(paths.engramBinPath)) {
+    throw new Error("engram binary not found after extraction");
+  }
+  if (!IS_WIN) fs.chmodSync(paths.engramBinPath, 0o755);
+
+  const tagVersion = String(release?.tag_name || "").replace(/^v/i, "").trim();
+  if (tagVersion) {
+    try {
+      fs.writeFileSync(paths.engramVersionPath, `${tagVersion}\n`, "utf8");
+    } catch {
+      // ignore version marker write error
+    }
+  }
+
+  try {
+    await runCmd(paths.engramBinPath, ["version"], {
+      cwd: paths.engramDir,
+      logPath: paths.installLogPath,
+    });
+  } catch (err) {
+    appendLog(paths.installLogPath, `engram version check note: ${err.message}`);
+  }
+
+  ensureAntigravityMcpEntry(
+    "engram",
+    {
+      command: paths.engramBinPath,
+      args: ["mcp", "--tools=agent"],
+    },
+    paths
+  );
+  try {
+    fs.rmSync(archivePath, { force: true });
+  } catch {
+    // ignore temp archive cleanup error
+  }
+}
+
+async function installContext7(env, paths) {
+  if (!env.npmAvailable) {
+    throw new Error("npm/npx not found on PATH");
+  }
+  ensureAntigravityMcpEntry(
+    "context7",
+    {
+      command: IS_WIN ? "npx.cmd" : "npx",
+      args: ["-y", "@upstash/context7-mcp"],
+    },
+    paths
+  );
+}
+
 async function uninstallSinglePlugin(pluginId, options = {}) {
   const plugin = assertValidPluginId(pluginId);
   const paths = getPaths(options);
@@ -766,6 +897,11 @@ async function uninstallSinglePlugin(pluginId, options = {}) {
     }
     removeMcpServerEntry("codebase-memory-mcp", paths);
     fs.rmSync(paths.cbmDir, { recursive: true, force: true });
+  } else if (plugin.id === "engram") {
+    removeMcpServerEntry("engram", paths);
+    fs.rmSync(paths.engramDir, { recursive: true, force: true });
+  } else if (plugin.id === "context7") {
+    removeMcpServerEntry("context7", paths);
   } else if (plugin.id === "mcptoon") {
     if (env.pythonAvailable && env.pythonCommand) {
       try {
@@ -827,6 +963,10 @@ async function installSinglePlugin(pluginId, { autoResolveConflicts = true, ...o
     await installCodegraph(env, paths, options);
   } else if (plugin.id === "codebase-memory-mcp") {
     await installCodebaseMemoryMcp(env, paths, options);
+  } else if (plugin.id === "engram") {
+    await installEngram(env, paths, options);
+  } else if (plugin.id === "context7") {
+    await installContext7(env, paths, options);
   } else if (plugin.id === "mcptoon") {
     await installMcptoon(env, paths, options);
   }

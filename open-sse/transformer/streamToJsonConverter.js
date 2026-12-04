@@ -34,16 +34,22 @@ function processSSEMessage(msg, state) {
     state.created = parsed.response?.created_at || state.created;
   } else if (eventType === "response.output_item.done") {
     state.items.set(parsed.output_index ?? 0, parsed.item);
+  } else if (eventType === "response.incomplete" || parsed.response?.status === "incomplete") {
+    state.status = "failed";
+    state.error = { message: "Upstream response was incomplete", errorKind: OUTCOME_ERROR.INCOMPLETE };
+  } else if (eventType === "response.failed" || parsed.response?.status === "failed" || parsed.response?.error) {
+    state.status = "failed";
+    state.error = parsed.response?.error || parsed.error || { message: "Upstream response failed" };
   } else if (eventType === "response.completed" || eventType === "response.done") {
     state.status = "completed";
+    state.responseId = parsed.response?.id || state.responseId;
+    state.created = parsed.response?.created_at || state.created;
+    if (Array.isArray(parsed.response?.output)) state.output = parsed.response.output;
     if (parsed.response?.usage) {
       state.usage.input_tokens = parsed.response.usage.input_tokens || 0;
       state.usage.output_tokens = parsed.response.usage.output_tokens || 0;
       state.usage.total_tokens = parsed.response.usage.total_tokens || 0;
     }
-  } else if (eventType === "response.failed") {
-    state.status = "failed";
-    state.error = parsed.response?.error || parsed.error || { message: "Upstream response failed" };
   } else if (eventType === "error") {
     state.status = "failed";
     state.error = parsed.error || parsed.response?.error || { message: parsed.message || "Upstream stream emitted an error" };
@@ -72,6 +78,7 @@ export async function convertResponsesStreamToJson(stream) {
     status: "in_progress",
     error: null,
     usage: { ...EMPTY_RESPONSE },
+    output: null,
     items: new Map()
   };
 
@@ -86,14 +93,26 @@ export async function convertResponsesStreamToJson(stream) {
 
       for (const msg of messages) {
         processSSEMessage(msg, state);
+        if (state.status !== "in_progress") break;
       }
+      if (state.status !== "in_progress") break;
     }
 
     // Flush remaining buffer (last event may not end with \n\n)
-    if (buffer.trim()) {
+    if (state.status === "in_progress" && buffer.trim()) {
       processSSEMessage(buffer, state);
     }
+    if (state.status === "in_progress") {
+      state.status = "failed";
+      state.error = { message: "Upstream stream ended before a terminal response", errorKind: OUTCOME_ERROR.INCOMPLETE };
+    }
   } finally {
+    // Terminal SSE is authoritative; cleanup must not wait for an upstream EOF.
+    if (state.status !== "in_progress") {
+      void reader.cancel().catch(() => {
+        console.warn("[Responses SSE] Failed to cancel upstream reader after termination");
+      });
+    }
     reader.releaseLock();
   }
 
@@ -110,7 +129,7 @@ export async function convertResponsesStreamToJson(stream) {
     created_at: state.created,
     status: state.status || "completed",
     error: state.error,
-    output,
+    output: state.output || output,
     usage: state.usage
   };
 }

@@ -15,20 +15,28 @@ import {
   isQuotaCacheFresh,
   QUOTA_FRESH_TTL_MS,
 } from "@/app/(dashboard)/dashboard/usage/components/ProviderLimits/utils/connectionFilterUtils";
+import { getAntigravityEffectiveTier } from "@/shared/utils/antigravityTier";
 import AntigravityAccountCard, { SoftToggle } from "./AntigravityAccountCard";
+import { extractAntigravityQuotaTelemetry, getTierFoilStyle } from "./antigravityQuotaHelpers";
 import CustomConfigCard from "../CustomConfigCard";
 import ProviderModelsCard from "./ProviderModelsCard";
 
 const VIEW_STORAGE_KEY = "9r_ag_hangar_view";
 
 const TIER_CHIP_DEFINITIONS = [
-  { key: "all", label: "Tất cả" },
-  { key: "ultra", label: "Ultra" },
-  { key: "pro", label: "Pro" },
-  { key: "plus", label: "Plus" },
-  { key: "pro_jiro", label: "Pro Jiro" },
-  { key: "enterprise", label: "Enterprise" },
-  { key: "free", label: "Miễn phí" },
+  { key: "all", label: "Tất cả", alwaysShow: true },
+  { key: "pro", label: "Pro", alwaysShow: true },
+  { key: "pro_jiro", label: "Pro Jiro", alwaysShow: true },
+  { key: "plus", label: "Plus", alwaysShow: true },
+  { key: "free", label: "Free", alwaysShow: true },
+  { key: "ultra", label: "Ultra", alwaysShow: false },
+  { key: "enterprise", label: "Enterprise", alwaysShow: false },
+];
+
+const SORT_OPTIONS = [
+  { key: "default", label: "Mặc định", title: "Theo thứ tự ưu tiên (#)" },
+  { key: "lowest-quota", label: "Quota thấp", title: "Sắp xếp theo % quota còn lại thấp nhất" },
+  { key: "soonest-reset", label: "Reset sớm", title: "Sắp xếp theo thời điểm reset sớm nhất" },
 ];
 
 /**
@@ -95,7 +103,9 @@ export default function AntigravityFleetHangar({
 }) {
   const [activeTab, setActiveTab] = useState("fleet");
   const [viewMode, setViewMode] = useState("vault");
+  const [sortBy, setSortBy] = useState("default");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
   const [quotaDataMap, setQuotaDataMap] = useState({});
   const [quotaLoadingMap, setQuotaLoadingMap] = useState({});
   const [quotaRefreshNonce, setQuotaRefreshNonce] = useState(0);
@@ -265,9 +275,35 @@ export default function AntigravityFleetHangar({
   const blockedPct = totalCount > 0 ? (blockedCount / totalCount) * 100 : 0;
   const disabledPct = totalCount > 0 ? (disabledCount / totalCount) * 100 : 0;
 
-  // Filter accounts by tier + search query
+  // Live tier counts incorporating hydrated quotaDataMap
+  const hasLiveQuotaData = useMemo(() => Object.keys(quotaDataMap).length > 0, [quotaDataMap]);
+
+  const liveTierCounts = useMemo(() => {
+    if (!hasLiveQuotaData) return tierCounts;
+    const counts = { ultra: 0, pro: 0, plus: 0, pro_jiro: 0, enterprise: 0, free: 0 };
+    for (const c of connections) {
+      const t = getAntigravityEffectiveTier(c, quotaDataMap[c.id]);
+      if (t in counts) counts[t] += 1;
+      else counts.free += 1;
+    }
+    return counts;
+  }, [connections, quotaDataMap, hasLiveQuotaData, tierCounts]);
+
+  const hiddenCount = useMemo(() => connections.filter((c) => Boolean(c.isHidden)).length, [connections]);
+
+  // Filter accounts by tier + search query + sort mode
   const displayedConnections = useMemo(() => {
-    let list = filteredConnections;
+    let list =
+      antigravityTierFilter === "all"
+        ? connections
+        : hasLiveQuotaData
+          ? connections.filter((c) => getAntigravityEffectiveTier(c, quotaDataMap[c.id]) === antigravityTierFilter)
+          : filteredConnections;
+
+    if (!showHidden) {
+      list = list.filter((c) => !c.isHidden);
+    }
+
     const q = searchQuery.trim().toLowerCase();
     if (q) {
       list = list.filter((c) => {
@@ -278,8 +314,37 @@ export default function AntigravityFleetHangar({
         return name.includes(q) || email.includes(q) || displayName.includes(q) || projectId.includes(q);
       });
     }
+
+    if (sortBy === "lowest-quota") {
+      return [...list].sort((a, b) => {
+        const ta = extractAntigravityQuotaTelemetry(a, quotaDataMap[a.id], nowMs);
+        const tb = extractAntigravityQuotaTelemetry(b, quotaDataMap[b.id], nowMs);
+        const pa = ta.minRemainingPct ?? Infinity;
+        const pb = tb.minRemainingPct ?? Infinity;
+        return pa - pb;
+      });
+    }
+
+    if (sortBy === "soonest-reset") {
+      return [...list].sort((a, b) => {
+        const ta = extractAntigravityQuotaTelemetry(a, quotaDataMap[a.id], nowMs);
+        const tb = extractAntigravityQuotaTelemetry(b, quotaDataMap[b.id], nowMs);
+        return ta.soonestResetMs - tb.soonestResetMs;
+      });
+    }
+
     return list;
-  }, [filteredConnections, searchQuery]);
+  }, [
+    connections,
+    filteredConnections,
+    antigravityTierFilter,
+    hasLiveQuotaData,
+    showHidden,
+    quotaDataMap,
+    searchQuery,
+    sortBy,
+    nowMs,
+  ]);
 
   const selectedSet = useMemo(() => new Set(selectedConnectionIds), [selectedConnectionIds]);
   const hydratingCount = useMemo(
@@ -546,6 +611,27 @@ export default function AntigravityFleetHangar({
                 <span>{antigravity.antigravityExporting ? "Đang xuất..." : "Xuất JSON"}</span>
               </button>
 
+              {hiddenCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playHudSound("click");
+                    setShowHidden((prev) => !prev);
+                  }}
+                  data-cursor-target
+                  className={cn(
+                    ghostInstrumentBtn,
+                    showHidden && "border-amber-400/40 bg-amber-500/15 text-amber-200"
+                  )}
+                  title={showHidden ? "Ẩn lại các tài khoản đã ẩn" : "Hiển thị các tài khoản đã ẩn"}
+                >
+                  <span className="material-symbols-outlined text-[14px]">
+                    {showHidden ? "visibility" : "visibility_off"}
+                  </span>
+                  <span>Đã ẩn ({hiddenCount})</span>
+                </button>
+              )}
+
               {proxyPools.length > 0 && (
                 <button
                   type="button"
@@ -711,28 +797,67 @@ export default function AntigravityFleetHangar({
                   )}
                 </div>
 
-                {/* Tier Filter Chips (hide 0-count unless active) */}
+                {/* Tier Filter Chips (core Tất cả/Pro/Pro Jiro/Plus/Free always visible) */}
                 <div className="flex flex-wrap items-center gap-1.5">
                   {TIER_CHIP_DEFINITIONS.map((tab) => {
-                    const count = tab.key === "all" ? totalCount : tierCounts[tab.key] || 0;
-                    if (tab.key !== "all" && count === 0 && antigravityTierFilter !== tab.key) {
+                    const count = tab.key === "all" ? totalCount : liveTierCounts[tab.key] || 0;
+                    const active = antigravityTierFilter === tab.key;
+                    if (!tab.alwaysShow && count === 0 && !active) {
                       return null;
                     }
-                    const active = antigravityTierFilter === tab.key;
+                    const dotClass = tab.key !== "all" ? getTierFoilStyle(tab.key).dot : null;
                     return (
                       <button
                         key={tab.key}
                         type="button"
-                        onClick={() => setAntigravityTierFilter(tab.key)}
+                        onClick={() =>
+                          startTransition(() => {
+                            setAntigravityTierFilter(tab.key);
+                          })
+                        }
                         className={cn(
                           "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                           active
-                            ? "border-sky-300/25 bg-sky-400/[0.10] text-sky-100"
-                            : "border-white/[0.07] bg-white/[0.02] text-slate-400 hover:border-white/[0.14] hover:text-slate-200"
+                            ? "border-sky-300/35 bg-sky-400/[0.14] text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.16)]"
+                            : "border-white/[0.08] bg-[rgba(14,22,48,0.65)] text-slate-300 hover:border-white/[0.15] hover:bg-white/[0.05] hover:text-slate-100"
                         )}
                       >
+                        {dotClass && (
+                          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", dotClass)} />
+                        )}
                         <span>{tab.label}</span>
                         <span className="font-mono text-[10.5px] tabular-nums opacity-75">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Quota Sort Segmented Control */}
+                <div
+                  className="inline-flex items-center rounded-xl border border-white/[0.09] bg-[rgba(14,22,48,0.75)] p-0.5"
+                  role="group"
+                  aria-label="Sắp xếp tài khoản"
+                >
+                  {SORT_OPTIONS.map((opt) => {
+                    const active = sortBy === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        title={opt.title}
+                        onClick={() =>
+                          startTransition(() => {
+                            setSortBy(opt.key);
+                          })
+                        }
+                        className={cn(
+                          "rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap",
+                          active
+                            ? "border-indigo-300/30 bg-indigo-400/[0.16] text-indigo-100"
+                            : "border-transparent text-slate-400 hover:text-slate-200"
+                        )}
+                      >
+                        {opt.label}
                       </button>
                     );
                   })}
@@ -988,10 +1113,11 @@ export default function AntigravityFleetHangar({
               </div>
             </div>
           ) : viewMode === "vault" ? (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3 overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {displayedConnections.map((conn) => {
                 const origIndex = connections.findIndex((c) => c.id === conn.id);
-                const disablePriorityMove = antigravityTierFilter !== "all" || Boolean(searchQuery.trim());
+                const disablePriorityMove =
+                  antigravityTierFilter !== "all" || Boolean(searchQuery.trim()) || sortBy !== "default";
                 return (
                   <AntigravityAccountCard
                     key={conn.id}
@@ -1015,6 +1141,7 @@ export default function AntigravityFleetHangar({
                       origIndex < connections.length - 1 && actions.onSwapPriority?.(origIndex, origIndex + 1)
                     }
                     onToggleActive={(isActive) => actions.onToggleActive?.(conn.id, isActive)}
+                    onToggleHidden={(isHidden) => actions.onToggleHidden?.(conn.id, isHidden)}
                     onUpdateProxy={(proxyPoolId) => actions.onUpdateProxy?.(conn.id, proxyPoolId)}
                     onEdit={() => actions.onEditConnection?.(conn)}
                     onDelete={() => actions.onDeleteConnection?.(conn.id)}
@@ -1024,24 +1151,25 @@ export default function AntigravityFleetHangar({
               })}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(16,25,56,0.70)] to-[rgba(9,15,35,0.85)] shadow-[0_16px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.12)] backdrop-blur-md custom-scrollbar overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+            <div className="overflow-x-auto rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] shadow-[0_16px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.12)] backdrop-blur-md custom-scrollbar">
               <table className="w-full min-w-[840px] table-auto border-collapse text-left text-xs">
                 <thead>
                   <tr className="border-b border-white/[0.12] bg-gradient-to-r from-sky-500/12 via-indigo-500/12 to-transparent text-[11px] font-medium text-sky-200/90">
-                    <th className="w-8 px-1.5 py-2.5 text-center">Chọn</th>
-                    <th className="w-10 px-1 py-2.5 font-mono">#</th>
-                    <th className="w-[184px] max-w-[210px] px-1.5 py-2.5">Tài khoản & Tier</th>
-                    <th className="w-[104px] px-1.5 py-2.5">Trạng thái</th>
-                    <th className="w-[92px] px-1.5 py-2.5 whitespace-nowrap">Quota 5h</th>
-                    <th className="w-[92px] px-1.5 py-2.5 whitespace-nowrap">Quota Tuần</th>
-                    <th className="w-[60px] px-1 py-2.5">Proxy</th>
-                    <th className="px-2 py-2.5 text-right whitespace-nowrap">Thao tác</th>
+                    <th className="w-7 px-1 py-2.5 text-center">Chọn</th>
+                    <th className="w-8 px-1 py-2.5 font-mono">#</th>
+                    <th className="min-w-[150px] max-w-[172px] px-1.5 py-2.5">Tài khoản &amp; Gói</th>
+                    <th className="w-[82px] px-1 py-2.5">Trạng thái</th>
+                    <th className="w-[138px] px-1.5 py-2.5 whitespace-nowrap">Gemini (5h / 7d)</th>
+                    <th className="w-[138px] px-1.5 py-2.5 whitespace-nowrap">Claude (5h / 7d)</th>
+                    <th className="w-10 px-1 py-2.5 text-center">Proxy</th>
+                    <th className="px-1.5 py-2.5 text-right whitespace-nowrap">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
                   {displayedConnections.map((conn) => {
                     const origIndex = connections.findIndex((c) => c.id === conn.id);
-                    const disablePriorityMove = antigravityTierFilter !== "all" || Boolean(searchQuery.trim());
+                    const disablePriorityMove =
+                      antigravityTierFilter !== "all" || Boolean(searchQuery.trim()) || sortBy !== "default";
                     return (
                       <AntigravityAccountCard
                         key={conn.id}
@@ -1065,6 +1193,7 @@ export default function AntigravityFleetHangar({
                           origIndex < connections.length - 1 && actions.onSwapPriority?.(origIndex, origIndex + 1)
                         }
                         onToggleActive={(isActive) => actions.onToggleActive?.(conn.id, isActive)}
+                    onToggleHidden={(isHidden) => actions.onToggleHidden?.(conn.id, isHidden)}
                         onUpdateProxy={(proxyPoolId) => actions.onUpdateProxy?.(conn.id, proxyPoolId)}
                         onEdit={() => actions.onEditConnection?.(conn)}
                         onDelete={() => actions.onDeleteConnection?.(conn.id)}

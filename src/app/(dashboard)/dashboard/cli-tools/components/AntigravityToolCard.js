@@ -347,12 +347,6 @@ export default function AntigravityToolCard({
                     models: tool.defaultModels.filter((m) => m.id.startsWith("gemini-4") || m.id.includes("orchestrator")),
                   },
                   {
-                    id: "gemini-3.8",
-                    title: "Gemini 3.8 Flash Series",
-                    icon: "bolt",
-                    models: tool.defaultModels.filter((m) => m.id.startsWith("gemini-3.8")),
-                  },
-                  {
                     id: "claude",
                     title: "Claude Series (Opus & Sonnet)",
                     icon: "psychology",

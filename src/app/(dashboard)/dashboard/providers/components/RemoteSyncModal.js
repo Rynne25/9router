@@ -9,6 +9,8 @@ const POPULAR_PROVIDERS = [
   { id: "gemini", label: "Gemini", keys: ["gemini", "gemini-cli"] },
   { id: "codex", label: "Codex", keys: ["codex"] },
   { id: "antigravity", label: "Antigravity", keys: ["antigravity"] },
+  { id: "aistudio2api", label: "AIStudio2API", keys: ["aistudio2api", "as2a", "aistudio"] },
+  { id: "xingchiapi", label: "XingchiAPI", keys: ["xingchiapi"] },
   { id: "claude", label: "Claude", keys: ["claude"] },
   { id: "openai", label: "OpenAI", keys: ["openai"] },
 ];

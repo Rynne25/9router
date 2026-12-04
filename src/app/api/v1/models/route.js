@@ -19,6 +19,7 @@ import { resolveGrokCliModels } from "open-sse/services/grokCliModels.js";
 import { resolveCursorModels } from "open-sse/services/cursorModels.js";
 import { resolveZedModels } from "open-sse/shared/zedAuth.js";
 import { resolveCommandCodeModels } from "open-sse/services/commandcodeModels.js";
+import { resolveAIStudio2ApiModels } from "open-sse/services/aistudio2apiModels.js";
 import { updateProviderCredentials } from "@/sse/services/tokenRefresh";
 import { resolveConnectionProxyConfig } from "@/lib/network/connectionProxy";
 import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
@@ -169,6 +170,14 @@ const LIVE_MODEL_RESOLVERS = {
     const result = await resolveCommandCodeModels();
     if (!result?.models?.length) return null;
     return { models: result.models.map(({ id, name }) => ({ id, name })) };
+  },
+  aistudio2api: async (conn) => {
+    try {
+      const result = await resolveAIStudio2ApiModels(conn);
+      return result?.models?.length ? { models: result.models } : null;
+    } catch {
+      return null;
+    }
   },
 };
 

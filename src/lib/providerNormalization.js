@@ -41,5 +41,23 @@ export function normalizeProviderSpecificData(provider, body = {}, providerSpeci
     if (baseUrl) next.baseUrl = baseUrl;
   }
 
+  if (provider === "aistudio2api") {
+    const baseUrl = (
+      next.baseUrl ||
+      body.baseUrl ||
+      body.baseURL ||
+      body.aistudioHostUrl ||
+      ""
+    ).trim();
+    if (baseUrl) next.baseUrl = baseUrl;
+
+    const aistudioAccount = (
+      next.aistudioAccount ||
+      body.aistudioAccount ||
+      ""
+    ).trim();
+    if (aistudioAccount) next.aistudioAccount = aistudioAccount;
+  }
+
   return Object.keys(next).length > 0 ? next : null;
 }

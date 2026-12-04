@@ -20,6 +20,7 @@ import AddCustomModelModal from "../AddCustomModelModal";
 import BulkImportCodexModal from "../BulkImportCodexModal";
 import BulkImportGrokCliModal from "../BulkImportGrokCliModal";
 import BulkImportAntigravityModal from "../BulkImportAntigravityModal";
+import AddAIStudio2ApiModal from "./AddAIStudio2ApiModal";
 import AutoPingScheduleModal from "../AutoPingScheduleModal";
 
 function OAuthProviderModal({ providerId, providerInfo, isOpen, onSuccess, onClose }) {
@@ -139,6 +140,14 @@ export default function ProviderTestModals({
         />
       )}
 
+      {providerId === "aistudio2api" && (
+        <AddAIStudio2ApiModal
+          isOpen={modalState.showAIStudio2ApiModal}
+          onClose={() => modalState.setShowAIStudio2ApiModal(false)}
+          onSuccess={onRefresh}
+        />
+      )}
+
       <AddApiKeyModal
         isOpen={modalState.showAddApiKeyModal}
         provider={providerId}
@@ -217,7 +226,7 @@ export default function ProviderTestModals({
           onClose={() => antigravity.setShowAntigravityWarmupConfirm(false)}
           onConfirm={antigravity.handleWarmupAllAntigravity}
           title="Làm nóng (Warmup) tất cả tài khoản"
-          message="Bạn có chắc chắn muốn làm nóng tất cả tài khoản Antigravity? Hệ thống sẽ gửi một prompt nhẹ ('Say hi') tới gemini-3.8-flash-tiered để kích hoạt chu kỳ hạn mức tuần (7-day Weekly Quota Timer)."
+          message="Bạn có chắc chắn muốn làm nóng tất cả tài khoản Antigravity? Hệ thống sẽ gửi một prompt nhẹ ('Say hi') tới gemini-4-hydrogen-low để kích hoạt chu kỳ hạn mức tuần (7-day Weekly Quota Timer)."
           confirmText="Làm nóng ngay"
           cancelText="Hủy"
           variant="primary"

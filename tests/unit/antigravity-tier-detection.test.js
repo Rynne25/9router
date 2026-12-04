@@ -121,7 +121,7 @@ describe("Antigravity Tier Auto-Detection", () => {
     expect(getTierBadgeLabel("plus")).toBe("PLUS");
   });
 
-  it("detects pro when account has g1-pro-tier even without Argon models", () => {
+  it("detects pro_jiro when account has g1-pro-tier without Argon/Neon/Carbon/Claude 5.5 models", () => {
     const conn = {
       email: "duongtronghieu16@gmail.com",
       provider: "antigravity",
@@ -136,7 +136,7 @@ describe("Antigravity Tier Auto-Detection", () => {
       },
     };
 
-    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("pro");
-    expect(getTierBadgeLabel(getAntigravityEffectiveTier(conn, quotaEntry))).toBe("PRO");
+    expect(getAntigravityEffectiveTier(conn, quotaEntry)).toBe("pro_jiro");
+    expect(getTierBadgeLabel(getAntigravityEffectiveTier(conn, quotaEntry))).toBe("PRO JIRO");
   });
 });

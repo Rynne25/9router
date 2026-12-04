@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, memo } from "react";
 import { createPortal } from "react-dom";
 import { getStatusVariant as getConnectionStatusVariant } from "@/shared/utils/connectionStatus";
 import { getAntigravityEffectiveTier, getTierBadgeLabel } from "@/shared/utils/antigravityTier";
+import { getTierFoilStyle } from "./components/antigravityQuotaHelpers";
 import PropTypes from "prop-types";
 import { Badge, Tooltip, Modal, Button } from "@/shared/components";
 import { cn } from "@/shared/utils/cn";
@@ -20,6 +21,7 @@ function ConnectionRow({
   onMoveUp,
   onMoveDown,
   onToggleActive,
+  onToggleHidden,
   onUpdateProxy,
   onEdit,
   onDelete,
@@ -401,11 +403,7 @@ function ConnectionRow({
       return "bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.55)]";
     }
     if (isAntigravity) {
-      if (effectiveTier === "ultra") return "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.55)]";
-      if (effectiveTier === "pro") return "bg-purple-400 shadow-[0_0_10px_rgba(192,132,252,0.55)]";
-      if (effectiveTier === "pro_jiro") return "bg-brand-400 shadow-[0_0_10px_rgba(99, 116, 255,0.6)]";
-      if (effectiveTier === "plus") return "bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.55)]";
-      if (effectiveTier === "enterprise") return "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.55)]";
+      return getTierFoilStyle(effectiveTier).rail;
     }
     return "bg-emerald-500/85 shadow-[0_0_8px_rgba(16,185,129,0.45)]";
   };
@@ -499,19 +497,8 @@ function ConnectionRow({
             {isAntigravity && (
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-                  effectiveTier === "pro" &&
-                    "border border-purple-500/30 bg-gradient-to-r from-purple-500/15 to-pink-500/15 text-purple-600 dark:text-purple-400",
-                  effectiveTier === "plus" &&
-                    "border border-blue-500/30 bg-gradient-to-r from-blue-500/15 to-brand-500/15 text-blue-600 dark:text-blue-400",
-                  effectiveTier === "pro_jiro" &&
-                    "border border-brand-500/30 bg-gradient-to-r from-brand-500/15 to-indigo-500/15 text-brand-600 dark:text-brand-400",
-                  effectiveTier === "ultra" &&
-                    "border border-amber-500/30 bg-amber-500/15 text-amber-600 dark:text-amber-400",
-                  effectiveTier === "enterprise" &&
-                    "border border-emerald-500/30 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-                  effectiveTier === "free" &&
-                    "border border-gray-500/20 bg-gray-500/15 text-gray-600 dark:text-gray-400"
+                  "inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide",
+                  getTierFoilStyle(effectiveTier).chip
                 )}
               >
                 {tier}
@@ -757,6 +744,18 @@ function ConnectionRow({
               </button>
             </Tooltip>
           )}
+
+          <button
+            type="button"
+            aria-label={connection.isHidden ? `Hiện ${connection.name || connection.email || ""}` : `Ẩn ${connection.name || connection.email || ""}`}
+            onClick={() => onToggleHidden?.(!connection.isHidden)}
+            className="flex flex-col items-center rounded px-2 py-1 text-text-muted transition-colors hover:bg-black/5 hover:text-sky-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 dark:hover:bg-white/5"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {connection.isHidden ? "visibility" : "visibility_off"}
+            </span>
+            <span className="text-[11px] leading-tight">{connection.isHidden ? "Hiện" : "Ẩn"}</span>
+          </button>
 
           <button
             type="button"

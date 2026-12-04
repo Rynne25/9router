@@ -42,6 +42,34 @@ function normalizeProxyPoolUpdate(body = {}) {
     updates.type = validTypes.includes(body?.type) ? body.type : "http";
   }
 
+  if (Object.prototype.hasOwnProperty.call(body, "quotaLimitBytes")) {
+    if (body.quotaLimitBytes === null || body.quotaLimitBytes === "") {
+      updates.quotaLimitBytes = null;
+    } else {
+      const n = Number(body.quotaLimitBytes);
+      if (Number.isFinite(n) && n >= 0) {
+        updates.quotaLimitBytes = n === 0 ? null : Math.round(n);
+      }
+    }
+  }
+
+  if (body?.resetUsage === true) {
+    updates.usedBytes = 0;
+    updates.txBytes = 0;
+    updates.rxBytes = 0;
+    updates.requestCount = 0;
+  } else if (Object.prototype.hasOwnProperty.call(body, "usedBytes")) {
+    const n = Number(body.usedBytes);
+    if (Number.isFinite(n) && n >= 0) {
+      updates.usedBytes = Math.round(n);
+      if (n === 0) {
+        updates.txBytes = 0;
+        updates.rxBytes = 0;
+        updates.requestCount = 0;
+      }
+    }
+  }
+
   return { updates };
 }
 

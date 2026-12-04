@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
 import { createProxyPool, getProviderConnections, getProxyPools } from "@/models";
+import { buildProxyUsageSummary, flushProxyUsage } from "@/lib/network/proxyUsageTracker";
 
 function toBoolean(value) {
   if (value === "true") return true;
   if (value === "false") return false;
   return undefined;
+}
+
+function normalizeOptionalBytes(value) {
+  if (value === null || value === "") return null;
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : undefined;
 }
 
 const VALID_PROXY_TYPES = ["http", "vercel", "cloudflare", "deno", "netlify"];
@@ -16,6 +24,8 @@ function normalizeProxyPoolInput(body = {}) {
   const isActive = body?.isActive === undefined ? true : body.isActive === true;
   const strictProxy = body?.strictProxy === true;
   const type = VALID_PROXY_TYPES.includes(body?.type) ? body.type : "http";
+  const quotaLimitBytes = normalizeOptionalBytes(body?.quotaLimitBytes);
+  const usedBytes = normalizeOptionalBytes(body?.usedBytes);
 
   if (!name) {
     return { error: "Name is required" };
@@ -25,25 +35,22 @@ function normalizeProxyPoolInput(body = {}) {
     return { error: "Proxy URL is required" };
   }
 
-  return { name, proxyUrl, noProxy, isActive, strictProxy, type };
-}
-
-function buildUsageMap(connections = []) {
-  const usageMap = new Map();
-
-  for (const connection of connections) {
-    const proxyPoolId = connection?.providerSpecificData?.proxyPoolId;
-    if (!proxyPoolId) continue;
-
-    usageMap.set(proxyPoolId, (usageMap.get(proxyPoolId) || 0) + 1);
-  }
-
-  return usageMap;
+  return {
+    name,
+    proxyUrl,
+    noProxy,
+    isActive,
+    strictProxy,
+    type,
+    ...(quotaLimitBytes !== undefined ? { quotaLimitBytes } : {}),
+    ...(usedBytes !== undefined ? { usedBytes } : {}),
+  };
 }
 
 // GET /api/proxy-pools - List proxy pools
 export async function GET(request) {
   try {
+    await flushProxyUsage();
     const { searchParams } = new URL(request.url);
     const isActive = toBoolean(searchParams.get("isActive"));
     const includeUsage = searchParams.get("includeUsage") === "true";
@@ -54,20 +61,10 @@ export async function GET(request) {
     }
 
     const proxyPools = await getProxyPools(filter);
+    const connections = includeUsage ? await getProviderConnections() : [];
+    const { enrichedPools, sharedQuotaGroups } = buildProxyUsageSummary(proxyPools, connections);
 
-    if (!includeUsage) {
-      return NextResponse.json({ proxyPools });
-    }
-
-    const connections = await getProviderConnections();
-    const usageMap = buildUsageMap(connections);
-
-    const enrichedProxyPools = proxyPools.map((pool) => ({
-      ...pool,
-      boundConnectionCount: usageMap.get(pool.id) || 0,
-    }));
-
-    return NextResponse.json({ proxyPools: enrichedProxyPools });
+    return NextResponse.json({ proxyPools: enrichedPools, sharedQuotaGroups });
   } catch (error) {
     console.log("Error fetching proxy pools:", error);
     return NextResponse.json({ error: "Failed to fetch proxy pools" }, { status: 500 });

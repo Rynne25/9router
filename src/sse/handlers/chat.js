@@ -38,6 +38,10 @@ import { getKeyAccessContext, enforceKeyAccess, filterAdapterModels } from "../s
 import { resolveSmartChoice } from "../services/systemoneRouter.js";
 import { recordAccountLatency, unpinConnection, unpinConnectionById } from "../services/cacheAffinity.js";
 
+// Cap consecutive 404/unsupported-model fallbacks per request so a globally
+// deprecated model ID never cascades through and locks an entire 20+ account pool.
+const MAX_MODEL_UNSUPPORTED_FALLBACKS = 3;
+
 /**
  * Handle chat completion request
  * Supports: OpenAI, Claude, Gemini, OpenAI Responses API formats
@@ -282,6 +286,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
   // Try with available accounts (fallback on errors)
   const excludeConnectionIds = new Set();
+  let consecutiveModelUnsupportedCount = 0;
   let lastError = null;
   let lastStatus = null;
   let lastHeaders = null;
@@ -428,9 +433,20 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
     // Exhausted Antigravity model is blocked only in RAM cache until upstream resetAt.
     // Do not persist a modelLock_* for this path.
-    const shouldFallback = provider === "antigravity" && quotaResetMs
-      ? true
-      : (await markAccountUnavailable(credentials.connectionId, result.status, result.error, provider, model, resetsAtMs, { noQuotaMetadata })).shouldFallback;
+    const markResult = provider === "antigravity" && quotaResetMs
+      ? { shouldFallback: true, modelUnsupported: false }
+      : await markAccountUnavailable(credentials.connectionId, result.status, result.error, provider, model, resetsAtMs, { noQuotaMetadata });
+
+    let shouldFallback = markResult.shouldFallback;
+    if (markResult.modelUnsupported) {
+      consecutiveModelUnsupportedCount += 1;
+      if (consecutiveModelUnsupportedCount >= MAX_MODEL_UNSUPPORTED_FALLBACKS) {
+        shouldFallback = false;
+        log.warn("FALLBACK", `⛔ ${provider}/${model} unsupported/404 on ${consecutiveModelUnsupportedCount} accounts — stopping cascade`);
+      }
+    } else {
+      consecutiveModelUnsupportedCount = 0;
+    }
 
     // Persist the failure with its quota metadata. Without this a 429 leaves no
     // trace (usageHistory only records successes) and triage has to guess
@@ -453,9 +469,11 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
           ? "metadataCooldown"
           : noQuotaMetadata
             ? "detailFreeQuota"
-            : shouldFallback
-              ? "accountCooldown"
-              : "requestScoped",
+            : markResult.modelUnsupported
+              ? "modelUnsupported"
+              : shouldFallback
+                ? "accountCooldown"
+                : "requestScoped",
         cooldownMs: quotaResetMs ? Math.max(0, quotaResetMs - Date.now()) : 0,
         message: typeof result.error === "string" ? result.error : String(result.error ?? ""),
       });

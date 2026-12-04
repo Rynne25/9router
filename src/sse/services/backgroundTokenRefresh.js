@@ -91,6 +91,16 @@ export async function runBackgroundTokenRefreshTick(deps = {}) {
   if (tickRunning) return;
   tickRunning = true;
   try {
+    // Keep AIStudio2API (:2048) accounts synced into 9Router localDb & remote sync automatically
+    if (!deps.loadConnections) {
+      try {
+        const { syncLocalAIStudio2ApiToDb } = await import("../../lib/aistudio2apiSync.js");
+        await syncLocalAIStudio2ApiToDb();
+      } catch {
+        /* fail-open if AIStudio2API is not running */
+      }
+    }
+
     const load = deps.loadConnections || loadActiveConnections;
     const refresh = deps.refreshConnection || refreshOne;
     const sleep = deps.sleep || ((ms) => new Promise((res) => setTimeout(res, ms)));

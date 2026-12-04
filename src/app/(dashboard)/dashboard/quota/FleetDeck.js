@@ -68,6 +68,7 @@ export default function FleetDeck() {
   const { copied, copy } = useCopyToClipboard();
   const [providerFilter, setProviderFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
+  const [showHidden, setShowHidden] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [latency, setLatency] = useState({});
   const [testingId, setTestingId] = useState(null);
@@ -124,20 +125,30 @@ export default function FleetDeck() {
   const handlersRef = useRef({
     warmup: actions.handleWarmupConnection,
     toggle: actions.handleToggleConnectionActive,
+    toggleHidden: actions.handleToggleConnectionHidden,
     refresh: data.refreshProvider,
   });
   handlersRef.current.warmup = actions.handleWarmupConnection;
   handlersRef.current.toggle = actions.handleToggleConnectionActive;
+  handlersRef.current.toggleHidden = actions.handleToggleConnectionHidden;
   handlersRef.current.refresh = data.refreshProvider;
 
   const stableWarmup = useCallback((conn) => handlersRef.current.warmup(conn), []);
   const stableToggle = useCallback((id, next) => handlersRef.current.toggle(id, next), []);
+  const stableToggleHidden = useCallback((id, next) => handlersRef.current.toggleHidden(id, next), []);
   const stableRefresh = useCallback(
     (id, provider) => handlersRef.current.refresh(id, provider),
     [],
   );
 
-  const list = data.sortedConnections;
+  const hiddenCount = useMemo(
+    () => data.sortedConnections.filter((c) => c.isHidden === true).length,
+    [data.sortedConnections],
+  );
+  const list = useMemo(
+    () => (showHidden ? data.sortedConnections : data.sortedConnections.filter((c) => c.isHidden !== true)),
+    [data.sortedConnections, showHidden],
+  );
   const selectedIndex = list.findIndex((c) => c.id === selectedId);
   const selected = selectedIndex >= 0 ? list[selectedIndex] : null;
 
@@ -188,6 +199,16 @@ export default function FleetDeck() {
         data.setPage(1);
         if (health !== undefined) data.setHealthFilter(health);
         if (account !== undefined) data.setAccountFilter(account);
+      });
+    },
+    [data],
+  );
+
+  const handleTierQuickFilter = useCallback(
+    (tier) => {
+      startTransition(() => {
+        data.setPage(1);
+        data.setTierFilter(tier);
       });
     },
     [data],
@@ -306,7 +327,7 @@ export default function FleetDeck() {
   const refreshBusy = refreshingAll || data.isRevalidating;
 
   return (
-    <div className="relative flex flex-col h-[calc(100dvh-8.5rem)] min-h-[560px] rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] backdrop-blur-xl transform-gpu isolate overscroll-contain">
+    <div className="relative flex flex-col h-[calc(100dvh-8.5rem)] min-h-[560px] rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] backdrop-blur-xl transform-gpu isolate">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
       <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
 
@@ -315,7 +336,9 @@ export default function FleetDeck() {
         telemetry={telemetry}
         healthFilter={data.healthFilter}
         accountFilter={data.accountFilter}
+        tierFilter={data.tierFilter}
         onQuickFilter={handleQuickFilter}
+        onTierFilter={handleTierQuickFilter}
       />
 
       {/* 2. Top Filter & View Mode Rail */}
@@ -411,6 +434,14 @@ export default function FleetDeck() {
 
         {/* Action Buttons */}
         <div className="ml-auto flex items-center gap-2">
+          {hiddenCount > 0 && (
+            <ActionButton
+              icon={showHidden ? "visibility" : "visibility_off"}
+              label={showHidden ? `Ẩn bớt (${hiddenCount})` : `Đã ẩn (${hiddenCount})`}
+              onClick={() => setShowHidden((v) => !v)}
+              title={showHidden ? "Ẩn các tài khoản đã đánh dấu ẩn" : "Hiện các tài khoản đã ẩn"}
+            />
+          )}
           <ActionButton
             icon="local_fire_department"
             label="Warmup tất cả"
@@ -427,7 +458,7 @@ export default function FleetDeck() {
       </div>
 
       {/* 3. Main Fleet View Area (Full Viewport, 0ms instant Grid/Matrix switching) */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar transform-gpu isolate overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar [touch-action:pan-y] [-webkit-overflow-scrolling:touch]">
         {data.isInitialLoading ? (
           <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5">
             {Array.from({ length: 15 }, (_, i) => (
@@ -464,6 +495,7 @@ export default function FleetDeck() {
                   onSelect={setSelectedId}
                   onWarmup={stableWarmup}
                   onToggle={stableToggle}
+                  onToggleHidden={stableToggleHidden}
                   onRefresh={stableRefresh}
                 />
               ))}
@@ -477,6 +509,7 @@ export default function FleetDeck() {
                 onSelect={setSelectedId}
                 onWarmup={stableWarmup}
                 onToggle={stableToggle}
+                onToggleHidden={stableToggleHidden}
                 onRefresh={stableRefresh}
                 warmingUpIds={actions.warmingUpIds}
                 togglingId={actions.togglingId}
@@ -534,6 +567,7 @@ export default function FleetDeck() {
         onCopyToken={handleCopyToken}
         onAssignProxy={handleAssignProxy}
         onToggle={stableToggle}
+        onToggleHidden={stableToggleHidden}
         onRefresh={stableRefresh}
         onClose={() => setSelectedId(null)}
         onPrev={handleStepPrev}

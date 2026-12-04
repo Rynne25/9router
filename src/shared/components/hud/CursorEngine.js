@@ -576,10 +576,9 @@ export function CursorEngine() {
     };
 
     const handleScroll = () => {
-      if (!hoveredTarget && !pointerVisible) return;
-      if (hoveredTarget) refreshHoveredRect();
-      lastActivity = performance.now();
-      wakeLoop();
+      if (!hoveredTarget) return;
+      hoveredTarget = null;
+      hoveredRect = null;
     };
 
     const handleVisibilityChange = () => {

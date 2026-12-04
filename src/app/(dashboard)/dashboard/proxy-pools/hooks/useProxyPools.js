@@ -8,18 +8,23 @@ const PROXY_POOLS_URL = "/api/proxy-pools?includeUsage=true";
 const PROXY_POOLS_TTL_MS = 30000;
 
 export function normalizeFormData(data = {}) {
+  const quotaBytes = Number(data.quotaLimitBytes);
+  const usedBytes = Number(data.usedBytes);
   return {
     name: data.name || "",
     proxyUrl: data.proxyUrl || "",
     noProxy: data.noProxy || "",
     isActive: data.isActive !== false,
     strictProxy: data.strictProxy === true,
+    quotaLimitMb: Number.isFinite(quotaBytes) && quotaBytes > 0 ? String(Number((quotaBytes / 1_000_000).toFixed(2))) : "",
+    usedMb: Number.isFinite(usedBytes) && usedBytes > 0 ? String(Number((usedBytes / 1_000_000).toFixed(2))) : "0",
   };
 }
 
 export function useProxyPools({ notify } = {}) {
   const cachedProxyPools = getCachedData(PROXY_POOLS_URL);
   const [proxyPools, setProxyPools] = useState(() => cachedProxyPools?.proxyPools || []);
+  const [sharedQuotaGroups, setSharedQuotaGroups] = useState(() => cachedProxyPools?.sharedQuotaGroups || []);
   const [loading, setLoading] = useState(() => cachedProxyPools === undefined);
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedPoolIds, setSelectedPoolIds] = useState([]);
@@ -64,6 +69,7 @@ export function useProxyPools({ notify } = {}) {
       );
       if (data) {
         setProxyPools(data.proxyPools || []);
+        setSharedQuotaGroups(data.sharedQuotaGroups || []);
       }
     } catch (error) {
       console.log("Error fetching proxy pools:", error);
@@ -123,12 +129,20 @@ export function useProxyPools({ notify } = {}) {
   }, [resetForm]);
 
   const handleSave = useCallback(async () => {
+    const quotaMbNum = Number(formData.quotaLimitMb);
+    const usedMbNum = Number(formData.usedMb);
     const payload = {
       name: formData.name.trim(),
       proxyUrl: formData.proxyUrl.trim(),
       noProxy: formData.noProxy.trim(),
       isActive: formData.isActive === true,
       strictProxy: formData.strictProxy === true,
+      quotaLimitBytes: formData.quotaLimitMb !== "" && Number.isFinite(quotaMbNum) && quotaMbNum > 0
+        ? Math.round(quotaMbNum * 1_000_000)
+        : null,
+      ...(editingProxyPool && formData.usedMb !== "" && Number.isFinite(usedMbNum) && usedMbNum >= 0
+        ? { usedBytes: Math.round(usedMbNum * 1_000_000) }
+        : {}),
     };
 
     if (!payload.name || !payload.proxyUrl) return;
@@ -299,8 +313,30 @@ export function useProxyPools({ notify } = {}) {
     });
   }, [selectedIds, clearSelection, fetchProxyPools, notify]);
 
+  const handleResetGroupUsage = useCallback(async (poolIds = []) => {
+    if (!Array.isArray(poolIds) || poolIds.length === 0) return;
+    setBulkBusy(true);
+    try {
+      for (const id of poolIds) {
+        await fetch(`/api/proxy-pools/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ resetUsage: true }),
+        });
+      }
+      await fetchProxyPools(true);
+      notify?.success?.("Đã đặt lại bộ đếm dung lượng proxy về 0");
+    } catch {
+      notify?.error?.("Không thể đặt lại bộ đếm proxy");
+    } finally {
+      setBulkBusy(false);
+    }
+  }, [fetchProxyPools, notify]);
+
   return {
     proxyPools,
+    sharedQuotaGroups,
+    handleResetGroupUsage,
     setProxyPools,
     loading,
     fetchProxyPools,

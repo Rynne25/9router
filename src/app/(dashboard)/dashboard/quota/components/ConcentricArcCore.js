@@ -37,6 +37,103 @@ const RIGHT_OUTER_TRACK = describeArc(CX, CY, R_OUTER, RIGHT_START, RIGHT_END, 0
 const LEFT_INNER_TRACK = describeArc(CX, CY, R_INNER, LEFT_START, LEFT_END, 1);
 const RIGHT_INNER_TRACK = describeArc(CX, CY, R_INNER, RIGHT_START, RIGHT_END, 0);
 
+// Mini single-family 270-degree arc gauge for dual-arc account tiles
+const MINI_CX = 22;
+const MINI_CY = 22;
+const MINI_R = 16.5;
+const MINI_START = 225;
+const MINI_SPAN = 270;
+const MINI_TRACK = describeArc(MINI_CX, MINI_CY, MINI_R, MINI_START, MINI_START + MINI_SPAN, 1);
+
+const MiniFamilyArc = memo(function MiniFamilyArc({
+  label,
+  pct,
+  accent = "sky",
+  size = 40,
+  title,
+}) {
+  const uid = useId().replace(/:/g, "");
+  const hasPct = pct !== null && pct !== undefined && !Number.isNaN(Number(pct));
+  const clamped = hasPct ? Math.max(0, Math.min(100, Number(pct))) : null;
+  const tone = pctTone(clamped);
+
+  const filledPath = useMemo(() => {
+    if (!hasPct || clamped <= 0) return null;
+    const end = MINI_START + (Math.max(2, clamped) / 100) * MINI_SPAN;
+    return describeArc(MINI_CX, MINI_CY, MINI_R, MINI_START, end, 1);
+  }, [hasPct, clamped]);
+
+  const trackStroke =
+    accent === "indigo" ? "rgba(129, 140, 248, 0.16)" : "rgba(125, 211, 252, 0.16)";
+  const badgeColor = accent === "indigo" ? "#a5b4fc" : "#7dd3fc";
+
+  return (
+    <div
+      className="relative inline-flex items-center justify-center shrink-0 select-none"
+      style={{ width: size, height: size }}
+      title={title}
+      role="img"
+      aria-label={title || `${label} ${hasPct ? `${clamped}%` : "--"}`}
+    >
+      <svg viewBox="0 0 44 44" width={size} height={size} className="w-full h-full overflow-visible">
+        <defs>
+          <radialGradient id={`mini-dial-${uid}`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(24,40,84,0.85)" />
+            <stop offset="100%" stopColor="rgba(11,19,44,0.92)" />
+          </radialGradient>
+        </defs>
+        <circle
+          cx={MINI_CX}
+          cy={MINI_CY}
+          r={20}
+          fill={`url(#mini-dial-${uid})`}
+          stroke="rgba(186,230,253,0.14)"
+          strokeWidth="0.75"
+        />
+        <path
+          d={MINI_TRACK}
+          fill="none"
+          stroke={trackStroke}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+        {filledPath && (
+          <path
+            d={filledPath}
+            fill="none"
+            stroke={tone.stroke}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
+        )}
+        <text
+          x={MINI_CX}
+          y={MINI_CY + 2}
+          textAnchor="middle"
+          fill={hasPct ? tone.stroke : "#94a3b8"}
+          fontSize={clamped === 100 ? "8.5" : "9.5"}
+          fontWeight="700"
+          fontFamily="var(--font-mono, monospace)"
+          className="tabular-nums"
+        >
+          {hasPct ? `${clamped}%` : "--"}
+        </text>
+        <text
+          x={MINI_CX}
+          y={38.5}
+          textAnchor="middle"
+          fill={badgeColor}
+          fontSize="7"
+          fontWeight="700"
+          fontFamily="var(--font-mono, monospace)"
+        >
+          {label}
+        </text>
+      </svg>
+    </div>
+  );
+});
+
 const ConcentricArcCore = memo(function ConcentricArcCore({
   channels,
   status = "healthy",
@@ -300,4 +397,4 @@ const ConcentricArcCore = memo(function ConcentricArcCore({
 });
 
 export default ConcentricArcCore;
-export { ConcentricArcCore };
+export { ConcentricArcCore, MiniFamilyArc };

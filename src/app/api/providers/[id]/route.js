@@ -88,6 +88,7 @@ export async function PUT(request, { params }) {
       globalPriority,
       defaultModel,
       isActive,
+      isHidden,
       apiKey,
       testStatus,
       lastError,
@@ -116,6 +117,7 @@ export async function PUT(request, { params }) {
     if (globalPriority !== undefined) updateData.globalPriority = globalPriority;
     if (defaultModel !== undefined) updateData.defaultModel = defaultModel;
     if (isActive !== undefined) updateData.isActive = isActive;
+    if (isHidden !== undefined) updateData.isHidden = Boolean(isHidden);
     if (apiKey && existing.authType === "apikey") updateData.apiKey = apiKey;
     if (testStatus !== undefined) updateData.testStatus = testStatus;
     if (lastError !== undefined) updateData.lastError = lastError;

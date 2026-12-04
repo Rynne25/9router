@@ -235,6 +235,14 @@ export function translateNonStreamingResponse(responseBody, targetFormat, source
   );
   if (targetFormat === sourceFormat && !isHubForNonOpenAIClient) return responseBody;
 
+  // Direct Gemini ↔ Antigravity envelope conversion (lossless non-streaming path)
+  if (targetFormat === FORMATS.GEMINI && sourceFormat === FORMATS.ANTIGRAVITY) {
+    return responseBody?.response ? responseBody : { response: responseBody };
+  }
+  if (targetFormat === FORMATS.ANTIGRAVITY && sourceFormat === FORMATS.GEMINI) {
+    return responseBody?.response || responseBody;
+  }
+
   // Step 1: Normalize upstream targetFormat → OpenAI Chat Completions hub format
   let openAIBody = responseBody;
 
@@ -348,6 +356,11 @@ export async function handleNonStreamingResponse({ providerResponse, provider, m
   // Responses-format translation produces a `object:"response"` body with no
   // `choices`; skip the Chat-Completions-specific post-processing below for it.
   const isResponsesResponse = sourceFormat === FORMATS.OPENAI_RESPONSES && translatedResponse?.object === "response";
+  const isGeminiLikeResponse =
+    sourceFormat === FORMATS.ANTIGRAVITY ||
+    sourceFormat === FORMATS.GEMINI ||
+    sourceFormat === FORMATS.GEMINI_CLI ||
+    sourceFormat === FORMATS.VERTEX;
 
   // Fix finish_reason for tool_calls: some providers return non-standard values (e.g. "other")
   if (translatedResponse?.choices?.[0]) {
@@ -360,27 +373,27 @@ export async function handleNonStreamingResponse({ providerResponse, provider, m
   }
 
   // Ensure OpenAI-required fields
-  if (!isClaudeMessageResponse && !isResponsesResponse) {
+  if (!isClaudeMessageResponse && !isResponsesResponse && !isGeminiLikeResponse) {
     if (!translatedResponse.object) translatedResponse.object = "chat.completion";
     if (!translatedResponse.created) translatedResponse.created = Math.floor(Date.now() / 1000);
   }
 
   // Strip Azure-specific fields
-  if (!isClaudeMessageResponse && !isResponsesResponse) {
+  if (!isClaudeMessageResponse && !isResponsesResponse && !isGeminiLikeResponse) {
     delete translatedResponse.prompt_filter_results;
     if (translatedResponse?.choices) {
       for (const choice of translatedResponse.choices) delete choice.content_filter_results;
     }
   }
 
-  if (translatedResponse?.usage) {
+  if (translatedResponse?.usage && !isGeminiLikeResponse) {
     translatedResponse.usage = filterUsageForFormat(addBufferToUsage(translatedResponse.usage), sourceFormat);
   }
 
   // Strip reasoning_content only when content is non-empty.
   // When content is empty (e.g. thinking models that used all tokens for reasoning),
   // reasoning_content is the only useful output and must be preserved.
-  if (!isClaudeMessageResponse && !isResponsesResponse && translatedResponse?.choices) {
+  if (!isClaudeMessageResponse && !isResponsesResponse && !isGeminiLikeResponse && translatedResponse?.choices) {
     for (const choice of translatedResponse.choices) {
       if (choice?.message?.reasoning_content && choice.message.content) {
         delete choice.message.reasoning_content;

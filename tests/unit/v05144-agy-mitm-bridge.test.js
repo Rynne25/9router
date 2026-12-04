@@ -390,10 +390,30 @@ describe("v0.5.144 createRouterMonitor (:20128 resilience)", () => {
     expect(onHealthyRecover).toHaveBeenCalledTimes(1);
     expect(onTeardown).not.toHaveBeenCalled();
 
+    // Single/double transient probe timeout must NOT flip unhealthy or abort in-flight requests
+    const inFlightController = new AbortController();
+    monitor.registerInFlight({
+      controller: inFlightController,
+      canFallback: () => true,
+      markRouterDown: () => {},
+    });
     probeResult = { ok: false, reason: "timeout" };
     await monitor.tick();
+    expect(monitor.isRouterHealthy()).toBe(true);
+    expect(inFlightController.signal.aborted).toBe(false);
+    expect(onUnhealthy).toHaveBeenCalledTimes(1);
+
+    await monitor.tick();
+    expect(monitor.isRouterHealthy()).toBe(true);
+    expect(inFlightController.signal.aborted).toBe(false);
+    expect(onUnhealthy).toHaveBeenCalledTimes(1);
+
+    // 3rd consecutive timeout hits failureThreshold -> unhealthy + aborts pre-header in-flight
+    await monitor.tick();
     expect(monitor.isRouterHealthy()).toBe(false);
+    expect(inFlightController.signal.aborted).toBe(true);
     expect(onUnhealthy).toHaveBeenCalledTimes(2);
+    expect(onUnhealthy).toHaveBeenLastCalledWith("timeout");
   });
 
   it("teardownOnUnhealthy:false keeps :443 alive when the parent PID exits and recovers on restart", async () => {

@@ -498,15 +498,17 @@ const FleetRosterRow = memo(function FleetRosterRow({
   onWarmup,
   onRefresh,
 }) {
-  const healthDot = !row.isActive
-    ? "off"
-    : row.health === "healthy"
-      ? "emerald"
-      : row.health === "low"
-        ? "amber"
-        : row.health === "exhausted" || row.health === "blocked" || row.health === "error"
-          ? "rose"
-          : "sky";
+  const healthDot = row.health === "blocked"
+    ? "rose"
+    : !row.isActive
+      ? "off"
+      : row.health === "healthy"
+        ? "emerald"
+        : row.health === "low"
+          ? "amber"
+          : row.health === "exhausted" || row.health === "error"
+            ? "rose"
+            : "sky";
 
   return (
     <div
@@ -553,7 +555,17 @@ const FleetRosterRow = memo(function FleetRosterRow({
           >
             403 Xác minh →
           </a>
+        ) : row.health === "blocked" ? (
+          <span className="shrink-0 rounded-full border border-rose-300/35 bg-rose-400/14 px-1.5 py-[1px] text-[9.5px] font-semibold text-rose-200 whitespace-nowrap">
+            403 Khóa
+          </span>
         ) : null}
+
+        {!row.isActive && (
+          <span className="shrink-0 rounded-full border border-white/15 bg-white/[0.06] px-1.5 py-[1px] font-mono text-[9.5px] text-slate-300/80 whitespace-nowrap">
+            Tắt
+          </span>
+        )}
       </div>
 
       {/* 8-cell 5h & Tuần Thermal Fuel-Cells + Quick Warmup / Refresh Icons */}
@@ -713,7 +725,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
   const [actionBanner, setActionBanner] = useState(null);
 
   const agConnections = useMemo(
-    () => connections.filter((c) => c.provider === "antigravity"),
+    () => connections.filter((c) => c.provider === "antigravity" && !c.isHidden),
     [connections]
   );
 
@@ -855,7 +867,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
           const allConns = providersRes.value.connections || [];
           setConnections(allConns);
           setProvidersLoading(false);
-          const agOnly = allConns.filter((c) => c.provider === "antigravity");
+          const agOnly = allConns.filter((c) => c.provider === "antigravity" && !c.isHidden);
           fetchQuotasForConnections(agOnly, { force, signal });
         } else {
           setProvidersLoading(false);
@@ -1294,10 +1306,12 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       }
       const results = Array.isArray(data.results) ? data.results : [];
       const okCount = results.filter((r) => r.ok).length;
+      const lockedCount = results.filter((r) => r.locked403).length;
       const msg =
-        results.length > 0
-          ? `Warmup hoàn tất: ${okCount}/${results.length} tài khoản phản hồi tốt`
-          : data.message || "Đã hoàn tất làm nóng hạm đội";
+        data.message ||
+        (results.length > 0
+          ? `Warmup hoàn tất: ${okCount}/${results.length} tài khoản phản hồi tốt${lockedCount > 0 ? ` · ${lockedCount} bị khóa 403` : ""}`
+          : "Đã hoàn tất làm nóng hạm đội");
       safePlaySound("confirm");
       notify.success(msg);
       setActionBanner({ tone: "success", text: msg });

@@ -6,6 +6,7 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 import { TOOL_HOSTS } from "@/shared/constants/mitmToolHosts";
 import { getCachedData, setCachedData, fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import Image from "next/image";
+import { createMappingSyncController, putMappings } from "./mitm-mapping-utils";
 
 function safePlayHudSound(type) {
   if (typeof window === "undefined") return;
@@ -272,7 +273,17 @@ function MitmToolCard({
   const [pendingDnsAction, setPendingDnsAction] = useState(null);
   const [modalError, setModalError] = useState(null);
   const aliasCacheKey = `/api/cli-tools/antigravity-mitm/alias?tool=${tool.id}`;
-  const [modelMappings, setModelMappings] = useState(() => getCachedData(aliasCacheKey)?.aliases || {});
+  const [mappingState, setMappingState] = useState(() => {
+    const initial = getCachedData(aliasCacheKey)?.aliases || {};
+    return {
+      mappings: initial,
+      savedMappings: initial,
+      ready: false,
+      pending: false,
+      loadError: null,
+      saveError: null,
+    };
+  });
   const [modalOpen, setModalOpen] = useState(false);
   const [currentEditingAlias, setCurrentEditingAlias] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -280,6 +291,10 @@ function MitmToolCard({
   const [selectedBulkCombo, setSelectedBulkCombo] = useState(() => combos?.[0]?.name || "");
   const [copiedHosts, setCopiedHosts] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const savedNoticeTimerRef = useRef(null);
+
+  const modelMappings = mappingState.mappings;
+  const activeWarning = warning || mappingState.saveError;
 
   const mitmHosts = useMemo(
     () => TOOL_HOSTS[tool.id] ?? (tool.mitmDomain ? [tool.mitmDomain] : []),
@@ -315,116 +330,109 @@ function MitmToolCard({
     return list;
   }, [tool.defaultModels, tool.id]);
 
-  const saveMappings = useCallback(
-    async (mappings) => {
-      setCachedData(aliasCacheKey, { aliases: mappings });
-      try {
-        const res = await fetch("/api/cli-tools/antigravity-mitm/alias", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tool: tool.id, mappings }),
-        });
-        if (res.ok) {
-          setSavedNotice(true);
-          safePlayHudSound("confirm");
-          setTimeout(() => setSavedNotice(false), 1800);
-        }
-      } catch {
-        /* ignore */
-      }
-    },
-    [tool.id, aliasCacheKey]
-  );
-
-  const loadMappings = useCallback(
-    async ({ force = false, allowBackfill = false } = {}) => {
-      try {
-        const data = await fetchWithCache(aliasCacheKey, () => fetchJson(aliasCacheKey), {
+  const mappingController = useMemo(() => {
+    const initial = getCachedData(aliasCacheKey)?.aliases || {};
+    return createMappingSyncController({
+      toolId: tool.id,
+      initialMappings: initial,
+      fetchAliases: ({ force = false } = {}) =>
+        fetchWithCache(aliasCacheKey, () => fetchJson(aliasCacheKey), {
           ttlMs: 30000,
           force,
-        });
-        if (data?.aliases && typeof data.aliases === "object") {
-          const loaded = { ...data.aliases };
-          if (allowBackfill && tool.id === "antigravity" && Object.keys(loaded).length >= 20) {
-            const values = Object.values(loaded).filter(Boolean);
-            const allSameCombo =
-              values.length > 0 &&
-              values.every((v) => v === values[0] && !v.startsWith("ag/"));
-            let backfilled = false;
-            defaultModels.forEach((m) => {
-              if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") return;
-              if (!loaded[m.alias]) {
-                loaded[m.alias] = allSameCombo ? values[0] : `ag/${m.alias}`;
-                backfilled = true;
-              }
-            });
-            if (backfilled) {
-              saveMappings(loaded);
-            }
-          }
-          setModelMappings(loaded);
-        }
-      } catch {
-        /* ignore fetch error */
-      }
-    },
-    [aliasCacheKey, tool.id, defaultModels, saveMappings]
-  );
+        }),
+      putAliases: putMappings,
+      setCache: (payload) => setCachedData(aliasCacheKey, payload),
+    });
+  }, [aliasCacheKey, tool.id]);
 
   useEffect(() => {
+    let disposed = false;
+    const unsubscribe = mappingController.subscribe({
+      onStateChange: (nextState) => {
+        if (!disposed) setMappingState(nextState);
+      },
+      onSavedNotice: () => {
+        if (disposed) return;
+        setWarning(null);
+        setSavedNotice(true);
+        safePlayHudSound("confirm");
+        if (savedNoticeTimerRef.current) clearTimeout(savedNoticeTimerRef.current);
+        savedNoticeTimerRef.current = setTimeout(() => {
+          if (!disposed) setSavedNotice(false);
+        }, 1800);
+      },
+    });
+
     queueMicrotask(() => {
-      loadMappings({ allowBackfill: true });
+      if (!disposed) {
+        mappingController.load({ allowBackfill: true, defaultModels });
+      }
     });
 
     const onFocus = () => {
-      loadMappings({ force: true });
+      if (!disposed) mappingController.load({ force: true });
     };
     const onVisibility = () => {
-      if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        loadMappings({ force: true });
+      if (!disposed && typeof document !== "undefined" && document.visibilityState === "visible") {
+        mappingController.load({ force: true });
       }
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      disposed = true;
+      unsubscribe();
+      if (savedNoticeTimerRef.current) {
+        clearTimeout(savedNoticeTimerRef.current);
+        savedNoticeTimerRef.current = null;
+      }
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [loadMappings]);
+  }, [mappingController, defaultModels]);
 
-  const modelMappingsRef = useRef(modelMappings);
-  useEffect(() => {
-    modelMappingsRef.current = modelMappings;
-  }, [modelMappings]);
+  const updateMappings = useCallback(
+    (updater) => {
+      setWarning(null);
+      setSavedNotice(false);
+      return mappingController.updateMappings(updater);
+    },
+    [mappingController]
+  );
 
   const handleMappingBlur = useCallback(
     (alias, value) => {
-      saveMappings({ ...modelMappingsRef.current, [alias]: value });
+      setWarning(null);
+      setSavedNotice(false);
+      mappingController.saveSlot(alias, value);
     },
-    [saveMappings]
+    [mappingController]
   );
 
-  const handleModelMappingChange = useCallback((alias, value) => {
-    setModelMappings((prev) => ({ ...prev, [alias]: value }));
-  }, []);
+  const handleModelMappingChange = useCallback(
+    (alias, value) => {
+      mappingController.setDraftSlot(alias, value);
+    },
+    [mappingController]
+  );
 
   const handleResetToPassthrough = useCallback(
     (alias) => {
-      const updated = { ...modelMappingsRef.current, [alias]: "" };
-      setModelMappings(updated);
-      saveMappings(updated);
+      setWarning(null);
+      setSavedNotice(false);
+      mappingController.saveSlot(alias, "");
     },
-    [saveMappings]
+    [mappingController]
   );
 
   const assignSingleAlias = useCallback(
     (alias, targetValue) => {
-      const updated = { ...modelMappingsRef.current, [alias]: targetValue };
-      setModelMappings(updated);
-      saveMappings(updated);
+      setWarning(null);
+      setSavedNotice(false);
+      return mappingController.saveSlot(alias, targetValue);
     },
-    [saveMappings]
+    [mappingController]
   );
 
   const openModelSelector = useCallback((alias) => {
@@ -435,9 +443,7 @@ function MitmToolCard({
 
   const handleModelSelect = (model) => {
     if (!currentEditingAlias || model.isPlaceholder) return;
-    const updated = { ...modelMappings, [currentEditingAlias]: model.value };
-    setModelMappings(updated);
-    saveMappings(updated);
+    assignSingleAlias(currentEditingAlias, model.value);
   };
 
   const doDnsAction = async (action, password) => {
@@ -500,7 +506,7 @@ function MitmToolCard({
     setTimeout(() => setCopiedHosts(false), 2000);
   };
 
-  const getDefaultTargetForAlias = (alias) => {
+  const getDefaultTargetForAlias = useCallback((alias) => {
     if (tool.id === "antigravity") {
       return `ag/${alias}`;
     }
@@ -509,40 +515,92 @@ function MitmToolCard({
       return `kiro/${alias}`;
     }
     return `ag/${alias}`;
-  };
+  }, [tool.id]);
 
-  const fillModelsDefault = (modelsList = defaultModels) => {
-    const next = { ...modelMappings };
-    modelsList.forEach((m) => {
-      if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") {
-        delete next[m.alias];
-        return;
+  const fillModelsDefault = useCallback(
+    (modelsList = defaultModels) => {
+      updateMappings((base) => {
+        const next = { ...base };
+        modelsList.forEach((m) => {
+          if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") {
+            delete next[m.alias];
+            return;
+          }
+          next[m.alias] = getDefaultTargetForAlias(m.alias);
+        });
+        return next;
+      });
+    },
+    [defaultModels, getDefaultTargetForAlias, updateMappings]
+  );
+
+  const assignModelsToTarget = useCallback(
+    (targetValue, modelsList = defaultModels) => {
+      if (!targetValue) return;
+      updateMappings((base) => {
+        const next = { ...base };
+        modelsList.forEach((m) => {
+          if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") return;
+          next[m.alias] = targetValue;
+        });
+        return next;
+      });
+    },
+    [defaultModels, updateMappings]
+  );
+
+  const applyAIStudio2ApiPreset = useCallback(() => {
+    updateMappings((base) => {
+      const next = { ...base };
+      const PRESET = {
+        "gemini-4-hydrogen-extra": "aistudio2api/gemini-4-hydrogen(extra)",
+        "gemini-4-hydrogen-high": "aistudio2api/gemini-4-hydrogen(high)",
+        "gemini-4-hydrogen-xhigh": "aistudio2api/gemini-4-hydrogen(extra)",
+        "gemini-4-hydrogen-medium": "aistudio2api/gemini-4-hydrogen(medium)",
+        "gemini-4-hydrogen-low": "aistudio2api/gemini-4-hydrogen(low)",
+        "gemini-4-hydrogen": "aistudio2api/gemini-4-hydrogen",
+        "gemini-4-neon-extra": "aistudio2api/gemini-4-neon(extra)",
+        "gemini-4-neon-xhigh": "aistudio2api/gemini-4-neon(extra)",
+        "gemini-4-neon-high": "aistudio2api/gemini-4-neon(high)",
+        "gemini-4-neon-medium": "aistudio2api/gemini-4-neon(medium)",
+        "gemini-4-neon-low": "aistudio2api/gemini-4-neon(low)",
+        "gemini-4-neon": "aistudio2api/gemini-4-neon",
+        "gemini-4-argon-extra": "aistudio2api/gemini-4-argon(high)",
+        "gemini-4-argon-high": "aistudio2api/gemini-4-argon(high)",
+        "gemini-4-argon-medium": "aistudio2api/gemini-4-argon(medium)",
+        "gemini-4-argon-low": "aistudio2api/gemini-4-argon(low)",
+        "gemini-4-argon": "aistudio2api/gemini-4-argon",
+        "gemini-4-carbon-extra": "aistudio2api/gemini-4-carbon(high)",
+        "gemini-4-carbon-xhigh": "aistudio2api/gemini-4-carbon(high)",
+        "gemini-4-carbon-high": "aistudio2api/gemini-4-carbon(high)",
+        "gemini-4-carbon-medium": "aistudio2api/gemini-4-carbon(medium)",
+        "gemini-4-carbon-low": "aistudio2api/gemini-4-carbon(low)",
+        "gemini-4-carbon": "aistudio2api/gemini-4-carbon",
+        "gemini-pro-orchestrator-neon": "aistudio2api/gemini-4-neon(high)",
+        "gemini-pro-orchestrator-argon": "aistudio2api/gemini-4-argon(high)",
+        "gemini-pro-orchestrator-carbon": "aistudio2api/gemini-4-carbon(medium)",
+        "gemini-3.5-flash-lite": "aistudio2api/gemini-3.5-flash-lite",
+        "gemini-3.1-flash-image": "aistudio2api/gemini-3.1-flash-image",
+      };
+      for (const [alias, target] of Object.entries(PRESET)) {
+        next[alias] = target;
       }
-      next[m.alias] = getDefaultTargetForAlias(m.alias);
+      return next;
     });
-    setModelMappings(next);
-    saveMappings(next);
-  };
+  }, [updateMappings]);
 
-  const assignModelsToTarget = (targetValue, modelsList = defaultModels) => {
-    if (!targetValue) return;
-    const next = { ...modelMappings };
-    modelsList.forEach((m) => {
-      if (m.defaultPassthrough || m.alias === "gemini-3.5-flash-lite") return;
-      next[m.alias] = targetValue;
-    });
-    setModelMappings(next);
-    saveMappings(next);
-  };
-
-  const clearModelsMappings = (modelsList = defaultModels) => {
-    const next = { ...modelMappings };
-    modelsList.forEach((m) => {
-      next[m.alias] = "";
-    });
-    setModelMappings(next);
-    saveMappings(next);
-  };
+  const clearModelsMappings = useCallback(
+    (modelsList = defaultModels) => {
+      updateMappings((base) => {
+        const next = { ...base };
+        modelsList.forEach((m) => {
+          next[m.alias] = "";
+        });
+        return next;
+      });
+    },
+    [defaultModels, updateMappings]
+  );
 
   const staleBySlot = useMemo(() => {
     const map = {};
@@ -580,14 +638,15 @@ function MitmToolCard({
 
   const effectiveStatusFilter = statusFilter === "stale" && staleCount === 0 ? "all" : statusFilter;
 
-  const clearStaleMappings = () => {
-    const next = { ...modelMappings };
-    Object.keys(staleBySlot).forEach((slot) => {
-      if ((next[slot] || "").trim() === (staleBySlot[slot].target || "").trim()) next[slot] = "";
+  const clearStaleMappings = useCallback(() => {
+    updateMappings((base) => {
+      const next = { ...base };
+      Object.keys(staleBySlot).forEach((slot) => {
+        if ((next[slot] || "").trim() === (staleBySlot[slot].target || "").trim()) next[slot] = "";
+      });
+      return next;
     });
-    setModelMappings(next);
-    saveMappings(next);
-  };
+  }, [staleBySlot, updateMappings]);
 
   const filteredModels = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -695,6 +754,17 @@ function MitmToolCard({
       },
     ].filter((g) => g.models.length > 0);
   }, [filteredModels, tool.id]);
+
+  const handleGroupFillDefault = useCallback(
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const groupKey = e.currentTarget.dataset.groupKey;
+      const group = modelGroups.find((g) => g.key === groupKey);
+      if (group) fillModelsDefault(group.models);
+    },
+    [modelGroups, fillModelsDefault]
+  );
 
   const renderPatchbaySlot = useCallback(
     (model) => (
@@ -831,7 +901,7 @@ function MitmToolCard({
                   </>
                 )}
                 {savedNotice && (
-                  <span className="inline-flex items-center gap-0.5 text-emerald-200/90 font-medium">
+                  <span role="status" className="inline-flex items-center gap-0.5 text-emerald-200/90 font-medium">
                     <span className="material-symbols-outlined text-[12px]">check</span>
                     <span>Đã lưu</span>
                   </span>
@@ -865,7 +935,7 @@ function MitmToolCard({
                     {totalMappedCount}/{totalModelsCount} đã ánh xạ
                   </span>
                   {savedNotice && (
-                    <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-200/90">
+                    <span role="status" className="inline-flex items-center gap-0.5 text-[11px] font-medium text-emerald-200/90">
                       <span className="material-symbols-outlined text-[12px]">check</span>
                       <span>Đã lưu</span>
                     </span>
@@ -956,12 +1026,15 @@ function MitmToolCard({
         {showBody && (
           <div className="border-t border-white/[0.06] flex flex-col">
             {/* Warning & Stale Alerts */}
-            {(warning || staleCount > 0) && (
+            {(activeWarning || staleCount > 0) && (
               <div className="px-4 pt-3 flex flex-col gap-2">
-                {warning && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-400/[0.07] border border-amber-300/25 text-xs text-amber-200/90">
+                {activeWarning && (
+                  <div
+                    role="alert"
+                    className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-400/[0.07] border border-amber-300/25 text-xs text-amber-200/90"
+                  >
                     <span className="material-symbols-outlined text-[15px] shrink-0">info</span>
-                    <span>{warning}</span>
+                    <span>{activeWarning}</span>
                   </div>
                 )}
 
@@ -1094,6 +1167,18 @@ function MitmToolCard({
                   </div>
                 )}
 
+                {tool.id === "antigravity" && (
+                  <button
+                    type="button"
+                    onClick={applyAIStudio2ApiPreset}
+                    title="Ánh xạ 1-click toàn bộ slot Gemini & Orchestrator sang AIStudio2API (kèm mức thinking)"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-400/10 px-2.5 text-xs font-medium text-sky-200 hover:bg-sky-400/20 disabled:opacity-40 transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[13px]">bolt</span>
+                    <span>Preset AIStudio2API</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => fillModelsDefault(filteredModels)}
@@ -1146,11 +1231,8 @@ function MitmToolCard({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              fillModelsDefault(grp.models);
-                            }}
+                            data-group-key={grp.key}
+                            onClick={handleGroupFillDefault}
                             className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] transition-colors cursor-pointer"
                           >
                             Gán nhóm

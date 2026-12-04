@@ -1,4 +1,5 @@
 import { PROVIDER_ID_TO_ALIAS } from "@/shared/constants/models";
+import { resolveProviderAlias } from "open-sse/services/model.js";
 
 const DEFAULT_MITM_ROUTER_BASE = "http://localhost:20128";
 
@@ -233,6 +234,7 @@ export async function inspectMitmMappingsHealth() {
     const slashIndex = target.indexOf("/");
     const prefix = target.slice(0, slashIndex);
     const resolvedProvider =
+      resolveProviderAlias(prefix) ||
       ALIAS_TO_PROVIDER_ID[prefix] ||
       (Object.prototype.hasOwnProperty.call(PROVIDER_ID_TO_ALIAS, prefix) ? prefix : null);
 

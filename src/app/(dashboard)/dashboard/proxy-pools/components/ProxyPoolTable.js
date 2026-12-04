@@ -15,6 +15,14 @@ function formatDateTime(value) {
   return date.toLocaleString("vi-VN");
 }
 
+function formatTraffic(bytes) {
+  const v = Number(bytes) || 0;
+  if (v >= 1_000_000_000) return `${(v / 1_000_000_000).toFixed(2)} GB`;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(2)} MB`;
+  if (v >= 1_000) return `${(v / 1_000).toFixed(1)} KB`;
+  return `${Math.round(v)} B`;
+}
+
 export default function ProxyPoolTable({
   pools = [],
   allPoolsCount = 0,
@@ -128,10 +136,52 @@ export default function ProxyPoolTable({
                   Bỏ qua proxy: {pool.noProxy}
                 </p>
               ) : null}
-              <p className="mt-1 text-[11px] text-text-muted font-mono tabular-nums">
-                Kiểm tra cuối: {formatDateTime(pool.lastTestedAt)}
-                {pool.lastError ? ` · ${pool.lastError}` : ""}
-              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-text-muted font-mono tabular-nums">
+                <span>Kiểm tra cuối: {formatDateTime(pool.lastTestedAt)}</span>
+                <span className="text-white/20">·</span>
+                <span>
+                  {pool.requestCount || 0} req · Đã dùng {formatTraffic(pool.usedBytes)}
+                  {(pool.txBytes || pool.rxBytes)
+                    ? ` (↑ ${formatTraffic(pool.txBytes)} / ↓ ${formatTraffic(pool.rxBytes)})`
+                    : ""}
+                </span>
+                {pool.quotaLimitBytes != null && pool.remainingBytes != null && (
+                  <>
+                    <span className="text-white/20">·</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-1.5 w-14 overflow-hidden rounded-full bg-white/[0.08]">
+                        <span
+                          className={`block h-full rounded-full ${
+                            pool.remainingPct > 30
+                              ? "bg-emerald-400"
+                              : pool.remainingPct > 10
+                                ? "bg-amber-400"
+                                : "bg-rose-400"
+                          }`}
+                          style={{ width: `${Math.max(4, Math.min(100, pool.remainingPct ?? 100))}%` }}
+                        />
+                      </span>
+                      <span
+                        className={
+                          pool.remainingPct > 30
+                            ? "text-emerald-300"
+                            : pool.remainingPct > 10
+                              ? "text-amber-300"
+                              : "text-rose-300"
+                        }
+                      >
+                        Còn {formatTraffic(pool.remainingBytes)} ({pool.remainingPct}%)
+                        {pool.sharedQuota?.poolCount > 1 ? " chung" : ""}
+                      </span>
+                    </span>
+                  </>
+                )}
+              </div>
+              {pool.lastError && (
+                <p className="mt-1 truncate font-mono text-[11px] text-rose-300/90">
+                  {pool.lastError}
+                </p>
+              )}
             </div>
           </div>
 

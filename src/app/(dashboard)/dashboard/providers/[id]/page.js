@@ -14,6 +14,7 @@ import { useProviderModels } from "./hooks/useProviderModels";
 import { useProviderModals } from "./hooks/useProviderModals";
 import ProviderDetailHeader from "./components/ProviderDetailHeader";
 import AntigravityFleetHangar from "./components/AntigravityFleetHangar";
+import AIStudio2ApiHangar from "./components/AIStudio2ApiHangar";
 import ConnectionsCard from "./components/ConnectionsCard";
 import ProviderModelsCard from "./components/ProviderModelsCard";
 import ProviderTestModals from "./components/ProviderTestModals";
@@ -121,9 +122,29 @@ export default function ProviderDetailPage() {
             onTriggerAdd: triggerAddConnection,
             onSwapPriority: connState.handleSwapPriority,
             onToggleActive: connState.handleUpdateConnectionStatus,
+            onToggleHidden: connState.handleUpdateConnectionHidden,
             onConfigureAutoPing: modalState.setScheduleConnection,
             onUpdateProxy: connState.handleUpdateConnectionProxy,
             onEditConnection: openEditConnection,
+            onDeleteConnection: connState.handleDelete,
+          }}
+        />
+      ) : providerId === "aistudio2api" ? (
+        <AIStudio2ApiHangar
+          providerId={providerId}
+          providerMeta={providerMeta}
+          connections={connections}
+          modelsState={modelsState}
+          modalState={modalState}
+          copied={copied}
+          copy={copy}
+          getCaps={getCaps}
+          actions={{
+            onRefresh: fetchConnections,
+            onTriggerAdd: triggerAddConnection,
+            onTriggerApiKey: triggerApiKeyConnection,
+            onOpenAIStudio2ApiModal: () => modalState.setShowAIStudio2ApiModal?.(true),
+            onToggleActive: connState.handleUpdateConnectionStatus,
             onDeleteConnection: connState.handleDelete,
           }}
         />
@@ -176,6 +197,7 @@ export default function ProviderDetailPage() {
               onOpenBulkGrokCli: () => modalState.setShowBulkImportGrokCli(true),
               onSwapPriority: connState.handleSwapPriority,
               onToggleActive: connState.handleUpdateConnectionStatus,
+            onToggleHidden: connState.handleUpdateConnectionHidden,
               onConfigureAutoPing: modalState.setScheduleConnection,
               onUpdateProxy: connState.handleUpdateConnectionProxy,
               onEditConnection: openEditConnection,

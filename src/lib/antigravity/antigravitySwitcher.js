@@ -4,10 +4,18 @@ import { join, dirname } from "path";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, unlinkSync } from "fs";
 import { execFile, spawn } from "child_process";
 import { promisify } from "util";
-import { exchangeRefreshToken } from "./antigravityOAuth.js";
+import { exchangeRefreshToken, getUserInfo } from "./antigravityOAuth.js";
 import { buildOauthTokenPayload, buildUserStatusPayload, buildEnterprisePreferencesPayload } from "./antigravityProtobuf.js";
 import { getCandidateDbPaths, decodeOauthToken } from "./dbScanner.js";
-import { KEYRING_TARGET, runPowerShellScript, writeSystemKeyring, readSystemKeyring } from "./antigravityKeyring.js";
+import {
+  KEYRING_TARGET,
+  runPowerShellScript,
+  writeSystemKeyring,
+  readSystemKeyring,
+  computePluginCredentialScope,
+  readSavedPluginCredentialScope,
+  syncPluginCredentialsToScope,
+} from "./antigravityKeyring.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -567,6 +575,33 @@ async function switchAccountInternal(connection, target = "2.0") {
   let classicTokenPath = "";
   let hotSwitched = false;
   let restarted = false;
+  let pluginSync = null;
+
+  // Preserve Antigravity 2.0 plugin OAuth logins (Cloudflare, Better Stack, Context7, etc.)
+  // across account switches by cloning missing `antigravity.plugins:u<scope>/*` entries
+  // into the target Google account's `u<sha256(sub)[0..16]>` namespace before Antigravity reloads.
+  const previousPluginScope = readSavedPluginCredentialScope();
+  if (safeTarget === "2.0" || safeTarget === "ide" || safeTarget === "all") {
+    try {
+      let targetGoogleId =
+        connection.providerSpecificData?.sub ||
+        connection.providerSpecificData?.userId ||
+        connection.providerSpecificData?.googleId ||
+        null;
+      if (!targetGoogleId && accessToken) {
+        const userInfo = await getUserInfo(accessToken).catch(() => null);
+        targetGoogleId = userInfo?.sub || userInfo?.id || null;
+      }
+      const targetPluginScope = computePluginCredentialScope(targetGoogleId);
+      if (targetPluginScope) {
+        pluginSync = await syncPluginCredentialsToScope(targetPluginScope, {
+          preferredSourceScope: previousPluginScope,
+        });
+      }
+    } catch (err) {
+      console.warn(`[switchAccount] Plugin credential sync warning: ${err.message}`);
+    }
+  }
 
   const runningProcs = getOsPlatform() === "win32" ? await listWinAntigravityProcesses() : [];
 
@@ -634,6 +669,7 @@ async function switchAccountInternal(connection, target = "2.0") {
         path: targetDbPath,
         restarted,
         email,
+        pluginSync,
       };
     }
   }
@@ -732,6 +768,7 @@ async function switchAccountInternal(connection, target = "2.0") {
           classic: classicTokenPath,
         },
         email,
+        pluginSync,
       };
     }
 
@@ -742,6 +779,7 @@ async function switchAccountInternal(connection, target = "2.0") {
       hotSwitched,
       restarted,
       email,
+      pluginSync,
     };
   }
 

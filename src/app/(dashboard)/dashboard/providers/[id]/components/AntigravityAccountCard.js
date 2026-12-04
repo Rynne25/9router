@@ -8,6 +8,17 @@ import { cn } from "@/shared/utils/cn";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import { getAntigravityEffectiveTier, getTierBadgeLabel } from "@/shared/utils/antigravityTier";
 import CooldownTimer from "../CooldownTimer";
+import {
+  extractAntigravityQuotaTelemetry,
+  formatResetCountdown,
+  getTierFoilStyle,
+} from "./antigravityQuotaHelpers";
+import {
+  FamilyQuotaStack,
+  QuotaEmptyState,
+} from "./AntigravityQuotaGauges";
+
+export { formatResetCountdown };
 
 /**
  * Unified Soft Toggle Switch (Obsidian Mist Glass).
@@ -68,78 +79,14 @@ SoftToggle.propTypes = {
 };
 
 /**
- * Format timestamp into concise countdown: e.g. "4h 20m", "45m", "3d 2h"
- * @param {string|Date|null} resetAt
- * @param {number} nowMs
- * @returns {string|null}
- */
-export function formatResetCountdown(resetAt, nowMs) {
-  if (!resetAt || !nowMs) return null;
-  const diffMs = new Date(resetAt).getTime() - nowMs;
-  if (diffMs <= 0 || !Number.isFinite(diffMs)) return null;
-  const totalMins = Math.ceil(diffMs / 60000);
-  if (totalMins < 60) return `${totalMins}m`;
-  const totalHours = Math.floor(totalMins / 60);
-  const remMins = totalMins % 60;
-  if (totalHours < 24) {
-    return remMins > 0 ? `${totalHours}h ${remMins}m` : `${totalHours}h`;
-  }
-  const days = Math.floor(totalHours / 24);
-  const remHours = totalHours % 24;
-  return remHours > 0 ? `${days}d ${remHours}h` : `${days}d`;
-}
-
-/**
- * Extract 5h rolling session & weekly quota percentages and reset dates
+ * Backwards-compatible helper extracting 5h session & weekly summary windows.
  * @param {object|null} quotaEntry
  */
 export function getFuelCellTelemetry(quotaEntry) {
-  if (!quotaEntry) {
-    return { session: null, weekly: null };
-  }
-
-  const quotas = Array.isArray(quotaEntry.quotas)
-    ? quotaEntry.quotas
-    : quotaEntry.quotas && typeof quotaEntry.quotas === "object"
-      ? Object.entries(quotaEntry.quotas).map(([k, v]) => ({ modelKey: k, ...v }))
-      : [];
-
-  const sessionQuota =
-    quotas.find((q) => q.modelKey === "gemini_session") ||
-    quotas.find((q) => q.modelKey?.includes("session")) ||
-    quotas.find((q) => q.name?.toLowerCase().includes("session") || q.name?.toLowerCase().includes("5h")) ||
-    null;
-
-  const weeklyQuota =
-    quotas.find((q) => q.modelKey === "gemini_weekly") ||
-    quotas.find((q) => q.modelKey?.includes("weekly")) ||
-    quotas.find((q) => q.name?.toLowerCase().includes("weekly") || q.name?.toLowerCase().includes("tuần")) ||
-    null;
-
-  const computePercentage = (q) => {
-    if (!q) return null;
-    if (typeof q.remainingPercentage === "number") {
-      return Math.max(0, Math.min(100, Math.round(q.remainingPercentage)));
-    }
-    if (q.total && q.total > 0 && typeof q.used === "number") {
-      return Math.max(0, Math.min(100, Math.round(((q.total - q.used) / q.total) * 100)));
-    }
-    return 100;
-  };
-
+  const full = extractAntigravityQuotaTelemetry(null, quotaEntry);
   return {
-    session: sessionQuota
-      ? {
-          percentage: computePercentage(sessionQuota),
-          resetAt: sessionQuota.resetAt || null,
-        }
-      : null,
-    weekly: weeklyQuota
-      ? {
-          percentage: computePercentage(weeklyQuota),
-          resetAt: weeklyQuota.resetAt || null,
-        }
-      : null,
+    session: full.session,
+    weekly: full.weekly,
   };
 }
 
@@ -238,48 +185,6 @@ ThermalFuelCellBar.propTypes = {
   stacked: PropTypes.bool,
 };
 
-function getTierFoilStyle(tier) {
-  switch (tier) {
-    case "ultra":
-      return {
-        strip: "bg-indigo-300/40",
-        chip: "border border-indigo-300/25 bg-indigo-400/[0.10] text-indigo-200",
-        cardGlow: "border-l-2 border-l-indigo-400/80 shadow-[inset_1px_0_12px_rgba(129,140,248,0.15)]",
-      };
-    case "pro":
-      return {
-        strip: "bg-sky-300/35",
-        chip: "border border-sky-300/25 bg-sky-400/[0.10] text-sky-200",
-        cardGlow: "border-l-2 border-l-sky-300/70 shadow-[inset_1px_0_12px_rgba(56,189,248,0.12)]",
-      };
-    case "plus":
-      return {
-        strip: "bg-blue-300/35",
-        chip: "border border-blue-300/25 bg-blue-400/[0.10] text-blue-200",
-        cardGlow: "border-l-2 border-l-sky-300/70 shadow-[inset_1px_0_12px_rgba(56,189,248,0.12)]",
-      };
-    case "pro_jiro":
-      return {
-        strip: "bg-indigo-300/35",
-        chip: "border border-indigo-300/25 bg-indigo-400/[0.10] text-indigo-200",
-        cardGlow: "border-l-2 border-l-indigo-400/80 shadow-[inset_1px_0_12px_rgba(129,140,248,0.15)]",
-      };
-    case "enterprise":
-      return {
-        strip: "bg-emerald-300/35",
-        chip: "border border-emerald-300/25 bg-emerald-400/[0.10] text-emerald-200",
-        cardGlow: "border-l-2 border-l-emerald-400/70 shadow-[inset_1px_0_12px_rgba(52,211,153,0.12)]",
-      };
-    case "free":
-    default:
-      return {
-        strip: "bg-white/14",
-        chip: "border border-white/[0.08] bg-white/[0.03] text-slate-400",
-        cardGlow: "border-l-2 border-l-white/20 shadow-[inset_1px_0_12px_rgba(255,255,255,0.04)]",
-      };
-  }
-}
-
 /**
  * AntigravityAccountCard dual renderer:
  * - mode="vault": calm Obsidian Prism Glass hangar card
@@ -303,6 +208,7 @@ function AntigravityAccountCard({
   onMoveUp,
   onMoveDown,
   onToggleActive,
+  onToggleHidden,
   onUpdateProxy,
   onEdit,
   onDelete,
@@ -368,8 +274,21 @@ function AntigravityAccountCard({
     connection.providerSpecificData?.connectionProxyEnabled === true &&
     Boolean(connection.providerSpecificData?.connectionProxyUrl);
   const hasAnyProxy = Boolean(boundProxyPoolId || hasLegacyProxy);
+  const proxyQuotaInfo = boundProxyPool?.sharedQuota || (boundProxyPool?.quotaLimitBytes
+    ? {
+        usedBytes: boundProxyPool.usedBytes || 0,
+        quotaLimitBytes: boundProxyPool.quotaLimitBytes,
+        remainingBytes: boundProxyPool.remainingBytes,
+        remainingPct: boundProxyPool.remainingPct,
+      }
+    : null);
+  const proxyQuotaSuffix = proxyQuotaInfo?.quotaLimitBytes
+    ? ` · Còn ${(proxyQuotaInfo.remainingBytes / 1_000_000).toFixed(1)} MB (${proxyQuotaInfo.remainingPct}%)`
+    : boundProxyPool?.usedBytes > 0
+      ? ` · Đã dùng ${(boundProxyPool.usedBytes / 1_000_000).toFixed(2)} MB`
+      : "";
   const proxyDisplayText = boundProxyPool
-    ? `Pool: ${boundProxyPool.name}`
+    ? `Pool: ${boundProxyPool.name}${proxyQuotaSuffix}`
     : boundProxyPoolId
       ? `Pool: ${boundProxyPoolId} (tạm tắt)`
       : hasLegacyProxy
@@ -450,10 +369,8 @@ function AntigravityAccountCard({
           ? { dot: "bg-rose-300/75", text: "text-rose-200/85" }
           : { dot: "bg-emerald-300/75", text: "text-emerald-200/80" };
 
-  // Telemetry 5h & Weekly fuel cells
-  const telemetry = getFuelCellTelemetry(quotaEntry);
-  const sessionResetLabel = formatResetCountdown(telemetry.session?.resetAt, nowMs);
-  const weeklyResetLabel = formatResetCountdown(telemetry.weekly?.resetAt, nowMs);
+  // Telemetry: separate Gemini & Claude 5h/weekly windows + available model chips
+  const telemetry = extractAntigravityQuotaTelemetry(connection, quotaEntry, nowMs);
 
   // Display names
   const displayName =
@@ -830,7 +747,7 @@ function AntigravityAccountCard({
           onClick={() => handleSwitch("2.0")}
           disabled={switchingTarget !== null}
           className={cn(
-            "rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors cursor-pointer disabled:opacity-50",
+            "rounded border px-1 py-0.5 font-mono text-[9.5px] font-medium transition-colors cursor-pointer disabled:opacity-50",
             isActive20
               ? "border-sky-300/25 bg-sky-400/12 text-sky-200"
               : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
@@ -851,7 +768,7 @@ function AntigravityAccountCard({
           onClick={() => handleSwitch("ide")}
           disabled={switchingTarget !== null}
           className={cn(
-            "rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors cursor-pointer disabled:opacity-50",
+            "rounded border px-1 py-0.5 font-mono text-[9.5px] font-medium transition-colors cursor-pointer disabled:opacity-50",
             isActiveIde
               ? "border-sky-300/25 bg-sky-400/12 text-sky-200"
               : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
@@ -864,7 +781,7 @@ function AntigravityAccountCard({
         text={
           isActiveCli
             ? "Đang chạy trên Antigravity CLI (Bấm để nạp lại)"
-            : "Chuyển sang Antigravity CLI (agy)"
+            : "Chuyển sang Antigravity CLI (Keyring session)"
         }
       >
         <button
@@ -872,7 +789,7 @@ function AntigravityAccountCard({
           onClick={() => handleSwitch("agy")}
           disabled={switchingTarget !== null}
           className={cn(
-            "rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium transition-colors cursor-pointer disabled:opacity-50",
+            "rounded border px-1 py-0.5 font-mono text-[9.5px] font-medium transition-colors cursor-pointer disabled:opacity-50",
             isActiveCli
               ? "border-sky-300/25 bg-sky-400/12 text-sky-200"
               : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
@@ -895,7 +812,7 @@ function AntigravityAccountCard({
         )}
       >
         {/* Checkbox */}
-        <td className="w-8 px-1.5 py-2 text-center">
+        <td className="w-7 px-1 py-2 text-center">
           <input
             type="checkbox"
             checked={isSelected}
@@ -906,7 +823,7 @@ function AntigravityAccountCard({
         </td>
 
         {/* Priority Rank */}
-        <td className="w-10 px-1 py-2 font-mono tabular-nums text-slate-400">
+        <td className="w-8 px-1 py-2 font-mono tabular-nums text-slate-400">
           <div className="flex items-center gap-0.5">
             <span className="text-[11px] font-medium text-slate-200">#{connection.priority ?? rowIndex + 1}</span>
             <div className="flex flex-col">
@@ -939,17 +856,17 @@ function AntigravityAccountCard({
         </td>
 
         {/* Account & Tier */}
-        <td className="w-[184px] max-w-[210px] px-1.5 py-2">
+        <td className="min-w-[150px] max-w-[172px] px-1.5 py-2.5 align-middle">
           <div className="flex min-w-0 items-center gap-2">
             <span aria-hidden="true" className={cn("h-5 w-[2px] shrink-0 rounded-full", foilStyle.strip)} />
             <div className="min-w-0 flex-1">
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 max-w-[164px] items-center gap-1.5">
                 <span className="truncate font-medium text-slate-100" title={displayName}>
                   {displayName}
                 </span>
                 <span
                   className={cn(
-                    "shrink-0 rounded px-1 py-0.5 font-mono text-[9px] font-medium uppercase leading-none",
+                    "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase leading-none tracking-wide",
                     foilStyle.chip
                   )}
                 >
@@ -976,18 +893,25 @@ function AntigravityAccountCard({
         </td>
 
         {/* Status & Active IDE */}
-        <td className="w-[104px] px-1.5 py-2">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <td className="w-[82px] px-1 py-2.5 align-middle">
+          <div className="flex flex-wrap items-center gap-1">
             {isValidationBlocked ? (
-              <button
-                type="button"
-                onClick={() => setShowBlockedModal(true)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-300/25 bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-400/18"
-                title="Bấm để xem lý do và giải pháp mở khóa 403"
-              >
-                <span className="material-symbols-outlined text-[11px]">lock</span>
-                <span>403</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowBlockedModal(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-300/25 bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-400/18"
+                  title="Bấm để xem lý do và giải pháp mở khóa 403"
+                >
+                  <span className="material-symbols-outlined text-[11px]">lock</span>
+                  <span>403</span>
+                </button>
+                {connection.isActive === false && (
+                  <span className="rounded border border-white/15 bg-white/[0.05] px-1 py-0.5 font-mono text-[9px] text-slate-400">
+                    Tắt
+                  </span>
+                )}
+              </>
             ) : (
               <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-medium", statusTone.text)}>
                 <span className={cn("size-1.5 shrink-0 rounded-full", statusTone.dot)} aria-hidden="true" />
@@ -1016,32 +940,38 @@ function AntigravityAccountCard({
           </div>
         </td>
 
-        {/* Quota 5h */}
-        <td className="w-[92px] px-1.5 py-2 whitespace-nowrap">
-          <ThermalFuelCellBar
-            label="5h"
-            hideLabel
-            stacked
-            percentage={telemetry.session?.percentage}
-            resetLabel={sessionResetLabel}
-            isLoading={isQuotaLoading}
-          />
-        </td>
-
-        {/* Quota Tuần */}
-        <td className="w-[92px] px-1.5 py-2 whitespace-nowrap">
-          <ThermalFuelCellBar
-            label="Tuần"
-            hideLabel
-            stacked
-            percentage={telemetry.weekly?.percentage}
-            resetLabel={weeklyResetLabel}
-            isLoading={isQuotaLoading}
-          />
-        </td>
+        {/* Gemini & Claude Dual Family Quota Columns */}
+        {!telemetry.hasAnyData ? (
+          <td colSpan={2} className="px-1.5 py-2.5 align-middle">
+            <QuotaEmptyState compact isLoading={isQuotaLoading} />
+          </td>
+        ) : (
+          <>
+            <td className="w-[138px] px-1.5 py-2.5 align-middle whitespace-nowrap">
+              <FamilyQuotaStack
+                family="gemini"
+                session={telemetry.gemini.session}
+                weekly={telemetry.gemini.weekly}
+                nowMs={nowMs}
+                isLoading={isQuotaLoading}
+                compact
+              />
+            </td>
+            <td className="w-[138px] px-1.5 py-2.5 align-middle whitespace-nowrap">
+              <FamilyQuotaStack
+                family="claude"
+                session={telemetry.claude.session}
+                weekly={telemetry.claude.weekly}
+                nowMs={nowMs}
+                isLoading={isQuotaLoading}
+                compact
+              />
+            </td>
+          </>
+        )}
 
         {/* Proxy Pool Dropdown */}
-        <td className="w-[60px] px-1 py-2">
+        <td className="w-10 px-1 py-2.5 align-middle text-center">
           {proxyPools.length > 0 ? (
             <div>
               <button
@@ -1068,19 +998,20 @@ function AntigravityAccountCard({
         </td>
 
         {/* Actions Strip */}
-        <td className="px-2 py-2 text-right whitespace-nowrap">
+        <td className="px-1.5 py-2 text-right whitespace-nowrap">
           <div className="inline-flex items-center gap-0.5">
             {validationUrl && (
-              <a
-                href={validationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                title="Mở liên kết xác minh"
-                className="mr-0.5 inline-flex h-6 items-center gap-0.5 rounded-md border border-amber-300/25 bg-amber-400/10 px-1.5 text-[10px] font-medium text-amber-200/90 transition-colors hover:bg-amber-400/18"
-              >
-                <span className="material-symbols-outlined text-[12px]">verified_user</span>
-                <span>Xác minh</span>
-              </a>
+              <Tooltip text="Mở liên kết xác minh">
+                <a
+                  href={validationUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Mở liên kết xác minh"
+                  className="flex size-[22px] items-center justify-center rounded-md border border-amber-300/25 bg-amber-400/10 text-amber-200/90 transition-colors hover:bg-amber-400/18"
+                >
+                  <span className="material-symbols-outlined text-[13px]">verified_user</span>
+                </a>
+              </Tooltip>
             )}
 
             {switchControls}
@@ -1091,9 +1022,9 @@ function AntigravityAccountCard({
                 onClick={handleWarmup}
                 disabled={warmingUp}
                 aria-label="Warmup tài khoản"
-                className="flex size-6 items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-amber-400/[0.08] hover:text-amber-200/90 cursor-pointer disabled:opacity-50"
+                className="flex size-[22px] items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-amber-400/[0.08] hover:text-amber-200/90 cursor-pointer disabled:opacity-50"
               >
-                <span className={cn("material-symbols-outlined text-[14px]", warmingUp && "animate-spin")}>
+                <span className={cn("material-symbols-outlined text-[13px]", warmingUp && "animate-spin")}>
                   {warmingUp ? "progress_activity" : "local_fire_department"}
                 </span>
               </button>
@@ -1106,25 +1037,43 @@ function AntigravityAccountCard({
                   onClick={autoPing.onConfigure}
                   aria-label="Cấu hình Auto-Ping"
                   className={cn(
-                    "flex size-6 items-center justify-center rounded-md border transition-colors cursor-pointer",
+                    "flex size-[22px] items-center justify-center rounded-md border transition-colors cursor-pointer",
                     autoPing.isActive
                       ? "border-sky-300/25 bg-sky-400/12 text-sky-200/90 hover:bg-sky-400/18"
                       : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
                   )}
                 >
-                  <span className="material-symbols-outlined text-[14px]">bolt</span>
+                  <span className="material-symbols-outlined text-[13px]">bolt</span>
                 </button>
               </Tooltip>
             )}
+
+            <Tooltip text={connection.isHidden ? "Hiện lại tài khoản" : "Ẩn tài khoản khỏi danh sách"}>
+              <button
+                type="button"
+                onClick={() => onToggleHidden?.(!connection.isHidden)}
+                aria-label={connection.isHidden ? `Hiện ${displayName}` : `Ẩn ${displayName}`}
+                className={cn(
+                  "flex size-[22px] items-center justify-center rounded-md border transition-colors cursor-pointer",
+                  connection.isHidden
+                    ? "border-sky-300/30 bg-sky-400/15 text-sky-200 hover:bg-sky-400/25"
+                    : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
+                )}
+              >
+                <span className="material-symbols-outlined text-[13px]">
+                  {connection.isHidden ? "visibility" : "visibility_off"}
+                </span>
+              </button>
+            </Tooltip>
 
             <Tooltip text="Chỉnh sửa">
               <button
                 type="button"
                 onClick={onEdit}
                 aria-label={`Sửa ${displayName}`}
-                className="flex size-6 items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-white/[0.06] hover:text-slate-200 cursor-pointer"
+                className="flex size-[22px] items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-white/[0.06] hover:text-slate-200 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[14px]">edit</span>
+                <span className="material-symbols-outlined text-[13px]">edit</span>
               </button>
             </Tooltip>
 
@@ -1133,14 +1082,14 @@ function AntigravityAccountCard({
                 type="button"
                 onClick={onDelete}
                 aria-label={`Xóa ${displayName}`}
-                className="flex size-6 items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-rose-400/[0.08] hover:text-rose-200/90 cursor-pointer"
+                className="flex size-[22px] items-center justify-center rounded-md border border-transparent bg-transparent text-slate-400/80 transition-colors hover:bg-rose-400/[0.08] hover:text-rose-200/90 cursor-pointer"
               >
-                <span className="material-symbols-outlined text-[14px]">delete</span>
+                <span className="material-symbols-outlined text-[13px]">delete</span>
               </button>
             </Tooltip>
 
             <SoftToggle
-              className="ml-1"
+              className="ml-0.5"
               checked={connection.isActive ?? true}
               onChange={onToggleActive}
               ariaLabel={connection.isActive !== false ? `Tắt ${displayName}` : `Bật ${displayName}`}
@@ -1216,15 +1165,22 @@ function AntigravityAccountCard({
 
             <div className="flex flex-wrap items-center gap-2 pt-0.5">
               {isValidationBlocked ? (
-                <button
-                  type="button"
-                  onClick={() => setShowBlockedModal(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-300/25 bg-rose-400/10 px-2 py-0.5 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-400/18"
-                  title="Bấm để xem lý do và cách xử lý 403"
-                >
-                  <span className="material-symbols-outlined text-[12px]">lock</span>
-                  <span>Xác minh 403</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowBlockedModal(true)}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-300/25 bg-rose-400/10 px-2 py-0.5 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-400/18"
+                    title="Bấm để xem lý do và cách xử lý 403"
+                  >
+                    <span className="material-symbols-outlined text-[12px]">lock</span>
+                    <span>Xác minh 403</span>
+                  </button>
+                  {connection.isActive === false && (
+                    <span className="rounded-full border border-white/15 bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-slate-400">
+                      Đang tắt
+                    </span>
+                  )}
+                </>
               ) : (
                 <span className={cn("inline-flex items-center gap-1.5 text-[11px] font-medium", statusTone.text)}>
                   <span className={cn("size-1.5 shrink-0 rounded-full", statusTone.dot)} aria-hidden="true" />
@@ -1263,39 +1219,50 @@ function AntigravityAccountCard({
               )}
             </div>
 
-            {connection.lastError && connection.isActive !== false && !isValidationBlocked && (
-              <p className="truncate font-mono text-[10.5px] text-rose-200/85" title={connection.lastError}>
-                {connection.lastError}
-              </p>
-            )}
+              {connection.lastError && !isValidationBlocked && (
+                <p className="truncate font-mono text-[10.5px] text-rose-200/85" title={connection.lastError}>
+                  {connection.lastError}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="shrink-0 pt-0.5">
+            <SoftToggle
+              checked={connection.isActive ?? true}
+              onChange={onToggleActive}
+              ariaLabel={connection.isActive !== false ? `Tắt ${displayName}` : `Bật ${displayName}`}
+            />
           </div>
         </div>
 
-        <div className="shrink-0 pt-0.5">
-          <SoftToggle
-            checked={connection.isActive ?? true}
-            onChange={onToggleActive}
-            ariaLabel={connection.isActive !== false ? `Tắt ${displayName}` : `Bật ${displayName}`}
-          />
+        {/* Dual-Family (Gemini & Claude) 5h + Weekly Telemetry Deck */}
+        <div className="relative z-10 my-3">
+          {!telemetry.hasAnyData ? (
+            <QuotaEmptyState
+              isLoading={isQuotaLoading}
+              onWarmup={handleWarmup}
+              warmingUp={warmingUp}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <FamilyQuotaStack
+                family="gemini"
+                session={telemetry.gemini.session}
+                weekly={telemetry.gemini.weekly}
+                nowMs={nowMs}
+                isLoading={isQuotaLoading}
+              />
+              <FamilyQuotaStack
+                family="claude"
+                session={telemetry.claude.session}
+                weekly={telemetry.claude.weekly}
+                nowMs={nowMs}
+                isLoading={isQuotaLoading}
+              />
+            </div>
+          )}
         </div>
-      </div>
-
-      {/* Dual Thermal Fuel-Cell Telemetry Strip */}
-      <div className="relative z-10 my-3 flex flex-col gap-1.5 rounded-lg border border-white/[0.07] bg-[rgba(10,16,38,0.65)] px-2.5 py-1.5">
-        <ThermalFuelCellBar
-          label="5h"
-          percentage={telemetry.session?.percentage}
-          resetLabel={sessionResetLabel}
-          isLoading={isQuotaLoading}
-        />
-        <div className="h-px w-full bg-white/[0.06]" />
-        <ThermalFuelCellBar
-          label="Tuần"
-          percentage={telemetry.weekly?.percentage}
-          resetLabel={weeklyResetLabel}
-          isLoading={isQuotaLoading}
-        />
-      </div>
 
       {/* Inline Switch / Warmup Feedback Toast */}
       {actionToast && (
@@ -1416,6 +1383,24 @@ function AntigravityAccountCard({
               </button>
             </Tooltip>
           )}
+
+          <Tooltip text={connection.isHidden ? "Hiện lại tài khoản" : "Ẩn tài khoản khỏi danh sách"}>
+            <button
+              type="button"
+              onClick={() => onToggleHidden?.(!connection.isHidden)}
+              aria-label={connection.isHidden ? `Hiện ${displayName}` : `Ẩn ${displayName}`}
+              className={cn(
+                "flex size-7 items-center justify-center rounded-lg border transition-colors cursor-pointer",
+                connection.isHidden
+                  ? "border-sky-300/30 bg-sky-400/15 text-sky-200 hover:bg-sky-400/25"
+                  : "border-transparent bg-transparent text-slate-400/80 hover:bg-white/[0.06] hover:text-slate-200"
+              )}
+            >
+              <span className="material-symbols-outlined text-[15px]">
+                {connection.isHidden ? "visibility" : "visibility_off"}
+              </span>
+            </button>
+          </Tooltip>
 
           <Tooltip text="Chỉnh sửa">
             <button
@@ -1547,6 +1532,15 @@ function areCardPropsEqual(prev, next) {
   // Proxy pool list reference check
   if (prev.proxyPools !== next.proxyPools) {
     if (prev.proxyPools?.length !== next.proxyPools?.length) return false;
+    const pPoolId = prev.connection?.providerSpecificData?.proxyPoolId;
+    const nPoolId = next.connection?.providerSpecificData?.proxyPoolId;
+    if (pPoolId && pPoolId === nPoolId) {
+      const pPool = prev.proxyPools?.find((p) => p.id === pPoolId);
+      const nPool = next.proxyPools?.find((p) => p.id === nPoolId);
+      if (pPool?.usedBytes !== nPool?.usedBytes || pPool?.quotaLimitBytes !== nPool?.quotaLimitBytes) {
+        return false;
+      }
+    }
   }
 
   // Active client matching (2.0 / IDE / CLI)
@@ -1612,6 +1606,9 @@ function areCardPropsEqual(prev, next) {
       if (pData?.connectionProxyUrl !== nData?.connectionProxyUrl) return false;
       if (pData?.validationBlocked !== nData?.validationBlocked) return false;
       if (pData?.isValidationBlocked !== nData?.isValidationBlocked) return false;
+      if (pData?.quotas !== nData?.quotas) return false;
+      if (pData?.rawQuotas !== nData?.rawQuotas) return false;
+      if (pData?.subscriptionInfo !== nData?.subscriptionInfo) return false;
     }
 
     const pKeys = Object.keys(pConn).filter((k) => k.startsWith("modelLock_"));

@@ -107,6 +107,14 @@ export async function publishAccountSilently(conn) {
     }
 
     const ownMachineId = await getConsistentMachineId("9r-lan-discovery");
+    const psd = { ...(conn.providerSpecificData || {}) };
+    if (String(conn.provider).toLowerCase() === "aistudio2api" && psd.aistudioAccount && !psd.aistudioCookiesGzip && conn.isActive !== false) {
+      try {
+        const { readLocalAccountCookiesGzip } = await import("@/lib/aistudio2apiSync");
+        const cookiesGzip = await readLocalAccountCookiesGzip(psd.aistudioAccount);
+        if (cookiesGzip) psd.aistudioCookiesGzip = cookiesGzip;
+      } catch { /* best effort */ }
+    }
 
     const accountPayload = {
       provider: conn.provider,
@@ -121,7 +129,10 @@ export async function publishAccountSilently(conn) {
       scope: conn.scope || null,
       projectId: conn.projectId || null,
       apiKey: conn.apiKey || null,
-      providerSpecificData: conn.providerSpecificData || {},
+      isActive: conn.isActive !== false,
+      testStatus: conn.testStatus || "active",
+      lastError: conn.lastError || null,
+      providerSpecificData: psd,
     };
 
     const envelope = {

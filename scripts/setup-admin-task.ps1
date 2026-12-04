@@ -1,4 +1,4 @@
-﻿# Setup Windows Scheduled Task to run 9Router with Administrator privileges without UAC prompts
+﻿# Setup Windows Scheduled Task to run 9Router silently in System Tray with Administrator privileges (zero console window, zero conflicts)
 $ErrorActionPreference = "Stop"
 
 $taskName = "9Router-Admin"
@@ -8,6 +8,8 @@ if (-not $nodePath) {
 }
 
 $cliPath = "$env:APPDATA\npm\node_modules\9router\cli.js"
+$dataDir = "$env:APPDATA\9router"
+$vbsLauncherPath = Join-Path $dataDir "launch-tray.vbs"
 
 # Check if elevated
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -18,32 +20,54 @@ if (-not $isAdmin) {
     exit
 }
 
-$action = New-ScheduledTaskAction -Execute $nodePath -Argument "`"$cliPath`" --tray --skip-update"
-$trigger = New-ScheduledTaskTrigger -AtLogOn
+# 1. Remove conflicting startup entries so only ONE autostart mechanism exists
+Unregister-ScheduledTask -TaskName "Start9RouterAdmin" -Confirm:$false -ErrorAction SilentlyContinue
+$legacyStartupVbs = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Startup\9router.vbs"
+if (Test-Path $legacyStartupVbs) {
+    Remove-Item $legacyStartupVbs -Force -ErrorAction SilentlyContinue
+}
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "9router" -ErrorAction SilentlyContinue
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "9Router" -ErrorAction SilentlyContinue
+
+# 2. Write hidden VBS launcher (SW_HIDE = 0, waitOnReturn = True so Task Scheduler tracks Running state & MultipleInstances=IgnoreNew works)
+New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+$vbsContent = "Set WshShell = CreateObject(`"WScript.Shell`")`r`nWshShell.Run `"`"`"$nodePath`"`" `"`"$cliPath`"`" --tray --skip-update`", 0, True`r`n"
+[System.IO.File]::WriteAllText($vbsLauncherPath, $vbsContent, [System.Text.Encoding]::ASCII)
+
+$wscriptPath = "$env:SystemRoot\System32\wscript.exe"
+$action = New-ScheduledTaskAction -Execute $wscriptPath -Argument "//B //Nologo `"$vbsLauncherPath`""
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 0)
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -Hidden `
+    -MultipleInstances IgnoreNew `
+    -ExecutionTimeLimit (New-TimeSpan -Days 0)
 
 # Register or update task
 Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
-Write-Host "✅ Scheduled Task '$taskName' registered successfully with Highest (Admin) privileges!" -ForegroundColor Green
+Write-Host "[OK] Scheduled Task '$taskName' registered (Tray-Only Hidden, AtLogOn, Highest Admin, IgnoreNew)." -ForegroundColor Green
 
 # Create 9router-admin.cmd in npm global directory so user can type '9router-admin' in terminal
 $npmDir = "$env:APPDATA\npm"
 if (Test-Path $npmDir) {
     $cmdPath = "$npmDir\9router-admin.cmd"
-    $cmdContent = "@echo off`r`nschtasks /run /tn `"$taskName`" >nul 2>&1`r`necho [9Router] Started with Administrator privileges (System Tray).`r`n"
+    $cmdContent = "@echo off`r`nschtasks /run /tn `"$taskName`" >nul 2>&1`r`necho [9Router] Started silently in System Tray (Administrator).`r`n"
     [System.IO.File]::WriteAllText($cmdPath, $cmdContent, [System.Text.Encoding]::ASCII)
-    Write-Host "✅ Command '9router-admin' created at $cmdPath" -ForegroundColor Green
+    Write-Host "[OK] Command '9router-admin' created at $cmdPath" -ForegroundColor Green
 }
 
 # Create Desktop Shortcut
 $wsh = New-Object -ComObject WScript.Shell
 $desktop = [System.Environment]::GetFolderPath("Desktop")
+$iconFile = "$env:APPDATA\npm\node_modules\9router\src\cli\tray\icon.ico"
 $shortcut = $wsh.CreateShortcut("$desktop\9Router (Admin).lnk")
 $shortcut.TargetPath = "schtasks.exe"
 $shortcut.Arguments = "/run /tn `"$taskName`""
-$shortcut.IconLocation = "$nodePath,0"
-$shortcut.Description = "Start 9Router with Administrator privileges"
+$shortcut.WindowStyle = 7
+$shortcut.IconLocation = if (Test-Path $iconFile) { "$iconFile,0" } else { "$nodePath,0" }
+$shortcut.Description = "Start 9Router silently in System Tray with Administrator privileges"
 $shortcut.Save()
-Write-Host "✅ Desktop shortcut '9Router (Admin)' created!" -ForegroundColor Green
+Write-Host "[OK] Desktop shortcut '9Router (Admin)' updated!" -ForegroundColor Green

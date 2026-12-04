@@ -250,6 +250,27 @@ export function useConnectionQuickActions({
     [fetchConnections, page],
   );
 
+  const handleToggleConnectionHidden = useCallback(
+    async (id, isHidden) => {
+      setTogglingId(id);
+      try {
+        const res = await fetch(`/api/providers/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isHidden }),
+        });
+        if (res.ok) {
+          await reconcileConnectionsPage(fetchConnections, page);
+        }
+      } catch (error) {
+        console.error("Error updating connection hidden state:", error);
+      } finally {
+        setTogglingId(null);
+      }
+    },
+    [fetchConnections, page],
+  );
+
   const handleUpdateConnection = useCallback(
     async (formData) => {
       if (!selectedConnection?.id) return;
@@ -372,6 +393,7 @@ export function useConnectionQuickActions({
     handleViewCodexResetCredits,
     handleDeleteConnection,
     handleToggleConnectionActive,
+    handleToggleConnectionHidden,
     handleUpdateConnection,
     handleSaveAutoPing,
     handleDisableDepleted,
