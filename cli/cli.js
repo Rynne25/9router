@@ -1055,16 +1055,54 @@ function startServer(updatePromise) {
           isShuttingDown = true;
           const { clearScreen } = require("./src/cli/utils/display");
           clearScreen();
-          const targetTarball = `https://github.com/${GITHUB_REPO}/releases/download/v${latestVersion}/9router-${latestVersion}.tgz`;
-          console.log(`\n⬆  Cập nhật 9Router: v${pkg.version} → v${latestVersion}\n`);
-          console.log(`Chạy lệnh này sau khi thoát để cập nhật:\n`);
-          console.log(`   \x1b[33mnpm install -g ${targetTarball}\x1b[0m\n`);
-          console.log(`Hoặc nếu đã tải file .tgz về máy:\n`);
-          console.log(`   \x1b[33mnpm install -g ./9router-${latestVersion}.tgz\x1b[0m\n`);
+          const targetTarball = `https://github.com/${GITHUB_REPO}/releases/latest/download/9router.tgz`;
+          console.log(`\n⬆  Đang tự động cập nhật 9Router: v${pkg.version} → v${latestVersion}\n`);
+          console.log(`🛑 Đang dừng server hiện tại để cập nhật an toàn...`);
+
+          try { process.stdin.pause(); } catch {}
           cleanup();
           await killAllAppProcesses(port);
           await killProcessOnPort(port);
-          setTimeout(() => process.exit(0), 200);
+          await waitForPortFree(port, { timeoutMs: 4000, intervalMs: 150 });
+          await new Promise((r) => setTimeout(r, 600));
+
+          const isWin = process.platform === "win32";
+          const npmCmd = isWin ? "npm.cmd" : "npm";
+          let updated = false;
+
+          for (let attempt = 1; attempt <= 2; attempt++) {
+            console.log(`\n📦 Đang tải và cài đặt v${latestVersion} (lần ${attempt}/2)...\n`);
+            try {
+              execSync(`${npmCmd} install -g ${targetTarball} --prefer-online`, {
+                cwd: os.tmpdir(),
+                stdio: "inherit",
+                windowsHide: false,
+              });
+              updated = true;
+              break;
+            } catch {
+              if (attempt < 2) {
+                console.log("\n⚠️  Gặp lỗi khóa file, đang đợi giải phóng handle để thử lại...");
+                await new Promise((r) => setTimeout(r, 2000));
+              }
+            }
+          }
+
+          if (!updated) {
+            console.error("\n❌ Tự động cập nhật thất bại. Nếu đang thiếu quyền, hãy mở terminal bằng Run as Administrator rồi chạy: 9router update");
+            process.exit(1);
+          }
+
+          console.log(`\n✅ Đã cập nhật 9Router lên v${latestVersion} thành công!`);
+          console.log("🚀 Đang khởi động lại 9Router...\n");
+          const relaunched = spawn(isWin ? "9router.cmd" : "9router", ["--skip-update", "-p", port.toString()], {
+            detached: true,
+            stdio: "ignore",
+            windowsHide: true,
+            shell: isWin,
+          });
+          relaunched.unref();
+          setTimeout(() => process.exit(0), 250);
           return;
         } else if (choice === "web") {
           openBrowser(url);
