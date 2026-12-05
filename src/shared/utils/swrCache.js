@@ -4,13 +4,25 @@ const cacheStore = new Map();
 const inFlightStore = new Map();
 const subscribersStore = new Map();
 
+// Guard against parent layout useEffect populating cacheStore before child page
+// selective hydration finishes on initial page load (prevents React #418).
+let hydrationSettled = false;
+if (typeof window !== "undefined") {
+  setTimeout(() => {
+    hydrationSettled = true;
+  }, 450);
+}
+
 /**
  * Read cached data synchronously for instant initial state on tab switches.
+ * Returns undefined during initial SSR/selective-hydration window so SSR and
+ * client initial render always match.
  * @param {string} key
  * @param {number} [maxAgeMs=Infinity]
  * @returns {any}
  */
 export function getCachedData(key, maxAgeMs = Infinity) {
+  if (typeof window === "undefined" || !hydrationSettled) return undefined;
   const entry = cacheStore.get(key);
   if (!entry) return undefined;
   if (Number.isFinite(maxAgeMs) && Date.now() - entry.updatedAt > maxAgeMs) {

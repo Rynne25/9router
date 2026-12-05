@@ -372,10 +372,21 @@ export default function ConnectionsCard({ providerId, isOAuth, loginProviderId =
   };
 
   const handleToggleActive = async (id, isActive) => {
+    let prevActive;
+    setConnections((current) => {
+      const match = current.find((c) => c.id === id);
+      prevActive = match ? match.isActive : !isActive;
+      return current.map((c) => (c.id === id ? { ...c, isActive } : c));
+    });
     try {
       const res = await fetch(`/api/providers/${id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ isActive }) });
-      if (res.ok) setConnections((prev) => prev.map((c) => c.id === id ? { ...c, isActive } : c));
-    } catch (e) { console.log("toggle error:", e); }
+      if (!res.ok) {
+        setConnections((curr) => curr.map((c) => (c.id === id ? { ...c, isActive: prevActive } : c)));
+      }
+    } catch (e) {
+      console.log("toggle error:", e);
+      setConnections((curr) => curr.map((c) => (c.id === id ? { ...c, isActive: prevActive } : c)));
+    }
   };
 
   const handleUpdateProxy = async (connId, proxyPoolId) => {

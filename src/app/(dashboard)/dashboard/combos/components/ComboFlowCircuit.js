@@ -268,45 +268,27 @@ export default function ComboFlowCircuit({
 
   return (
     <section
-      className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] min-w-0 [touch-action:pan-y]"
-      aria-label="Mạch điều phối quang học Combo"
+      className="v25-bento overflow-hidden min-w-0 [touch-action:pan-y]"
+      aria-label="Mạch điều phối Combo"
     >
-      {/* Signature Prismatic Edge Sheens */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-
-      {/* Subtle Optical Dot Matrix & Luminous Refraction */}
+      {/* Subtle Dot Matrix */}
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.26] transform-gpu"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.16] transform-gpu"
         aria-hidden="true"
       >
         <defs>
           <pattern id={gridPatternId} width="24" height="24" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.8" fill="rgba(186,230,253,0.18)" />
+            <circle cx="1" cy="1" r="0.8" fill="rgba(255,255,255,0.18)" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill={`url(#${gridPatternId})`} />
       </svg>
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 52% 65% at 48% 50%, rgba(56,189,248,0.12), transparent 74%), radial-gradient(ellipse 36% 52% at 86% 24%, rgba(52,211,153,0.10), transparent 70%), radial-gradient(ellipse 38% 55% at 86% 80%, rgba(129,140,248,0.11), transparent 72%)",
-        }}
-        aria-hidden="true"
-      />
 
       <div className="relative z-10 flex flex-col gap-3.5 p-4 sm:p-5">
         {/* 1. Optical Circuit Header & Combo Selector Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/22 bg-sky-400/[0.09] text-sky-200">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.05] text-zinc-200">
               <span className="material-symbols-outlined text-[15px]">hub</span>
             </span>
             <div className="flex flex-wrap items-center gap-2 min-w-0">

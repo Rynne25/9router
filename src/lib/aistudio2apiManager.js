@@ -6,11 +6,15 @@ import { spawn, execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { DATA_DIR } from "@/lib/dataDir.js";
 import { getSettings, updateSettings } from "@/lib/localDb";
+import { resolveInteractiveUserEnv, getChromiumBrowserCandidates } from "@/lib/chromeProfileScanner.js";
 
 const execFileAsync = promisify(execFile);
 
-const GITHUB_RELEASE_LATEST_API = "https://api.github.com/repos/Mag1cFall/AIStudio2API/releases/latest";
-const GITHUB_RELEASE_TAG_API = "https://api.github.com/repos/Mag1cFall/AIStudio2API/releases/tags";
+const GITHUB_REPO = "Mag1cFall/AIStudio2API";
+const GITHUB_WEB_BASE = `https://github.com/${GITHUB_REPO}`;
+const GITHUB_RELEASE_LATEST_WEB = `${GITHUB_WEB_BASE}/releases/latest`;
+const GITHUB_RELEASE_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+const GITHUB_RELEASE_TAG_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/tags`;
 const DEFAULT_ORIGIN = "http://127.0.0.1:2048";
 
 export const AISTUDIO_DIR = path.join(DATA_DIR, "aistudio2api");
@@ -270,47 +274,332 @@ function findExtractedBinary(rootDir, binName) {
   return null;
 }
 
-async function downloadFileWithProgress(url, destPath, onProgress) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 180_000);
-  try {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "9router-aistudio2api-installer" },
-      redirect: "follow",
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`Tải về thất bại (HTTP ${res.status})`);
-    }
-    const total = Number(res.headers.get("content-length") || 0);
-    const reader = res.body?.getReader();
-    if (!reader) {
-      const buf = Buffer.from(await res.arrayBuffer());
-      fs.writeFileSync(destPath, buf);
-      onProgress?.(1);
-      return;
-    }
+function buildDirectAssetCandidates(tag) {
+  const cleanTag = String(tag || "").trim();
+  if (!cleanTag) return [];
+  const base = `${GITHUB_WEB_BASE}/releases/download/${encodeURIComponent(cleanTag)}`;
+  const platform = process.platform;
+  const arch = process.arch;
 
-    const fileStream = fs.createWriteStream(destPath);
-    let received = 0;
+  const names = [];
+  if (platform === "win32") {
+    if (arch === "arm64") {
+      names.push(`aistudio2api-${cleanTag}-windows-arm64.zip`, `aistudio2api-${cleanTag}-windows-amd64.zip`);
+    } else {
+      names.push(`aistudio2api-${cleanTag}-windows-amd64.zip`);
+    }
+  } else if (platform === "darwin") {
+    if (arch === "arm64") {
+      names.push(
+        `aistudio2api-${cleanTag}-darwin-arm64.tar.gz`,
+        `aistudio2api-${cleanTag}-darwin-universal.zip`,
+        `aistudio2api-${cleanTag}-darwin-amd64.tar.gz`
+      );
+    } else {
+      names.push(
+        `aistudio2api-${cleanTag}-darwin-amd64.tar.gz`,
+        `aistudio2api-${cleanTag}-darwin-universal.zip`
+      );
+    }
+  } else {
+    if (arch === "arm64") {
+      names.push(`aistudio2api-${cleanTag}-linux-arm64.tar.gz`, `aistudio2api-${cleanTag}-linux-amd64.tar.gz`);
+    } else {
+      names.push(`aistudio2api-${cleanTag}-linux-amd64.tar.gz`);
+    }
+  }
+
+  return names.map((name) => ({
+    name,
+    browser_download_url: `${base}/${encodeURIComponent(name)}`,
+  }));
+}
+
+function parseExpandedAssetsHtml(html) {
+  const assets = [];
+  const seen = new Set();
+  const regex = /href="(\/Mag1cFall\/AIStudio2API\/releases\/download\/[^"]+)"/gi;
+  let match;
+  while ((match = regex.exec(String(html || ""))) !== null) {
+    const relPath = match[1];
+    if (seen.has(relPath)) continue;
+    seen.add(relPath);
+    const name = decodeURIComponent(relPath.split("/").pop() || "");
+    if (!name) continue;
+    assets.push({
+      name,
+      browser_download_url: `https://github.com${relPath}`,
+    });
+  }
+  return assets;
+}
+
+/**
+ * Resolve latest/requested AIStudio2API release WITHOUT hitting api.github.com's
+ * 60 req/hr unauthenticated rate limit (HTTP 403).
+ *
+ * Strategy:
+ * 1. Follow HTTP redirect of github.com/.../releases/latest -> tag (zero API rate limit)
+ * 2. Fetch lightweight HTML /releases/expanded_assets/<tag> to list exact release assets
+ * 3. Predict standard asset URLs for <tag> if HTML layout changes
+ * 4. Final fallback: api.github.com (with optional GITHUB_TOKEN if configured)
+ */
+export async function resolveAIStudio2ApiRelease(version = "latest", { githubToken = process.env.GITHUB_TOKEN || "" } = {}) {
+  let tag = version && version !== "latest" ? String(version).trim() : null;
+  const errors = [];
+
+  // Tier 1: Zero-rate-limit tag resolution via GitHub Web redirect
+  if (!tag) {
     try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          received += value.byteLength;
-          fileStream.write(value);
-          if (total > 0) {
-            onProgress?.(Math.min(1, received / total));
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const res = await fetch(GITHUB_RELEASE_LATEST_WEB, {
+          method: "GET",
+          redirect: "manual",
+          headers: { "User-Agent": "9router-aistudio2api-installer" },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        const loc = res.headers.get("location") || res.url || "";
+        const tagMatch = loc.match(/\/releases\/tag\/([^/?#]+)/i);
+        if (tagMatch?.[1]) {
+          tag = decodeURIComponent(tagMatch[1]);
+        } else if (res.ok) {
+          // Some proxies auto-follow redirects; parse final URL or canonical link
+          const finalMatch = String(res.url || "").match(/\/releases\/tag\/([^/?#]+)/i);
+          if (finalMatch?.[1]) {
+            tag = decodeURIComponent(finalMatch[1]);
+          } else {
+            const html = await res.text().catch(() => "");
+            const htmlMatch = html.match(/\/Mag1cFall\/AIStudio2API\/releases\/tag\/([^"'/?#\s]+)/i);
+            if (htmlMatch?.[1]) tag = decodeURIComponent(htmlMatch[1]);
           }
         }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      errors.push(`GitHub web redirect: ${err.message}`);
+    }
+  }
+
+  // Tier 2: Zero-rate-limit asset listing via /releases/expanded_assets/<tag>
+  if (tag) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15_000);
+      try {
+        const expUrl = `${GITHUB_WEB_BASE}/releases/expanded_assets/${encodeURIComponent(tag)}`;
+        const expRes = await fetch(expUrl, {
+          headers: {
+            "User-Agent": "9router-aistudio2api-installer",
+            Accept: "text/html",
+          },
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (expRes.ok) {
+          const html = await expRes.text();
+          const assets = parseExpandedAssetsHtml(html);
+          const asset = selectReleaseAsset(assets);
+          if (asset?.browser_download_url) {
+            return { tag, asset, source: "github-web-expanded" };
+          }
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      errors.push(`expanded_assets: ${err.message}`);
+    }
+
+    // Tier 3: Predict direct asset URL for the resolved tag (HEAD check or direct download)
+    const directCandidates = buildDirectAssetCandidates(tag);
+    if (directCandidates.length > 0) {
+      return { tag, asset: directCandidates[0], fallbackAssets: directCandidates.slice(1), source: "github-web-direct" };
+    }
+  }
+
+  // Tier 4: Fallback to GitHub REST API (uses optional GITHUB_TOKEN to avoid 403)
+  const apiUrl =
+    tag
+      ? `${GITHUB_RELEASE_TAG_API}/${encodeURIComponent(tag)}`
+      : GITHUB_RELEASE_LATEST_API;
+  const apiHeaders = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "9router-aistudio2api-installer",
+  };
+  if (githubToken && String(githubToken).trim()) {
+    apiHeaders.Authorization = `Bearer ${String(githubToken).trim()}`;
+  }
+
+  const relRes = await fetch(apiUrl, {
+    headers: apiHeaders,
+    cache: "no-store",
+  });
+  if (!relRes.ok) {
+    const rateHint =
+      relRes.status === 403
+        ? " (GitHub tạm giới hạn IP — hãy thử lại sau vài phút hoặc chọn 'Cài từ file .zip/.exe thủ công')"
+        : "";
+    const detail = errors.length ? ` [${errors.join("; ")}]` : "";
+    throw new Error(`Không thể truy vấn bản phát hành AIStudio2API (HTTP ${relRes.status})${rateHint}${detail}`);
+  }
+
+  const release = await relRes.json();
+  const resolvedTag = release.tag_name || tag || version;
+  const asset = selectReleaseAsset(release.assets || []);
+  if (!asset?.browser_download_url) {
+    throw new Error(`Không tìm thấy gói cài đặt phù hợp cho ${process.platform}/${process.arch}`);
+  }
+  return { tag: resolvedTag, asset, source: "github-api" };
+}
+
+function validateArchiveHeader(filePath, fileName) {
+  if (!fs.existsSync(filePath)) {
+    throw new Error("Tệp tải về không tồn tại sau khi lưu (có thể bị phần mềm diệt virus xóa).");
+  }
+  const stat = fs.statSync(filePath);
+  if (stat.size < 65_536) {
+    throw new Error(`Tệp tải về quá nhỏ (${stat.size} bytes) — mạng hoặc proxy có thể trả về trang lỗi thay vì gói cài đặt.`);
+  }
+  const fd = fs.openSync(filePath, "r");
+  const header = Buffer.alloc(4);
+  try {
+    fs.readSync(fd, header, 0, 4, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  const lower = String(fileName || filePath).toLowerCase();
+  if (lower.endsWith(".zip")) {
+    // ZIP magic: PK\x03\x04
+    if (!(header[0] === 0x50 && header[1] === 0x4b && header[2] === 0x03 && header[3] === 0x04)) {
+      throw new Error("Tệp .zip tải về bị hỏng hoặc không đúng định dạng (có thể bị tường lửa/mạng chặn).");
+    }
+  } else if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) {
+    // GZIP magic: 1f 8b
+    if (!(header[0] === 0x1f && header[1] === 0x8b)) {
+      throw new Error("Tệp .tar.gz tải về bị hỏng hoặc không đúng định dạng.");
+    }
+  }
+}
+
+function validateExecutableBinary(binPath) {
+  if (!fs.existsSync(binPath)) {
+    const err = new Error(
+      `Tệp ${BIN_NAME} bị xóa ngay sau khi cài đặt — Windows Defender / phần mềm diệt virus có thể đã cách ly. Hãy thêm thư mục "${AISTUDIO_DIR}" vào danh sách loại trừ (Exclusion) rồi thử lại.`
+    );
+    err.code = "ANTIVIRUS_BLOCKED";
+    throw err;
+  }
+  const stat = fs.statSync(binPath);
+  if (stat.size < 256_000) {
+    throw new Error(`Tệp nhị phân ${BIN_NAME} không hợp lệ (${stat.size} bytes).`);
+  }
+  const fd = fs.openSync(binPath, "r");
+  const magic = Buffer.alloc(4);
+  try {
+    fs.readSync(fd, magic, 0, 4, 0);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (process.platform === "win32") {
+    // MZ header
+    if (!(magic[0] === 0x4d && magic[1] === 0x5a)) {
+      throw new Error(`Tệp ${BIN_NAME} không phải tệp thực thi Windows hợp lệ.`);
+    }
+  } else if (process.platform === "linux") {
+    if (!(magic[0] === 0x7f && magic[1] === 0x45 && magic[2] === 0x4c && magic[3] === 0x46)) {
+      throw new Error(`Tệp ${BIN_NAME} không phải tệp thực thi Linux ELF hợp lệ.`);
+    }
+  }
+}
+
+async function extractArchiveSafely(archivePath, extractDir, fileName) {
+  const lower = String(fileName || archivePath).toLowerCase();
+  if (lower.endsWith(".zip")) {
+    if (process.platform === "win32") {
+      // Prefer built-in bsdtar (tar.exe) on Windows 10/11: faster & immune to PowerShell policy/profile errors
+      try {
+        await execFileAsync("tar.exe", ["-xf", archivePath, "-C", extractDir], {
+          timeout: 60_000,
+          windowsHide: true,
+        });
+        return;
+      } catch {
+        // Fallback to PowerShell Expand-Archive
+        const psScript = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`;
+        await execFileAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript], {
+          timeout: 90_000,
+          windowsHide: true,
+        });
+        return;
+      }
+    }
+    await execFileAsync("unzip", ["-o", archivePath, "-d", extractDir], { timeout: 60_000 });
+    return;
+  }
+
+  if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) {
+    await execFileAsync("tar", ["-xzf", archivePath, "-C", extractDir], { timeout: 60_000 });
+    return;
+  }
+
+  throw new Error(`Định dạng tệp không được hỗ trợ: ${fileName}`);
+}
+
+async function downloadFileWithProgress(url, destPath, onProgress) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 180_000);
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "9router-aistudio2api-installer" },
+        redirect: "follow",
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        throw new Error(`Tải về thất bại (HTTP ${res.status})`);
+      }
+      const total = Number(res.headers.get("content-length") || 0);
+      const reader = res.body?.getReader();
+      if (!reader) {
+        const buf = Buffer.from(await res.arrayBuffer());
+        fs.writeFileSync(destPath, buf);
+        onProgress?.(1);
+        return;
+      }
+
+      const fileStream = fs.createWriteStream(destPath);
+      let received = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value) {
+            received += value.byteLength;
+            fileStream.write(value);
+            if (total > 0) {
+              onProgress?.(Math.min(1, received / total));
+            }
+          }
+        }
+      } finally {
+        await new Promise((resolve) => fileStream.end(resolve));
+      }
+      return;
+    } catch (err) {
+      lastError = err;
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 900));
       }
     } finally {
-      await new Promise((resolve) => fileStream.end(resolve));
+      clearTimeout(timeout);
     }
-  } finally {
-    clearTimeout(timeout);
   }
+  throw lastError || new Error("Tải tệp AIStudio2API thất bại.");
 }
 
 export async function installAIStudio2Api({ version = "latest", force = false } = {}) {
@@ -332,7 +621,7 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
   setInstallState({
     installStage: "checking",
     installProgress: 5,
-    installMessage: "Đang kiểm tra bản phát hành AIStudio2API mới nhất trên GitHub...",
+    installMessage: "Đang kiểm tra bản phát hành AIStudio2API mới nhất (không qua API rate-limit)...",
     installError: null,
   });
 
@@ -342,30 +631,47 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
     ensureDir(TMP_DIR);
 
     try {
-      const apiUrl =
-        version && version !== "latest"
-          ? `${GITHUB_RELEASE_TAG_API}/${encodeURIComponent(version)}`
-          : GITHUB_RELEASE_LATEST_API;
+      const resolvedRelease = await resolveAIStudio2ApiRelease(version);
+      const { tag } = resolvedRelease;
+      const candidateAssets = [resolvedRelease.asset, ...(resolvedRelease.fallbackAssets || [])].filter(Boolean);
+      let downloadedAsset = null;
+      let archivePath = null;
+      let lastDownloadErr = null;
 
-      const relRes = await fetch(apiUrl, {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "9router-aistudio2api-installer",
-        },
-        cache: "no-store",
-      });
-      if (!relRes.ok) {
-        throw new Error(`Không thể truy vấn GitHub Releases (HTTP ${relRes.status})`);
+      for (const candidate of candidateAssets) {
+        const targetArchive = path.join(TMP_DIR, candidate.name);
+        setInstallState({
+          installStage: "downloading",
+          installProgress: 12,
+          installMessage: `Đang tải ${candidate.name} (${tag})...`,
+        });
+        try {
+          await downloadFileWithProgress(candidate.browser_download_url, targetArchive, (ratio) => {
+            const pct = Math.round(12 + ratio * 63);
+            setInstallState({
+              installStage: "downloading",
+              installProgress: pct,
+              installMessage: `Đang tải ${candidate.name}... ${Math.round(ratio * 100)}%`,
+            });
+          });
+          validateArchiveHeader(targetArchive, candidate.name);
+          downloadedAsset = candidate;
+          archivePath = targetArchive;
+          break;
+        } catch (err) {
+          lastDownloadErr = err;
+          try {
+            if (fs.existsSync(targetArchive)) fs.unlinkSync(targetArchive);
+          } catch {
+            /* ignore */
+          }
+        }
       }
 
-      const release = await relRes.json();
-      const tag = release.tag_name || version;
-      const asset = selectReleaseAsset(release.assets || []);
-      if (!asset?.browser_download_url) {
-        throw new Error(`Không tìm thấy gói cài đặt phù hợp cho ${process.platform}/${process.arch}`);
+      if (!downloadedAsset || !archivePath) {
+        throw lastDownloadErr || new Error("Không thể tải gói cài đặt AIStudio2API.");
       }
 
-      const archivePath = path.join(TMP_DIR, asset.name);
       const extractDir = path.join(TMP_DIR, "extract");
       if (fs.existsSync(extractDir)) {
         fs.rmSync(extractDir, { recursive: true, force: true });
@@ -373,41 +679,12 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
       ensureDir(extractDir);
 
       setInstallState({
-        installStage: "downloading",
-        installProgress: 12,
-        installMessage: `Đang tải ${asset.name} (${tag})...`,
-      });
-
-      await downloadFileWithProgress(asset.browser_download_url, archivePath, (ratio) => {
-        const pct = Math.round(12 + ratio * 63);
-        setInstallState({
-          installStage: "downloading",
-          installProgress: pct,
-          installMessage: `Đang tải ${asset.name}... ${Math.round(ratio * 100)}%`,
-        });
-      });
-
-      setInstallState({
         installStage: "extracting",
         installProgress: 80,
         installMessage: "Đang giải nén tệp cài đặt...",
       });
 
-      if (asset.name.endsWith(".zip")) {
-        if (process.platform === "win32") {
-          const psScript = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`;
-          await execFileAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", psScript], {
-            timeout: 60_000,
-            windowsHide: true,
-          });
-        } else {
-          await execFileAsync("unzip", ["-o", archivePath, "-d", extractDir], { timeout: 60_000 });
-        }
-      } else if (asset.name.endsWith(".tar.gz")) {
-        await execFileAsync("tar", ["-xzf", archivePath, "-C", extractDir], { timeout: 60_000 });
-      } else {
-        throw new Error(`Định dạng tệp không được hỗ trợ: ${asset.name}`);
-      }
+      await extractArchiveSafely(archivePath, extractDir, downloadedAsset.name);
 
       setInstallState({
         installStage: "configuring",
@@ -417,20 +694,31 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
 
       const foundBin = findExtractedBinary(extractDir, BIN_NAME);
       if (!foundBin) {
-        throw new Error(`Không tìm thấy ${BIN_NAME} sau khi giải nén`);
+        const err = new Error(
+          `Không tìm thấy ${BIN_NAME} sau khi giải nén (Windows Defender / Antivirus có thể đã chặn). Hãy thêm "${AISTUDIO_DIR}" vào danh sách loại trừ rồi thử lại.`
+        );
+        err.code = "ANTIVIRUS_BLOCKED";
+        throw err;
       }
 
       if (fs.existsSync(MANAGED_BIN_PATH)) {
-        fs.unlinkSync(MANAGED_BIN_PATH);
+        try {
+          fs.unlinkSync(MANAGED_BIN_PATH);
+        } catch (unlinkErr) {
+          throw new Error(`Không thể ghi đè ${BIN_NAME} (tệp đang được tiến trình khác sử dụng): ${unlinkErr.message}`);
+        }
       }
       fs.copyFileSync(foundBin, MANAGED_BIN_PATH);
       if (process.platform !== "win32") {
         fs.chmodSync(MANAGED_BIN_PATH, 0o755);
       }
 
+      validateExecutableBinary(MANAGED_BIN_PATH);
+
       writeInstallMeta({
         version: tag,
-        assetName: asset.name,
+        assetName: downloadedAsset.name,
+        releaseSource: resolvedRelease.source,
         installedAt: new Date().toISOString(),
         platform: process.platform,
         arch: process.arch,
@@ -471,6 +759,71 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
 
   g.installPromise = run;
   return run;
+}
+
+/**
+ * Manual offline fallback: install AIStudio2API from a local .zip/.tar.gz or binary path.
+ */
+export async function installAIStudio2ApiFromLocalFile(filePath) {
+  const cleanPath = String(filePath || "").trim().replace(/^["']|["']$/g, "");
+  if (!cleanPath || !fs.existsSync(cleanPath)) {
+    throw new Error("Không tìm thấy tệp cục bộ đã chọn.");
+  }
+
+  ensureDir(AISTUDIO_DIR);
+  ensureDir(MANAGED_AUTH_DIR);
+  ensureDir(TMP_DIR);
+
+  const lower = cleanPath.toLowerCase();
+  if (lower.endsWith(".zip") || lower.endsWith(".tar.gz") || lower.endsWith(".tgz")) {
+    validateArchiveHeader(cleanPath, path.basename(cleanPath));
+    const extractDir = path.join(TMP_DIR, "manual-extract");
+    if (fs.existsSync(extractDir)) fs.rmSync(extractDir, { recursive: true, force: true });
+    ensureDir(extractDir);
+    await extractArchiveSafely(cleanPath, extractDir, path.basename(cleanPath));
+    const foundBin = findExtractedBinary(extractDir, BIN_NAME);
+    if (!foundBin) {
+      throw new Error(`Không tìm thấy ${BIN_NAME} bên trong tệp nén.`);
+    }
+    if (fs.existsSync(MANAGED_BIN_PATH)) fs.unlinkSync(MANAGED_BIN_PATH);
+    fs.copyFileSync(foundBin, MANAGED_BIN_PATH);
+    try {
+      fs.rmSync(extractDir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
+  } else {
+    if (fs.existsSync(MANAGED_BIN_PATH)) fs.unlinkSync(MANAGED_BIN_PATH);
+    fs.copyFileSync(cleanPath, MANAGED_BIN_PATH);
+  }
+
+  if (process.platform !== "win32") {
+    fs.chmodSync(MANAGED_BIN_PATH, 0o755);
+  }
+  validateExecutableBinary(MANAGED_BIN_PATH);
+
+  writeInstallMeta({
+    version: "manual",
+    assetName: path.basename(cleanPath),
+    releaseSource: "manual-local",
+    installedAt: new Date().toISOString(),
+    platform: process.platform,
+    arch: process.arch,
+    binPath: MANAGED_BIN_PATH,
+  });
+
+  setInstallState({
+    installStage: "done",
+    installProgress: 100,
+    installMessage: "Đã cài đặt AIStudio2API từ tệp cục bộ thành công.",
+    installError: null,
+  });
+
+  return {
+    ok: true,
+    binPath: MANAGED_BIN_PATH,
+    version: "manual",
+  };
 }
 
 export async function startAIStudio2Api({
@@ -526,6 +879,7 @@ export async function startAIStudio2Api({
     installError: null,
   });
 
+  const childEnv = resolveInteractiveUserEnv(process.env);
   const outFd = fs.openSync(LOG_FILE, "a");
   let child;
   try {
@@ -534,8 +888,22 @@ export async function startAIStudio2Api({
       detached: true,
       windowsHide: true,
       stdio: ["ignore", outFd, outFd],
-      env: { ...process.env },
+      env: childEnv,
     });
+  } catch (spawnErr) {
+    const isAvBlock =
+      spawnErr?.code === "EACCES" ||
+      spawnErr?.code === "EPERM" ||
+      spawnErr?.code === "UNKNOWN" ||
+      /virus|unwanted|225|operation did not complete/i.test(String(spawnErr?.message || ""));
+    if (isAvBlock) {
+      const err = new Error(
+        `Windows Defender hoặc phần mềm diệt virus đã chặn khởi chạy ${BIN_NAME}. Hãy thêm thư mục "${workDir}" vào danh sách loại trừ (Exclusion) rồi thử lại.`
+      );
+      err.code = "ANTIVIRUS_BLOCKED";
+      throw err;
+    }
+    throw spawnErr;
   } finally {
     try {
       fs.closeSync(outFd);
@@ -543,6 +911,11 @@ export async function startAIStudio2Api({
       /* ignore */
     }
   }
+
+  let spawnAsyncError = null;
+  child.once("error", (err) => {
+    spawnAsyncError = err;
+  });
 
   if (!child.pid) {
     throw new Error("Không thể khởi tạo tiến trình AIStudio2API.");
@@ -561,9 +934,15 @@ export async function startAIStudio2Api({
   const deadline = Date.now() + 18_000;
   let probe = null;
   while (Date.now() < deadline) {
+    if (spawnAsyncError) {
+      clearPid();
+      throw new Error(`Không thể chạy AIStudio2API: ${spawnAsyncError.message}`);
+    }
     if (exited) {
       clearPid();
-      throw new Error(`AIStudio2API đã thoát sớm (mã ${exitCode ?? "unknown"}). Kiểm tra log tại ${LOG_FILE}`);
+      const tailLog = readAIStudio2ApiLogs(12).trim();
+      const logHint = tailLog ? ` — Chi tiết log:\n${tailLog}` : ` (xem log tại ${LOG_FILE})`;
+      throw new Error(`AIStudio2API đã thoát sớm (mã ${exitCode ?? "unknown"})${logHint}`);
     }
     probe = await probeAIStudio2Api(addr.origin, 1200);
     if (probe.running) break;
@@ -715,6 +1094,9 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
   const probe = await probeAIStudio2Api(addr.origin, 1800);
   const meta = readInstallMeta();
 
+  const userEnv = resolveInteractiveUserEnv(process.env);
+  const chromeCandidate = getChromiumBrowserCandidates(userEnv).find((b) => b.id === "chrome");
+
   return {
     origin: addr.origin,
     isLoopback: addr.isLoopback,
@@ -722,6 +1104,7 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
     managedInstalled: fs.existsSync(MANAGED_BIN_PATH),
     binPath: resolved.binPath,
     binSource: resolved.source,
+    aistudioDir: AISTUDIO_DIR,
     running: probe.running,
     managedPid,
     isExternalRunning: Boolean(probe.running && !managedPid),
@@ -730,6 +1113,11 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
     camoufoxReady: Boolean(probe.status?.camoufox?.ready),
     camoufoxPreparing: Boolean(probe.status?.camoufox?.preparing),
     serviceStatus: probe.status,
+    diagnostics: {
+      runtimeUser: userEnv.USERNAME || userEnv.USER || null,
+      localAppData: userEnv.LOCALAPPDATA || null,
+      chromeUserDataExists: Boolean(chromeCandidate?.userDataDir && fs.existsSync(chromeCandidate.userDataDir)),
+    },
     ...getInstallProgressState(),
   };
 }

@@ -56,41 +56,25 @@ function UsageContent() {
 
   return (
     <div className="flex min-w-0 flex-col gap-5 px-1 sm:px-0">
-      {/* Obsidian Prism Glass Telemetry Hero Banner */}
-      <section className="glass-panel-elevated relative overflow-hidden rounded-2xl p-4 sm:p-5">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-sky-400/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-56 rounded-full bg-indigo-500/12 blur-3xl"
-        />
-
+      {/* V25 Obsidian Carbon Telemetry Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 sm:p-5">
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-400/12 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.18)]">
-                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                Telemetry Trực tiếp
-              </span>
-              <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-sky-300">
-                <span className="size-1.5 rounded-full bg-sky-400" />
-                Giám sát Lưu lượng
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300">
+                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Trực tiếp
               </span>
             </div>
 
-            <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-50 sm:text-2xl">
-              Thống kê & Giám sát Lưu lượng
+            <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-50 sm:text-2xl">
+              Thống kê Lưu lượng
             </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-400">
-              Theo dõi khối lượng Request, Token, Latency, Cache và phân bổ định tuyến Model theo thời gian thực
-            </p>
           </div>
 
           {/* Global Period Selector when in Overview tab */}
           {activeTab === "overview" && (
-            <div className="glass-well flex max-w-full flex-wrap items-center gap-1 rounded-xl p-1 self-start sm:self-auto shrink-0">
+            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1d24] p-1 self-start sm:self-auto shrink-0">
               {PERIODS.map((p) => {
                 const isActive = period === p.value;
                 return (
@@ -102,7 +86,7 @@ function UsageContent() {
                       onClick={() => setPeriod(p.value)}
                       className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         isActive
-                          ? "bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow-[0_0_16px_rgba(56,189,248,0.35)]"
+                          ? "bg-[#4f7cff] text-white"
                           : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
                       }`}
                     >

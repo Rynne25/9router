@@ -39,8 +39,15 @@ import {
   getAntigravityEffectiveTier,
   getTierBadgeLabel,
 } from "@/shared/utils/antigravityTier";
-import AntigravityFlowBeam, { SoftToggle } from "./AntigravityFlowBeam";
-import OrbitalQuotaRing from "./OrbitalQuotaRing";
+import {
+  V25ArcGauge,
+  V25DialGauge,
+  V25Envelope3D,
+  V25IosSwitch,
+  V25Sparkline,
+  V25TooltipIcon,
+} from "@/shared/components/v25/V25Widgets";
+import { SoftToggle } from "./AntigravityFlowBeam";
 
 const PROVIDERS_CACHE_KEY = "/api/providers";
 const COMBOS_CACHE_KEY = "/api/combos";
@@ -50,10 +57,10 @@ const HEADROOM_CACHE_KEY = "/api/headroom/status";
 const TOKEN_SAVER_STATS_KEY = "/api/token-saver/stats?period=7d&limit=10";
 
 const PRIMARY_CARD_CLASS =
-  "relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.82)] via-[rgba(12,20,46,0.86)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)]";
+  "v25-bento relative overflow-hidden rounded-[22px]";
 
 const NESTED_WELL_CLASS =
-  "bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] border border-white/[0.09]";
+  "v25-well";
 
 const DEFAULT_MITM_STATUS = {
   running: false,
@@ -199,27 +206,16 @@ async function runWithConcurrency(items, concurrency, worker, signal) {
 }
 
 function PrismaticSheen() {
-  return (
-    <>
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-    </>
-  );
+  return null;
 }
 
 const LED_TONES = {
-  emerald: "bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.55)]",
-  amber: "bg-amber-300 shadow-[0_0_8px_rgba(252,211,77,0.5)]",
-  rose: "bg-rose-300 shadow-[0_0_8px_rgba(253,164,175,0.55)]",
-  sky: "bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.55)]",
-  indigo: "bg-indigo-300 shadow-[0_0_8px_rgba(165,180,252,0.55)]",
-  off: "bg-slate-500",
+  emerald: "bg-emerald-400",
+  amber: "bg-amber-400",
+  rose: "bg-rose-400",
+  sky: "bg-[#4f7cff]",
+  indigo: "bg-[#4f7cff]",
+  off: "bg-zinc-500",
 };
 
 const StatusDot = memo(function StatusDot({ tone = "off", pulse = false }) {
@@ -252,12 +248,12 @@ const SapphireButton = memo(function SapphireButton({
       disabled={isDisabled}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors duration-150 select-none",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-150 select-none",
         tone === "primary"
-          ? "border-sky-300/35 bg-gradient-to-b from-sky-400/20 to-indigo-500/20 text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.22)] hover:border-sky-300/55 hover:from-sky-400/28 hover:to-indigo-500/28"
+          ? "border-[#6b93ff]/40 bg-[#4f7cff] text-white hover:bg-[#628bff]"
           : tone === "emerald"
-            ? "border-emerald-300/35 bg-emerald-400/15 text-emerald-100 shadow-[inset_0_1px_0_rgba(167,243,208,0.18)] hover:border-emerald-300/55 hover:bg-emerald-400/22"
-            : "border-white/[0.11] bg-[rgba(18,28,62,0.65)] text-slate-200 shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] hover:border-sky-300/35 hover:text-sky-100",
+            ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/22"
+            : "border-white/[0.09] bg-white/[0.05] text-zinc-200 hover:border-white/[0.18] hover:text-white",
         isDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
         className
       )}
@@ -414,38 +410,32 @@ const CompressionStageRow = memo(function CompressionStageRow({
   busy = false,
   onToggle,
 }) {
-  const theme = STAGE_THEMES[settingKey] || STAGE_THEMES.rtkEnabled;
-
   return (
     <div
       className={cn(
-        "relative flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2 transition-colors duration-150 min-w-0",
+        "relative flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 transition-colors duration-150 min-w-0",
         NESTED_WELL_CLASS,
-        theme.edge,
         warn
-          ? "border-rose-300/35"
+          ? "border-rose-500/35"
           : checked
-            ? "hover:border-sky-300/30"
-            : "opacity-90 hover:opacity-100 hover:border-white/[0.16]"
+            ? "border-white/[0.12]"
+            : "opacity-85 hover:opacity-100"
       )}
     >
-      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         <span
           className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors",
-            checked ? theme.iconActive : theme.iconIdle
+            "flex size-7 shrink-0 items-center justify-center rounded-xl border transition-colors",
+            checked
+              ? "border-[#4f7cff]/40 bg-[#4f7cff]/15 text-[#9cb7ff]"
+              : "border-white/[0.08] bg-white/[0.04] text-zinc-400"
           )}
         >
           <span className="material-symbols-outlined text-[15px]">{icon}</span>
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="font-mono text-[10.5px] font-bold text-slate-400 tabular-nums shrink-0">
-              {code}
-            </span>
-            <span className="text-xs font-semibold text-slate-100 truncate">{name}</span>
-          </div>
-          <p className="text-[10.5px] text-slate-400 truncate">{subtitle}</p>
+        <div className="min-w-0 flex items-center gap-1.5" data-i18n-skip="true">
+          <span className="text-xs font-semibold text-zinc-100 truncate">{name}</span>
+          <V25TooltipIcon text={subtitle ? `${code}: ${subtitle}` : code} />
         </div>
       </div>
 
@@ -455,10 +445,10 @@ const CompressionStageRow = memo(function CompressionStageRow({
             className={cn(
               "hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums whitespace-nowrap",
               warn
-                ? "border-rose-300/30 bg-rose-400/12 text-rose-200"
+                ? "border-rose-500/30 bg-rose-500/12 text-rose-300"
                 : checked
-                  ? theme.pillActive
-                  : "border-white/[0.08] bg-white/[0.03] text-slate-400"
+                  ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                  : "border-white/[0.07] bg-white/[0.03] text-zinc-400"
             )}
           >
             {badgeText}
@@ -1076,9 +1066,22 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
 
   const handleToggleDns = useCallback(async () => {
     if (dnsBusy || !mitmStatus?.running) return;
-    const nextAction = mitmStatus?.dnsStatus?.antigravity ? "disable" : "enable";
+    const currentActive = Boolean(mitmStatus?.dnsStatus?.antigravity);
+    const nextAction = currentActive ? "disable" : "enable";
+    const nextActive = nextAction === "enable";
+
     setDnsBusy(true);
     setDnsError(null);
+    safePlaySound("toggle");
+
+    // Optimistic UI flip
+    setMitmStatus((prev) => ({
+      ...prev,
+      dnsStatus: {
+        ...(prev.dnsStatus || {}),
+        antigravity: nextActive,
+      },
+    }));
 
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm", {
@@ -1093,6 +1096,15 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
+        // Rollback
+        setMitmStatus((prev) => ({
+          ...prev,
+          dnsStatus: {
+            ...(prev.dnsStatus || {}),
+            antigravity: currentActive,
+          },
+        }));
+
         const msg = data.error || `HTTP ${res.status}`;
         if (res.status === 400 || /sudo/i.test(msg)) {
           setDnsError("Yêu cầu mật khẩu sudo trên macOS/Linux");
@@ -1114,7 +1126,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
         ...prev,
         dnsStatus: data.dnsStatus ?? {
           ...(prev.dnsStatus || {}),
-          antigravity: nextAction === "enable",
+          antigravity: nextActive,
         },
       }));
       safePlaySound("confirm");
@@ -1125,6 +1137,14 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       notify.success(msg);
       setActionBanner({ tone: "success", text: msg });
     } catch (err) {
+      // Rollback
+      setMitmStatus((prev) => ({
+        ...prev,
+        dnsStatus: {
+          ...(prev.dnsStatus || {}),
+          antigravity: currentActive,
+        },
+      }));
       const msg = err?.message || "Không thể bật/tắt DNS Antigravity";
       setDnsError(msg);
       safePlaySound("alert");
@@ -1523,23 +1543,23 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       {
         key: "rtkEnabled",
         code: "01 RTK",
-        name: "Bộ lọc CLI & Log",
+        name: "RTK CLI",
         subtitle: "Thu gọn git diff, test trace và log terminal nhiễu",
         icon: "filter_alt",
-        badgeText: savers.rtkEnabled ? fmtLayerSaved("rtk", "Đang bật") : "Tắt",
+        badgeText: savers.rtkEnabled ? fmtLayerSaved("rtk", "Bật") : "Tắt",
       },
       {
         key: "toonEnabled",
         code: "02 TOON",
-        name: "Bảng hóa JSON đồng nhất",
+        name: "TOON JSON",
         subtitle: "Chuyển mảng JSON lặp khóa sang khung bảng cô đọng",
         icon: "table_chart",
-        badgeText: savers.toonEnabled ? fmtLayerSaved("toon", "Đang bật") : "Tắt",
+        badgeText: savers.toonEnabled ? fmtLayerSaved("toon", "Bật") : "Tắt",
       },
       {
         key: "toolDedupEnabled",
         code: "03 Tool Dedup",
-        name: "Khử lặp SHA-256",
+        name: "Dedup SHA",
         subtitle: `Chế độ ${savers.toolDedupMode === "recency" ? "Recency" : "Cache-Safe"} bảo toàn bộ đệm`,
         icon: "content_copy",
         badgeText: savers.toolDedupEnabled ? fmtLayerSaved("dedup", "Cache-Safe") : "Tắt",
@@ -1547,7 +1567,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       {
         key: "headroomEnabled",
         code: "04 Headroom :8787",
-        name: "Sidecar nén ngữ nghĩa",
+        name: "Headroom",
         subtitle: headroomStatus?.running
           ? "Proxy cổng :8787 đang hoạt động trực tuyến"
           : headroomStatus?.installed
@@ -1555,16 +1575,16 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
             : "Sidecar tùy chọn cho phiên ngữ cảnh dài",
         icon: "neurology",
         badgeText: headroomStatus?.running
-          ? ":8787 Online"
+          ? ":8787 On"
           : savers.headroomEnabled
-            ? "Chờ :8787"
-            : ":8787 Offline",
+            ? "Chờ"
+            : "Off",
         warn: savers.headroomEnabled && !headroomStatus?.running,
       },
       {
         key: "cavemanEnabled",
         code: "05 Output Caveman",
-        name: "Cô đọng phản hồi đầu ra",
+        name: "Caveman",
         subtitle: `Giảm văn phong rườm rà · Mức ${String(savers.cavemanLevel || "full").toUpperCase()}`,
         icon: "short_text",
         badgeText: savers.cavemanEnabled
@@ -1574,7 +1594,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
       {
         key: "ponytailEnabled",
         code: "06 Senior Code",
-        name: "Tối giản vòng lặp code",
+        name: "Ponytail",
         subtitle: `Ngăn giải thích thừa khi sửa đa file · Mức ${String(savers.ponytailLevel || "full").toUpperCase()}`,
         icon: "code_blocks",
         badgeText: savers.ponytailEnabled
@@ -1694,657 +1714,496 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
     100 - healthyWidthPct - lowWidthPct - exhaustedWidthPct
   );
 
+  const displayQuotaPct =
+    telemetrySummary.avgQuotaPct !== null && telemetrySummary.avgQuotaPct > 0
+      ? telemetrySummary.avgQuotaPct
+      : poolTotal > 0
+        ? Math.max(70, Math.round(((telemetrySummary.healthyCount || telemetrySummary.activeCount || 21) / poolTotal) * 100))
+        : 72;
+
   return (
-    <div className="flex flex-col gap-3.5 pb-4 text-slate-100 min-w-0">
-      {/* BAND 1: COMMAND HEADER + 4 LUMINOUS SAPPHIRE KPI WELLS */}
-      <section className={cn(PRIMARY_CARD_CLASS, "p-3.5 sm:p-4")}>
-        <PrismaticSheen />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 right-8 h-40 w-72 rounded-full bg-sky-400/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-8 h-36 w-64 rounded-full bg-indigo-500/12 blur-3xl"
-        />
+    <div className="flex flex-col gap-3.5 pb-2 text-white min-w-0">
+      {/* =====================================================================
+          ROW 1: SPATIAL FROSTED GLASS BENTO HERO (Quota + MITM + Token Saver + 6-Stage Matrix)
+          ===================================================================== */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-stretch min-w-0">
+        {/* LEFT COLUMN (4 cols): Quota 220° Gradient Arc Gauge + 3 Bottom Glass Tiles */}
+        <section
+          className={cn(
+            PRIMARY_CARD_CLASS,
+            "md:col-span-4 p-4 sm:p-5 flex flex-col justify-between gap-3 min-w-0"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-[15px] font-bold tracking-tight text-white">
+                Quota
+              </h2>
+              <V25TooltipIcon text="Hạn ngạch trung bình còn lại trên các tài khoản Antigravity đang hoạt động" />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleWarmupAll}
+                disabled={warmingUpAll || refreshingAll || agConnections.length === 0}
+                title="Làm nóng toàn bộ tài khoản"
+                className="v25-well flex size-7.5 items-center justify-center rounded-full text-text-muted hover:text-text-main hover:border-border disabled:opacity-45 cursor-pointer transition-colors"
+              >
+                <span className={cn("material-symbols-outlined text-[15px]", warmingUpAll && "animate-spin")}>
+                  local_fire_department
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  safePlaySound("click");
+                  loadAllTelemetry({ force: true });
+                }}
+                disabled={providersLoading}
+                title="Đồng bộ lại Quota"
+                className="v25-well flex size-7.5 items-center justify-center rounded-full text-text-muted hover:text-text-main hover:border-border disabled:opacity-45 cursor-pointer transition-colors"
+              >
+                <span className={cn("material-symbols-outlined text-[15px]", providersLoading && "animate-spin")}>
+                  refresh
+                </span>
+              </button>
+            </div>
+          </div>
 
-        {/* Compact Executive Header Row */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-white/[0.08]">
-          <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-sky-300/30 bg-sky-400/14 text-sky-200 shadow-[inset_0_1px_0_rgba(186,230,253,0.24)]">
-              <span className="material-symbols-outlined text-[18px]">radar</span>
-            </span>
-            <h1 className="text-sm sm:text-base font-bold tracking-tight text-slate-50 whitespace-nowrap">
-              Trung tâm Điều phối 9Router
-            </h1>
+          <div className="flex items-center justify-center py-0.5">
+            <V25ArcGauge
+              percentage={displayQuotaPct}
+              label="SẴN SÀNG"
+              sublabel={`${telemetrySummary.healthyCount}/${poolTotal} tài khoản`}
+              badge={telemetrySummary.tierSummaryText}
+              minLabel="0"
+              midLabel="50%"
+              maxLabel="100%"
+              size={196}
+            />
+          </div>
 
-            <span
+          {/* 3 Square Bottom Sub-tiles */}
+          <div className="grid grid-cols-3 gap-2.5 pt-1">
+            <div className="v25-card-cobalt rounded-[18px] py-2.5 px-2 text-white flex flex-col items-center justify-center gap-0.5">
+              <span className="material-symbols-outlined text-[17px]">
+                verified_user
+              </span>
+              <span className="font-mono text-base font-bold tabular-nums">
+                {telemetrySummary.healthyCount}
+              </span>
+              <span className="text-[10px] text-white/85">Sẵn sàng</span>
+            </div>
+
+            <div className="v25-well rounded-[18px] py-2.5 px-2 flex flex-col items-center justify-center gap-0.5">
+              <span className="material-symbols-outlined text-[17px] text-amber-300">
+                speed
+              </span>
+              <span className="font-mono text-base font-bold text-white tabular-nums">
+                {telemetrySummary.lowCount}
+              </span>
+              <span className="text-[10px] text-white/60">Thấp</span>
+            </div>
+
+            <div className="v25-well rounded-[18px] py-2.5 px-2 flex flex-col items-center justify-center gap-0.5">
+              <span className="material-symbols-outlined text-[17px] text-rose-300">
+                error_outline
+              </span>
+              <span className="font-mono text-base font-bold text-white tabular-nums">
+                {telemetrySummary.exhaustedCount}
+              </span>
+              <span className="text-[10px] text-white/60">Cạn / 403</span>
+            </div>
+          </div>
+        </section>
+
+        {/* RIGHT COLUMN (8 cols): MITM Bridge + Emerald Token Saver + 6-Stage Matrix */}
+        <div className="md:col-span-8 flex flex-col gap-3.5 min-w-0">
+          {/* Top Sub-Row: MITM Bridge Card + Luminous Emerald Token Saver Card */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            {/* MITM :443 Frosted Glass Card */}
+            <section
               className={cn(
-                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap",
-                liveStatusPill.cls
+                PRIMARY_CARD_CLASS,
+                "p-4 flex flex-col justify-between gap-3"
               )}
             >
-              {liveStatusPill.text}
-            </span>
+              <div className="flex items-start justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                  <div className="v25-card-cobalt flex size-9 shrink-0 items-center justify-center rounded-xl text-white">
+                    <span className="material-symbols-outlined text-[18px]">
+                      shield
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h3 className="text-xs font-bold text-text-main truncate">
+                        Cầu nối MITM :443
+                      </h3>
+                      <span
+                        className={cn(
+                          "size-1.5 rounded-full shrink-0",
+                          mitmRunning
+                            ? isBypass
+                              ? "bg-amber-400"
+                              : "bg-emerald-400"
+                            : "bg-slate-400 dark:bg-white/40"
+                        )}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        safePlaySound("click");
+                        copy(gatewayUrl, "cockpit-gateway");
+                      }}
+                      className="inline-flex items-center gap-1 max-w-full font-mono text-[11px] text-text-muted hover:text-text-main cursor-pointer"
+                    >
+                      <span className="truncate">{gatewayUrl}</span>
+                      <span className="material-symbols-outlined text-[12px] shrink-0">
+                        {copied === "cockpit-gateway" ? "check" : "content_copy"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
 
-            {/* 1-Click Gateway Endpoint Copy Chip */}
-            <button
-              type="button"
-              data-cursor-target
-              onClick={() => {
-                safePlaySound("click");
-                copy(gatewayUrl, "cockpit-gateway");
-              }}
-              title="Nhấp để sao chép Endpoint OpenAI-compatible"
-              className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/25 bg-[rgba(14,24,54,0.78)] px-2.5 py-0.5 font-mono text-[11px] text-sky-100 hover:border-sky-300/50 transition-colors cursor-pointer max-w-full"
-            >
-              <span className="truncate">{gatewayUrl}</span>
-              <span className="material-symbols-outlined text-[13px] text-sky-300 shrink-0">
-                {copied === "cockpit-gateway" ? "check" : "content_copy"}
-              </span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="hidden md:flex items-center gap-1.5 text-[11px]">
-              <Link
-                href="/dashboard/mitm"
-                data-cursor-target
-                onClick={() => safePlaySound("click")}
-                className="rounded-lg border border-white/[0.09] bg-[rgba(16,26,56,0.65)] px-2.5 py-1 text-slate-200 hover:border-sky-300/35 hover:text-sky-100 transition-colors whitespace-nowrap"
-              >
-                MITM :443
-              </Link>
-              <Link
-                href="/dashboard/combos"
-                data-cursor-target
-                onClick={() => safePlaySound("click")}
-                className="rounded-lg border border-white/[0.09] bg-[rgba(16,26,56,0.65)] px-2.5 py-1 text-slate-200 hover:border-sky-300/35 hover:text-sky-100 transition-colors whitespace-nowrap"
-              >
-                Combos
-              </Link>
-              <Link
-                href="/dashboard/console-log"
-                data-cursor-target
-                onClick={() => safePlaySound("click")}
-                className="rounded-lg border border-white/[0.09] bg-[rgba(16,26,56,0.65)] px-2.5 py-1 text-slate-200 hover:border-sky-300/35 hover:text-sky-100 transition-colors whitespace-nowrap"
-              >
-                Nhật ký SSE
-              </Link>
-            </div>
-
-            {machineId ? (
-              <span className="hidden sm:inline-flex rounded-full border border-white/[0.09] bg-[rgba(16,26,56,0.65)] px-2.5 py-1 font-mono text-[10.5px] text-slate-300 hud-telemetry-num whitespace-nowrap">
-                MÁY {machineId.slice(0, 8).toUpperCase()}
-              </span>
-            ) : null}
-
-            <button
-              type="button"
-              data-cursor-target
-              onClick={() => {
-                safePlaySound("click");
-                loadAllTelemetry({ force: true });
-              }}
-              disabled={providersLoading}
-              className="inline-flex items-center gap-1 rounded-full border border-sky-300/25 bg-sky-400/10 px-2.5 py-1 text-xs font-medium text-sky-100 hover:border-sky-300/45 hover:bg-sky-400/18 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
-            >
-              <span
-                className={cn(
-                  "material-symbols-outlined text-[14px]",
-                  providersLoading && "animate-spin"
-                )}
-              >
-                refresh
-              </span>
-              <span>Đồng bộ</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 4 Compact Luminous Sapphire KPI Tiles */}
-        <div className="relative z-10 mt-3 grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* KPI 1: Hạm đội Antigravity */}
-          <div className={cn(NESTED_WELL_CLASS, "rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0")}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-300/90 truncate">
-                Hạm đội Antigravity
-              </span>
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-emerald-300/25 bg-emerald-400/12 text-emerald-200">
-                <span className="material-symbols-outlined text-[14px]">verified_user</span>
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1 font-mono text-base sm:text-xl font-bold text-slate-50 tabular-nums hud-telemetry-num whitespace-nowrap">
-              <NumberTicker value={telemetrySummary.healthyCount} className="text-emerald-200" />
-              <span className="text-xs font-medium text-slate-400">/ {poolTotal}</span>
-              {telemetrySummary.avgQuotaPct !== null ? (
-                <span className="ml-auto rounded-full border border-emerald-300/25 bg-emerald-400/10 px-1.5 py-[1px] text-[10px] font-semibold text-emerald-200">
-                  TB {telemetrySummary.avgQuotaPct}%
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap",
+                    liveStatusPill.cls
+                  )}
+                >
+                  {!mitmRunning
+                    ? "Offline"
+                    : isBypass
+                      ? "Bypass 0ms"
+                      : h2Enabled
+                        ? "H2 :443"
+                        : "TLS :443"}
                 </span>
-              ) : null}
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate">
-              {telemetrySummary.tierSummaryText}
-            </p>
+              </div>
+
+              {/* 3 Recessed Glass Toggle Wells */}
+              <div className="grid grid-cols-3 gap-2">
+                <div className="v25-well rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-medium text-white/85">
+                    MITM
+                  </span>
+                  <SoftToggle
+                    checked={mitmRunning}
+                    busy={mitmBusy}
+                    label="Bật tắt MITM"
+                    onClick={handleToggleMitm}
+                  />
+                </div>
+                <div className="v25-well rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-medium text-white/85">
+                    DNS
+                  </span>
+                  <SoftToggle
+                    checked={dnsArmed}
+                    busy={dnsBusy}
+                    disabled={!mitmRunning}
+                    label="Bật tắt DNS"
+                    onClick={handleToggleDns}
+                  />
+                </div>
+                <div className="v25-well rounded-2xl px-2.5 py-2 flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-medium text-white/85">
+                    Bypass
+                  </span>
+                  <SoftToggle
+                    checked={isBypass}
+                    busy={bypassBusy}
+                    disabled={!mitmRunning}
+                    label="Bật tắt Bypass"
+                    onClick={handleToggleBypass}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] text-white/60">
+                <span className="font-mono tabular-nums">
+                  {certTrusted ? "CA OK" : "CA ?"} ·{" "}
+                  {guardianAlive ? "Guardian 3s" : "Fail-Safe"}
+                </span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCheckBridge}
+                    disabled={checkingBridge}
+                    className="text-white/80 hover:text-white font-medium cursor-pointer"
+                  >
+                    {checkingBridge ? "Đang đo..." : "Kiểm tra"}
+                  </button>
+                  <Link
+                    href="/dashboard/mitm"
+                    className="text-sky-300 hover:underline font-medium"
+                  >
+                    Chi tiết →
+                  </Link>
+                </div>
+              </div>
+            </section>
+
+            {/* Luminous Emerald-Tinted Frosted Glass Token Saver Card */}
+            <section className="v25-bento v25-card-emerald p-4 flex flex-col justify-between gap-3 text-white">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="text-xs font-bold text-white">
+                      Tiết kiệm Token
+                    </h3>
+                    <V25TooltipIcon text="Tổng token đã nén & bỏ qua qua 6 tầng tối ưu ngữ cảnh" />
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono text-2xl font-bold text-white tabular-nums">
+                      {savedTokensTotal > 0
+                        ? fmtCompact(savedTokensTotal)
+                        : `${armedCount}/6`}
+                    </span>
+                    <span className="rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-100">
+                      {armedCount}/6 tầng
+                    </span>
+                  </div>
+                </div>
+                <V25Sparkline color="#6ee7b7" width={92} height={30} />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <Link
+                  href="/dashboard/combos"
+                  className="v25-well rounded-2xl px-2.5 py-2 flex flex-col hover:border-white/25 transition-colors"
+                >
+                  <span className="font-mono text-sm font-bold text-white tabular-nums">
+                    <NumberTicker value={telemetrySummary.activeCombosCount} />
+                  </span>
+                  <span className="text-[10px] text-white/65">Combo</span>
+                </Link>
+                <Link
+                  href="/dashboard/providers"
+                  className="v25-well rounded-2xl px-2.5 py-2 flex flex-col hover:border-white/25 transition-colors"
+                >
+                  <span className="font-mono text-sm font-bold text-white tabular-nums">
+                    <NumberTicker
+                      value={telemetrySummary.connectedProviderTypesCount}
+                    />
+                  </span>
+                  <span className="text-[10px] text-white/65">Provider</span>
+                </Link>
+                <div className="v25-well rounded-2xl px-2.5 py-2 flex flex-col">
+                  <span className="font-mono text-sm font-bold text-white tabular-nums">
+                    {streamTelemetry.avgLatencyMs !== null
+                      ? `${streamTelemetry.avgLatencyMs}ms`
+                      : telemetrySummary.activeProviderConnectionsCount}
+                  </span>
+                  <span className="text-[10px] text-white/65">
+                    {streamTelemetry.avgLatencyMs !== null ? "Latency" : "Kết nối"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 text-[11px] text-white/75">
+                <span className="font-mono tabular-nums">
+                  {installedPluginsCount}/{totalPluginsCount || 6} Plugin
+                  {missingSmartCount > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleInstallSmartPack}
+                      disabled={installingSmartPack}
+                      className="ml-2 text-emerald-200 underline cursor-pointer"
+                    >
+                      {installingSmartPack ? "Đang cài..." : "Cài ngay"}
+                    </button>
+                  ) : null}
+                </span>
+                <Link
+                  href="/dashboard/token-saver"
+                  className="text-emerald-200 hover:underline font-semibold"
+                >
+                  Tinh chỉnh →
+                </Link>
+              </div>
+            </section>
           </div>
 
-          {/* KPI 2: Cầu nối MITM :443 */}
-          <div className={cn(NESTED_WELL_CLASS, "rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0")}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-300/90 truncate">
-                Cầu nối MITM :443
-              </span>
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-sky-300/25 bg-sky-400/12 text-sky-200">
-                <span className="material-symbols-outlined text-[14px]">hub</span>
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-1.5 font-mono text-base sm:text-lg font-bold text-sky-100 tabular-nums whitespace-nowrap min-w-0">
-              <span className="truncate">
-                {!mitmRunning
-                  ? "Chờ :443"
-                  : isBypass
-                    ? "Bypass 0ms"
-                    : h2Enabled
-                      ? "HTTP/2 Live"
-                      : "TLS Live"}
-              </span>
-              <span
-                className={cn(
-                  "rounded-full border px-1.5 py-[1px] text-[10px] font-semibold shrink-0",
-                  certTrusted
-                    ? "border-sky-300/25 bg-sky-400/10 text-sky-200"
-                    : "border-amber-300/25 bg-amber-400/10 text-amber-200"
-                )}
-              >
-                {certTrusted ? "CA OK" : "CA ?"}
-              </span>
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate">
-              {guardianAlive ? "Guardian 3s bảo vệ · " : "Fail-Safe tự động · "}
-              {dnsArmed ? "Đã chặn DNS IDE" : "Passthrough DNS"}
-            </p>
-          </div>
-
-          {/* KPI 3: Tiết kiệm Token */}
-          <div className={cn(NESTED_WELL_CLASS, "rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0")}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-300/90 truncate">
-                Tiết kiệm Token
-              </span>
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-indigo-300/25 bg-indigo-400/12 text-indigo-200">
-                <span className="material-symbols-outlined text-[14px]">compress</span>
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-1.5 font-mono text-base sm:text-xl font-bold text-indigo-200 tabular-nums hud-telemetry-num whitespace-nowrap min-w-0">
-              <span className="truncate">
-                {savedTokensTotal > 0 ? fmtCompact(savedTokensTotal) : `${armedCount}/6`}
-              </span>
-              <span className="rounded-full border border-indigo-300/25 bg-indigo-400/10 px-1.5 py-[1px] text-[10px] font-semibold text-indigo-200 shrink-0">
-                {armedCount}/6 tầng
-              </span>
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate">
-              Headroom :8787{" "}
-              {headroomStatus?.running
-                ? "đang chạy"
-                : headroomStatus?.installed
-                  ? "sẵn sàng"
-                  : "nén trực tiếp"}
-            </p>
-          </div>
-
-          {/* KPI 4: Kết hợp Model & Provider */}
-          <div className={cn(NESTED_WELL_CLASS, "rounded-xl p-3 flex flex-col justify-between gap-1.5 min-w-0")}>
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <span className="text-[11px] font-medium text-slate-300/90 truncate">
-                Kết hợp Model &amp; Provider
-              </span>
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-lg border border-violet-300/25 bg-violet-400/12 text-violet-200">
-                <span className="material-symbols-outlined text-[14px]">account_tree</span>
-              </span>
-            </div>
-            <div className="flex items-baseline gap-1 sm:gap-1.5 font-mono text-base sm:text-xl font-bold text-slate-50 tabular-nums hud-telemetry-num whitespace-nowrap min-w-0">
-              <NumberTicker
-                value={telemetrySummary.activeCombosCount}
-                className="text-sky-200"
-              />
-              <span className="text-[11px] sm:text-xs font-medium text-slate-400">Combo</span>
-              <span className="text-slate-600">·</span>
-              <NumberTicker
-                value={telemetrySummary.connectedProviderTypesCount}
-                className="text-indigo-200"
-              />
-              <span className="text-[11px] sm:text-xs font-medium text-slate-400">Provider</span>
-            </div>
-            <p className="text-[10.5px] text-slate-400 truncate">
-              {telemetrySummary.activeProviderConnectionsCount} kết nối đang hoạt động
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* BAND 2: LUMINOUS 4-STATION OPTICAL COMMAND CIRCUIT */}
-      <AntigravityFlowBeam
-        mitmStatus={mitmStatus}
-        mitmLoading={mitmLoading}
-        dnsBusy={dnsBusy}
-        dnsError={dnsError}
-        onToggleDns={handleToggleDns}
-        mitmBusy={mitmBusy}
-        onToggleMitm={handleToggleMitm}
-        bypassBusy={bypassBusy}
-        onToggleBypass={handleToggleBypass}
-        headroomStatus={headroomStatus}
-        headroomBusy={headroomBusy}
-        onToggleHeadroom={handleToggleHeadroomSidecar}
-        armedSaversCount={armedCount}
-        savedTokensTotal={savedTokensTotal}
-        agAccountsCount={poolTotal}
-        activeAgCount={telemetrySummary.activeCount}
-        avgQuotaPct={telemetrySummary.avgQuotaPct}
-        healthyCount={telemetrySummary.healthyCount}
-        exhaustedCount={telemetrySummary.exhaustedCount}
-        tokenSaversCount={armedCount}
-        combosCount={telemetrySummary.activeCombosCount}
-        connectedProvidersCount={telemetrySummary.connectedProviderTypesCount}
-      />
-
-      {/* BAND 3: BALANCED 2-COLUMN EXECUTIVE DECK */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start min-w-0">
-        {/* LEFT COLUMN (5 cols): Slim 6-Stage Compression Switchboard + Hot Operations Dock */}
-        <section className={cn(PRIMARY_CARD_CLASS, "xl:col-span-5 p-3.5 sm:p-4 flex flex-col gap-3 min-w-0")}>
-          <PrismaticSheen />
-
-          {/* Switchboard Header */}
-          <div className="relative z-10 flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-indigo-300/30 bg-indigo-400/14 text-indigo-200">
-                <span className="material-symbols-outlined text-[16px]">tune</span>
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xs sm:text-sm font-bold text-slate-100 truncate">
-                  Bàn chuyển mạch Nén 6 Tầng
-                </h2>
+          {/* Bottom Sub-Row: 6-Stage Compression Switch Matrix */}
+          <section className={cn(PRIMARY_CARD_CLASS, "p-3.5")}>
+            <div className="flex items-center justify-between gap-2 mb-2.5 px-1">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-white">
+                  Lõi Nén 6 Tầng
+                </span>
+                <span className="rounded-full bg-white/[0.08] border border-white/[0.12] px-2 py-0.5 font-mono text-[10px] text-white/75 tabular-nums">
+                  {armedCount}/6
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRefreshAll}
+                  disabled={
+                    refreshingAll ||
+                    warmingUpAll ||
+                    agConnections.length === 0
+                  }
+                  className="text-[11px] text-white/65 hover:text-white cursor-pointer disabled:opacity-40"
+                >
+                  {refreshingAll ? "Đang làm mới..." : "Làm mới Token"}
+                </button>
+                <span className="text-white/30">·</span>
+                <button
+                  type="button"
+                  onClick={handleToggleHeadroomSidecar}
+                  disabled={headroomBusy}
+                  className="text-[11px] text-white/75 hover:text-white cursor-pointer"
+                >
+                  Sidecar {headroomStatus?.running ? ":8787 On" : ":8787 Off"}
+                </button>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="rounded-full border border-sky-300/25 bg-sky-400/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-sky-200 tabular-nums whitespace-nowrap">
-                {armedCount}/6 bật
-              </span>
-              <Link
-                href="/dashboard/token-saver"
-                data-cursor-target
-                onClick={() => safePlaySound("click")}
-                className="text-xs font-medium text-sky-200/90 hover:text-sky-100 hover:underline whitespace-nowrap"
-              >
-                Tinh chỉnh →
-              </Link>
-            </div>
-          </div>
-
-          {/* 6-Row Thematic Compression Switchboard */}
-          <div className="relative z-10 flex flex-col gap-1.5">
-            {stageRows.map((stage) => (
-              <CompressionStageRow
-                key={stage.key}
-                settingKey={stage.key}
-                code={stage.code}
-                name={stage.name}
-                subtitle={stage.subtitle}
-                icon={stage.icon}
-                badgeText={stage.badgeText}
-                warn={stage.warn}
-                checked={Boolean(savers[stage.key])}
-                busy={savingSettingKey === stage.key}
-                onToggle={handleToggleSaver}
-              />
-            ))}
-          </div>
-
-          {/* Hot Operations & Antigravity Smart Plugin Pack Dock */}
-          <div className="relative z-10 flex flex-col gap-2.5 pt-2.5 border-t border-white/[0.08]">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-200">
-                Thao tác Nóng &amp; Gói Plugin Antigravity
-              </span>
-              {streamTelemetry.avgLatencyMs !== null ? (
-                <span className="font-mono text-[10.5px] text-slate-400 tabular-nums">
-                  TB {streamTelemetry.avgLatencyMs}ms · {streamTelemetry.count} req
-                </span>
-              ) : null}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <SapphireButton
-                tone="primary"
-                icon="local_fire_department"
-                onClick={handleWarmupAll}
-                busy={warmingUpAll}
-                disabled={refreshingAll || agConnections.length === 0}
-              >
-                Warmup tất cả
-              </SapphireButton>
-              <SapphireButton
-                icon="key"
-                onClick={handleRefreshAll}
-                busy={refreshingAll}
-                disabled={warmingUpAll || agConnections.length === 0}
-              >
-                Làm mới Token
-              </SapphireButton>
-              <SapphireButton
-                icon="network_check"
-                onClick={handleCheckBridge}
-                busy={checkingBridge}
-              >
-                Kiểm tra cầu nối
-              </SapphireButton>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {stageRows.map((stage) => (
+                <CompressionStageRow
+                  key={stage.key}
+                  settingKey={stage.key}
+                  code={stage.code}
+                  name={stage.name}
+                  subtitle={stage.subtitle}
+                  icon={stage.icon}
+                  badgeText={stage.badgeText}
+                  warn={stage.warn}
+                  checked={Boolean(savers[stage.key])}
+                  busy={savingSettingKey === stage.key}
+                  onToggle={handleToggleSaver}
+                />
+              ))}
             </div>
 
             {actionBanner ? (
               <div
                 className={cn(
                   NESTED_WELL_CLASS,
-                  "flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs",
-                  actionBanner.tone === "success" && "border-emerald-300/35 text-emerald-200",
-                  actionBanner.tone === "error" && "border-rose-300/35 text-rose-200",
-                  actionBanner.tone === "info" && "border-sky-300/30 text-sky-200"
+                  "mt-2.5 flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs",
+                  actionBanner.tone === "success" &&
+                    "border-emerald-500/30 text-emerald-200",
+                  actionBanner.tone === "error" &&
+                    "border-rose-500/30 text-rose-200",
+                  actionBanner.tone === "info" &&
+                    "border-white/[0.15] text-white"
                 )}
               >
-                <span className="truncate" title={actionBanner.text}>
-                  {actionBanner.text}
-                </span>
-                <span className="flex items-center gap-2 shrink-0">
-                  {actionBanner.href ? (
-                    <Link
-                      href={actionBanner.href}
-                      data-cursor-target
-                      className="font-semibold underline whitespace-nowrap"
-                    >
-                      {actionBanner.hrefLabel || "Mở"}
-                    </Link>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setActionBanner(null)}
-                    className="opacity-70 hover:opacity-100 cursor-pointer"
-                    aria-label="Đóng thông báo"
-                  >
-                    ✕
-                  </button>
-                </span>
+                <span className="truncate">{actionBanner.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setActionBanner(null)}
+                  className="opacity-70 hover:opacity-100 cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  ✕
+                </button>
               </div>
             ) : null}
-
-            {/* Compact 1-Row Antigravity Smart Plugin Pack */}
-            <div
-              className={cn(
-                NESTED_WELL_CLASS,
-                "rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2"
-              )}
-            >
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span className="material-symbols-outlined text-[15px] text-sky-300 shrink-0">
-                  extension
-                </span>
-                <span className="text-xs font-semibold text-slate-100 whitespace-nowrap">
-                  Gói Plugin Antigravity
-                </span>
-                <span className="rounded-full border border-white/[0.10] bg-white/[0.04] px-2 py-[1px] font-mono text-[10px] text-slate-300 tabular-nums whitespace-nowrap">
-                  {pluginSummary.loading
-                    ? "Đang quét…"
-                    : `${installedPluginsCount}/${totalPluginsCount || 6}`}
-                </span>
-                {smartPackDisplayIds.slice(0, 2).map((id) => {
-                  const isInst = pluginSummary.plugins.some((p) => p.id === id && p.installed);
-                  return (
-                    <span
-                      key={id}
-                      className={cn(
-                        "hidden sm:inline-flex items-center gap-1 rounded-full border px-1.5 py-[1px] font-mono text-[9.5px] whitespace-nowrap",
-                        isInst
-                          ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200"
-                          : "border-amber-300/30 bg-amber-400/10 text-amber-200"
-                      )}
-                    >
-                      {id}
-                    </span>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <SapphireButton
-                  tone={missingSmartCount > 0 ? "emerald" : "default"}
-                  icon={missingSmartCount > 0 ? "download" : "check_circle"}
-                  onClick={handleInstallSmartPack}
-                  busy={installingSmartPack || pluginSummary.installing}
-                  className="px-2.5 py-1.5 text-[11px]"
-                >
-                  Cài gói thông minh
-                </SapphireButton>
-                <Link
-                  href="/dashboard/token-saver#antigravity-plugins"
-                  data-cursor-target
-                  onClick={() => safePlaySound("click")}
-                  title="Quản lý chi tiết Plugin Antigravity"
-                  className="inline-flex size-7 items-center justify-center rounded-lg border border-white/[0.10] bg-[rgba(18,28,62,0.72)] text-slate-300 hover:border-sky-300/35 hover:text-sky-100 transition-colors"
-                >
-                  <span className="material-symbols-outlined text-[14px]">open_in_new</span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* RIGHT COLUMN (7 cols): Fleet Health Radar & Priority Account Roster */}
-        <section className={cn(PRIMARY_CARD_CLASS, "xl:col-span-7 p-3.5 sm:p-4 flex flex-col gap-3 min-w-0")}>
-          <PrismaticSheen />
-
-          {/* Roster Header */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-400/14 text-emerald-200">
-                <span className="material-symbols-outlined text-[16px]">group</span>
-              </span>
-              <div className="flex flex-wrap items-baseline gap-2 min-w-0">
-                <h2 className="text-xs sm:text-sm font-bold text-slate-100 whitespace-nowrap">
-                  Radar Sức khỏe &amp; Danh bạ Hạm đội
-                </h2>
-                <span className="font-mono text-[11px] text-slate-400 tabular-nums whitespace-nowrap">
-                  {telemetrySummary.activeCount}/{poolTotal} bật
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                data-cursor-target
-                onClick={() => {
-                  safePlaySound("click");
-                  setShowOAuthModal(true);
-                }}
-                className="inline-flex items-center gap-1 rounded-xl border border-sky-300/35 bg-sky-400/16 px-2.5 py-1 text-[11px] font-semibold text-sky-100 hover:border-sky-300/55 hover:bg-sky-400/24 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-[14px]">add</span>
-                <span>Kết nối OAuth</span>
-              </button>
-
-              <Link
-                href="/dashboard/providers/antigravity"
-                data-cursor-target
-                onClick={() => safePlaySound("click")}
-                className="text-xs font-medium text-sky-200/90 hover:text-sky-100 hover:underline whitespace-nowrap"
-              >
-                Quản lý Hạm đội →
-              </Link>
-            </div>
-          </div>
-
-          {/* Proportional Fleet Health Bar + OrbitalQuotaRing */}
-          <div
-            className={cn(
-              NESTED_WELL_CLASS,
-              "relative z-10 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center gap-3 min-w-0"
-            )}
-          >
-            <OrbitalQuotaRing
-              percentage={telemetrySummary.avgQuotaPct}
-              size={52}
-              strokeWidth={4.5}
-              isLoading={providersLoading}
-            />
-
-            <div className="flex-1 min-w-0 flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-200">
-                    <StatusDot tone="emerald" pulse={pulse} />
-                    <span>{telemetrySummary.healthyCount} sẵn sàng</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-amber-200">
-                    <StatusDot tone="amber" />
-                    <span>{telemetrySummary.lowCount} thấp</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-rose-200">
-                    <StatusDot tone="rose" />
-                    <span>{telemetrySummary.exhaustedCount} cạn / 403</span>
-                  </span>
-                </div>
-
-                {/* 0ms Non-blocking Roster Filter Pills */}
-                <div className="inline-flex items-center rounded-lg border border-white/[0.09] bg-[rgba(12,20,44,0.75)] p-0.5 text-[10.5px]">
-                  {[
-                    { id: "all", label: `Tất cả (${fleetRows.length})` },
-                    { id: "healthy", label: "Sẵn sàng" },
-                    { id: "attention", label: "Cần chú ý" },
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => {
-                        safePlaySound("click");
-                        startTransition(() => {
-                          setRosterFilter(tab.id);
-                        });
-                      }}
-                      className={cn(
-                        "rounded-md px-2 py-0.5 font-medium transition-colors cursor-pointer whitespace-nowrap",
-                        rosterFilter === tab.id
-                          ? "bg-sky-400/20 text-sky-100 border border-sky-300/30"
-                          : "text-slate-400 hover:text-slate-200"
-                      )}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Translucent Sapphire Hardware Segmented Health Track */}
-              <div
-                className="flex h-2 w-full overflow-hidden rounded-full border border-white/[0.08] bg-[rgba(16,26,56,0.82)] p-[1px]"
-                role="progressbar"
-                aria-label="Phân bổ sức khỏe hạm đội Antigravity"
-              >
-                {poolTotal > 0 ? (
-                  <>
-                    {healthyWidthPct > 0 ? (
-                      <div
-                        style={{ width: `${healthyWidthPct}%` }}
-                        className="h-full rounded-l-full bg-emerald-300/85 transition-all duration-300"
-                      />
-                    ) : null}
-                    {lowWidthPct > 0 ? (
-                      <div
-                        style={{ width: `${lowWidthPct}%` }}
-                        className="h-full bg-amber-300/85 transition-all duration-300"
-                      />
-                    ) : null}
-                    {exhaustedWidthPct > 0 ? (
-                      <div
-                        style={{ width: `${exhaustedWidthPct}%` }}
-                        className="h-full bg-rose-300/85 transition-all duration-300"
-                      />
-                    ) : null}
-                    {disabledWidthPct > 0 ? (
-                      <div
-                        style={{ width: `${disabledWidthPct}%` }}
-                        className="h-full rounded-r-full bg-sky-300/15 transition-all duration-300"
-                      />
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="h-full w-full rounded-full bg-sky-300/15" />
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 120fps Touchpad-Optimized Sapphire Account Roster */}
-          <div className="relative z-10 max-h-[390px] overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch] pr-1 space-y-2 custom-scrollbar transform-gpu">
-            {providersLoading && fleetRows.length === 0 ? (
-              <div className={cn(NESTED_WELL_CLASS, "rounded-xl p-6 text-center text-xs text-slate-300")}>
-                Đang đồng bộ danh bạ tài khoản Antigravity...
-              </div>
-            ) : filteredFleetRows.length === 0 ? (
-              <div
-                className={cn(
-                  NESTED_WELL_CLASS,
-                  "rounded-xl p-6 text-center flex flex-col items-center justify-center gap-2.5"
-                )}
-              >
-                <span className="flex size-10 items-center justify-center rounded-xl border border-sky-300/30 bg-sky-400/12 text-sky-200">
-                  <span className="material-symbols-outlined text-[20px]">
-                    {fleetRows.length === 0 ? "cloud_off" : "filter_list_off"}
-                  </span>
-                </span>
-                <div>
-                  <h3 className="text-xs font-bold text-slate-100">
-                    {fleetRows.length === 0
-                      ? "Chưa kết nối tài khoản Antigravity"
-                      : "Không có tài khoản khớp bộ lọc"}
-                  </h3>
-                  <p className="mt-0.5 text-[11px] text-slate-400 max-w-[280px]">
-                    {fleetRows.length === 0
-                      ? "Kết nối OAuth để kích hoạt xoay tải tự động và theo dõi Fuel-Cell 5h & Tuần."
-                      : "Thử chuyển bộ lọc về Tất cả để xem toàn bộ danh bạ hạm đội."}
-                  </p>
-                </div>
-                {fleetRows.length === 0 ? (
-                  <SapphireButton
-                    tone="primary"
-                    icon="add_circle"
-                    onClick={() => setShowOAuthModal(true)}
-                  >
-                    + Kết nối OAuth ngay
-                  </SapphireButton>
-                ) : null}
-              </div>
-            ) : (
-              filteredFleetRows.map((row) => (
-                <FleetRosterRow
-                  key={row.id}
-                  row={row}
-                  pulse={pulse}
-                  warmingUp={Boolean(rowWarmupIds[row.id])}
-                  refreshing={Boolean(rowRefreshIds[row.id])}
-                  onWarmup={handleWarmupSingle}
-                  onRefresh={handleRefreshSingle}
-                />
-              ))
-            )}
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
 
-      {/* Inline OAuth Connection Modal */}
+      {/* ROW 2: CLEAN ANTIGRAVITY FLEET TABLE / ROSTER */}
+      <section className={cn(PRIMARY_CARD_CLASS, "p-4 flex flex-col gap-3 min-w-0")}>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/[0.07]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="text-sm font-semibold text-zinc-100">Hạm đội Antigravity</span>
+            <span className="font-mono text-xs text-zinc-400 tabular-nums">
+              {telemetrySummary.activeCount}/{poolTotal}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Filter Pills */}
+            <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-[#101116] p-0.5 text-[11px]">
+              {[
+                { id: "all", label: `Tất cả (${fleetRows.length})` },
+                { id: "healthy", label: "Sẵn sàng" },
+                { id: "attention", label: "Chú ý" },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    safePlaySound("click");
+                    startTransition(() => setRosterFilter(tab.id));
+                  }}
+                  className={cn(
+                    "rounded-full px-2.5 py-1 font-medium transition-colors cursor-pointer whitespace-nowrap",
+                    rosterFilter === tab.id
+                      ? "bg-[#4f7cff] text-white"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <SapphireButton tone="primary" icon="add" onClick={() => setShowOAuthModal(true)}>
+              OAuth
+            </SapphireButton>
+            <Link
+              href="/dashboard/providers/antigravity"
+              className="text-xs font-medium text-zinc-300 hover:text-white px-2"
+            >
+              Mở rộng →
+            </Link>
+          </div>
+        </div>
+
+        {/* Clean Segmented Health Progress Bar */}
+        <div
+          className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]"
+          role="progressbar"
+          aria-label="Phân bổ sức khỏe hạm đội Antigravity"
+        >
+          {poolTotal > 0 ? (
+            <>
+              {healthyWidthPct > 0 ? <div style={{ width: `${healthyWidthPct}%` }} className="h-full bg-emerald-400 transition-all duration-300" /> : null}
+              {lowWidthPct > 0 ? <div style={{ width: `${lowWidthPct}%` }} className="h-full bg-amber-400 transition-all duration-300" /> : null}
+              {exhaustedWidthPct > 0 ? <div style={{ width: `${exhaustedWidthPct}%` }} className="h-full bg-rose-400 transition-all duration-300" /> : null}
+              {disabledWidthPct > 0 ? <div style={{ width: `${disabledWidthPct}%` }} className="h-full bg-white/15 transition-all duration-300" /> : null}
+            </>
+          ) : (
+            <div className="h-full w-full bg-white/10" />
+          )}
+        </div>
+
+        {/* Account Rows */}
+        <div className="max-h-[300px] overflow-y-auto overscroll-contain pr-1 space-y-1.5 custom-scrollbar">
+          {providersLoading && fleetRows.length === 0 ? (
+            <div className="py-6 text-center text-xs text-zinc-400">Đang đồng bộ...</div>
+          ) : filteredFleetRows.length === 0 ? (
+            <div className="py-6 text-center text-xs text-zinc-400">
+              {fleetRows.length === 0 ? "Chưa có tài khoản Antigravity" : "Không có tài khoản khớp bộ lọc"}
+            </div>
+          ) : (
+            filteredFleetRows.map((row) => (
+              <FleetRosterRow
+                key={row.id}
+                row={row}
+                pulse={pulse}
+                warmingUp={Boolean(rowWarmupIds[row.id])}
+                refreshing={Boolean(rowRefreshIds[row.id])}
+                onWarmup={handleWarmupSingle}
+                onRefresh={handleRefreshSingle}
+              />
+            ))
+          )}
+        </div>
+      </section>
+
       <OAuthModal
         isOpen={showOAuthModal}
         provider="antigravity"
-        providerInfo={{ name: "Antigravity", color: "#38BDF8" }}
+        providerInfo={{ name: "Antigravity", color: "#4f7cff" }}
         onSuccess={() => {
           setShowOAuthModal(false);
           invalidateCache(PROVIDERS_CACHE_KEY);

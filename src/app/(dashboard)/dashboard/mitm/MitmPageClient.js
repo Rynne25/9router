@@ -8,7 +8,7 @@ import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/sha
 import { MitmServerCard, MitmToolCard } from "@/app/(dashboard)/dashboard/cli-tools/components";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import useSettingsStore from "@/store/settingsStore";
-import { getCachedData, fetchWithCache, fetchJson, invalidateCache } from "@/shared/utils/swrCache";
+import { getCachedData, setCachedData, fetchWithCache, fetchJson, invalidateCache } from "@/shared/utils/swrCache";
 import MitmFlowCircuit from "./MitmFlowCircuit";
 
 function safePlayHudSound(type) {
@@ -98,12 +98,23 @@ export default function MitmPageClient() {
       })
       .catch(() => {});
 
+    let lastFocusRefresh = 0;
+    const FOCUS_THROTTLE_MS = 20000;
+
     const onFocus = () => {
-      loadWorkspaceData({ force: true });
+      const now = Date.now();
+      if (now - lastFocusRefresh >= FOCUS_THROTTLE_MS) {
+        lastFocusRefresh = now;
+        loadWorkspaceData({ force: false });
+      }
     };
     const onVisibility = () => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
-        loadWorkspaceData({ force: true });
+        const now = Date.now();
+        if (now - lastFocusRefresh >= FOCUS_THROTTLE_MS) {
+          lastFocusRefresh = now;
+          loadWorkspaceData({ force: false });
+        }
       }
     };
     window.addEventListener("focus", onFocus);
@@ -148,7 +159,11 @@ export default function MitmPageClient() {
   }, []);
 
   const handleDnsChange = useCallback((data) => {
-    setMitmStatus((prev) => ({ ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus }));
+    setMitmStatus((prev) => {
+      const next = { ...prev, dnsStatus: data.dnsStatus ?? prev.dnsStatus };
+      setCachedData(MITM_STATUS_CACHE_KEY, next);
+      return next;
+    });
   }, []);
 
   const handleMappingStatsChange = useCallback((stats) => {
@@ -160,9 +175,22 @@ export default function MitmPageClient() {
 
   const handleToggleMode = useCallback(async () => {
     if (!isRunning || modeSwitching) return;
+    const prevMode = mode;
     const nextMode = mode === "bypass" ? "intercept" : "bypass";
     setModeSwitching(true);
     safePlayHudSound("click");
+
+    // Optimistic UI update
+    setMitmStatus((prev) => {
+      const updated = {
+        ...prev,
+        mode: nextMode,
+        bypass: nextMode === "bypass",
+      };
+      setCachedData(MITM_STATUS_CACHE_KEY, updated);
+      return updated;
+    });
+
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm", {
         method: "PATCH",
@@ -171,18 +199,42 @@ export default function MitmPageClient() {
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setMitmStatus((prev) => ({
-          ...prev,
-          mode: nextMode,
-          bypass: nextMode === "bypass",
-          running: data.running ?? prev.running,
-        }));
+        setMitmStatus((prev) => {
+          const finalStatus = {
+            ...prev,
+            mode: nextMode,
+            bypass: nextMode === "bypass",
+            running: data.running ?? prev.running,
+          };
+          setCachedData(MITM_STATUS_CACHE_KEY, finalStatus);
+          return finalStatus;
+        });
         invalidateCache(MITM_STATUS_CACHE_KEY);
         safePlayHudSound("confirm");
       } else {
+        // Rollback
+        setMitmStatus((prev) => {
+          const reverted = {
+            ...prev,
+            mode: prevMode,
+            bypass: prevMode === "bypass",
+          };
+          setCachedData(MITM_STATUS_CACHE_KEY, reverted);
+          return reverted;
+        });
         safePlayHudSound("alert");
       }
     } catch {
+      // Rollback
+      setMitmStatus((prev) => {
+        const reverted = {
+          ...prev,
+          mode: prevMode,
+          bypass: prevMode === "bypass",
+        };
+        setCachedData(MITM_STATUS_CACHE_KEY, reverted);
+        return reverted;
+      });
       safePlayHudSound("alert");
     } finally {
       setModeSwitching(false);

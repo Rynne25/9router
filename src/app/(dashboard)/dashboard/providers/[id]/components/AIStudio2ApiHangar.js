@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import PropTypes from "prop-types";
 import { Button, Input, Badge, Toggle } from "@/shared/components";
 import { NumberTicker } from "@/shared/components/hud";
 import { cn } from "@/shared/utils/cn";
+import { getCachedData, setCachedData } from "@/shared/utils/swrCache";
 import ProviderModelsCard from "./ProviderModelsCard";
 import CustomConfigCard from "../CustomConfigCard";
+
+const AISTUDIO_BUNDLE_CACHE_KEY = "/api/aistudio2api/bundle";
 
 const FILTER_TABS = [
   { key: "all", label: "Tất cả" },
@@ -29,12 +32,15 @@ export default function AIStudio2ApiHangar({
   getCaps = () => {},
   actions = {},
 }) {
-  const [serverStatus, setServerStatus] = useState(null);
-  const [serviceInfo, setServiceInfo] = useState(null);
+  const cachedBundle = getCachedData(AISTUDIO_BUNDLE_CACHE_KEY);
+  const [serverStatus, setServerStatus] = useState(() => cachedBundle?.statusRes || null);
+  const [serviceInfo, setServiceInfo] = useState(() => cachedBundle?.svcRes || null);
   const [serviceActionLoading, setServiceActionLoading] = useState(null);
   const [serviceError, setServiceError] = useState("");
-  const [accounts, setAccounts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [showManualInstall, setShowManualInstall] = useState(false);
+  const [manualFilePath, setManualFilePath] = useState("");
+  const [accounts, setAccounts] = useState(() => cachedBundle?.accounts || []);
+  const [loading, setLoading] = useState(() => !cachedBundle);
   const [refreshing, setRefreshing] = useState(false);
   const [disablingVerifying, setDisablingVerifying] = useState(false);
   const [expandedReasonId, setExpandedReasonId] = useState(null);
@@ -44,24 +50,66 @@ export default function AIStudio2ApiHangar({
   const [viewMode, setViewMode] = useState("table"); // "table" | "cards"
   const [activeTasks, setActiveTasks] = useState([]);
   const [selectedAccountIds, setSelectedAccountIds] = useState(new Set());
+  const [selectedId, setSelectedId] = useState(null);
+  const lastMutationAtRef = useRef(0);
 
-  // Fetch status, local process manager state, and accounts from AIStudio2API
+  // Fetch local process manager state first; only query accounts/tasks when service is actually running
+  // to avoid flooding DevTools console with 502 Bad Gateway when NOT INSTALLED or STOPPED.
   const fetchAIStudioData = useCallback(async () => {
+    const startEpoch = lastMutationAtRef.current;
     try {
-      const [statusRes, svcRes, accRes, taskRes] = await Promise.all([
-        fetch("/api/aistudio2api/status").then((r) => r.json()).catch(() => null),
-        fetch("/api/aistudio2api/service").then((r) => r.json()).catch(() => null),
-        fetch("/api/aistudio2api/accounts").then((r) => r.json()).catch(() => null),
-        fetch("/api/aistudio2api/tasks").then((r) => r.json()).catch(() => null),
+      const svcRes = await fetch("/api/aistudio2api/service").then((r) => r.json()).catch(() => null);
+      if (svcRes) {
+        setServiceInfo(svcRes);
+        if (svcRes.serviceStatus) {
+          setServerStatus({
+            running: Boolean(svcRes.running),
+            origin: svcRes.origin,
+            version: svcRes.installedVersion,
+            ...svcRes.serviceStatus,
+          });
+        } else if (!svcRes.running) {
+          setServerStatus({ running: false, origin: svcRes.origin });
+        }
+      }
+
+      if (!svcRes?.running) {
+        if (startEpoch === lastMutationAtRef.current) {
+          setAccounts([]);
+          setActiveTasks([]);
+        }
+        if (svcRes) {
+          setCachedData(AISTUDIO_BUNDLE_CACHE_KEY, {
+            statusRes: { running: false, origin: svcRes.origin },
+            svcRes,
+            accounts: [],
+          });
+        }
+        return;
+      }
+
+      const [statusRes, accRes, taskRes] = await Promise.all([
+        fetch("/api/aistudio2api/status").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/aistudio2api/accounts").then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch("/api/aistudio2api/tasks").then((r) => (r.ok ? r.json() : null)).catch(() => null),
       ]);
 
       if (statusRes) setServerStatus(statusRes);
-      if (svcRes) setServiceInfo(svcRes);
-      if (accRes && Array.isArray(accRes.accounts)) {
-        setAccounts(accRes.accounts);
+      const nextAccounts = Array.isArray(accRes?.accounts) ? accRes.accounts : null;
+      if (nextAccounts) {
+        if (startEpoch === lastMutationAtRef.current) {
+          setAccounts(nextAccounts);
+        }
       }
       if (taskRes && Array.isArray(taskRes.tasks)) {
         setActiveTasks(taskRes.tasks.filter((t) => t.state === "running"));
+      }
+      if (statusRes || svcRes || nextAccounts) {
+        setCachedData(AISTUDIO_BUNDLE_CACHE_KEY, {
+          statusRes: statusRes || null,
+          svcRes: svcRes || null,
+          accounts: nextAccounts || [],
+        });
       }
     } finally {
       setLoading(false);
@@ -123,8 +171,28 @@ export default function AIStudio2ApiHangar({
 
   // Toggle account enable/disable (state: ready vs disabled)
   const handleToggleState = async (account) => {
+    lastMutationAtRef.current += 1;
     const nextState = account.enabled && account.state === "ready" ? "disabled" : "ready";
+    const nextEnabled = nextState === "ready";
+    const prevEnabled = account.enabled;
+    const prevState = account.state;
+
+    // Optimistic UI: flip enabled and state immediately
+    setAccounts((prev) =>
+      prev.map((acc) =>
+        acc.id === account.id ? { ...acc, enabled: nextEnabled, state: nextState } : acc
+      )
+    );
     setActionLoadingMap((prev) => ({ ...prev, [`${account.id}_toggle`]: true }));
+
+    const rollback = () => {
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.id === account.id ? { ...acc, enabled: prevEnabled, state: prevState } : acc
+        )
+      );
+    };
+
     try {
       const res = await fetch(`/api/aistudio2api/accounts/${encodeURIComponent(account.id)}`, {
         method: "PUT",
@@ -132,9 +200,14 @@ export default function AIStudio2ApiHangar({
         body: JSON.stringify({ state: nextState }),
       });
       if (res.ok) {
-        await fetchAIStudioData();
+        // Refresh in the background without blocking the toggle visual flip
+        fetchAIStudioData().catch(() => {});
         actions.onRefresh?.();
+      } else {
+        rollback();
       }
+    } catch {
+      rollback();
     } finally {
       setActionLoadingMap((prev) => ({ ...prev, [`${account.id}_toggle`]: false }));
     }
@@ -240,6 +313,12 @@ export default function AIStudio2ApiHangar({
     return result;
   }, [accounts, searchQuery, activeFilter]);
 
+  const selectedAccount = useMemo(() => {
+    if (filteredAccounts.length === 0) return null;
+    return filteredAccounts.find((a) => a.id === selectedId) || filteredAccounts[0];
+  }, [filteredAccounts, selectedId]);
+
+  const isProbing = loading && !serverStatus && !serviceInfo;
   const isConnected =
     (serverStatus?.connected !== false && Boolean(serverStatus?.running)) ||
     Boolean(serviceInfo?.running);
@@ -247,68 +326,85 @@ export default function AIStudio2ApiHangar({
   const isInstalling = Boolean(serviceInfo?.installing) || serviceActionLoading === "setup";
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 px-1 sm:px-0">
-      {/* AIStudio2API Header Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[rgba(18,28,62,0.85)] via-[rgba(12,20,46,0.90)] to-[rgba(8,15,35,0.95)] p-5 backdrop-blur-xl shadow-xl">
+    <div className="flex min-w-0 flex-col gap-5 px-1 sm:px-0">
+      {/* AIStudio2API V25 Header Bento */}
+      <section className="v25-bento p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="relative size-12 shrink-0 rounded-2xl border border-sky-400/30 bg-sky-500/10 p-2 flex items-center justify-center shadow-inner">
+            <div className="relative size-11 shrink-0 rounded-2xl border border-white/[0.10] bg-white/[0.04] p-2 flex items-center justify-center">
               <Image
                 src="/providers/aistudio2api.png"
                 alt="AIStudio2API"
-                width={32}
-                height={32}
+                width={28}
+                height={28}
                 className="object-contain"
                 onError={(e) => {
                   e.currentTarget.style.display = "none";
                 }}
               />
-              <span className="material-symbols-outlined text-sky-300 text-[26px] hidden only:block">
+              <span className="material-symbols-outlined text-zinc-200 text-[24px] hidden only:block">
                 auto_awesome
               </span>
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold text-sky-50 sm:text-xl tracking-tight">AIStudio2API</h1>
-                <Badge variant={isConnected ? "success" : isInstalling ? "default" : "error"} className="text-[11px] gap-1 font-mono">
+                <h1 className="text-lg font-bold text-white sm:text-xl tracking-tight">AIStudio2API</h1>
+                <Badge
+                  variant={
+                    isConnected
+                      ? "success"
+                      : isInstalling || isProbing
+                        ? "primary"
+                        : "error"
+                  }
+                  className="text-[11px] gap-1 font-mono"
+                >
                   <span
                     className={cn(
                       "size-1.5 rounded-full",
                       isConnected
-                        ? "bg-emerald-400 animate-pulse"
-                        : isInstalling
-                          ? "bg-sky-400 animate-ping"
+                        ? "bg-emerald-400"
+                        : isInstalling || isProbing
+                          ? "bg-[#4f7cff] animate-pulse"
                           : "bg-rose-400"
                     )}
                   />
-                  {isConnected ? "RUNNING" : isInstalling ? "SETTING UP" : isInstalled ? "STOPPED" : "NOT INSTALLED"}
+                  {isConnected
+                    ? "RUNNING"
+                    : isInstalling
+                      ? "SETTING UP"
+                      : isProbing
+                        ? "SYNCING"
+                        : isInstalled
+                          ? "STOPPED"
+                          : "NOT INSTALLED"}
                 </Badge>
                 {(serverStatus?.version || serviceInfo?.installedVersion) && (
-                  <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
                     {serverStatus?.version || serviceInfo?.installedVersion}
                   </span>
                 )}
                 {isConnected && serviceInfo?.camoufoxReady && (
-                  <span className="rounded-md border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
-                    Camoufox Ready
+                  <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                    Camoufox
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-300 mt-1">
-                <span>
-                  Host: <span className="font-mono text-sky-200">{serverStatus?.origin || serviceInfo?.origin || "http://127.0.0.1:2048"}</span>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400 mt-1">
+                <span className="font-mono text-zinc-300">
+                  {serverStatus?.origin || serviceInfo?.origin || "http://127.0.0.1:2048"}
                 </span>
-                <span>• {accounts.length} tài khoản Google trong Pool</span>
+                <span>• {accounts.length} tài khoản</span>
                 {serviceInfo?.isLoopback !== false && (
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-300 hover:text-white">
+                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-zinc-300 hover:text-white">
                     <input
                       type="checkbox"
                       checked={Boolean(serviceInfo?.autoStart)}
                       onChange={(e) => handleServiceAction("toggle-autostart", { autoStart: e.target.checked })}
                       disabled={serviceActionLoading !== null}
-                      className="size-3.5 rounded border-white/25 bg-white/5 accent-sky-400 cursor-pointer"
+                      className="size-3.5 rounded border-white/25 bg-white/5 accent-[#4f7cff] cursor-pointer"
                     />
-                    <span>Tự động bật cùng 9Router</span>
+                    <span>Tự động bật</span>
                   </label>
                 )}
               </div>
@@ -322,10 +418,10 @@ export default function AIStudio2ApiHangar({
                 {!isConnected ? (
                   <Button
                     size="sm"
+                    variant="success"
                     icon={isInstalling ? "hourglass_top" : "play_arrow"}
                     onClick={() => handleServiceAction(isInstalled ? "start" : "setup", { async: !isInstalled })}
                     disabled={isInstalling || serviceActionLoading !== null}
-                    className="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white shadow-lg shadow-emerald-500/20 font-semibold"
                   >
                     {isInstalling
                       ? "Đang cài đặt..."
@@ -333,7 +429,7 @@ export default function AIStudio2ApiHangar({
                         ? serviceActionLoading === "start"
                           ? "Đang bật..."
                           : "Bật AIStudio2API"
-                        : "Cài đặt & Bật ngay"}
+                        : "Cài đặt & Bật"}
                   </Button>
                 ) : (
                   <>
@@ -343,9 +439,9 @@ export default function AIStudio2ApiHangar({
                       icon="restart_alt"
                       onClick={() => handleServiceAction("restart")}
                       disabled={serviceActionLoading !== null}
-                      title="Khởi động lại dịch vụ AIStudio2API"
+                      title="Khởi động lại AIStudio2API"
                     >
-                      {serviceActionLoading === "restart" ? "Đang khởi động lại..." : "Khởi động lại"}
+                      {serviceActionLoading === "restart" ? "Đang chạy lại..." : "Khởi động lại"}
                     </Button>
                     <Button
                       size="sm"
@@ -353,9 +449,9 @@ export default function AIStudio2ApiHangar({
                       icon="stop_circle"
                       onClick={() => handleServiceAction("stop", { disableAutoStart: false })}
                       disabled={serviceActionLoading !== null}
-                      title="Tắt dịch vụ AIStudio2API"
+                      title="Tắt AIStudio2API"
                     >
-                      {serviceActionLoading === "stop" ? "Đang tắt..." : "Tắt dịch vụ"}
+                      {serviceActionLoading === "stop" ? "Đang tắt..." : "Tắt"}
                     </Button>
                   </>
                 )}
@@ -367,9 +463,8 @@ export default function AIStudio2ApiHangar({
               icon="person_add"
               onClick={() => modalState.setShowAIStudio2ApiModal?.(true)}
               disabled={!isConnected}
-              className="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white shadow-lg shadow-sky-500/20 font-semibold disabled:opacity-50"
             >
-              Thêm tài khoản Google
+              Thêm Google
             </Button>
             <Button
               size="sm"
@@ -378,72 +473,109 @@ export default function AIStudio2ApiHangar({
               onClick={handleBulkRefresh}
               disabled={refreshing || !isConnected}
             >
-              {refreshing ? "Đang làm mới..." : "Làm mới tất cả"}
+              {refreshing ? "Đang quét..." : "Làm mới"}
             </Button>
             <Button
               size="sm"
               variant="ghost"
               icon="settings"
               onClick={() => modalState.setShowAIStudio2ApiModal?.(true)}
-              title="Cấu hình Host URL và API Key của AIStudio2API"
-            >
-              Cấu hình
-            </Button>
+              title="Cấu hình AIStudio2API"
+            />
           </div>
         </div>
 
         {/* Service error message */}
         {(serviceError || serviceInfo?.installError) && (
-          <div className="mt-4 rounded-xl border border-rose-400/35 bg-rose-500/10 p-3 text-xs text-rose-200 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[18px] text-rose-300">error</span>
-              <span>{serviceError || serviceInfo?.installError}</span>
+          <div className="mt-4 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 text-xs text-rose-500 dark:text-rose-200 flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="material-symbols-outlined text-[18px] text-rose-500 dark:text-rose-300 shrink-0 mt-0.5">error</span>
+                <span className="whitespace-pre-wrap break-words">{serviceError || serviceInfo?.installError}</span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button size="xs" variant="secondary" onClick={() => setShowManualInstall((v) => !v)}>
+                  Cài file cục bộ
+                </Button>
+                <Button size="xs" variant="secondary" onClick={() => handleServiceAction("setup", { async: true })}>
+                  Thử lại
+                </Button>
+              </div>
             </div>
-            <Button size="xs" variant="secondary" onClick={() => handleServiceAction("setup", { async: true })}>
-              Thử lại
-            </Button>
           </div>
         )}
 
         {/* First-time Onboarding / Auto-Install Progress Banner */}
-        {(!isInstalled || isInstalling) && !isConnected && (
-          <div className="mt-4 rounded-xl border border-sky-400/30 bg-sky-500/10 p-4 flex flex-col gap-3">
+        {!isProbing && (!isInstalled || isInstalling) && !isConnected && (
+          <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="material-symbols-outlined text-[24px] text-sky-300 shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-[24px] text-sky-500 dark:text-sky-300 shrink-0 mt-0.5">
                   {isInstalling ? "downloading" : "rocket_launch"}
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-sky-100">
+                  <h3 className="text-sm font-semibold text-text-main">
                     {isInstalling
                       ? "Đang tự động cài đặt & thiết lập AIStudio2API..."
                       : "Thiết lập tự động AIStudio2API cho máy mới"}
                   </h3>
-                  <p className="text-xs text-slate-300 mt-0.5">
+                  <p className="text-xs text-text-muted mt-0.5">
                     {isInstalling
-                      ? serviceInfo?.installMessage || "Đang tải gói cài đặt từ GitHub Releases..."
-                      : "Máy này chưa cài đặt AIStudio2API. Nhấn nút bên cạnh để 9Router tự động tải bản mới nhất, cấu hình thư mục và khởi chạy trên cổng 2048."}
+                      ? serviceInfo?.installMessage || "Đang tải gói cài đặt trực tiếp từ GitHub Releases..."
+                      : "Nhấn nút bên cạnh để 9Router tự tải bản mới nhất (không qua API rate-limit), giải nén và khởi chạy trên cổng 2048."}
                   </p>
                 </div>
               </div>
               {!isInstalling && (
-                <Button
-                  size="sm"
-                  icon="download"
-                  onClick={() => handleServiceAction("setup", { async: true })}
-                  className="bg-sky-500 hover:bg-sky-400 text-white font-semibold shrink-0"
-                >
-                  Cài đặt & Khởi chạy (1-Click)
-                </Button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    icon="folder_open"
+                    onClick={() => setShowManualInstall((v) => !v)}
+                  >
+                    File cục bộ
+                  </Button>
+                  <Button
+                    size="sm"
+                    icon="download"
+                    onClick={() => handleServiceAction("setup", { async: true })}
+                    className="bg-sky-500 hover:bg-sky-400 text-white font-semibold shrink-0"
+                  >
+                    Cài đặt & Khởi chạy (1-Click)
+                  </Button>
+                </div>
               )}
             </div>
+            {showManualInstall && !isInstalling && (
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-sky-500/20">
+                <Input
+                  value={manualFilePath}
+                  onChange={(e) => setManualFilePath(e.target.value)}
+                  placeholder="Dán đường dẫn tệp .zip hoặc aistudio2api.exe trên máy (VD: C:\Users\...\aistudio2api-windows-amd64.zip)"
+                  className="flex-1 text-xs font-mono"
+                />
+                <Button
+                  size="sm"
+                  icon="install_desktop"
+                  disabled={!manualFilePath.trim() || serviceActionLoading !== null}
+                  onClick={async () => {
+                    await handleServiceAction("install-manual", { filePath: manualFilePath.trim(), autoStart: true });
+                    setManualFilePath("");
+                    setShowManualInstall(false);
+                  }}
+                >
+                  Cài từ tệp này
+                </Button>
+              </div>
+            )}
             {isInstalling && (
               <div className="w-full">
-                <div className="flex items-center justify-between text-[11px] font-mono text-sky-200 mb-1">
+                <div className="flex items-center justify-between text-[11px] font-mono text-sky-500 dark:text-sky-200 mb-1">
                   <span>{serviceInfo?.installStage || "installing"}</span>
                   <span>{serviceInfo?.installProgress || 10}%</span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-300"
                     style={{ width: `${Math.max(8, Number(serviceInfo?.installProgress || 10))}%` }}
@@ -454,53 +586,72 @@ export default function AIStudio2ApiHangar({
           </div>
         )}
 
-        {/* HUD Numbers Bar */}
-        <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 border-t border-white/[0.08]">
-          <div className="flex flex-col p-2.5 rounded-xl bg-white/[0.02] border border-white/[0.06]">
-            <span className="text-[11px] font-medium text-slate-400">Tổng tài khoản</span>
-            <span className="text-xl font-bold font-mono text-sky-100">
-              <NumberTicker value={counts.all} />
-            </span>
+        {/* 3 Compact Horizontal Frosted Glass KPI Wells (Zero verbose subtitle) */}
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3.5 border-t border-white/[0.09]">
+          <div className="v25-well rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.09] border border-white/[0.14] text-white/85">
+              <span className="material-symbols-outlined text-[17px]">
+                group
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[11px] text-white/55">
+                Tổng tài khoản
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white tabular-nums">
+                <NumberTicker value={counts.all} />
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col p-2.5 rounded-xl bg-emerald-500/[0.04] border border-emerald-500/20">
-            <span className="text-[11px] font-medium text-emerald-300">Sẵn sàng (Ready)</span>
-            <span className="text-xl font-bold font-mono text-emerald-200">
-              <NumberTicker value={counts.ready} />
-            </span>
+
+          <div className="v25-well rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#ff5c7c]/20 border border-[#ff5c7c]/35 text-[#ff758f]">
+              <span className="material-symbols-outlined text-[17px]">
+                gpp_maybe
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[11px] text-white/55">
+                Cần xác minh
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white tabular-nums">
+                <NumberTicker value={counts.verification_required + counts.restricted} />
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col p-2.5 rounded-xl bg-indigo-500/[0.04] border border-indigo-500/20">
-            <span className="text-[11px] font-medium text-indigo-300">Gói Pro</span>
-            <span className="text-xl font-bold font-mono text-indigo-200">
-              <NumberTicker value={counts.pro} />
-            </span>
-          </div>
-          <div className="flex flex-col p-2.5 rounded-xl bg-sky-500/[0.04] border border-sky-500/20">
-            <span className="text-[11px] font-medium text-sky-300">Số Model</span>
-            <span className="text-xl font-bold font-mono text-sky-200">
-              <NumberTicker value={modelsState.models?.length || 46} />
-            </span>
+
+          <div className="v25-well rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2eb867]/22 border border-[#2eb867]/40 text-[#4ade80]">
+              <span className="material-symbols-outlined text-[17px]">
+                check
+              </span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-[11px] text-white/55">
+                Sẵn sàng ({counts.ready}/{counts.all})
+              </span>
+              <span className="text-xl font-bold tracking-tight text-white tabular-nums">
+                {counts.all > 0 ? Math.round((counts.ready / counts.all) * 100) : 0}%
+              </span>
+            </div>
           </div>
         </div>
 
         {/* Verification Required Alert Banner */}
         {(counts.verification_required > 0 || counts.restricted > 0) && (
-          <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+          <div className="mt-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2 text-amber-200">
-              <span className="material-symbols-outlined text-[18px] text-amber-300">verified_user</span>
+              <span className="material-symbols-outlined text-[17px] text-amber-300">verified_user</span>
               <span>
-                Phát hiện <strong>{counts.verification_required}</strong> tài khoản cần xác minh (Verification required)
-                {counts.restricted > 0 ? <> và <strong>{counts.restricted}</strong> tài khoản bị hạn chế</> : null}.
-                {" "}9Router tự động bỏ qua và <strong>không gửi request</strong> tới các tài khoản này.
+                <strong>{counts.verification_required}</strong> cần xác minh
+                {counts.restricted > 0 ? <> · <strong>{counts.restricted}</strong> bị hạn chế</> : null}
+                {" "}(tự động bỏ qua)
               </span>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {counts.verification_required > 0 && (
-                <Button
-                  size="xs"
-                  variant="secondary"
-                  onClick={() => setActiveFilter("verification_required")}
-                >
-                  Xem danh sách ({counts.verification_required})
+                <Button size="xs" variant="secondary" onClick={() => setActiveFilter("verification_required")}>
+                  Lọc ({counts.verification_required})
                 </Button>
               )}
               {counts.verifyingEnabled > 0 && (
@@ -535,367 +686,357 @@ export default function AIStudio2ApiHangar({
         )}
       </section>
 
-      {/* Accounts Fleet Manager */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-xl">
-        {/* Toolbar: Filters, Search, View switch */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-white/[0.08]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {FILTER_TABS.map((tab) => {
-              const active = activeFilter === tab.key;
-              const count = counts[tab.key] || 0;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveFilter(tab.key)}
-                  className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer",
-                    active
-                      ? "bg-sky-400/20 text-sky-100 border border-sky-300/35 shadow-sm font-semibold"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] border border-transparent"
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span className={cn("px-1.5 py-0.2 rounded-md font-mono text-[10px]", active ? "bg-sky-400/30 text-sky-100" : "bg-white/[0.06] text-slate-400")}>
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative w-full sm:w-64">
-              <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">
-                search
-              </span>
-              <input
-                type="text"
-                placeholder="Tìm email tài khoản..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-xl border border-white/10 bg-black/20 pl-9 pr-3 py-1.5 text-xs text-text-main focus:border-sky-400/50 focus:outline-none"
-              />
-            </div>
-            <div className="flex items-center rounded-xl border border-white/10 bg-black/20 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={cn(
-                  "p-1.5 rounded-lg text-slate-400 transition-all",
-                  viewMode === "table" ? "bg-white/10 text-sky-200 shadow-sm" : "hover:text-slate-200"
-                )}
-                title="Dạng bảng"
-              >
-                <span className="material-symbols-outlined text-[18px]">table_rows</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("cards")}
-                className={cn(
-                  "p-1.5 rounded-lg text-slate-400 transition-all",
-                  viewMode === "cards" ? "bg-white/10 text-sky-200 shadow-sm" : "hover:text-slate-200"
-                )}
-                title="Dạng thẻ"
-              >
-                <span className="material-symbols-outlined text-[18px]">grid_view</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Accounts Content */}
-        {loading ? (
-          <div className="py-12 text-center text-xs text-slate-400">Đang tải danh sách tài khoản AIStudio2API...</div>
-        ) : filteredAccounts.length === 0 ? (
-          <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
-            <div className="size-12 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-slate-400">
-              <span className="material-symbols-outlined text-[24px]">account_circle</span>
-            </div>
-            <div>
-              <p className="text-sm font-medium text-slate-200">Không tìm thấy tài khoản Google nào</p>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {searchQuery ? "Không có kết quả khớp với tìm kiếm." : "Hãy bấm 'Thêm tài khoản Google' để đăng nhập bằng Trình duyệt, Chrome, Cookie hoặc Antidetect."}
-              </p>
-            </div>
-            {!searchQuery && (
-              <Button
-                size="sm"
-                icon="person_add"
-                onClick={() => modalState.setShowAIStudio2ApiModal?.(true)}
-              >
-                Thêm tài khoản ngay
-              </Button>
-            )}
-          </div>
-        ) : viewMode === "table" ? (
-          <div className="overflow-x-auto mt-2">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/[0.08] text-slate-400 font-medium">
-                  <th className="py-2.5 px-3">Tài khoản</th>
-                  <th className="py-2.5 px-3">Trạng thái</th>
-                  <th className="py-2.5 px-3">Cấp độ</th>
-                  <th className="py-2.5 px-3">Egress / Proxy</th>
-                  <th className="py-2.5 px-3">Múi giờ / Ngôn ngữ</th>
-                  <th className="py-2.5 px-3">Số Model</th>
-                  <th className="py-2.5 px-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/[0.04]">
-                {filteredAccounts.map((acc) => {
-                  const isVerif = Boolean(acc.verification_required);
-                  const isDisabled = acc.enabled === false || acc.state === "disabled";
-                  const isRestricted = !isVerif && (acc.state === "restricted" || (acc.message && acc.message.includes("受限")));
-                  const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
-                  const isRefreshing = actionLoadingMap[`${acc.id}_refresh`];
-                  const isLoggingIn = actionLoadingMap[`${acc.id}_login`];
-                  const isVerifying = actionLoadingMap[`${acc.id}_verify`];
-                  const isToggling = actionLoadingMap[`${acc.id}_toggle`];
-                  const isDeleting = actionLoadingMap[`${acc.id}_delete`];
-                  const showReason = expandedReasonId === acc.id;
-
+      {/* V25 Screenshot 5 Master-Detail Accounts Workspace */}
+      <section className="v25-bento p-3.5 sm:p-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+          {/* LEFT MASTER COLUMN (8 cols): White Active Pill Tabs + Frosted Glass Table */}
+          <div className="md:col-span-8 flex flex-col gap-3 min-w-0">
+            {/* Toolbar: V25 White Active Pill Filter + Compact Search */}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-black/25 border border-white/[0.08] p-1">
+                {FILTER_TABS.map((tab) => {
+                  const active = activeFilter === tab.key;
+                  const count = counts[tab.key] || 0;
                   return (
-                    <tr key={acc.id} className="hover:bg-white/[0.02] transition-colors group">
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-full bg-gradient-to-tr from-sky-500/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center font-bold text-sky-200 text-xs shrink-0">
-                            {acc.id.charAt(0).toUpperCase()}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sky-100 truncate">{acc.label || acc.id}</p>
-                            {acc.note && <p className="text-[10px] text-slate-400 truncate">{acc.note}</p>}
-                            {showReason && acc.message && (
-                              <p className="text-[11px] text-amber-300/90 mt-1 max-w-md break-words bg-amber-500/10 border border-amber-500/20 rounded-lg px-2 py-1">
-                                {acc.message}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {isDisabled ? (
-                            <Badge variant="outline" className="text-[10px] text-slate-400">
-                              Đã tắt{isVerif ? " (Verify)" : ""}
-                            </Badge>
-                          ) : isVerif ? (
-                            <Badge variant="warning" className="text-[10px]">Verification required</Badge>
-                          ) : isRestricted ? (
-                            <Badge variant="error" className="text-[10px]">Bị hạn chế</Badge>
-                          ) : isReady ? (
-                            <Badge variant="success" className="text-[10px]">Ready</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px] text-slate-400">{acc.state || "Unknown"}</Badge>
-                          )}
-                          {acc.message && (
-                            <button
-                              type="button"
-                              onClick={() => setExpandedReasonId(showReason ? null : acc.id)}
-                              className="text-[10px] text-sky-300 underline hover:text-sky-200 cursor-pointer"
-                              title={acc.message}
-                            >
-                              {showReason ? "Ẩn lý do" : "Reason"}
-                            </button>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <Badge variant={acc.benefit_tier === "Pro" ? "success" : "default"} className="text-[10px] font-medium">
-                          {acc.benefit_tier === "Pro" ? "★ Pro" : "Free"}
-                        </Badge>
-                      </td>
-
-                      <td className="py-3 px-3 font-mono text-[11px] text-slate-300">
-                        {acc.proxy || "Trực tiếp (Direct)"}
-                      </td>
-
-                      <td className="py-3 px-3 text-[11px] text-slate-400">
-                        {acc.locale || "vi-VN"} • {acc.timezone || "Asia/Ho_Chi_Minh"}
-                      </td>
-
-                      <td className="py-3 px-3 font-mono text-[11px] text-sky-200">
-                        {Array.isArray(acc.models) ? acc.models.length : 0} models
-                      </td>
-
-                      <td className="py-3 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          {(isVerif || isRestricted) && (
-                            <Button
-                              size="xs"
-                              onClick={() => handleAccountAction(acc.id, "verify")}
-                              disabled={isVerifying}
-                              className="bg-sky-600 hover:bg-sky-500 text-white text-[11px] px-2.5"
-                              title="Mở trang xác minh tài khoản Google"
-                            >
-                              {isVerifying ? "Đang mở..." : "Verify"}
-                            </Button>
-                          )}
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            icon="refresh"
-                            onClick={() => handleAccountAction(acc.id, "refresh")}
-                            disabled={isRefreshing}
-                            title="Làm mới token và models"
-                          />
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            icon="login"
-                            onClick={() => handleAccountAction(acc.id, "login")}
-                            disabled={isLoggingIn}
-                            title="Đăng nhập lại qua trình duyệt Camoufox"
-                          />
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            icon={!isDisabled ? "toggle_on" : "toggle_off"}
-                            onClick={() => handleToggleState(acc)}
-                            disabled={isToggling}
-                            className={!isDisabled ? "text-emerald-400" : "text-slate-500"}
-                            title={!isDisabled ? "Tắt tài khoản (không gửi request tới)" : "Bật lại tài khoản"}
-                          />
-                          <Button
-                            size="xs"
-                            variant="ghost"
-                            icon="delete"
-                            onClick={() => handleDeleteAccount(acc.id)}
-                            disabled={isDeleting}
-                            className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                            title="Xóa tài khoản"
-                          />
-                        </div>
-                      </td>
-                    </tr>
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveFilter(tab.key)}
+                      className={cn(
+                        "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer",
+                        active
+                          ? "bg-white text-[#181615] shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
+                          : "text-white/65 hover:text-white"
+                      )}
+                    >
+                      <span>{tab.label}</span>
+                      <span
+                        className={cn(
+                          "font-mono text-[10px]",
+                          active ? "text-[#181615]/70" : "text-white/40"
+                        )}
+                      >
+                        {count}
+                      </span>
+                    </button>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 mt-2">
-            {filteredAccounts.map((acc) => {
-              const isVerif = Boolean(acc.verification_required);
-              const isDisabled = acc.enabled === false || acc.state === "disabled";
-              const isRestricted = !isVerif && (acc.state === "restricted" || (acc.message && acc.message.includes("受限")));
-              const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
-              const isRefreshing = actionLoadingMap[`${acc.id}_refresh`];
-              const isLoggingIn = actionLoadingMap[`${acc.id}_login`];
-              const isVerifying = actionLoadingMap[`${acc.id}_verify`];
-              const isToggling = actionLoadingMap[`${acc.id}_toggle`];
-              const isDeleting = actionLoadingMap[`${acc.id}_delete`];
+              </div>
 
-              return (
-                <div
-                  key={acc.id}
-                  className={cn(
-                    "flex flex-col justify-between p-3.5 rounded-xl border transition-all",
-                    isReady
-                      ? "bg-white/[0.02] border-white/10 hover:border-sky-400/30"
-                      : "bg-white/[0.01] border-white/[0.05] opacity-75"
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="size-9 rounded-xl bg-gradient-to-tr from-sky-500/20 to-indigo-500/20 border border-sky-400/30 flex items-center justify-center font-bold text-sky-200 text-sm shrink-0">
-                        {acc.id.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="font-semibold text-xs text-sky-100 truncate">{acc.label || acc.id}</p>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <Badge variant={acc.benefit_tier === "Pro" ? "success" : "default"} className="text-[10px]">
-                            {acc.benefit_tier === "Pro" ? "★ Pro" : "Free"}
-                          </Badge>
-                          {isDisabled ? (
-                            <Badge variant="outline" className="text-[10px] text-slate-400">
-                              Đã tắt{isVerif ? " (Verify)" : ""}
-                            </Badge>
-                          ) : isVerif ? (
-                            <Badge variant="warning" className="text-[10px]">Verification required</Badge>
-                          ) : isRestricted ? (
-                            <Badge variant="error" className="text-[10px]">Bị hạn chế</Badge>
-                          ) : isReady ? (
-                            <Badge variant="success" className="text-[10px]">Ready</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-[10px] text-slate-400">{acc.state || "Unknown"}</Badge>
+              <div className="flex items-center gap-2">
+                <div className="relative w-full sm:w-48">
+                  <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-white/45 text-[15px]">
+                    search
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Tìm email..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="v25-well w-full rounded-full pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/40 focus:border-white/30 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Table Area */}
+            {loading ? (
+              <div className="py-12 text-center text-xs text-white/55">
+                Đang tải danh sách tài khoản...
+              </div>
+            ) : filteredAccounts.length === 0 ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-center">
+                <span className="material-symbols-outlined text-[28px] text-white/45">
+                  account_circle
+                </span>
+                <p className="text-sm font-medium text-white/85">
+                  {searchQuery ? "Không có kết quả khớp" : "Chưa có tài khoản Google nào"}
+                </p>
+                {!searchQuery && (
+                  <Button
+                    size="sm"
+                    icon="person_add"
+                    onClick={() => modalState.setShowAIStudio2ApiModal?.(true)}
+                  >
+                    Thêm tài khoản
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-2xl v25-well">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-white/50 font-semibold">
+                      <th className="py-2.5 px-3.5">Tài khoản</th>
+                      <th className="py-2.5 px-3">Gói</th>
+                      <th className="py-2.5 px-3">Trạng thái</th>
+                      <th className="py-2.5 px-3 text-right">Models</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {filteredAccounts.map((acc, idx) => {
+                      const isVerif = Boolean(acc.verification_required);
+                      const isDisabled = acc.enabled === false || acc.state === "disabled";
+                      const isRestricted =
+                        !isVerif &&
+                        (acc.state === "restricted" ||
+                          (acc.message && acc.message.includes("受限")));
+                      const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
+                      const isSelected = selectedAccount?.id === acc.id;
+                      const avatarColors = [
+                        "#3355ff",
+                        "#2dd4bf",
+                        "#38bdf8",
+                        "#f59e0b",
+                        "#ec4899",
+                        "#22c55e",
+                        "#6366f1",
+                      ];
+                      const avatarBg = avatarColors[idx % avatarColors.length];
+                      const rawName = String(acc.label || acc.id || "AC");
+                      const initials = rawName.slice(0, 2).toUpperCase();
+
+                      return (
+                        <tr
+                          key={acc.id}
+                          onClick={() => setSelectedId(acc.id)}
+                          className={cn(
+                            "cursor-pointer transition-colors",
+                            isSelected
+                              ? "bg-white/[0.13]"
+                              : "hover:bg-white/[0.05]"
                           )}
-                        </div>
+                        >
+                          <td className="py-2.5 px-3.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className="size-6 rounded-full flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
+                                style={{ backgroundColor: avatarBg }}
+                              >
+                                {initials}
+                              </span>
+                              <span
+                                className={cn(
+                                  "font-medium truncate max-w-[220px] sm:max-w-[260px]",
+                                  isSelected ? "text-white font-semibold" : "text-white/85"
+                                )}
+                              >
+                                {acc.label || acc.id}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span
+                              className={cn(
+                                "text-[11px] font-medium",
+                                acc.benefit_tier === "Pro"
+                                  ? "text-emerald-300"
+                                  : "text-white/55"
+                              )}
+                            >
+                              {acc.benefit_tier === "Pro" ? "Pro" : "Free"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            {isDisabled ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-white/60">
+                                <span className="size-1.5 rounded-full bg-white/45" />
+                                Đã tắt
+                              </span>
+                            ) : isVerif ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#3355ff]/25 border border-[#5c82ff]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#b8caff]">
+                                <span className="size-1.5 rounded-full bg-[#5c82ff]" />
+                                Verify
+                              </span>
+                            ) : isRestricted ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#ff5c7c]/20 border border-[#ff5c7c]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#ff9eb0]">
+                                <span className="size-1.5 rounded-full bg-[#ff5c7c]" />
+                                Hạn chế
+                              </span>
+                            ) : isReady ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#2eb867]/20 border border-[#2eb867]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#6ee7b7]">
+                                <span className="size-1.5 rounded-full bg-[#3be398]" />
+                                Sẵn sàng
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] text-white/70">
+                                {acc.state || "—"}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-xs font-bold text-white tabular-nums">
+                            {Array.isArray(acc.models) ? acc.models.length : 52}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* RIGHT DETAIL PANEL (4 cols): Luminous Elevated Frosted Glass Inspector Card */}
+          <aside className="md:col-span-4 v25-card-elev p-4 flex flex-col gap-3.5">
+            {selectedAccount ? (
+              (() => {
+                const acc = selectedAccount;
+                const isVerif = Boolean(acc.verification_required);
+                const isDisabled = acc.enabled === false || acc.state === "disabled";
+                const isRestricted =
+                  !isVerif &&
+                  (acc.state === "restricted" ||
+                    (acc.message && acc.message.includes("受限")));
+                const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
+                const isRefreshing = actionLoadingMap[`${acc.id}_refresh`];
+                const isLoggingIn = actionLoadingMap[`${acc.id}_login`];
+                const isVerifying = actionLoadingMap[`${acc.id}_verify`];
+                const isToggling = actionLoadingMap[`${acc.id}_toggle`];
+                const isDeleting = actionLoadingMap[`${acc.id}_delete`];
+                const modelCount = Array.isArray(acc.models) ? acc.models.length : 52;
+
+                return (
+                  <>
+                    <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/[0.10]">
+                      <div className="min-w-0">
+                        <span className="block text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                          Chi tiết tài khoản
+                        </span>
+                        <h3
+                          className="mt-0.5 text-sm font-bold text-white break-all leading-snug"
+                          title={acc.id}
+                        >
+                          {acc.label || acc.id}
+                        </h3>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold",
+                          isReady
+                            ? "bg-emerald-500/20 border border-emerald-400/35 text-emerald-200"
+                            : isVerif
+                              ? "bg-[#3355ff]/25 border border-[#5c82ff]/40 text-sky-200"
+                              : "bg-rose-500/20 border border-rose-400/35 text-rose-200"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            isReady
+                              ? "bg-emerald-400"
+                              : isVerif
+                                ? "bg-sky-400"
+                                : "bg-rose-400"
+                          )}
+                        />
+                        {isReady
+                          ? "Sẵn sàng"
+                          : isVerif
+                            ? "Verify"
+                            : isDisabled
+                              ? "Đã tắt"
+                              : "Hạn chế"}
+                      </span>
+                    </div>
+
+                    {/* Recessed Glass Metric Grid */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="v25-well rounded-xl p-2.5">
+                        <span className="block text-[10px] text-white/50">Gói</span>
+                        <span className="mt-0.5 block font-mono text-xs font-bold text-white">
+                          {acc.benefit_tier === "Pro" ? "★ Google Pro" : "Free"}
+                        </span>
+                      </div>
+                      <div className="v25-well rounded-xl p-2.5">
+                        <span className="block text-[10px] text-white/50">Models</span>
+                        <span className="mt-0.5 block font-mono text-xs font-bold text-white tabular-nums">
+                          {modelCount}
+                        </span>
+                      </div>
+                      <div className="v25-well rounded-xl p-2.5">
+                        <span className="block text-[10px] text-white/50">Proxy</span>
+                        <span className="mt-0.5 block font-mono text-xs font-bold text-white truncate">
+                          {acc.proxy || "Direct"}
+                        </span>
+                      </div>
+                      <div className="v25-well rounded-xl p-2.5">
+                        <span className="block text-[10px] text-white/50">Vùng</span>
+                        <span className="mt-0.5 block font-mono text-xs font-bold text-white">
+                          {acc.locale || "vi-VN"}
+                        </span>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="my-3 pt-2 border-t border-white/[0.06] text-[11px] space-y-1 text-slate-400">
-                    <div className="flex justify-between">
-                      <span>Proxy / Xuất:</span>
-                      <span className="font-mono text-slate-300">{acc.proxy || "Trực tiếp"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Múi giờ / Ngôn ngữ:</span>
-                      <span>{acc.locale || "vi-VN"} • {acc.timezone || "Asia/Ho_Chi_Minh"}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Số Model:</span>
-                      <span className="font-mono text-sky-200">{Array.isArray(acc.models) ? acc.models.length : 0} models</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-2 border-t border-white/[0.06]">
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        icon="refresh"
-                        onClick={() => handleAccountAction(acc.id, "refresh")}
-                        disabled={isRefreshing}
-                        title="Làm mới"
-                      />
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        icon="login"
-                        onClick={() => handleAccountAction(acc.id, "login")}
-                        disabled={isLoggingIn}
-                        title="Đăng nhập lại qua trình duyệt"
-                      />
-                      {(isVerif || isRestricted) && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          icon="verified_user"
-                          onClick={() => handleAccountAction(acc.id, "verify")}
-                          disabled={isVerifying}
-                          className="text-amber-300"
-                          title="Xác minh"
-                        />
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        icon={isReady ? "toggle_on" : "toggle_off"}
+                    {/* Frosted Action Pills */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <button
+                        type="button"
                         onClick={() => handleToggleState(acc)}
                         disabled={isToggling}
-                        className={isReady ? "text-emerald-400" : "text-slate-500"}
-                      />
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        icon="delete"
+                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-[#2eb867] hover:bg-[#25a258] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(46,184,103,0.4)] transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">
+                          {isDisabled ? "play_arrow" : "check"}
+                        </span>
+                        <span>{isDisabled ? "Bật" : "Đang bật"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleAccountAction(
+                            acc.id,
+                            isVerif || isRestricted ? "verify" : "login"
+                          )
+                        }
+                        disabled={isVerifying || isLoggingIn}
+                        className="v25-well hover:bg-white/[0.12] inline-flex items-center justify-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium text-white/85 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">
+                          verified_user
+                        </span>
+                        <span>{isVerif ? "Verify" : "Login"}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleAccountAction(acc.id, "refresh")}
+                        disabled={isRefreshing}
+                        title="Làm mới tài khoản"
+                        className="v25-well hover:bg-white/[0.12] inline-flex size-7.5 items-center justify-center rounded-full text-white/80 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <span
+                          className={cn(
+                            "material-symbols-outlined text-[14px]",
+                            isRefreshing && "animate-spin"
+                          )}
+                        >
+                          refresh
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleDeleteAccount(acc.id)}
                         disabled={isDeleting}
-                        className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
-                      />
+                        title="Xóa tài khoản"
+                        className="v25-well hover:bg-rose-500/20 hover:text-rose-200 inline-flex size-7.5 items-center justify-center rounded-full text-white/60 transition-colors cursor-pointer"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">
+                          delete
+                        </span>
+                      </button>
                     </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                  </>
+                );
+              })()
+            ) : (
+              <div className="v25-well rounded-2xl p-6 text-center text-xs text-white/55">
+                Chọn tài khoản để xem chi tiết.
+              </div>
+            )}
+          </aside>
+        </div>
       </section>
 
       {/* Model Catalog and Capabilities */}

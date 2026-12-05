@@ -117,17 +117,17 @@ const StageItem = memo(function StageItem({
         "group relative rounded-xl border p-3 pl-3.5 transition-all duration-150 cursor-pointer select-none",
         theme.borderAccent,
         isSelected
-          ? "bg-gradient-to-r from-sky-500/15 via-[#0e193c]/85 to-[#0b1430]/85 border-sky-300/30 shadow-[0_0_24px_-4px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(186,230,253,0.18)]"
-          : "bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(12,20,44,0.75)] to-[rgba(15,24,52,0.70)] border-white/[0.11] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-sky-300/25 hover:from-[rgba(22,34,74,0.85)] hover:to-[rgba(18,28,62,0.75)]"
+          ? "bg-white/[0.04] border-[#4f7cff] shadow-sm"
+          : "bg-[#1c1d24] border-white/[0.08] hover:border-white/[0.14]"
       )}
     >
-      {/* Left Active Cyan Indicator Bar (thin 2px soft left light bar) */}
+      {/* Left Active Cobalt Indicator Bar (thin 2px soft left light bar) */}
       <span
         aria-hidden="true"
         className={cn(
           "absolute left-0 top-2.5 bottom-2.5 w-[2px] rounded-r-full transition-all duration-150",
           isSelected
-            ? "bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.6)] opacity-100"
+            ? "bg-[#4f7cff] opacity-100"
             : "bg-white/10 opacity-0 group-hover:opacity-40"
         )}
       />
@@ -363,14 +363,10 @@ function TokenSaverFlowCircuit({
   return (
     <aside
       aria-label="Khung đường ống quang học 6 tầng nén"
-      className="relative rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)] overflow-hidden transform-gpu isolate"
+      className="relative rounded-2xl border border-white/[0.08] bg-[#16171d] shadow-sm overflow-hidden transform-gpu isolate"
     >
-      {/* Prismatic Sheen Signature Tokens */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent" aria-hidden="true" />
-
       {/* Top Inlet Cap */}
-      <div className="px-4 py-3 border-b border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-white/[0.08] bg-[#1c1d24] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative flex items-center justify-center size-6 rounded-md border border-white/[0.08] bg-white/[0.04] text-slate-300 shrink-0">
             <span className="material-symbols-outlined text-[15px]">input</span>
@@ -425,10 +421,10 @@ function TokenSaverFlowCircuit({
       </div>
 
       {/* Bottom Outlet Summary Gauge */}
-      <div className="px-4 py-3 border-t border-white/[0.09] bg-gradient-to-r from-[rgba(18,28,62,0.80)] via-[rgba(14,22,48,0.75)] to-[rgba(16,25,54,0.70)] space-y-2">
+      <div className="px-4 py-3 border-t border-white/[0.08] bg-[#1c1d24] space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[16px] text-sky-300 shrink-0">
+            <span className="material-symbols-outlined text-[16px] text-[#4f7cff] shrink-0">
               speed
             </span>
             <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
@@ -444,7 +440,7 @@ function TokenSaverFlowCircuit({
                 displaySavedPct >= 45
                   ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200/90"
                   : displaySavedPct > 0
-                    ? "border-sky-300/30 bg-sky-400/10 text-sky-200/90"
+                    ? "border-[#4f7cff]/30 bg-[#4f7cff]/10 text-white"
                     : "border-white/10 bg-white/[0.04] text-slate-400"
               )}
             >
@@ -453,7 +449,7 @@ function TokenSaverFlowCircuit({
           </div>
         </div>
 
-        <div className="relative h-2 w-full rounded-full bg-[rgba(8,14,32,0.85)] border border-white/[0.10] overflow-hidden">
+        <div className="relative h-2 w-full rounded-full bg-[#16171d] border border-white/[0.08] overflow-hidden">
           <div
             className={cn(
               "h-full rounded-full transition-all duration-300",

@@ -30,40 +30,29 @@ import BatchTestButton from "./components/BatchTestButton";
 const VIEW_MODE_STORAGE_KEY = "9r_providers_view";
 
 const PRISM_CARD_CLASS =
-  "relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]";
+  "v25-bento overflow-hidden [touch-action:pan-y]";
 
 function PrismaticSheens() {
-  return (
-    <>
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-    </>
-  );
+  return null;
 }
 
 function SectionHeader({ title, count, accent = "cyan", action }) {
   const dotClass =
     accent === "indigo"
-      ? "bg-indigo-400 shadow-[0_0_8px_rgba(99,102,241,0.75)]"
+      ? "bg-[#4f7cff]"
       : accent === "emerald"
-        ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]"
-        : "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.75)]";
+        ? "bg-emerald-400"
+        : "bg-zinc-300";
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className={`size-2 shrink-0 rounded-full ${dotClass}`} />
-        <h2 className="text-base font-semibold leading-tight tracking-tight text-sky-50 sm:text-lg">
+        <h2 className="text-base font-semibold leading-tight tracking-tight text-zinc-100 sm:text-lg">
           {title}
         </h2>
         {typeof count === "number" && (
-          <span className="rounded-full border border-white/[0.10] bg-[rgba(14,22,48,0.75)] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-sky-200/85">
+          <span className="rounded-full border border-white/[0.08] bg-[#101116] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
             {count}
           </span>
         )}
@@ -588,50 +577,40 @@ export default function ProvidersPage() {
 
   return (
     <div className="flex flex-col gap-5 [touch-action:pan-y]">
-      {/* 1. Luminous Provider Command Ribbon */}
+      {/* 1. V25 Minimal Provider Ribbon */}
       <section className={cn(PRISM_CARD_CLASS, "p-4 sm:p-5")}>
-        <PrismaticSheens />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -right-20 h-56 w-56 rounded-full bg-sky-400/12 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-16 h-48 w-48 rounded-full bg-indigo-500/12 blur-3xl"
-        />
-
         <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="min-w-0 flex-1 space-y-2.5">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-300/30 bg-sky-400/12 text-sky-200 shadow-[0_0_20px_-6px_rgba(56,189,248,0.45)]">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/[0.10] bg-white/[0.05] text-zinc-200">
                 <span className="material-symbols-outlined text-[20px]">hub</span>
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg font-semibold tracking-tight text-sky-50 sm:text-xl">
+                <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
                   Nhà cung cấp AI
                 </h1>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-300">
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
                   <span className="inline-flex items-center gap-1.5 text-emerald-300">
-                    <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)]" />
+                    <span className="size-1.5 rounded-full bg-emerald-400" />
                     <NumberTicker
                       value={telemetry.connectedProviders}
                       className="font-mono font-semibold tabular-nums"
                     />
-                    <span>đang kết nối</span>
+                    <span>kết nối</span>
                   </span>
-                  <span className="text-slate-500">·</span>
-                  <span className="inline-flex items-center gap-1 text-sky-100/90">
+                  <span className="text-zinc-600">·</span>
+                  <span className="inline-flex items-center gap-1 text-zinc-200">
                     <NumberTicker
                       value={telemetry.totalProviders}
                       className="font-mono font-semibold tabular-nums"
                     />
-                    <span>tổng nhà cung cấp</span>
+                    <span>tổng</span>
                   </span>
-                  <span className="text-slate-500">·</span>
+                  <span className="text-zinc-600">·</span>
                   <span
                     className={cn(
                       "inline-flex items-center gap-1",
-                      telemetry.totalAlerts > 0 ? "text-rose-300" : "text-slate-400"
+                      telemetry.totalAlerts > 0 ? "text-rose-300" : "text-zinc-400"
                     )}
                   >
                     <NumberTicker
@@ -646,7 +625,7 @@ export default function ProvidersPage() {
 
             {/* 4px Proportional Health Bar */}
             <div
-              className="flex h-1 w-full max-w-xl overflow-hidden rounded-full bg-[rgba(14,22,48,0.85)] ring-1 ring-white/[0.08]"
+              className="flex h-1 w-full max-w-xl overflow-hidden rounded-full bg-white/[0.06]"
               title={`${telemetry.connectedProviders} đang kết nối · ${telemetry.totalProviders} tổng nhà cung cấp · ${telemetry.totalAlerts} cảnh báo`}
             >
               {telemetry.emeraldPct > 0 && (
@@ -754,16 +733,13 @@ export default function ProvidersPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
-              <h2 className="text-sm font-semibold tracking-tight text-sky-50 sm:text-base">
+              <h2 className="text-sm font-semibold tracking-tight text-white sm:text-base">
                 Đang kết nối &amp; Sử dụng
               </h2>
-              <span className="rounded-full border border-sky-300/25 bg-sky-400/12 px-2 py-0.5 font-mono text-[11px] tabular-nums text-sky-200">
+              <span className="rounded-full border border-white/[0.14] bg-white/[0.08] px-2 py-0.5 font-mono text-[11px] tabular-nums text-white/85">
                 {telemetry.configuredAll.length || 1}
               </span>
             </div>
-            <span className="text-[11px] text-slate-400">
-              Ghim nhà cung cấp đã cấu hình để thao tác tức thì
-            </span>
           </div>
 
           {/* Spotlight #1: Antigravity Rich Cyan-Indigo Prism Card */}

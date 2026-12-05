@@ -93,13 +93,13 @@ function SoftToggleSwitch({ checked, onChange, disabled, label }) {
       onClick={onChange}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-45 ${
         checked
-          ? "border-sky-300/35 bg-sky-400/20"
+          ? "border-[#4f7cff]/40 bg-[#4f7cff]"
           : "border-white/[0.10] bg-white/[0.05]"
       }`}
     >
       <span
         className={`inline-block size-4 transform rounded-full shadow transition-transform ${
-          checked ? "translate-x-5.5 bg-sky-100" : "translate-x-1 bg-slate-400"
+          checked ? "translate-x-5.5 bg-white" : "translate-x-1 bg-slate-400"
         }`}
       />
     </button>
@@ -440,10 +440,15 @@ export default function MitmServerCard({
 
   const handleToggleFailSafe = async () => {
     if (failSafeLoading) return;
-    const nextEnabled = !(status?.autoFailSafe !== false);
+    const prevEnabled = status?.autoFailSafe !== false;
+    const nextEnabled = !prevEnabled;
     setFailSafeLoading(true);
     setActionError(null);
     safePlayHudSound("click");
+
+    // Optimistic UI update
+    commitStatus({ ...(status || {}), autoFailSafe: nextEnabled });
+
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm", {
         method: "PATCH",
@@ -452,6 +457,8 @@ export default function MitmServerCard({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        // Rollback
+        commitStatus({ ...(status || {}), autoFailSafe: prevEnabled });
         setActionError(data.error || "Không thể cập nhật chế độ Tự cứu hộ kỹ thuật");
         safePlayHudSound("alert");
         return;
@@ -460,6 +467,8 @@ export default function MitmServerCard({
       invalidateCache(MITM_STATUS_CACHE_KEY);
       safePlayHudSound(nextEnabled ? "confirm" : "alert");
     } catch (e) {
+      // Rollback
+      commitStatus({ ...(status || {}), autoFailSafe: prevEnabled });
       setActionError(e.message || "Lỗi kết nối mạng");
       safePlayHudSound("alert");
     } finally {
@@ -469,10 +478,15 @@ export default function MitmServerCard({
 
   const handleToggleFallback429 = async () => {
     if (fallback429Loading) return;
-    const nextEnabled = !Boolean(status?.fallbackOn429);
+    const prevEnabled = Boolean(status?.fallbackOn429);
+    const nextEnabled = !prevEnabled;
     setFallback429Loading(true);
     setActionError(null);
     safePlayHudSound("click");
+
+    // Optimistic UI update
+    commitStatus({ ...(status || {}), fallbackOn429: nextEnabled });
+
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm", {
         method: "PATCH",
@@ -481,6 +495,8 @@ export default function MitmServerCard({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        // Rollback
+        commitStatus({ ...(status || {}), fallbackOn429: prevEnabled });
         setActionError(data.error || "Không thể cập nhật chế độ Dự phòng 429");
         safePlayHudSound("alert");
         return;
@@ -489,6 +505,8 @@ export default function MitmServerCard({
       invalidateCache(MITM_STATUS_CACHE_KEY);
       safePlayHudSound(nextEnabled ? "confirm" : "toggle");
     } catch (e) {
+      // Rollback
+      commitStatus({ ...(status || {}), fallbackOn429: prevEnabled });
       setActionError(e.message || "Lỗi kết nối mạng");
       safePlayHudSound("alert");
     } finally {
@@ -498,10 +516,15 @@ export default function MitmServerCard({
 
   const handleToggleTlsImpersonation = async () => {
     if (tlsImpersonationLoading) return;
-    const nextEnabled = !tlsImpersonation;
+    const prevEnabled = Boolean(tlsImpersonation);
+    const nextEnabled = !prevEnabled;
     setTlsImpersonationLoading(true);
     setActionError(null);
     safePlayHudSound("click");
+
+    // Optimistic UI update
+    setTlsImpersonation(nextEnabled);
+
     try {
       const res = await fetch("/api/settings", {
         method: "PATCH",
@@ -510,6 +533,8 @@ export default function MitmServerCard({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
+        // Rollback
+        setTlsImpersonation(prevEnabled);
         setActionError(data.error || "Không thể cập nhật TLS Fingerprint CloudCode");
         safePlayHudSound("alert");
         return;
@@ -518,6 +543,8 @@ export default function MitmServerCard({
       invalidateCache("/api/settings");
       safePlayHudSound(nextEnabled ? "confirm" : "alert");
     } catch (e) {
+      // Rollback
+      setTlsImpersonation(prevEnabled);
       setActionError(e.message || "Lỗi kết nối mạng");
       safePlayHudSound("alert");
     } finally {
@@ -575,22 +602,14 @@ export default function MitmServerCard({
 
   const renderDrawerContents = () => (
     <section
-      className="relative rounded-2xl border border-sky-400/22 bg-gradient-to-b from-[rgba(15,25,54,0.82)] via-[rgba(10,18,42,0.88)] to-[rgba(6,12,30,0.94)] backdrop-blur-xl overflow-hidden min-w-0 flex flex-col shadow-[0_16px_40px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_0_rgba(186,230,253,0.20)] transform-gpu isolate"
+      className="v25-bento relative overflow-hidden min-w-0 flex flex-col"
       data-i18n-skip="true"
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
       {/* Drawer Section 1: Router URL & API Key */}
       <div className="p-4 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[16px] text-sky-200/85 shrink-0">
+            <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">
               settings_ethernet
             </span>
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300 truncate">
@@ -603,13 +622,9 @@ export default function MitmServerCard({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label className="relative overflow-hidden rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,54,0.65)] via-[rgba(11,18,38,0.72)] to-[rgba(8,14,32,0.80)] px-3 py-2 flex flex-col gap-1 focus-within:border-sky-300/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors min-w-0">
-            <div
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-              aria-hidden="true"
-            />
+          <label className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] px-3 py-2 flex flex-col gap-1 focus-within:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors min-w-0">
             <span className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[13px] text-sky-200/80">lan</span>
+              <span className="material-symbols-outlined text-[13px] text-slate-400">lan</span>
               <span>URL Router</span>
             </span>
             <input
@@ -618,17 +633,13 @@ export default function MitmServerCard({
               onChange={(e) => updateRouterBaseUrl(e.target.value)}
               placeholder={DEFAULT_MITM_ROUTER_BASE}
               disabled={isRunning}
-              className="w-full min-w-0 bg-transparent text-xs font-mono text-sky-100 placeholder:text-slate-500 focus:outline-none disabled:opacity-50"
+              className="w-full min-w-0 bg-transparent text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none disabled:opacity-50"
             />
           </label>
 
-          <label className="relative overflow-hidden rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,54,0.65)] via-[rgba(11,18,38,0.72)] to-[rgba(8,14,32,0.80)] px-3 py-2 flex flex-col gap-1 focus-within:border-sky-300/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors min-w-0">
-            <div
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-              aria-hidden="true"
-            />
+          <label className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] px-3 py-2 flex flex-col gap-1 focus-within:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors min-w-0">
             <span className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-[13px] text-indigo-200/80">vpn_key</span>
+              <span className="material-symbols-outlined text-[13px] text-slate-400">vpn_key</span>
               <span>API Key</span>
             </span>
             <input
@@ -638,7 +649,7 @@ export default function MitmServerCard({
               onChange={(e) => updateSelectedApiKey(e.target.value)}
               disabled={isRunning}
               placeholder={cloudEnabled ? "Nhập hoặc chọn API key" : "sk_9router (mặc định)"}
-              className="w-full min-w-0 bg-transparent text-xs font-mono text-sky-100 placeholder:text-slate-500 focus:outline-none disabled:opacity-50"
+              className="w-full min-w-0 bg-transparent text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none disabled:opacity-50"
             />
             {apiKeys?.length > 0 && (
               <datalist id="mitm-api-keys">
@@ -773,23 +784,19 @@ export default function MitmServerCard({
               const st = chk.status || "warn";
               const pillClass =
                 st === "ok"
-                  ? "border-emerald-300/25 bg-emerald-400/[0.08] text-emerald-200/85"
+                  ? "border-emerald-400/30 bg-emerald-500/10 text-emerald-200"
                   : st === "error"
-                    ? "border-rose-300/25 bg-rose-400/[0.08] text-rose-200/90"
-                    : "border-amber-300/25 bg-amber-400/[0.07] text-amber-200/85";
+                    ? "border-rose-400/30 bg-rose-500/10 text-rose-200"
+                    : "border-amber-400/30 bg-amber-500/10 text-amber-200";
               const dotClass =
-                st === "ok" ? "bg-emerald-300/85" : st === "error" ? "bg-rose-300" : "bg-amber-300/85";
+                st === "ok" ? "bg-emerald-300" : st === "error" ? "bg-rose-300" : "bg-amber-300";
               const pillLabel = st === "ok" ? "Đạt" : st === "error" ? "Lỗi" : "Cảnh báo";
 
               return (
                 <div
                   key={chk.id || chk.label}
-                  className="relative overflow-hidden rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,54,0.65)] via-[rgba(11,18,38,0.72)] to-[rgba(8,14,32,0.80)] p-2.5 flex flex-col gap-1 min-w-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                  className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] p-2.5 flex flex-col gap-1 min-w-0 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
                 >
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-                    aria-hidden="true"
-                  />
                   <div className="flex items-center justify-between gap-1.5 min-w-0">
                     <span className="flex items-center gap-1.5 text-xs font-medium text-text-main truncate">
                       <span className={`size-1.5 rounded-full shrink-0 ${dotClass}`} />
@@ -821,7 +828,7 @@ export default function MitmServerCard({
 
       {/* Drawer Section 4: Compact Bridge Event Log */}
       <div className="border-t border-white/[0.08] flex flex-col">
-        <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-gradient-to-r from-[rgba(18,28,60,0.50)] via-[rgba(12,20,44,0.40)] to-[rgba(18,28,60,0.50)]">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-[#111218] border-b border-white/[0.06]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">
               history
@@ -829,7 +836,7 @@ export default function MitmServerCard({
             <span className="text-xs font-semibold text-text-main truncate">
               Nhật ký cứu hộ &amp; cầu nối
             </span>
-            <span className="rounded-full border border-white/[0.12] bg-[rgba(14,22,48,0.80)] px-2 py-0.5 font-mono text-[10.5px] text-sky-200/90 tabular-nums">
+            <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10.5px] text-slate-300 tabular-nums">
               {recentBridgeEvents.length}
             </span>
           </div>
@@ -847,7 +854,7 @@ export default function MitmServerCard({
           )}
         </div>
 
-        <div className="border-t border-white/[0.08] bg-gradient-to-b from-[rgba(14,22,46,0.75)] via-[rgba(10,16,36,0.82)] to-[rgba(7,12,28,0.90)] px-4 py-2 max-h-48 overflow-y-auto divide-y divide-white/[0.06] custom-scrollbar overscroll-contain touch-pan-y [webkit-overflow-scrolling:touch]">
+        <div className="bg-[#111218]/50 px-4 py-2 max-h-48 overflow-y-auto divide-y divide-white/[0.06] custom-scrollbar overscroll-contain touch-pan-y [webkit-overflow-scrolling:touch]">
           {recentBridgeEvents.length === 0 ? (
             <p className="text-[11px] text-slate-500 py-3 text-center">
               Chưa có sự kiện cứu hộ hoặc đồng bộ nào.
@@ -895,22 +902,14 @@ export default function MitmServerCard({
     <div className="flex flex-col gap-3 w-full min-w-0">
       {/* Top Calm Control Bar: 1 Single Sleek Row */}
       <section
-        className="relative w-full min-w-0 rounded-2xl border border-sky-400/20 bg-gradient-to-b from-[rgba(15,25,54,0.78)] via-[rgba(10,18,42,0.84)] to-[rgba(6,12,30,0.92)] backdrop-blur-xl px-4 py-3 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(186,230,253,0.18)] overflow-hidden transform-gpu isolate"
+        className="v25-bento relative w-full min-w-0 px-4 py-3 min-w-0"
         data-i18n-skip="true"
       >
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
         <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
           {/* Left: Title + Single Quiet Live Status Pill + Quiet Inline Summary Text */}
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-sky-300/20 bg-sky-400/[0.08] text-sky-200/90">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-300">
                 <span className="material-symbols-outlined text-[17px]">radar</span>
               </div>
               <h1 className="text-base font-semibold tracking-tight text-text-main leading-none">
@@ -1011,7 +1010,7 @@ export default function MitmServerCard({
               <div
                 role="radiogroup"
                 aria-label="Chế độ cầu nối MITM"
-                className="inline-flex items-center rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] p-0.5 gap-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]"
+                className="inline-flex items-center rounded-xl border border-white/[0.08] bg-[#111218] p-0.5 gap-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]"
               >
                 <button
                   type="button"
@@ -1021,11 +1020,11 @@ export default function MitmServerCard({
                   onClick={() => handleSwitchMode("intercept")}
                   className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                     isIntercept
-                      ? "border border-emerald-300/25 bg-emerald-400/[0.12] text-emerald-100"
+                      ? "border border-emerald-400/30 bg-emerald-500/15 text-emerald-200"
                       : "border border-transparent text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <span className="size-1.5 rounded-full bg-emerald-300/85 shrink-0" />
+                  <span className="size-1.5 rounded-full bg-emerald-300 shrink-0" />
                   <span>Đang định tuyến</span>
                 </button>
 
@@ -1037,11 +1036,11 @@ export default function MitmServerCard({
                   onClick={() => handleSwitchMode("bypass")}
                   className={`inline-flex h-7 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                     isBypass
-                      ? "border border-sky-300/25 bg-sky-400/[0.12] text-sky-100"
+                      ? "border border-[#4f7cff]/40 bg-[#4f7cff] text-white"
                       : "border border-transparent text-slate-400 hover:text-slate-200"
                   }`}
                 >
-                  <span className="size-1.5 rounded-full bg-sky-300/85 shrink-0" />
+                  <span className={`size-1.5 rounded-full shrink-0 ${isBypass ? "bg-white" : "bg-[#4f7cff]"}`} />
                   <span>Đi thẳng 0ms</span>
                 </button>
               </div>
@@ -1052,7 +1051,7 @@ export default function MitmServerCard({
                   onClick={() => handleAction("start")}
                   disabled={loading || !status || noPrivilege}
                   title={serverIsWindows && !isAdmin ? "Cần quyền Quản trị viên" : undefined}
-                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-400/[0.14] px-3.5 text-xs font-semibold text-sky-100 hover:bg-sky-400/22 transition-colors disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-[#4f7cff]/40 bg-[#4f7cff] px-3.5 text-xs font-semibold text-white hover:bg-[#628bff] transition-colors disabled:opacity-40 cursor-pointer shadow-[0_4px_14px_-2px_rgba(79,124,255,0.4)]"
                 >
                   <span className="material-symbols-outlined text-[15px]">play_arrow</span>
                   <span>Bật Cầu nối MITM</span>
@@ -1067,8 +1066,8 @@ export default function MitmServerCard({
               aria-expanded={isDrawerOpen}
               className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors cursor-pointer ${
                 isDrawerOpen
-                  ? "border-sky-300/30 bg-sky-400/[0.10] text-sky-100"
-                  : "border-white/[0.07] bg-white/[0.025] text-slate-300 hover:text-text-main hover:bg-white/[0.06]"
+                  ? "border-[#4f7cff]/40 bg-[#4f7cff]/15 text-[#9cb7ff]"
+                  : "border-white/[0.08] bg-white/[0.025] text-slate-300 hover:text-text-main hover:bg-white/[0.06]"
               }`}
             >
               <span className="material-symbols-outlined text-[15px]">tune</span>
@@ -1169,11 +1168,11 @@ export default function MitmServerCard({
 
       {/* Password Modal */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(18,28,62,0.96)] via-[rgba(12,20,46,0.98)] to-[rgba(8,14,34,0.99)] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(186,230,253,0.22)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
+          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
             <h3 className="font-semibold text-text-main">Yêu cầu mật khẩu sudo</h3>
-            <div className="flex items-start gap-3 p-3 bg-amber-400/[0.07] border border-amber-300/20 rounded-xl">
-              <span className="material-symbols-outlined text-amber-200/85 text-[20px]">warning</span>
+            <div className="flex items-start gap-3 p-3 bg-amber-500/[0.08] border border-amber-500/20 rounded-xl">
+              <span className="material-symbols-outlined text-amber-200 text-[20px]">warning</span>
               <p className="text-xs text-slate-300">
                 Cần quyền sudo để thao tác chứng chỉ SSL, tệp hosts và cổng{" "}
                 <span className="font-mono tabular-nums">:443</span>
@@ -1222,13 +1221,13 @@ export default function MitmServerCard({
 
       {/* Port 443 Conflict Modal */}
       {port443Conflict && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(18,28,62,0.96)] via-[rgba(12,20,46,0.98)] to-[rgba(8,14,34,0.99)] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(186,230,253,0.22)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
+          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
             <h3 className="font-semibold text-text-main">
               Cổng <span className="font-mono tabular-nums">443</span> đang bị chiếm dụng
             </h3>
-            <div className="flex items-start gap-3 p-3 bg-amber-400/[0.07] border border-amber-300/20 rounded-xl">
-              <span className="material-symbols-outlined text-amber-200/85 text-[20px]">warning</span>
+            <div className="flex items-start gap-3 p-3 bg-amber-500/[0.08] border border-amber-500/20 rounded-xl">
+              <span className="material-symbols-outlined text-amber-200 text-[20px]">warning</span>
               <div className="flex flex-col gap-1 text-xs text-slate-300">
                 <p>
                   Cổng <span className="font-mono tabular-nums">443</span> hiện đang được sử dụng bởi tiến trình khác:

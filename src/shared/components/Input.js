@@ -41,7 +41,7 @@ export default function Input({
             "w-full py-2 px-3 text-sm text-text-main glass-well rounded-xl",
             "placeholder-text-subtle",
             "hover:border-white/[0.16]",
-            "focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400/60 focus:shadow-[0_0_16px_-4px_rgba(56,189,248,0.35)]",
+            "focus:outline-none focus:ring-2 focus:ring-[#4f7cff]/30 focus:border-[#4f7cff]/60",
             "transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed",
             // iOS zoom fix
             "text-[16px] sm:text-sm",

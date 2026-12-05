@@ -96,15 +96,24 @@ const DEFAULT_SETTINGS = {
   syncDiscoveredPeer: null,
 };
 
-async function readRaw() {
-  const db = await getAdapter();
+// Keyed by db adapter instance so test suites opening fresh SQLite files never read stale state.
+const settingsCacheByDb = new WeakMap();
+
+export function invalidateSettingsCache(db = null) {
+  if (db) {
+    settingsCacheByDb.delete(db);
+  }
+}
+
+async function readRaw(dbArg = null) {
+  const db = dbArg || (await getAdapter());
   const row = db.get(`SELECT data FROM settings WHERE id = 1`);
   return row ? parseJson(row.data, {}) : {};
 }
 
 // Merge raw settings with defaults; backward-compat for missing keys
 export function mergeWithDefaults(raw) {
-  const merged = { ...DEFAULT_SETTINGS, ...(raw || {}) };
+  const merged = structuredClone({ ...DEFAULT_SETTINGS, ...(raw || {}) });
   for (const [key, defVal] of Object.entries(DEFAULT_SETTINGS)) {
     if (merged[key] === undefined) {
       if (
@@ -132,8 +141,15 @@ export function mergeWithDefaults(raw) {
 }
 
 export async function getSettings() {
-  const raw = await readRaw();
-  return mergeWithDefaults(raw);
+  const db = await getAdapter();
+  const cached = settingsCacheByDb.get(db);
+  if (cached) {
+    return structuredClone(cached);
+  }
+  const raw = await readRaw(db);
+  const merged = mergeWithDefaults(raw);
+  settingsCacheByDb.set(db, structuredClone(merged));
+  return merged;
 }
 
 // Atomic read-merge-write inside transaction (prevents losing concurrent updates)
@@ -149,7 +165,9 @@ export async function updateSettings(updates) {
       [stringifyJson(next)],
     );
   });
-  return mergeWithDefaults(next);
+  const merged = mergeWithDefaults(next);
+  settingsCacheByDb.set(db, structuredClone(merged));
+  return merged;
 }
 
 export async function isCloudEnabled() {

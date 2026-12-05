@@ -3,6 +3,8 @@ import { getAdapter } from "./driver.js";
 import { stringifyJson, parseJson } from "./helpers/jsonCol.js";
 import { keyAccessFromColumns, keyAccessToColumns, validateKeyAccessInput } from "@/shared/utils/keyAccess.js";
 import { KEY_ACCESS_UNRESTRICTED } from "@/shared/constants/keyAccess.js";
+import { invalidateSettingsCache } from "./repos/settingsRepo.js";
+import { clearServerCache } from "../serverCache.js";
 
 // Settings
 export {
@@ -174,6 +176,8 @@ export async function importDb(payload) {
     }
   });
 
+  invalidateSettingsCache(db);
+  clearServerCache();
   return await exportDb();
 }
 

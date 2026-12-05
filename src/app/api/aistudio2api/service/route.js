@@ -4,6 +4,7 @@ import { updateSettings } from "@/lib/localDb";
 import {
   getAIStudio2ApiManagerStatus,
   installAIStudio2Api,
+  installAIStudio2ApiFromLocalFile,
   readAIStudio2ApiLogs,
   restartAIStudio2Api,
   startAIStudio2Api,
@@ -48,6 +49,15 @@ export async function POST(request) {
         return NextResponse.json({ ok: true, started: true, ...status });
       }
       const res = await installAIStudio2Api({ version: body?.version || "latest", force: Boolean(body?.force) });
+      const status = await getAIStudio2ApiManagerStatus(targetOrigin);
+      return NextResponse.json({ ...res, ...status });
+    }
+
+    if (action === "install-manual") {
+      const res = await installAIStudio2ApiFromLocalFile(body?.filePath);
+      if (body?.autoStart !== false) {
+        await startAIStudio2Api({ origin: targetOrigin, autoInstall: false, enableAutoStart: true }).catch(() => {});
+      }
       const status = await getAIStudio2ApiManagerStatus(targetOrigin);
       return NextResponse.json({ ...res, ...status });
     }

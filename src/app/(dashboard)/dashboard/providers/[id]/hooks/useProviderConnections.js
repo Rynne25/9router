@@ -315,19 +315,31 @@ export function useProviderConnections({ providerId }) {
   }, [fetchConnections]);
 
   const handleUpdateConnectionStatus = useCallback(async (id, isActive) => {
+    let prevActive;
+    setConnections((current) => {
+      const match = current.find((c) => c.id === id);
+      prevActive = match ? match.isActive : !isActive;
+      return current.map((c) => (c.id === id ? { ...c, isActive } : c));
+    });
+    patchCachedProviderConnections(providerId, (list) => list.map((c) => (c.id === id ? { ...c, isActive } : c)));
+
+    const rollback = () => {
+      setConnections((curr) => curr.map((c) => (c.id === id ? { ...c, isActive: prevActive } : c)));
+      patchCachedProviderConnections(providerId, (list) => list.map((c) => (c.id === id ? { ...c, isActive: prevActive } : c)));
+    };
+
     try {
       const res = await fetch(`/api/providers/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive }),
       });
-      if (res.ok) {
-        const updater = (list) => list.map((c) => (c.id === id ? { ...c, isActive } : c));
-        setConnections(updater);
-        patchCachedProviderConnections(providerId, updater);
+      if (!res.ok) {
+        rollback();
       }
     } catch (error) {
       console.log("Error updating connection status:", error);
+      rollback();
     }
   }, [providerId]);
 

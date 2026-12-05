@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useState, useSyncExternalStore } from "re
 import { usePathname } from "next/navigation";
 import { fetchWithCache, fetchJson, getCachedData, setCachedData, subscribeCache } from "@/shared/utils/swrCache";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
+import { useTheme } from "@/shared/hooks/useTheme";
 import { useNotificationStore } from "@/store/notificationStore";
 import { useConsoleDrawerStore } from "@/store/consoleDrawerStore";
 import { playHudSound } from "@/shared/utils/hudAudio";
@@ -69,6 +70,7 @@ const PAGE_META = [
   { match: (p) => p === "/dashboard", title: "Tổng quan", group: "Điều khiển", icon: "dashboard" },
   { match: (p) => p?.startsWith("/dashboard/mitm"), title: "Proxy MITM", group: "Điều khiển", icon: "security" },
   { match: (p) => p?.startsWith("/dashboard/token-saver"), title: "Tiết kiệm Token", group: "Điều khiển", icon: "savings" },
+  { match: (p) => p?.startsWith("/dashboard/providers/aistudio2api"), title: "AIStudio2API", group: "Tài khoản & Model", icon: "auto_awesome" },
   { match: (p) => p?.startsWith("/dashboard/providers/antigravity"), title: "Tài khoản Antigravity", group: "Tài khoản & Model", icon: "manage_accounts" },
   { match: (p) => p?.startsWith("/dashboard/providers"), title: "Nhà cung cấp", group: "Tài khoản & Model", icon: "dns" },
   { match: (p) => p?.startsWith("/dashboard/combos"), title: "Kết hợp Model", group: "Tài khoản & Model", icon: "layers" },
@@ -126,9 +128,14 @@ function useCachedStatus(key, ttlMs) {
   const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   const refresh = useCallback(
-    (force = false) =>
-      fetchWithCache(key, () => fetchJson(key), { ttlMs, force })
-        .catch(() => {}),
+    (force = false) => {
+      const url = force
+        ? `${key}${key.includes("?") ? "&" : "?"}refresh=1`
+        : key;
+      const options = force ? { cache: "no-store" } : undefined;
+      return fetchWithCache(key, () => fetchJson(url, options), { ttlMs, force })
+        .catch(() => {});
+    },
     [key, ttlMs]
   );
 
@@ -170,15 +177,15 @@ function RailToggle({ label, port, on, busy, onClick, title }) {
       aria-pressed={on}
       title={title}
       className={cn(
-        "flex h-7 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-all active:scale-[0.97] disabled:cursor-wait",
+        "flex h-7.5 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.97] disabled:cursor-wait cursor-pointer",
         on
-          ? "border-emerald-400/35 bg-emerald-400/12 text-emerald-300 shadow-[inset_0_1px_0_rgba(167,243,208,0.20),0_0_16px_-4px_rgba(52,211,153,0.4)]"
-          : "border-white/[0.10] bg-white/[0.04] text-slate-300/75 hover:border-sky-400/30 hover:text-white"
+          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]"
+          : "border-border bg-surface text-text-muted hover:border-border hover:bg-surface-2 hover:text-text-main"
       )}
     >
       <Led on={on} busy={busy} />
       <span>{label}</span>
-      <span className={cn("font-mono tabular-nums text-[10px] shrink-0", on ? "text-emerald-200/80" : "text-slate-400")}>
+      <span className={cn("font-mono tabular-nums text-[10px] shrink-0", on ? "text-emerald-600/80 dark:text-emerald-200/80" : "text-text-subtle")}>
         {port}
       </span>
     </button>
@@ -188,6 +195,7 @@ function RailToggle({ label, port, on, busy, onClick, title }) {
 function TopHardwareRail({ onMenuClick }) {
   const pathname = usePathname();
   const { openCommandPalette } = useHudPrefs();
+  const { isDark, toggleTheme } = useTheme();
   const addNotification = useNotificationStore((s) => s.addNotification);
   const consoleOpen = useConsoleDrawerStore((s) => s.open);
   const toggleConsole = useConsoleDrawerStore((s) => s.toggle);
@@ -196,9 +204,10 @@ function TopHardwareRail({ onMenuClick }) {
   const [headroom, refreshHeadroom] = useCachedStatus(HEADROOM_KEY, 30000);
   const [providers] = useCachedStatus(PROVIDERS_KEY, 30000);
   const [busy, setBusy] = useState({ mitm: false, headroom: false });
+  const [optimisticOn, setOptimisticOn] = useState({ mitm: null, headroom: null });
 
-  const mitmOn = Boolean(mitm?.running);
-  const headroomOn = Boolean(headroom?.running);
+  const mitmOn = optimisticOn.mitm !== null ? optimisticOn.mitm : Boolean(mitm?.running);
+  const headroomOn = optimisticOn.headroom !== null ? optimisticOn.headroom : Boolean(headroom?.running);
 
   const providersLoaded = providers !== null && providers !== undefined;
   const connections = Array.isArray(providers?.connections) ? providers.connections : [];
@@ -221,6 +230,7 @@ function TopHardwareRail({ onMenuClick }) {
 
   const runToggle = async (id, on, request, refresh) => {
     playHudSound("toggle");
+    setOptimisticOn((o) => ({ ...o, [id]: !on }));
     setBusy((b) => ({ ...b, [id]: true }));
     try {
       const res = await request(on);
@@ -228,8 +238,10 @@ function TopHardwareRail({ onMenuClick }) {
       if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
       await refresh(true);
     } catch (error) {
+      setOptimisticOn((o) => ({ ...o, [id]: null }));
       addNotification({ type: "error", title: id.toUpperCase(), message: error.message });
     } finally {
+      setOptimisticOn((o) => ({ ...o, [id]: null }));
       setBusy((b) => ({ ...b, [id]: false }));
     }
   };
@@ -256,34 +268,29 @@ function TopHardwareRail({ onMenuClick }) {
     );
 
   return (
-    <header className="relative z-30 mx-3 mt-3 mb-1 flex h-12 shrink-0 items-center gap-3 rounded-2xl glass-panel-elevated transform-gpu isolate px-3.5">
-      {/* Left: mobile drawer button + active Vietnamese page title */}
+    <header className="relative z-30 flex h-13 shrink-0 items-center justify-between gap-3 px-4 sm:px-5 pt-2 pb-1">
+      {/* Left: Liquid Glass Page Icon + Clean Title */}
       <div className="flex min-w-0 flex-1 items-center gap-2.5">
         <button
           type="button"
           onClick={onMenuClick}
           aria-label="Mở menu điều hướng"
-          className="flex size-8 items-center justify-center rounded-xl text-slate-300 hover:bg-white/[0.08] hover:text-white lg:hidden transition-colors"
+          className="flex size-8 items-center justify-center rounded-full text-text-main hover:bg-surface-2 min-[460px]:hidden transition-colors"
         >
           <span className="material-symbols-outlined text-[20px]">menu</span>
         </button>
 
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="hidden sm:flex size-7 items-center justify-center rounded-lg bg-sky-400/12 border border-sky-400/25 text-sky-300 shrink-0">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-surface-2 border border-border text-text-main shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
             <span className="material-symbols-outlined text-[16px]">{pageMeta.icon}</span>
           </div>
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h1 className="truncate text-sm font-semibold tracking-tight text-white">
-              {pageMeta.title}
-            </h1>
-            <span className="hidden xl:inline text-xs text-slate-400 truncate">
-              · {pageMeta.group}
-            </span>
-          </div>
+          <h1 className="truncate text-[15px] font-bold tracking-tight text-text-main">
+            {pageMeta.title}
+          </h1>
         </div>
       </div>
 
-      {/* Center: Raycast-style glass command bar */}
+      {/* Center: Clean Liquid Glass Search Pill */}
       <button
         type="button"
         onClick={() => {
@@ -291,17 +298,17 @@ function TopHardwareRail({ onMenuClick }) {
           openCommandPalette();
         }}
         aria-label="Mở bảng lệnh nhanh"
-        className="flex h-8 min-w-[140px] flex-1 max-w-[320px] shrink items-center gap-2 rounded-xl glass-well px-3 text-left text-slate-400 transition-all hover:border-sky-400/35 hover:text-slate-200 hover:shadow-[0_0_20px_-6px_rgba(56,189,248,0.35)]"
+        className="flex h-8.5 min-w-[150px] flex-1 max-w-[280px] shrink items-center gap-2 rounded-full v25-well px-3.5 text-left text-text-muted transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] hover:border-border hover:text-text-main cursor-pointer"
       >
-        <span className="material-symbols-outlined text-[16px] text-sky-400/80 shrink-0">search</span>
-        <span className="flex-1 truncate text-xs">Tìm nhanh trang hoặc lệnh…</span>
-        <kbd className="rounded-md border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-300 shrink-0">
+        <span className="material-symbols-outlined text-[15px] text-text-subtle shrink-0">search</span>
+        <span className="flex-1 truncate text-xs">Tìm nhanh…</span>
+        <kbd className="rounded-md border border-border-subtle bg-surface px-1.5 py-0.5 font-mono text-[10px] text-text-muted shrink-0">
           ⌘K
         </kbd>
       </button>
 
-      {/* Right: crystalline MITM :443, Headroom :8787, health chip, Live Console */}
-      <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2 whitespace-nowrap">
+      {/* Right: Functional Hardware Toggles + Theme Glass Switch + Live Console */}
+      <div className="flex flex-1 shrink-0 items-center justify-end gap-2 whitespace-nowrap">
         <div className="hidden sm:flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <RailToggle
             label="MITM"
@@ -321,30 +328,20 @@ function TopHardwareRail({ onMenuClick }) {
           />
         </div>
 
-        <span
-          className={cn(
-            "hidden h-7 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] tabular-nums xl:flex",
-            healthBadgeStyle
-          )}
-          title="Kết nối khỏe mạnh / tổng số · tỷ lệ sẵn sàng"
+        <button
+          type="button"
+          onClick={() => {
+            playHudSound("toggle");
+            toggleTheme();
+          }}
+          aria-label={isDark ? "Chuyển sang Light Liquid Glass" : "Chuyển sang Dark Spatial Glass"}
+          title={isDark ? "Chuyển sang kính sáng (Light Glass)" : "Chuyển sang kính tối (Dark Glass)"}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text-main transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
         >
-          <span
-            aria-hidden="true"
-            className={cn(
-              "size-1.5 rounded-full shrink-0",
-              total === 0
-                ? "bg-slate-400"
-                : pct >= 80
-                  ? "bg-emerald-400"
-                  : pct >= 50
-                    ? "bg-amber-400"
-                    : "bg-rose-400"
-            )}
-          />
-          <span className="whitespace-nowrap">
-            {providersLoaded ? `${healthy}/${total} · ${pct}%` : "—/—"}
+          <span className="material-symbols-outlined text-[16px]">
+            {isDark ? "light_mode" : "dark_mode"}
           </span>
-        </span>
+        </button>
 
         <button
           type="button"
@@ -356,14 +353,13 @@ function TopHardwareRail({ onMenuClick }) {
           aria-label="Bật tắt Live Console"
           title="Live Console (Ctrl+`)"
           className={cn(
-            "flex h-7 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full border px-2.5 font-mono text-[11px] transition-all active:scale-[0.97]",
+            "flex size-8 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95 cursor-pointer",
             consoleOpen
-              ? "border-sky-400/40 bg-sky-400/15 text-sky-200 shadow-[inset_0_1px_0_rgba(186,230,253,0.22),0_0_14px_-4px_rgba(56,189,248,0.45)]"
-              : "border-white/[0.10] bg-white/[0.04] text-slate-300/80 hover:border-white/[0.20] hover:text-white"
+              ? "v25-card-cobalt text-white"
+              : "border-border bg-surface text-text-muted hover:bg-surface-2 hover:text-text-main shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
           )}
         >
-          <span className="material-symbols-outlined text-[15px] shrink-0">terminal</span>
-          <span className="hidden md:inline text-[11px] font-sans font-medium">Console</span>
+          <span className="material-symbols-outlined text-[15px]">terminal</span>
         </button>
       </div>
     </header>

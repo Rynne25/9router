@@ -140,52 +140,35 @@ export default function MitmFlowCircuit({
 
   return (
     <section
-      className="relative overflow-hidden rounded-2xl border border-sky-400/20 bg-gradient-to-b from-[rgba(15,25,54,0.78)] via-[rgba(10,18,42,0.84)] to-[rgba(6,12,30,0.92)] backdrop-blur-xl shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(186,230,253,0.18)] min-w-0 transform-gpu isolate"
+      className="v25-bento overflow-hidden min-w-0"
       data-i18n-skip="true"
     >
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      {/* Subtle Optical Mist Grid & Soft Ambient Refraction */}
+      {/* Subtle Optical Mist Grid */}
       <svg
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.28] transform-gpu will-change-transform"
+        className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.16] transform-gpu"
         aria-hidden="true"
       >
         <defs>
           <pattern id={gridPatternId} width="24" height="24" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="0.8" fill="rgba(186,230,253,0.18)" />
+            <circle cx="1" cy="1" r="0.8" fill="rgba(255,255,255,0.18)" />
           </pattern>
         </defs>
         <rect width="100%" height="100%" fill={`url(#${gridPatternId})`} />
       </svg>
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 55% 65% at 50% 50%, rgba(56,189,248,0.12), transparent 75%), radial-gradient(ellipse 35% 55% at 86% 24%, rgba(52,211,153,0.09), transparent 70%), radial-gradient(ellipse 38% 55% at 86% 78%, rgba(129,140,248,0.10), transparent 72%)",
-        }}
-        aria-hidden="true"
-      />
 
       <div className="relative z-10 flex flex-col gap-3.5 p-4 sm:p-5">
         {/* 1. Minimal Optical Canvas Header */}
         <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-sky-300/20 bg-sky-400/[0.08] text-sky-200/90">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.05] text-zinc-200">
               <span className="material-symbols-outlined text-[15px]">hub</span>
             </span>
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
               <h2 className="text-sm font-semibold tracking-tight text-text-main leading-tight">
                 Mạch tín hiệu MITM
               </h2>
-              <span className="text-[11px] text-slate-400/85">
-                Kiến trúc quang học{" "}
-                <span className="font-mono tabular-nums text-slate-300/90">
+              <span className="text-[11px] text-zinc-400">
+                <span className="font-mono tabular-nums text-zinc-300">
                   {h2 ? "HTTP/2" : "TLS"} :443
                 </span>
               </span>
@@ -203,8 +186,8 @@ export default function MitmFlowCircuit({
           </span>
         </div>
 
-        {/* 2. DESKTOP 3-STAGE OPTICAL ARCHITECTURE (lg+) */}
-        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_56px_minmax(0,1.2fr)_140px_minmax(0,1.25fr)] items-center rounded-xl border border-white/[0.09] bg-gradient-to-b from-[rgba(14,24,52,0.70)] via-[rgba(10,18,40,0.76)] to-[rgba(7,12,30,0.84)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)] px-4 py-4 min-w-0 transform-gpu">
+        {/* 2. DESKTOP 3-STAGE ARCHITECTURE (lg+) */}
+        <div className="hidden lg:grid lg:grid-cols-[minmax(0,1fr)_56px_minmax(0,1.2fr)_140px_minmax(0,1.25fr)] items-center rounded-2xl border border-white/[0.07] bg-[#101116] px-4 py-4 min-w-0">
           {/* STAGE 1: Nguồn (Antigravity 2.0 / IDE) */}
           <button
             type="button"

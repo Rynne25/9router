@@ -955,12 +955,32 @@ async function stopServer(sudoPassword) {
   return { running: false, pid: null };
 }
 
+function isServerRunningFast() {
+  if (serverProcess !== null && !serverProcess.killed) return true;
+  try {
+    if (fs.existsSync(PID_FILE)) {
+      const savedPid = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
+      if (savedPid && isProcessAlive(savedPid)) return true;
+    }
+  } catch { /* ignore */ }
+  return false;
+}
+
+async function getFastDnsStatus() {
+  const rawDns = checkAllDNSStatus();
+  const toolRouting = await loadDnsToolState();
+  const dnsStatus = {};
+  for (const [tool, inHosts] of Object.entries(rawDns)) {
+    dnsStatus[tool] = inHosts && (toolRouting[tool] !== false);
+  }
+  return dnsStatus;
+}
+
 /**
  * Enable DNS for a specific tool (requires server running)
  */
 async function enableToolDNS(tool, sudoPassword) {
-  const status = await getMitmStatus();
-  if (!status.running) throw new Error("MITM server is not running. Start the server first.");
+  if (!isServerRunningFast()) throw new Error("MITM server is not running. Start the server first.");
 
   const password = sudoPassword || getCachedPassword() || await loadEncryptedPassword();
   await addDNSEntry(tool, password);
@@ -1033,6 +1053,7 @@ const stopMitm = stopServer;
 
 module.exports = {
   getMitmStatus,
+  getFastDnsStatus,
   startServer,
   stopServer,
   enableToolDNS,

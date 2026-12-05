@@ -8,11 +8,17 @@
 
 Người bạn của bạn **không cần cài Git**, **không cần build mã nguồn Next.js**, chỉ cần máy đã cài sẵn **Node.js (phiên bản >= 20.18)**.
 
-### 🌟 Cách 1: Cài đặt trực tiếp qua 1 dòng lệnh (Khuyên dùng)
-Mở **PowerShell** hoặc **Command Prompt (CMD)** và dán lệnh sau:
+### 🌟 Cách 1: Cài đặt 1-Click tự chẩn đoán & tự sửa trên Windows (Khuyên dùng)
+Script tự kiểm tra Node.js `>= 20.18` (tự cài Node LTS qua `winget` nếu thiếu), tự cập nhật `PATH`, tự dừng bản 9Router cũ tránh lỗi khóa tệp `EBUSY`, tải bản mới nhất không bị giới hạn GitHub API (HTTP 403), rồi cài đặt và kiểm chứng lệnh `9router`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Rynne25/9router/master/scripts/install-9router.ps1 | iex"
+```
+
+Hoặc cài nhanh trực tiếp qua `npm` (nếu máy đã có sẵn Node.js `>= 20.18` và chưa chạy 9Router cũ):
 
 ```bash
-npm install -g https://github.com/Rynne25/9router/releases/download/v0.5.137/9router-0.5.137.tgz
+npm install -g https://github.com/Rynne25/9router/releases/latest/download/9router.tgz
 ```
 
 Sau khi cài đặt xong, gõ lệnh để khởi động:

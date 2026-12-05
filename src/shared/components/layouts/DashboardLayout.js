@@ -5,11 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useNotificationStore } from "@/store/notificationStore";
 import { fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import useSettingsStore from "@/store/settingsStore";
-import OrbitalShaderBg from "../hud/OrbitalShaderBg";
 import CommandPalette from "../hud/CommandPalette";
 import CursorEngine from "../hud/CursorEngine";
 import Sidebar from "../Sidebar";
 import TopHardwareRail from "../TopHardwareRail";
+import BottomDock from "../BottomDock";
 import LiveConsoleDrawer from "../LiveConsoleDrawer";
 
 const IS_DEV = process.env.NODE_ENV === "development";
@@ -112,24 +112,22 @@ export default function DashboardLayout({ children }) {
   const isBoundedViewport = isBasicChat || isConsoleLog;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden liquid-aurora-canvas relative">
-      {/* Ambient Aurora Shader Background, Cursor Engine & Global Command Palette */}
-      <OrbitalShaderBg />
+    <div className="flex h-screen w-full overflow-hidden liquid-aurora-canvas relative items-center justify-center p-1.5 sm:px-4 sm:py-3 gap-2.5 sm:gap-3.5">
       <CursorEngine />
       <CommandPalette />
 
-      {/* Ambient Cobalt / Cyan / Indigo Optical Glows */}
+      {/* Warm Studio Ambient Vignette (0% WebGL overhead) */}
       <div
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden transform-gpu isolate [contain:strict]"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden [contain:strict]"
         aria-hidden="true"
-      >
-        <div className="absolute -top-44 left-1/2 -translate-x-1/2 h-[360px] w-[820px] rounded-full bg-blue-700/15 blur-[110px] transform-gpu" />
-        <div className="absolute top-[18%] -left-24 h-[320px] w-[420px] rounded-full bg-cyan-500/10 blur-[100px] transform-gpu" />
-        <div className="absolute -bottom-32 right-[10%] h-[340px] w-[520px] rounded-full bg-indigo-600/12 blur-[110px] transform-gpu" />
-      </div>
+        style={{
+          background:
+            "radial-gradient(760px 340px at 50% 4%, rgba(255, 240, 224, 0.08), transparent 72%)",
+        }}
+      />
 
       {/* Prism Glass Toast Stack */}
-      <div className="fixed top-16 right-4 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
+      <div className="fixed top-16 right-6 z-[80] flex w-[min(92vw,380px)] flex-col gap-2">
         {notifications.map((n) => {
           const style = getToastStyle(n.type);
           return (
@@ -163,8 +161,8 @@ export default function DashboardLayout({ children }) {
         })}
       </div>
 
-      {/* Desktop Persistent Floating Glass Sidebar */}
-      <div className="hidden lg:flex lg:shrink-0 py-3 pl-3 z-20">
+      {/* Detached Left Floating Capsule Pill (visionOS V25 style) */}
+      <div className="hidden min-[460px]:flex min-[460px]:items-center min-[460px]:shrink-0 z-30">
         <Sidebar />
       </div>
 
@@ -172,21 +170,21 @@ export default function DashboardLayout({ children }) {
       {sidebarOpen && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-[#040712]/70 backdrop-blur-sm lg:hidden"
+            className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm min-[460px]:hidden"
             onClick={handleCloseSidebar}
           />
-          <div className="fixed inset-y-0 left-0 z-50 transform lg:hidden transition-transform duration-200 ease-out translate-x-0">
+          <div className="fixed inset-y-0 left-0 z-50 transform min-[460px]:hidden transition-transform duration-200 ease-out translate-x-0">
             <Sidebar onClose={handleCloseSidebar} />
           </div>
         </>
       )}
 
-      {/* Main content */}
-      <main className="flex flex-col flex-1 h-full min-w-0 relative z-10 bg-transparent transition-colors duration-200 isolate">
+      {/* Main Spatial Smoked Glass Window Frame (rounded-[30px]) */}
+      <main className="v25-spatial-window flex flex-col flex-1 h-full min-w-0 relative z-10 overflow-hidden transition-colors duration-200">
         <TopHardwareRail onMenuClick={handleOpenSidebar} />
         <div
           className={`flex-1 min-h-0 custom-scrollbar overscroll-contain ${
-            isBasicChat ? "p-3" : "p-3 sm:p-4 lg:p-5 pb-6"
+            isBasicChat ? "p-3" : "px-3 sm:px-5 pt-1.5 pb-2"
           } ${isBoundedViewport ? "flex flex-col overflow-hidden" : "overflow-auto"}`}
         >
           <div
@@ -201,6 +199,7 @@ export default function DashboardLayout({ children }) {
             {children}
           </div>
         </div>
+        <BottomDock />
       </main>
 
       <LiveConsoleDrawer />

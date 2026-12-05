@@ -28,7 +28,7 @@ export default function Card({
         "relative rounded-2xl",
         elev ? "glass-panel-elevated" : "glass-panel",
         hover &&
-          "hover:shadow-[0_16px_40px_-8px_rgba(56,189,248,0.22)] hover:border-sky-400/35 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer",
+          "hover:border-white/20 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer",
         paddings[padding],
         className
       )}
@@ -38,7 +38,7 @@ export default function Card({
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="p-2 rounded-xl bg-sky-500/12 border border-sky-400/25 text-sky-400 shadow-[inset_0_1px_0_rgba(186,230,253,0.2)] shrink-0">
+              <div className="p-2 rounded-xl bg-white/[0.06] border border-white/[0.10] text-zinc-200 shrink-0">
                 <span className="material-symbols-outlined text-[20px]">{icon}</span>
               </div>
             )}

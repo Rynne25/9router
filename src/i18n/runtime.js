@@ -13,19 +13,32 @@ function waitForHydrationReady() {
   if (typeof window === "undefined" || typeof document === "undefined") {
     return Promise.resolve();
   }
-  const settleFrames = () =>
+  const waitForSuspense = () =>
     new Promise((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(resolve));
+      const deadline = Date.now() + 800;
+      const check = () => {
+        const hasPendingSuspense = Boolean(document.querySelector('template[id^="B:"]'));
+        if (!hasPendingSuspense || Date.now() >= deadline) {
+          // Wait an extra quiet window so React selective hydration of page chunks
+          // finishes before mutating any text nodes in document.body.
+          setTimeout(() => {
+            requestAnimationFrame(() => requestAnimationFrame(resolve));
+          }, 380);
+        } else {
+          setTimeout(check, 50);
+        }
+      };
+      requestAnimationFrame(() => requestAnimationFrame(check));
     });
 
   if (document.readyState === "complete") {
-    return settleFrames();
+    return waitForSuspense();
   }
   return new Promise((resolve) => {
     window.addEventListener(
       "load",
       () => {
-        settleFrames().then(resolve);
+        waitForSuspense().then(resolve);
       },
       { once: true }
     );

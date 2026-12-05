@@ -382,27 +382,8 @@ export default function AntigravityFleetHangar({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {/* Serene Obsidian Prism Command Header */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(9,15,35,0.92)] shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)] backdrop-blur-xl transform-gpu isolate">
-        {/* Prismatic Sheen signature token top hairline & right edge */}
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
-
-        {/* Whisper-soft ambient mist */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-28 right-1/4 size-72 rounded-full bg-sky-400/[0.04] blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-28 left-1/4 size-64 rounded-full bg-indigo-400/[0.04] blur-3xl"
-        />
+      {/* V25 Obsidian Carbon Antigravity Header */}
+      <section className="v25-bento">
 
         {/* Top Row: Identity, Inline Telemetry & Calm Action Dock */}
         <div className="relative z-10 flex flex-col gap-4 p-4 sm:p-5 min-[1380px]:flex-row min-[1380px]:items-center min-[1380px]:justify-between">
@@ -516,7 +497,7 @@ export default function AntigravityFleetHangar({
               }}
               data-cursor-target
               title="Kết nối tài khoản Antigravity mới qua OAuth"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-400/14 px-3 text-xs font-medium text-sky-100 transition-colors hover:bg-sky-400/22 cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-[#6b93ff]/40 bg-[#4f7cff] px-3 text-xs font-medium text-white transition-colors hover:bg-[#628bff] cursor-pointer whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[15px]">lock</span>
               <span>Kết nối OAuth</span>
@@ -530,13 +511,13 @@ export default function AntigravityFleetHangar({
               }}
               data-cursor-target
               title="Nhập hàng loạt tài khoản từ JSON hoặc DB IDE"
-              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.04] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] cursor-pointer whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.04] px-3 text-xs font-medium text-zinc-200 transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] cursor-pointer whitespace-nowrap"
             >
               <span className="material-symbols-outlined text-[15px]">playlist_add</span>
               <span>Nhập hàng loạt</span>
             </button>
 
-            <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-white/[0.10] bg-[rgba(10,16,38,0.65)] p-0.5">
+            <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#101116] p-0.5">
               <button
                 type="button"
                 onClick={handleRefreshAllAndQuotas}

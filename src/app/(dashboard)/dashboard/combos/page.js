@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, startTransition } from "react";
+import { useState, useMemo, useCallback, useEffect, startTransition } from "react";
 import { CardSkeleton, ConfirmModal, ComboFormModal } from "@/shared/components";
 import { useCombosPage } from "./hooks/useCombosPage";
 import { CAPACITY_ADAPTER_CAPS } from "./constants";
@@ -63,6 +63,12 @@ export default function CombosPage() {
   const [activeTab, setActiveTab] = useState("pipelines");
   const [selectedCircuitComboId, setSelectedCircuitComboId] = useState(null);
   const [duplicatingCombo, setDuplicatingCombo] = useState(null);
+
+  useEffect(() => {
+    const onOpenCreate = () => setShowCreateModal(true);
+    window.addEventListener("9r-open-create-combo", onOpenCreate);
+    return () => window.removeEventListener("9r-open-create-combo", onOpenCreate);
+  }, [setShowCreateModal]);
 
   const uniqueModelsCount = useMemo(() => {
     const set = new Set();
@@ -194,28 +200,17 @@ export default function CombosPage() {
 
             <div className="flex min-w-0 flex-col gap-3">
               {filteredCombos.length === 0 ? (
-                <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-8 text-center backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
-                  <div
-                    className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-                    aria-hidden="true"
-                  />
-                  <div
-                    className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-                    aria-hidden="true"
-                  />
+                <div className="v25-bento p-8 text-center">
                   <p className="text-sm font-semibold text-text-main mb-1">
-                    Không có combo nào khớp với &ldquo;{searchQuery.trim()}&rdquo;
-                  </p>
-                  <p className="text-xs text-slate-300/80 mb-3.5">
-                    Thử từ khóa ngắn hơn hoặc xóa tìm kiếm để xem tất cả {combos.length} combo.
+                    Không có combo khớp &ldquo;{searchQuery.trim()}&rdquo;
                   </p>
                   <button
                     type="button"
                     onClick={() => setSearchQuery("")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-sky-300/30 bg-sky-400/16 px-3.5 py-1.5 text-xs font-semibold text-sky-100 transition-colors hover:border-sky-300/45 hover:bg-sky-400/24 cursor-pointer"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#4f7cff] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#628bff] cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[14px]">close</span>
-                    <span>Xóa tìm kiếm</span>
+                    <span>Xóa lọc</span>
                   </button>
                 </div>
               ) : (

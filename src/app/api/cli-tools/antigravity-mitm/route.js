@@ -2,6 +2,7 @@ import { execSync } from "child_process";
 import { NextResponse } from "next/server";
 import {
   getMitmStatus,
+  getFastDnsStatus,
   startServer,
   stopServer,
   enableToolDNS,
@@ -16,8 +17,11 @@ import {
 import { getSettings, updateSettings, getApiKeys, createApiKey } from "@/lib/localDb";
 import * as credentialStore from "@/mitm/credentialStore";
 import { getConsistentMachineId } from "@/shared/utils/machineId";
+import { getOrSetServerCache, invalidateServerCache } from "@/lib/serverCache";
 
 initDbHooks(getSettings, updateSettings);
+
+const MITM_STATUS_CACHE_KEY = "api:mitm:status";
 
 const DEFAULT_MITM_ROUTER_BASE = "http://localhost:20128";
 
@@ -72,61 +76,75 @@ function checkPrivilege(pwd) {
 }
 
 // GET - Full MITM status (server + per-tool DNS + mode + events + mapping health)
-export async function GET() {
+export async function GET(request) {
   try {
-    const status = await getMitmStatus();
-    const settings = await getSettings();
-    const hasCachedPassword = !!getCachedPassword() || !!(await loadEncryptedPassword());
+    const force = request ? new URL(request.url).searchParams.get("refresh") === "1" : false;
+    const jsonPayload = await getOrSetServerCache(
+      MITM_STATUS_CACHE_KEY,
+      async () => {
+        const [status, settings] = await Promise.all([getMitmStatus(), getSettings()]);
+        const hasCachedPassword = !!getCachedPassword() || !!(await loadEncryptedPassword());
 
-    let recentBridgeEvents = [];
-    let mappingHealth = { totalMapped: 0, healthyCount: 0, staleTargets: [] };
-    try {
-      const [dbReader, syncMod] = await Promise.all([
-        import("@/mitm/dbReader"),
-        import("@/lib/mitmBridgeSync"),
-      ]);
-      recentBridgeEvents = dbReader.readBridgeEvents?.(25) || [];
-      mappingHealth = (await syncMod.inspectMitmMappingsHealth?.()) || mappingHealth;
-    } catch {
-      /* best effort */
-    }
+        let recentBridgeEvents = [];
+        let mappingHealth = { totalMapped: 0, healthyCount: 0, staleTargets: [] };
+        try {
+          const [dbReader, syncMod] = await Promise.all([
+            import("@/mitm/dbReader"),
+            import("@/lib/mitmBridgeSync"),
+          ]);
+          recentBridgeEvents = dbReader.readBridgeEvents?.(25) || [];
+          mappingHealth = (await syncMod.inspectMitmMappingsHealth?.()) || mappingHealth;
+        } catch {
+          /* best effort */
+        }
 
-    const running = Boolean(status.running);
-    const bypass = Boolean(status.bypass);
-    const mode = !running
-      ? "off"
-      : status.mode === "bypass" || bypass
-        ? "bypass"
-        : status.mode === "intercept"
-          ? "intercept"
-          : settings?.mitmMode === "bypass"
+        const running = Boolean(status.running);
+        const bypass = Boolean(status.bypass);
+        const mode = !running
+          ? "off"
+          : status.mode === "bypass" || bypass
             ? "bypass"
-            : "intercept";
+            : status.mode === "intercept"
+              ? "intercept"
+              : settings?.mitmMode === "bypass"
+                ? "bypass"
+                : "intercept";
 
-    return NextResponse.json({
-      running,
-      pid: status.pid || null,
-      mode,
-      bypass: mode === "bypass",
-      h2: Boolean(status.h2),
-      routerHealthy: status.routerHealthy !== false,
-      guardianAlive: Boolean(status.guardianAlive),
-      orphanedHosts: Boolean(status.orphanedHosts),
-      nodeExtraCaConfigured: Boolean(status.nodeExtraCaConfigured),
-      certExists: status.certExists || false,
-      certTrusted: status.certTrusted || false,
-      dnsStatus: status.dnsStatus || {},
-      hasCachedPassword,
-      isWin,
-      needsSudoPassword: !isWin && !hasCachedPassword && isSudoPasswordRequired(),
-      isAdmin: checkIsAdmin(),
-      mitmRouterBaseUrl:
-        (settings.mitmRouterBaseUrl && String(settings.mitmRouterBaseUrl).trim()) ||
-        DEFAULT_MITM_ROUTER_BASE,
-      autoFailSafe: settings.mitmAutoFailSafe !== false,
-      fallbackOn429: settings.mitmFallbackOn429 === true,
-      recentBridgeEvents,
-      mappingHealth,
+        return JSON.stringify({
+          running,
+          pid: status.pid || null,
+          mode,
+          bypass: mode === "bypass",
+          h2: Boolean(status.h2),
+          routerHealthy: status.routerHealthy !== false,
+          guardianAlive: Boolean(status.guardianAlive),
+          orphanedHosts: Boolean(status.orphanedHosts),
+          nodeExtraCaConfigured: Boolean(status.nodeExtraCaConfigured),
+          certExists: status.certExists || false,
+          certTrusted: status.certTrusted || false,
+          dnsStatus: status.dnsStatus || {},
+          hasCachedPassword,
+          isWin,
+          needsSudoPassword: !isWin && !hasCachedPassword && isSudoPasswordRequired(),
+          isAdmin: checkIsAdmin(),
+          mitmRouterBaseUrl:
+            (settings.mitmRouterBaseUrl && String(settings.mitmRouterBaseUrl).trim()) ||
+            DEFAULT_MITM_ROUTER_BASE,
+          autoFailSafe: settings.mitmAutoFailSafe !== false,
+          fallbackOn429: settings.mitmFallbackOn429 === true,
+          recentBridgeEvents,
+          mappingHealth,
+        });
+      },
+      { ttlMs: 4000, staleMs: 12000, force }
+    );
+
+    return new NextResponse(jsonPayload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
     });
   } catch (error) {
     console.log("Error getting MITM status:", error.message);
@@ -241,6 +259,7 @@ export async function POST(request) {
       }
     }
 
+    invalidateServerCache(MITM_STATUS_CACHE_KEY);
     const updatedStatus = await getMitmStatus().catch(() => ({}));
 
     return NextResponse.json({
@@ -259,6 +278,8 @@ export async function POST(request) {
       );
     }
     return NextResponse.json({ error: error.message || "Failed to start MITM server" }, { status: 500 });
+  } finally {
+    invalidateServerCache(MITM_STATUS_CACHE_KEY);
   }
 }
 
@@ -283,6 +304,8 @@ export async function DELETE(request) {
   } catch (error) {
     console.log("Error stopping MITM server:", error.message);
     return NextResponse.json({ error: error.message || "Failed to stop MITM server" }, { status: 500 });
+  } finally {
+    invalidateServerCache(MITM_STATUS_CACHE_KEY);
   }
 }
 
@@ -437,8 +460,10 @@ export async function PATCH(request) {
 
     if (!isWin && sudoPassword) setCachedPassword(sudoPassword);
 
-    const status = await getMitmStatus();
-    return NextResponse.json({ success: true, dnsStatus: status.dnsStatus });
+    const dnsStatus = typeof getFastDnsStatus === "function"
+      ? await getFastDnsStatus()
+      : (await getMitmStatus()).dnsStatus;
+    return NextResponse.json({ success: true, dnsStatus });
   } catch (error) {
     console.log("Error toggling DNS:", error.message);
     if (error.code === "PORT_443_BUSY") {
@@ -448,5 +473,7 @@ export async function PATCH(request) {
       );
     }
     return NextResponse.json({ error: error.message || "Failed to toggle DNS" }, { status: 500 });
+  } finally {
+    invalidateServerCache(MITM_STATUS_CACHE_KEY);
   }
 }

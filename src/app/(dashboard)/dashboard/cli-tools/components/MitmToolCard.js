@@ -120,20 +120,20 @@ const ModelSlotRow = memo(function ModelSlotRow({
     <div
       className={`relative overflow-hidden rounded-xl border p-3 flex flex-col gap-2 transition-colors min-w-0 ${
         isStale
-          ? "border-amber-400/35 bg-gradient-to-b from-[rgba(40,28,14,0.65)] via-[rgba(26,18,10,0.72)] to-[rgba(16,10,6,0.80)] shadow-[inset_0_1px_0_rgba(251,191,36,0.12)]"
+          ? "border-amber-400/35 bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
           : isMapped
-            ? "border-sky-400/25 bg-gradient-to-b from-[rgba(18,28,62,0.70)] via-[rgba(12,20,46,0.76)] to-[rgba(8,14,34,0.84)] shadow-[0_4px_16px_-4px_rgba(56,189,248,0.14),inset_0_1px_0_rgba(186,230,253,0.14)] hover:border-sky-300/40"
-            : "border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.80)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-sky-300/25"
+            ? "border-white/[0.12] bg-[#1a1b23] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-white/[0.20]"
+            : "border-white/[0.08] bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] hover:border-white/[0.15]"
       }`}
     >
       {/* Signature optical accent hairline */}
       <span
         className={`pointer-events-none absolute inset-y-0 left-0 w-0.5 ${
           isStale
-            ? "bg-gradient-to-b from-amber-300/70 via-amber-400/30 to-transparent"
+            ? "bg-amber-400"
             : isMapped
-              ? "bg-gradient-to-b from-sky-300/90 via-indigo-400/70 to-transparent"
-              : "bg-gradient-to-b from-sky-300/40 via-indigo-400/20 to-transparent"
+              ? "bg-[#4f7cff]"
+              : "bg-white/[0.08]"
         }`}
         aria-hidden="true"
       />
@@ -195,7 +195,7 @@ const ModelSlotRow = memo(function ModelSlotRow({
             placeholder={
               isPassthroughDefault ? "Đi thẳng gốc (mặc định)" : "Đi thẳng gốc (Passthrough)"
             }
-            className="w-full min-w-0 h-8 pl-2.5 pr-9 bg-[rgba(14,22,48,0.75)] rounded-lg border border-white/[0.14] text-xs font-mono text-sky-100 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-sky-300/40 focus:border-sky-300/50 shadow-[inset_0_1px_3px_rgba(0,0,0,0.40)] transition-all"
+            className="w-full min-w-0 h-8 pl-2.5 pr-9 bg-[#111218] rounded-lg border border-white/[0.08] text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-all"
           />
           {mappingValue && (
             <button
@@ -272,6 +272,7 @@ function MitmToolCard({
   const [sudoPassword, setSudoPassword] = useState("");
   const [pendingDnsAction, setPendingDnsAction] = useState(null);
   const [modalError, setModalError] = useState(null);
+  const [optimisticDns, setOptimisticDns] = useState(null);
   const aliasCacheKey = `/api/cli-tools/antigravity-mitm/alias?tool=${tool.id}`;
   const [mappingState, setMappingState] = useState(() => {
     const initial = getCachedData(aliasCacheKey)?.aliases || {};
@@ -295,6 +296,8 @@ function MitmToolCard({
 
   const modelMappings = mappingState.mappings;
   const activeWarning = warning || mappingState.saveError;
+
+  const effectiveDnsActive = optimisticDns !== null ? optimisticDns : dnsActive;
 
   const mitmHosts = useMemo(
     () => TOOL_HOSTS[tool.id] ?? (tool.mitmDomain ? [tool.mitmDomain] : []),
@@ -449,6 +452,11 @@ function MitmToolCard({
   const doDnsAction = async (action, password) => {
     setLoading(true);
     setWarning(null);
+    const targetState = action === "enable";
+    setOptimisticDns(targetState);
+    onDnsChange?.({
+      dnsStatus: { ...(toolTabs?.dnsStatus || {}), [tool.id]: targetState },
+    });
     try {
       const res = await fetch("/api/cli-tools/antigravity-mitm", {
         method: "PATCH",
@@ -463,6 +471,10 @@ function MitmToolCard({
       setSudoPassword("");
       onDnsChange?.(data);
     } catch (err) {
+      setOptimisticDns(null);
+      onDnsChange?.({
+        dnsStatus: { ...(toolTabs?.dnsStatus || {}), [tool.id]: !targetState },
+      });
       safePlayHudSound("alert");
       if (showPasswordModal) {
         setModalError(err.message || "Không thể bật/tắt DNS");
@@ -470,6 +482,7 @@ function MitmToolCard({
         setWarning(err.message || "Không thể bật/tắt DNS");
       }
     } finally {
+      setOptimisticDns(null);
       setLoading(false);
       setPendingDnsAction(null);
     }
@@ -477,9 +490,10 @@ function MitmToolCard({
 
   const handleDnsToggle = (e) => {
     if (e) e.stopPropagation();
-    if (!serverRunning) return;
+    if (!serverRunning || loading) return;
     safePlayHudSound("click");
-    const action = dnsActive ? "disable" : "enable";
+    const currentActive = optimisticDns !== null ? optimisticDns : dnsActive;
+    const action = currentActive ? "disable" : "enable";
     if (canRunWithoutPassword) {
       doDnsAction(action, "");
     } else {
@@ -798,17 +812,9 @@ function MitmToolCard({
   return (
     <>
       <section
-        className="relative rounded-2xl overflow-hidden border border-sky-400/20 bg-gradient-to-b from-[rgba(15,25,54,0.78)] via-[rgba(10,18,42,0.84)] to-[rgba(6,12,30,0.92)] backdrop-blur-xl transition-colors min-w-0 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_0_0_rgba(186,230,253,0.18)] transform-gpu isolate"
+        className="v25-bento relative overflow-hidden transition-colors min-w-0"
         data-i18n-skip="true"
       >
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
         {/* Unified Panel Header: Clean Minimal Underline Tool Tabs + Subtle Host Copy + Unified DNS Soft Switch */}
         <div
           className={`px-4 flex flex-wrap items-center justify-between gap-3 ${
@@ -848,7 +854,7 @@ function MitmToolCard({
                     >
                       {isSelected && (
                         <span
-                          className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-gradient-to-r from-sky-300/80 via-indigo-400/60 to-transparent"
+                          className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-[#4f7cff]"
                           aria-hidden="true"
                         />
                       )}
@@ -981,23 +987,23 @@ function MitmToolCard({
               <button
                 type="button"
                 role="switch"
-                aria-checked={dnsActive}
+                aria-checked={effectiveDnsActive}
                 aria-label={`Bật hoặc tắt chặn DNS cho ${tool.name}`}
                 onClick={handleDnsToggle}
-                disabled={!serverRunning || loading}
+                disabled={!serverRunning}
                 title={!serverRunning ? "Bật Cầu nối MITM (:443) trước khi bật chặn DNS" : undefined}
                 className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45 ${
-                  !serverRunning || loading ? "cursor-not-allowed" : "cursor-pointer"
+                  !serverRunning ? "cursor-not-allowed" : "cursor-pointer"
                 } ${
-                  dnsActive && serverRunning
-                    ? "border-sky-300/35 bg-sky-400/20"
+                  effectiveDnsActive && serverRunning
+                    ? "border-[#4f7cff]/40 bg-[#4f7cff]"
                     : "border-white/[0.10] bg-white/[0.05]"
                 }`}
               >
                 <span
                   className={`inline-block size-4 transform rounded-full shadow transition-transform ${
-                    dnsActive && serverRunning
-                      ? "translate-x-5.5 bg-sky-100"
+                    effectiveDnsActive && serverRunning
+                      ? "translate-x-5.5 bg-white"
                       : "translate-x-1 bg-slate-400"
                   }`}
                 />
@@ -1064,7 +1070,7 @@ function MitmToolCard({
             )}
 
             {/* Clean 1-Row Toolbar: Quiet Search + Underline Filters + Compact Monochrome Bulk Actions */}
-            <div className="px-4 py-2.5 border-b border-white/[0.08] bg-gradient-to-r from-[rgba(18,28,60,0.50)] via-[rgba(12,20,44,0.40)] to-[rgba(18,28,60,0.50)] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#111218] flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
                 <div className="relative w-full sm:w-56 min-w-0">
                   <span className="material-symbols-outlined text-[14px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
@@ -1075,7 +1081,7 @@ function MitmToolCard({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm model hoặc đích..."
-                    className="w-full h-8 pl-8 pr-7 rounded-xl border border-white/[0.14] bg-[rgba(14,22,48,0.75)] text-xs text-sky-100 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-sky-300/40 focus:border-sky-300/50 shadow-[inset_0_1px_3px_rgba(0,0,0,0.40)] transition-all"
+                    className="w-full h-8 pl-8 pr-7 rounded-xl border border-white/[0.08] bg-[#16171d] text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-all"
                   />
                   {searchQuery && (
                     <button
@@ -1118,13 +1124,13 @@ function MitmToolCard({
                         }}
                         className={`relative inline-flex h-8 items-center gap-1 px-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? "text-sky-100 font-semibold"
+                            ? "text-white font-semibold"
                             : "text-slate-400 hover:text-slate-200"
                         }`}
                       >
                         {active && (
                           <span
-                            className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-gradient-to-r from-sky-300/80 via-indigo-400/60 to-transparent"
+                            className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-[#4f7cff]"
                             aria-hidden="true"
                           />
                         )}
@@ -1145,7 +1151,7 @@ function MitmToolCard({
                         aria-label="Chọn Combo áp dụng hàng loạt"
                         value={activeBulkCombo}
                         onChange={(e) => setSelectedBulkCombo(e.target.value)}
-                        className="h-7 rounded-lg border border-white/[0.14] bg-[rgba(14,22,48,0.80)] px-2 text-xs font-mono text-sky-100 shadow-[inset_0_1px_3px_rgba(0,0,0,0.40)] focus:outline-none focus:border-sky-300/45 max-w-[130px]"
+                        className="h-7 rounded-lg border border-white/[0.08] bg-[#16171d] px-2 text-xs font-mono text-slate-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] focus:outline-none focus:border-[#4f7cff]/50 max-w-[130px]"
                       >
                         {combos.map((combo) => (
                           <option key={combo.id || combo.name} value={combo.name}>
@@ -1159,7 +1165,7 @@ function MitmToolCard({
                       onClick={() => assignModelsToTarget(activeBulkCombo, filteredModels)}
                       disabled={!activeBulkCombo || filteredModels.length === 0}
                       title={`Áp dụng Combo "${activeBulkCombo}" cho các model đang hiển thị`}
-                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[13px]">layers</span>
                       <span>Gán hàng loạt</span>
@@ -1172,7 +1178,7 @@ function MitmToolCard({
                     type="button"
                     onClick={applyAIStudio2ApiPreset}
                     title="Ánh xạ 1-click toàn bộ slot Gemini & Orchestrator sang AIStudio2API (kèm mức thinking)"
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-sky-400/30 bg-sky-400/10 px-2.5 text-xs font-medium text-sky-200 hover:bg-sky-400/20 disabled:opacity-40 transition-colors cursor-pointer"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#4f7cff]/40 bg-[#4f7cff]/15 px-2.5 text-xs font-medium text-[#9cb7ff] hover:bg-[#4f7cff]/25 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[13px]">bolt</span>
                     <span>Preset AIStudio2API</span>
@@ -1184,7 +1190,7 @@ function MitmToolCard({
                   onClick={() => fillModelsDefault(filteredModels)}
                   disabled={filteredModels.length === 0}
                   title={`Gán mặc định (${tool.id === "kiro" ? "kiro/*" : "ag/*"}) cho danh sách đang hiển thị`}
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[13px]">auto_fix_high</span>
                   <span>Mặc định</span>
@@ -1195,7 +1201,7 @@ function MitmToolCard({
                   onClick={() => clearModelsMappings(filteredModels)}
                   disabled={filteredModels.length === 0}
                   title="Xóa ánh xạ của các model đang hiển thị để đi thẳng gốc"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.07] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-400 hover:text-rose-200/90 hover:bg-rose-400/[0.08] hover:border-rose-300/20 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-400 hover:text-rose-200/90 hover:bg-rose-400/[0.08] hover:border-rose-300/20 disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[13px]">delete_sweep</span>
                   <span>Đi thẳng</span>
@@ -1214,10 +1220,10 @@ function MitmToolCard({
                     <details
                       key={grp.key}
                       open
-                      className="group rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.80)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] overflow-hidden transition-colors"
+                      className="group rounded-xl border border-white/[0.08] bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] overflow-hidden transition-colors"
                     >
                       <summary
-                        className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none bg-gradient-to-r from-[rgba(22,34,70,0.75)] via-[rgba(16,26,56,0.70)] to-[rgba(12,20,44,0.75)] hover:from-[rgba(26,40,82,0.85)] hover:to-[rgba(15,24,52,0.85)] transition-colors border-b border-white/[0.08] ${grp.accentBorder}`}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none bg-[#111218] hover:bg-white/[0.02] transition-colors border-b border-white/[0.08]"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <span className={`material-symbols-outlined text-[15px] ${grp.iconColor}`}>
@@ -1233,7 +1239,7 @@ function MitmToolCard({
                             type="button"
                             data-group-key={grp.key}
                             onClick={handleGroupFillDefault}
-                            className="rounded-md border border-white/[0.07] bg-white/[0.025] px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] transition-colors cursor-pointer"
+                            className="rounded-md border border-white/[0.08] bg-white/[0.025] px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] transition-colors cursor-pointer"
                           >
                             Gán nhóm
                           </button>
@@ -1253,7 +1259,7 @@ function MitmToolCard({
                   );
                 })
               ) : (
-                <div className="rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.80)] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] py-8 px-4 text-center flex flex-col items-center gap-2">
+                <div className="rounded-xl border border-white/[0.08] bg-[#111218] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] py-8 px-4 text-center flex flex-col items-center gap-2">
                   <span className="material-symbols-outlined text-[20px] text-slate-500">
                     search_off
                   </span>
@@ -1269,7 +1275,7 @@ function MitmToolCard({
                         setSearchQuery("");
                         setStatusFilter("all");
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-sky-200 hover:bg-white/[0.06] cursor-pointer"
+                      className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300 hover:bg-white/[0.06] cursor-pointer"
                     >
                       Xóa bộ lọc
                     </button>
@@ -1283,11 +1289,11 @@ function MitmToolCard({
 
       {/* Password Modal */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(18,28,62,0.96)] via-[rgba(12,20,46,0.98)] to-[rgba(8,14,34,0.99)] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(186,230,253,0.22)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
+          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
             <h3 className="font-semibold text-text-main">Yêu cầu mật khẩu sudo</h3>
-            <div className="flex items-start gap-3 p-3 bg-amber-400/[0.07] border border-amber-300/20 rounded-xl">
-              <span className="material-symbols-outlined text-amber-200/85 text-[20px]">warning</span>
+            <div className="flex items-start gap-3 p-3 bg-amber-500/[0.08] border border-amber-500/20 rounded-xl">
+              <span className="material-symbols-outlined text-amber-200 text-[20px]">warning</span>
               <p className="text-xs text-slate-300">
                 Cần quyền sudo để cập nhật tệp <span className="font-mono">/etc/hosts</span> và làm mới
                 bộ nhớ đệm DNS

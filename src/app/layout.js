@@ -32,15 +32,21 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0A0B0E",
-  colorScheme: "dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0b0e18" },
+    { media: "(prefers-color-scheme: light)", color: "#e9effa" },
+  ],
+  colorScheme: "dark light",
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{var raw=localStorage.getItem("theme");var mode="dark";if(raw){var p=JSON.parse(raw);if(p&&p.state&&p.state.theme==="light")mode="light";else if(raw==="light")mode="light";}var r=document.documentElement;r.classList.add("fonts-loaded");if(mode==="light"){r.classList.remove("dark");r.classList.add("light");r.style.colorScheme="light";}else{r.classList.remove("light");r.classList.add("dark");r.style.colorScheme="dark";}}catch(e){}})();`;
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" className="dark fonts-loaded" style={{ colorScheme: "dark" }} suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="dark light" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
         className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} font-sans antialiased`}

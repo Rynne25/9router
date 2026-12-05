@@ -47,7 +47,7 @@ export default function ProviderIcon({
       width={size}
       height={size}
       className={className}
-      loading="lazy"
+      loading="eager"
       decoding="async"
       onError={() => {
         const m = effectiveSrc.match(/^\/providers\/([^/]+)\.png$/i);

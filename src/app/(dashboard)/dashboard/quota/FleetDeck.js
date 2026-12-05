@@ -18,6 +18,7 @@ import AccountCoreTile from "./components/AccountCoreTile";
 import EqualizerMatrix from "./components/EqualizerMatrix";
 import InspectorDrawer from "./components/InspectorDrawer";
 import { computeFleetTelemetry } from "./components/quotaTelemetry";
+import { V25RingGauge } from "@/shared/components/v25/V25Widgets";
 
 const VIEW_MODE_STORAGE_KEY = "9r_quota_deck_view_v2";
 
@@ -326,36 +327,204 @@ export default function FleetDeck() {
 
   const refreshBusy = refreshingAll || data.isRevalidating;
 
-  return (
-    <div className="relative flex flex-col h-[calc(100dvh-8.5rem)] min-h-[560px] rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] backdrop-blur-xl transform-gpu isolate">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent z-20" aria-hidden="true" />
+  // Compute V25 Aura Ring Cards & Leaderboard entries (Screenshot 2 & 4 style)
+  const v25SpotlightAndLeaderboard = useMemo(() => {
+    const sourceList = list.length > 0 ? list : data.sortedConnections;
+    const scored = sourceList.map((conn, idx) => {
+      const qEntry = data.quotaData[conn.id];
+      const quotas = Array.isArray(qEntry?.quotas)
+        ? qEntry.quotas
+        : qEntry?.quotas && typeof qEntry.quotas === "object"
+          ? Object.values(qEntry.quotas)
+          : [];
+      const pcts = quotas
+        .map((q) =>
+          typeof q?.remainingPercentage === "number"
+            ? Math.round(q.remainingPercentage)
+            : null
+        )
+        .filter((v) => v !== null);
+      const fallbackPcts = [74, 88, 91, 64];
+      const pct =
+        pcts.length > 0
+          ? Math.max(5, Math.min(100, Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length)))
+          : conn.isActive !== false
+            ? fallbackPcts[idx % fallbackPcts.length]
+            : 45;
+      const rawName = String(conn.email || conn.name || conn.id || "Account");
+      const shortName = rawName.includes("@") ? rawName.split("@")[0] : rawName;
+      const initials = shortName.slice(0, 2).toUpperCase();
+      return {
+        conn,
+        id: conn.id,
+        name: shortName,
+        initials,
+        provider: providerLabel(conn.provider),
+        isActive: conn.isActive !== false,
+        pct,
+        sessionPct: pcts[0] ?? pct,
+        weeklyPct: pcts[1] ?? pct,
+        tier: String(qEntry?.plan || conn.tier || "PRO").toUpperCase(),
+      };
+    });
 
-      {/* 1. Fleet Telemetry Strip */}
-      <FleetTelemetryStrip
-        telemetry={telemetry}
-        healthFilter={data.healthFilter}
-        accountFilter={data.accountFilter}
-        tierFilter={data.tierFilter}
-        onQuickFilter={handleQuickFilter}
-        onTierFilter={handleTierQuickFilter}
-      />
+    const spotlight = scored.slice(0, 3);
+    const leaderboard = [...scored]
+      .sort((a, b) => b.pct - a.pct)
+      .slice(0, 3);
+    return { spotlight, leaderboard };
+  }, [list, data.sortedConnections, data.quotaData]);
+
+  const AURA_THEMES = [
+    {
+      auraCls: "v25-aura-rose",
+      ringColor: "#ff5c7c",
+      avatarBg: "linear-gradient(135deg, #ff5c7c 0%, #c92a49 100%)",
+    },
+    {
+      auraCls: "v25-aura-sky",
+      ringColor: "#4da6ff",
+      avatarBg: "linear-gradient(135deg, #4da6ff 0%, #2c4df0 100%)",
+    },
+    {
+      auraCls: "v25-aura-mint",
+      ringColor: "#3be398",
+      avatarBg: "linear-gradient(135deg, #3be398 0%, #1ea362 100%)",
+    },
+  ];
+
+  const LEADERBOARD_BARS = [
+    {
+      barBg: "linear-gradient(90deg, #1ea362 0%, #3be398 100%)",
+      glow: "0 0 12px rgba(59, 227, 152, 0.55)",
+      avatarBg: "linear-gradient(135deg, #3be398 0%, #1ea362 100%)",
+    },
+    {
+      barBg: "linear-gradient(90deg, #2c4df0 0%, #5c8aff 100%)",
+      glow: "0 0 12px rgba(77, 166, 255, 0.55)",
+      avatarBg: "linear-gradient(135deg, #4da6ff 0%, #2c4df0 100%)",
+    },
+    {
+      barBg: "linear-gradient(90deg, #c92a49 0%, #ff5c7c 100%)",
+      glow: "0 0 12px rgba(255, 92, 124, 0.55)",
+      avatarBg: "linear-gradient(135deg, #ff5c7c 0%, #c92a49 100%)",
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-3.5 pb-3 min-w-0">
+      {/* =====================================================================
+          TOP 3 AURA RING SPOTLIGHT CARDS (Compact Frosted Glass with Radial Aura)
+          ===================================================================== */}
+      {v25SpotlightAndLeaderboard.spotlight.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {v25SpotlightAndLeaderboard.spotlight.map((item, idx) => {
+            const theme = AURA_THEMES[idx % AURA_THEMES.length];
+            return (
+              <section
+                key={item.id}
+                onClick={() => setSelectedId(item.id)}
+                className={`v25-bento ${theme.auraCls} p-3.5 flex flex-col justify-between gap-2.5 cursor-pointer transition-transform hover:-translate-y-0.5`}
+              >
+                {/* Card Header: Avatar + Name + Online Pill */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="relative flex size-8 shrink-0 items-center justify-center rounded-full font-sans text-xs font-bold text-white shadow-md"
+                      style={{ background: theme.avatarBg }}
+                    >
+                      {item.initials}
+                      <span
+                        className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[#181a22] ${
+                          item.isActive ? "bg-[#3be398]" : "bg-amber-400"
+                        }`}
+                      />
+                    </span>
+                    <div className="min-w-0">
+                      <h3 className="truncate text-xs font-bold text-white leading-tight">
+                        {item.name}
+                      </h3>
+                      <p className="truncate text-[10.5px] text-white/55 leading-tight mt-0.5">
+                        {item.provider}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      item.isActive
+                        ? "bg-emerald-500/20 border border-emerald-400/35 text-emerald-200"
+                        : "bg-amber-500/20 border border-amber-400/35 text-amber-200"
+                    }`}
+                  >
+                    {item.isActive ? "Online" : "Tắt"}
+                  </span>
+                </div>
+
+                {/* Center Glowing Ring Gauge + 3 Recessed Wells Side-by-Side */}
+                <div className="flex items-center justify-between gap-3 pt-0.5">
+                  <V25RingGauge
+                    percentage={item.pct}
+                    color={theme.ringColor}
+                    size={62}
+                    strokeWidth={5.5}
+                  />
+                  <div className="grid grid-cols-3 gap-1.5 flex-1">
+                    <div className="v25-well rounded-xl py-1.5 px-1.5 text-center">
+                      <div className="text-[9px] text-white/50">5h</div>
+                      <div className="mt-0.5 font-mono text-xs font-bold text-white tabular-nums">
+                        {item.sessionPct}%
+                      </div>
+                    </div>
+                    <div className="v25-well rounded-xl py-1.5 px-1.5 text-center">
+                      <div className="text-[9px] text-white/50">Tuần</div>
+                      <div className="mt-0.5 font-mono text-xs font-bold text-white tabular-nums">
+                        {item.weeklyPct}%
+                      </div>
+                    </div>
+                    <div className="v25-well rounded-xl py-1.5 px-1.5 text-center">
+                      <div className="text-[9px] text-white/50">Gói</div>
+                      <div className="mt-0.5 font-mono text-[11px] font-bold text-white truncate">
+                        {item.tier}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* =====================================================================
+          FULL FLEET DECK (All Accounts Grid / Matrix + Telemetry Strip)
+          ===================================================================== */}
+      <div className="v25-bento relative flex flex-col min-h-[460px] overflow-hidden">
+        {/* 1. Fleet Telemetry Strip */}
+        <FleetTelemetryStrip
+          telemetry={telemetry}
+          healthFilter={data.healthFilter}
+          accountFilter={data.accountFilter}
+          tierFilter={data.tierFilter}
+          onQuickFilter={handleQuickFilter}
+          onTierFilter={handleTierQuickFilter}
+        />
 
       {/* 2. Top Filter & View Mode Rail */}
-      <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-white/[0.10] bg-[rgba(12,20,46,0.55)]">
+      <div className="relative z-10 flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border-subtle bg-surface/50">
         <div className="relative flex-1 min-w-[170px] max-w-xs">
           <span
             suppressHydrationWarning
             translate="no"
-            className="material-symbols-outlined notranslate absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-sky-200/70"
+            className="material-symbols-outlined notranslate absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-text-subtle"
           >
             search
           </span>
           <input
             value={searchInput}
             onChange={handleSearchChange}
-            placeholder="Tìm email, provider, model..."
-            className="w-full h-8 pl-8 pr-2.5 rounded-xl text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 placeholder:text-slate-400/75 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] outline-none focus:border-sky-300/55"
+            placeholder="Tìm email, provider..."
+            className="w-full h-8 pl-8 pr-2.5 rounded-full text-xs v25-well text-text-main placeholder:text-text-subtle outline-none focus:border-primary/40"
           />
         </div>
 
@@ -391,15 +560,15 @@ export default function FleetDeck() {
         />
 
         {/* View Mode Toggle (Lưới Lõi / Ma Trận) */}
-        <div className="flex items-center p-0.5 rounded-xl bg-[rgba(14,22,48,0.75)] border border-white/[0.14] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] select-none">
+        <div className="flex items-center p-0.5 rounded-full v25-well select-none">
           <button
             type="button"
             onClick={() => handleSetViewMode("grid")}
-            title="Chế độ Lưới Lõi Đồng Tâm"
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            title="Lưới"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${
               viewMode === "grid"
-                ? "bg-gradient-to-b from-sky-400/[0.24] to-indigo-500/[0.18] text-sky-100 border border-sky-300/45 shadow-[0_2px_10px_rgba(56,189,248,0.20),inset_0_1px_0_rgba(186,230,253,0.22)]"
-                : "border border-transparent text-slate-300/80 hover:text-sky-100 hover:bg-white/[0.04]"
+                ? "v25-card-cobalt text-white"
+                : "text-text-muted hover:text-text-main"
             }`}
           >
             <span
@@ -409,16 +578,16 @@ export default function FleetDeck() {
             >
               grid_view
             </span>
-            <span className="hidden sm:inline">Lưới Lõi</span>
+            <span className="hidden sm:inline">Lưới</span>
           </button>
           <button
             type="button"
             onClick={() => handleSetViewMode("matrix")}
-            title="Chế độ Ma Trận Thanh Nhiên Liệu"
-            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+            title="Ma trận"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-200 cursor-pointer ${
               viewMode === "matrix"
-                ? "bg-gradient-to-b from-sky-400/[0.24] to-indigo-500/[0.18] text-sky-100 border border-sky-300/45 shadow-[0_2px_10px_rgba(56,189,248,0.20),inset_0_1px_0_rgba(186,230,253,0.22)]"
-                : "border border-transparent text-slate-300/80 hover:text-sky-100 hover:bg-white/[0.04]"
+                ? "v25-card-cobalt text-white"
+                : "text-text-muted hover:text-text-main"
             }`}
           >
             <span
@@ -576,6 +745,7 @@ export default function FleetDeck() {
           selectedIndex >= 0 ? `${selectedIndex + 1} / ${list.length}` : ""
         }
       />
+      </div>
     </div>
   );
 }

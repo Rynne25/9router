@@ -58,7 +58,7 @@ function ProviderNode({ data }) {
             src={imageUrl}
             alt={label}
             className="w-6 h-6 rounded-sm object-contain"
-            loading="lazy"
+            loading="eager"
             decoding="async"
             onError={() => {
               const m = imageUrl?.match(/^\/providers\/([^/]+)\.png$/i);
@@ -114,7 +114,7 @@ function RouterNode({ data }) {
         src="/favicon.svg"
         alt="9Router"
         className={`w-6 h-6 mr-2 ${powering ? "topology-router-icon" : ""}`}
-        loading="lazy"
+        loading="eager"
         decoding="async"
       />
       <span className={`text-sm font-bold tracking-tight ${powering ? "topology-router-label text-sky-300" : "text-slate-100"}`}>

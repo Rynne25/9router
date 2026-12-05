@@ -102,12 +102,27 @@ function normalizeHostsContent(content) {
  * Flush DNS cache (macOS/Linux)
  */
 async function flushDNS(sudoPassword) {
-  if (IS_WIN) return; // Windows flushes inline via ipconfig
+  if (IS_WIN) return; // Windows flushes inline via flushDNSWinBackground
   if (IS_MAC) {
     await execWithPassword("dscacheutil -flushcache && killall -HUP mDNSResponder", sudoPassword);
   } else {
     await execWithPassword("resolvectl flush-caches 2>/dev/null || true", sudoPassword);
   }
+}
+
+/**
+ * Flush Windows DNS cache asynchronously without blocking the HTTP response.
+ * When already running as Admin, invoke ipconfig.exe directly (~15ms) instead of spawning PowerShell (~600ms).
+ */
+function flushDNSWinBackground() {
+  if (!IS_WIN) return;
+  try {
+    if (typeof isAdmin === "function" && isAdmin()) {
+      exec("ipconfig /flushdns", { windowsHide: true }, () => {});
+    } else {
+      runElevatedPowerShell("ipconfig /flushdns | Out-Null").catch(() => {});
+    }
+  } catch { /* best effort */ }
 }
 
 /**
@@ -161,7 +176,7 @@ async function addDNSEntry(tool, sudoPassword) {
       const toAppend = entriesToAdd.map(h => `127.0.0.1 ${h}`).join("\r\n");
       const next = `${trimmed}\r\n${toAppend}\r\n`;
       atomicWriteHostsWin(HOSTS_FILE, current, next);
-      await runElevatedPowerShell("ipconfig /flushdns | Out-Null");
+      flushDNSWinBackground();
     } else {
       const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const trimmed = current.replace(/[\r\n\s]+$/g, "");
@@ -170,7 +185,7 @@ async function addDNSEntry(tool, sudoPassword) {
       // Use tee via sudo to overwrite atomically — escape single quotes in content
       const escaped = next.replace(/'/g, "'\\''");
       await execWithPassword(`printf '%s' '${escaped}' | tee ${HOSTS_FILE} > /dev/null`, sudoPassword);
-      await flushDNS(sudoPassword);
+      flushDNS(sudoPassword).catch(() => {});
     }
     log(`🌐 DNS ${tool}: ✅ added ${entriesToAdd.join(", ")}`);
   } catch (error) {
@@ -198,14 +213,14 @@ async function removeDNSEntry(tool, sudoPassword) {
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\r\n");
       const next = filtered.replace(/[\r\n\s]+$/g, "") + "\r\n";
       atomicWriteHostsWin(HOSTS_FILE, current, next);
-      await runElevatedPowerShell("ipconfig /flushdns | Out-Null");
+      flushDNSWinBackground();
     } else {
       const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\n");
       const next = filtered.replace(/[\r\n\s]+$/g, "") + "\n";
       const escaped = next.replace(/'/g, "'\\''");
       await execWithPassword(`printf '%s' '${escaped}' | tee ${HOSTS_FILE} > /dev/null`, sudoPassword);
-      await flushDNS(sudoPassword);
+      flushDNS(sudoPassword).catch(() => {});
     }
     log(`🌐 DNS ${tool}: ✅ removed ${entriesToRemove.join(", ")}`);
   } catch (error) {

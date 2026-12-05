@@ -10,6 +10,7 @@ import { APIKEY_PROVIDERS } from "@/shared/constants/config";
 import { AI_PROVIDERS, FREE_TIER_PROVIDERS, WEB_COOKIE_PROVIDERS, isOpenAICompatibleProvider, isAnthropicCompatibleProvider, isCustomEmbeddingProvider } from "@/shared/constants/providers";
 import { normalizeProviderId, normalizeProviderSpecificData } from "@/lib/providerNormalization";
 import { toProviderConnectionResponse } from "@/lib/providerConnectionResponse";
+import { getOrSetServerCache } from "@/lib/serverCache";
 
 export const dynamic = "force-dynamic";
 
@@ -100,43 +101,60 @@ function toSummaryConnection(safeConn, name) {
 export async function GET(request) {
   try {
     let summary = false;
+    let force = false;
     try {
       if (request?.url) {
         const { searchParams } = new URL(request.url);
         summary = searchParams.get("summary") === "true" || searchParams.get("summary") === "1";
+        force = searchParams.get("refresh") === "1";
       }
     } catch {
       summary = false;
     }
 
-    const connections = await getProviderConnections();
+    const cacheKey = summary ? "api:providers:summary" : "api:providers:full";
+    const jsonPayload = await getOrSetServerCache(
+      cacheKey,
+      async () => {
+        const [connections, nodes] = await Promise.all([
+          getProviderConnections(),
+          getProviderNodes().catch(() => []),
+        ]);
 
-    // Build nodeNameMap for compatible providers (id → name)
-    let nodeNameMap = {};
-    try {
-      const nodes = await getProviderNodes();
-      for (const node of nodes) {
-        if (node.id && node.name) nodeNameMap[node.id] = node.name;
-      }
-    } catch { }
+        // Build nodeNameMap for compatible providers (id → name)
+        const nodeNameMap = {};
+        for (const node of nodes) {
+          if (node.id && node.name) nodeNameMap[node.id] = node.name;
+        }
 
-    // Hide sensitive fields, enrich name for compatible providers
-    const safeConnections = connections.map(c => {
-      const isCompatible = isOpenAICompatibleProvider(c.provider) || isAnthropicCompatibleProvider(c.provider);
-      const name = isCompatible
-        ? (c.name || nodeNameMap[c.provider] || c.providerSpecificData?.nodeName || c.provider)
-        : c.name;
-      const safe = toProviderConnectionResponse(c);
-      if (summary) {
-        return toSummaryConnection(safe, name);
-      }
-      return {
-        ...safe,
-        name,
-      };
+        // Hide sensitive fields, enrich name for compatible providers
+        const safeConnections = connections.map((c) => {
+          const isCompatible = isOpenAICompatibleProvider(c.provider) || isAnthropicCompatibleProvider(c.provider);
+          const name = isCompatible
+            ? (c.name || nodeNameMap[c.provider] || c.providerSpecificData?.nodeName || c.provider)
+            : c.name;
+          const safe = toProviderConnectionResponse(c);
+          if (summary) {
+            return toSummaryConnection(safe, name);
+          }
+          return {
+            ...safe,
+            name,
+          };
+        });
+
+        return JSON.stringify({ connections: safeConnections });
+      },
+      { ttlMs: 3000, staleMs: 12000, force }
+    );
+
+    return new NextResponse(jsonPayload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
     });
-
-    return NextResponse.json({ connections: safeConnections });
   } catch (error) {
     console.log("Error fetching providers:", error);
     return NextResponse.json({ error: "Failed to fetch providers" }, { status: 500 });

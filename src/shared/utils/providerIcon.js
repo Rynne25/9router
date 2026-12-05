@@ -18,8 +18,9 @@ const ICON_ALIASES = {
   "chatgpt-web": "openai",
 };
 
-// Runtime only — first 404 remembers id for the whole session
-const failedIds = new Set();
+// Runtime only — first 404 remembers id for the whole session.
+// Pre-seed custom/unbundled icon IDs so the browser never issues a 404 request.
+const failedIds = new Set(["xingchiapi"]);
 
 function normalizeId(providerId) {
   if (!providerId || typeof providerId !== "string") return "";
@@ -30,6 +31,12 @@ function normalizeId(providerId) {
 export function resolveProviderIconId(providerId) {
   const id = normalizeId(providerId);
   if (!id) return "";
+  if (
+    id.startsWith("openai-compatible") ||
+    id.startsWith("anthropic-compatible")
+  ) {
+    return "";
+  }
   if (failedIds.has(id)) return "";
   const aliased = ICON_ALIASES[id] || id;
   if (failedIds.has(aliased)) return "";

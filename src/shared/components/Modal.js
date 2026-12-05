@@ -55,26 +55,25 @@ export default function Modal({
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       {/* Overlay */}
       <div
-        className="absolute inset-0 bg-[#040712]/72 backdrop-blur-md fade-in"
+        className="absolute inset-0 bg-slate-950/45 dark:bg-black/65 backdrop-blur-md"
         onClick={closeOnOverlay ? onClose : undefined}
       />
 
-      {/* Modal content */}
+      {/* Modal content — Apple Liquid Glass Elevated Plate */}
       <div
         className={cn(
-          "relative w-full glass-panel-elevated rounded-2xl overflow-hidden",
-          "fade-in",
+          "relative z-10 w-full glass-panel-elevated rounded-[26px] overflow-hidden",
           sizes[size] || sizes.md,
           className
         )}
       >
         {/* Header */}
         {(title || showTrafficLights) && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border-subtle">
             <div className="flex items-center gap-2.5 min-w-0">
               {showTrafficLights && (
                 <span
-                  className="size-2 rounded-full bg-sky-400 shadow-[0_0_10px_rgba(56,189,248,0.85)] shrink-0"
+                  className="size-2 rounded-full bg-primary shrink-0 shadow-[0_0_8px_rgba(59,107,255,0.7)]"
                   aria-hidden="true"
                 />
               )}
@@ -91,7 +90,7 @@ export default function Modal({
                 onClose();
               }}
               aria-label="Close"
-              className="p-1.5 rounded-lg text-text-muted hover:bg-white/[0.08] hover:text-sky-300 transition-colors shrink-0 ml-2"
+              className="p-1.5 rounded-full text-text-muted hover:bg-surface-2 hover:text-text-main transition-colors shrink-0 ml-2 cursor-pointer"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
@@ -105,7 +104,7 @@ export default function Modal({
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-white/[0.08] bg-[#040814]/35">
+          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border-subtle bg-surface/60">
             {footer}
           </div>
         )}

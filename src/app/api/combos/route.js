@@ -1,16 +1,28 @@
 import { NextResponse } from "next/server";
 import { getCombos, createCombo, getComboByName } from "@/lib/localDb";
+import { getOrSetServerCache } from "@/lib/serverCache";
 
 export const dynamic = "force-dynamic";
 
 // Validate combo name: only a-z, A-Z, 0-9, -, _
 const VALID_NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
 
-// GET /api/combos - Get all combos
-export async function GET() {
+// GET /api/combos - Get all combos (with pre-serialized SWR server cache)
+export async function GET(request) {
   try {
-    const combos = await getCombos();
-    return NextResponse.json({ combos });
+    const force = request ? new URL(request.url).searchParams.get("refresh") === "1" : false;
+    const jsonPayload = await getOrSetServerCache(
+      "api:combos:list",
+      async () => JSON.stringify({ combos: await getCombos() }),
+      { ttlMs: 10000, staleMs: 30000, force }
+    );
+    return new NextResponse(jsonPayload, {
+      status: 200,
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      },
+    });
   } catch (error) {
     console.log("Error fetching combos:", error);
     return NextResponse.json({ error: "Failed to fetch combos" }, { status: 500 });

@@ -52,8 +52,8 @@ export default function Toggle({
           "transition-all duration-200 ease-out",
           "focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50",
           checked
-            ? "bg-gradient-to-r from-indigo-500 to-sky-400 border-sky-300/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_0_16px_rgba(56,189,248,0.42)]"
-            : "bg-[#040814]/65 border-white/[0.12] hover:border-white/[0.22] shadow-[inset_0_1px_2px_rgba(0,0,0,0.6)]",
+            ? "bg-[#4f7cff] border-[#6b93ff]/70 shadow-[0_0_12px_rgba(79,124,255,0.35)]"
+            : "bg-white/[0.08] border-white/[0.12] hover:border-white/[0.22]",
           sizeConfig.track,
           disabled && "cursor-not-allowed"
         )}

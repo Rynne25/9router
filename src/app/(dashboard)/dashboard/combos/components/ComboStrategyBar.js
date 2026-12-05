@@ -95,61 +95,34 @@ export default function ComboStrategyBar({
   }, [presetsOpen]);
 
   return (
-    <header className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] [touch-action:pan-y]">
-      {/* Signature Prismatic Edge Sheens */}
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      {/* Subtle Ambient Sapphire Refraction */}
-      <div
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 55% 70% at 14% 0%, rgba(56,189,248,0.11), transparent 70%), radial-gradient(ellipse 45% 65% at 88% 15%, rgba(129,140,248,0.10), transparent 72%)",
-        }}
-        aria-hidden="true"
-      />
-
+    <header className="v25-bento [touch-action:pan-y]">
       {/* Top Command Row */}
-      <div className="relative z-10 flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
-        {/* Left: Title + Live Telemetry Summary + Strategy Legend Chips */}
+      <div className="relative z-10 flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
+        {/* Left: Title + Live Telemetry Summary */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-sky-300/25 bg-sky-400/[0.10] text-sky-200 shadow-[inset_0_1px_0_rgba(186,230,253,0.20)]">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.05] text-zinc-200">
               <span className="material-symbols-outlined text-[18px]">layers</span>
             </span>
-            <h1 className="text-lg font-semibold tracking-tight text-text-main sm:text-xl">
+            <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
               Kết hợp Model (Combos)
             </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/22 bg-[rgba(14,22,48,0.75)] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-sky-200/90">
-              <span className="size-1.5 rounded-full bg-emerald-300 shadow-[0_0_6px_rgba(110,231,183,0.8)]" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#101116] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
+              <span className="size-1.5 rounded-full bg-emerald-400" />
               <span>
-                {combosCount} combo đang hoạt động · {uniqueModelsCount} model tham gia
+                {combosCount} combo · {uniqueModelsCount} model
               </span>
             </span>
           </div>
 
-          <p className="mt-1.5 text-xs text-slate-300/80 leading-relaxed">
-            Gom nhiều model dưới một endpoint duy nhất với mạch điều phối quang học failover, xoay vòng, System One Smart và hội đồng Fusion.
-          </p>
-
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
             {STRATEGY_BADGES.map((item) => (
               <span
                 key={item.name}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 transition-colors",
-                  item.tone
-                )}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-0.5 text-zinc-300"
               >
                 <span className={cn("size-1.5 rounded-full shrink-0", item.dot)} />
-                <span className="font-semibold">{item.name}</span>
-                <span className="opacity-75 hidden sm:inline">· {item.desc}</span>
+                <span className="font-medium">{item.name}</span>
               </span>
             ))}
           </div>

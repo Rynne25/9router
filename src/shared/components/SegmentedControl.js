@@ -38,7 +38,7 @@ export default function SegmentedControl({
               "shrink-0 px-4 rounded-lg font-medium transition-all border inline-flex items-center justify-center",
               sizes[size] || sizes.md,
               active
-                ? "bg-gradient-to-r from-indigo-500/25 to-sky-400/20 text-sky-200 border-sky-400/35 shadow-[inset_0_1px_0_rgba(186,230,253,0.22),0_4px_14px_-4px_rgba(56,189,248,0.28)]"
+                ? "bg-[#4f7cff] text-white border-[#6b93ff]/50 shadow-sm"
                 : "border-transparent text-text-muted hover:text-text-main hover:bg-white/[0.05]"
             )}
           >

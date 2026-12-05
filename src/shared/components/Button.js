@@ -5,16 +5,16 @@ import { playHudSound } from "@/shared/utils/hudAudio";
 
 const variants = {
   primary:
-    "bg-gradient-to-r from-indigo-600 via-indigo-500 to-sky-500 hover:from-indigo-500 hover:via-indigo-400 hover:to-sky-400 text-white border border-sky-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_20px_-4px_rgba(56,189,248,0.42)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
+    "bg-[#4f7cff] hover:bg-[#628bff] text-white border border-white/15 shadow-[0_6px_18px_-6px_rgba(79,124,255,0.55)] disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
   secondary:
-    "bg-white/[0.06] hover:bg-white/[0.11] text-text-main border border-white/[0.12] hover:border-sky-400/35 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] disabled:opacity-50",
+    "bg-white/[0.06] hover:bg-white/[0.11] text-text-main border border-white/[0.10] hover:border-white/[0.20] disabled:opacity-50",
   outline:
-    "border border-white/[0.14] bg-white/[0.02] text-text-main hover:bg-sky-500/12 hover:border-sky-400/45 hover:text-sky-300 backdrop-blur-md",
+    "border border-white/[0.12] bg-transparent text-text-main hover:bg-white/[0.06] hover:border-white/[0.24]",
   ghost: "text-text-muted hover:bg-white/[0.07] hover:text-text-main",
   danger:
-    "bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-400 hover:to-rose-500 text-white border border-rose-300/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.24),0_6px_18px_-4px_rgba(251,113,133,0.45)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
+    "bg-rose-600/90 hover:bg-rose-500 text-white border border-rose-400/25 disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08]",
   success:
-    "bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-semibold border border-emerald-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_6px_18px_-4px_rgba(52,211,153,0.45)] disabled:bg-none disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08] disabled:shadow-none",
+    "bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-semibold border border-emerald-300/30 disabled:bg-white/[0.06] disabled:text-text-muted disabled:border-white/[0.08]",
 };
 
 const sizes = {

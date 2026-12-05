@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
+import { invalidateServerCache } from "../../serverCache.js";
 
 const OPTIONAL_FIELDS = [
   "displayName", "email", "globalPriority", "defaultModel",
@@ -265,6 +266,8 @@ export async function createProviderConnection(data) {
     result = conn;
   });
 
+  invalidateServerCache("api:providers:", { prefix: true });
+
   // Silent automatic sync push to other machines running this repo
   if (result && data?._skipBroadcast !== true) {
     import("@/lib/sync/universalSyncEngine.js")
@@ -290,6 +293,8 @@ export async function updateProviderConnection(id, data) {
     result = merged;
   });
 
+  if (result) invalidateServerCache("api:providers:", { prefix: true });
+
   if (result && data?._skipBroadcast !== true && (data?.accessToken || data?.refreshToken || data?.apiKey)) {
     import("@/lib/sync/universalSyncEngine.js")
       .then(({ publishAccountSilently }) => publishAccountSilently(result))
@@ -309,6 +314,7 @@ export async function deleteProviderConnection(id) {
     reorderInTx(db, row.provider);
     ok = true;
   });
+  if (ok) invalidateServerCache("api:providers:", { prefix: true });
   return ok;
 }
 
@@ -316,12 +322,14 @@ export async function deleteProviderConnectionsByProvider(providerId) {
   const db = await getAdapter();
   const before = db.get(`SELECT COUNT(*) AS n FROM providerConnections WHERE provider = ?`, [providerId]);
   db.run(`DELETE FROM providerConnections WHERE provider = ?`, [providerId]);
+  invalidateServerCache("api:providers:", { prefix: true });
   return before?.n || 0;
 }
 
 export async function reorderProviderConnections(providerId) {
   const db = await getAdapter();
   db.transaction(() => reorderInTx(db, providerId));
+  invalidateServerCache("api:providers:", { prefix: true });
 }
 
 export async function cleanupProviderConnections() {
@@ -352,5 +360,6 @@ export async function cleanupProviderConnections() {
       if (dirty) upsert(db, conn);
     }
   });
+  if (cleaned > 0) invalidateServerCache("api:providers:", { prefix: true });
   return cleaned;
 }

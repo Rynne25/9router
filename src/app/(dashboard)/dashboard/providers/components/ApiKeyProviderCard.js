@@ -65,20 +65,12 @@ function ApiKeyProviderCard({
       >
         <div
           className={cn(
-            "relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] px-3.5 py-2.5 backdrop-blur-xl shadow-[0_8px_22px_-6px_rgba(0,0,0,0.50),inset_0_1px_0_rgba(186,230,253,0.14)] transition-all duration-200 cursor-pointer hover:border-sky-300/35 flex items-center justify-between gap-3",
-            isHealthyConnected && "border-l-2 border-l-emerald-400/55",
-            hasErrorOnly && "border-l-2 border-l-rose-400/55",
+            "relative overflow-hidden [touch-action:pan-y] rounded-2xl border border-white/[0.08] bg-[#16171d] px-3.5 py-2.5 transition-colors duration-150 cursor-pointer hover:border-white/[0.18] flex items-center justify-between gap-3",
+            isHealthyConnected && "border-l-2 border-l-emerald-500/60",
+            hasErrorOnly && "border-l-2 border-l-rose-500/60",
             allDisabled && "opacity-60"
           )}
         >
-          <div
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-            aria-hidden="true"
-          />
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div
@@ -161,20 +153,12 @@ function ApiKeyProviderCard({
     >
       <div
         className={cn(
-          "relative overflow-hidden transform-gpu isolate [touch-action:pan-y] h-full rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transition-all duration-200 cursor-pointer hover:border-sky-300/35 hover:shadow-[0_12px_30px_-8px_rgba(56,189,248,0.18),inset_0_1px_0_rgba(186,230,253,0.20)] flex flex-col justify-between gap-3",
-          isHealthyConnected && "border-l-2 border-l-emerald-400/55",
-          hasErrorOnly && "border-l-2 border-l-rose-400/55",
+          "relative overflow-hidden [touch-action:pan-y] h-full rounded-[20px] border border-white/[0.08] bg-[#16171d] p-4 transition-colors duration-150 cursor-pointer hover:border-white/[0.18] flex flex-col justify-between gap-3",
+          isHealthyConnected && "border-l-2 border-l-emerald-500/60",
+          hasErrorOnly && "border-l-2 border-l-rose-500/60",
           allDisabled && "opacity-60"
         )}
       >
-        <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-          aria-hidden="true"
-        />
 
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">

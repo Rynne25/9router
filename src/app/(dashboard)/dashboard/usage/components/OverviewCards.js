@@ -371,8 +371,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3.5 xl:grid-cols-12">
       {/* Left Hero Panel (5 cols): Token & Savings Composition Reactor */}
-      <div className="glass-panel-elevated group relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl p-4 sm:p-5 transition-all duration-200 hover:border-emerald-400/35 xl:col-span-5">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-36 rounded-full bg-emerald-400/10 blur-3xl opacity-75 transition-opacity group-hover:opacity-100" />
+      <div className="relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 sm:p-5 transition-all duration-200 hover:border-white/[0.12] xl:col-span-5">
 
         {/* Header */}
         <div className="relative flex flex-wrap items-center justify-between gap-2">
@@ -478,13 +477,12 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
       {/* Right Precision Instrument Grid (7 cols, 2x2 cards) */}
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-7">
         {/* Card 1 — Lưu lượng Request */}
-        <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-sky-400/35">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-sky-400/12 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Lưu lượng Request
             </span>
-            <span className="flex size-7 items-center justify-center rounded-lg border border-sky-400/30 bg-sky-400/12 text-sky-300">
+            <span className="flex size-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-slate-300">
               <span className="material-symbols-outlined notranslate text-[16px]" translate="no" suppressHydrationWarning>
                 swap_horiz
               </span>
@@ -515,13 +513,12 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
           </div>
 
           <div className="relative pt-1">
-            <MiniSparkline values={reqSeries} color="#38BDF8" height={32} width={220} className="h-8 w-full" />
+            <MiniSparkline values={reqSeries} color="#4f7cff" height={32} width={220} className="h-8 w-full" />
           </div>
         </div>
 
         {/* Card 2 — Tỷ lệ Thành công */}
-        <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-emerald-400/30">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-emerald-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Tỷ lệ Thành công
@@ -585,13 +582,12 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
         </div>
 
         {/* Card 3 — Hiệu năng Latency & TTFT */}
-        <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-amber-400/30">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-amber-400/12 blur-2xl opacity-70 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Hiệu năng Latency & TTFT
             </span>
-            <span className="flex size-7 items-center justify-center rounded-lg border border-amber-400/30 bg-amber-400/12 text-amber-300">
+            <span className="flex size-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-slate-300">
               <span className="material-symbols-outlined notranslate text-[16px]" translate="no" suppressHydrationWarning>
                 speed
               </span>
@@ -619,7 +615,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
             <div className="flex h-2 w-full overflow-hidden rounded-full bg-white/[0.06]">
               {ttftSharePct > 0 && (
                 <div
-                  className="h-full bg-sky-400 transition-all duration-500"
+                  className="h-full bg-[#4f7cff] transition-all duration-500"
                   style={{ width: `${ttftSharePct}%` }}
                   title={`TTFT (Stream): ${fmtLatency(avgTtftMs)}`}
                 />
@@ -634,7 +630,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-1 font-mono text-[10.5px] text-slate-400 tabular-nums">
               <span className="inline-flex items-center gap-1">
-                <span className="size-1.5 rounded-full bg-sky-400" />
+                <span className="size-1.5 rounded-full bg-[#4f7cff]" />
                 TTFT (Stream) {fmtLatency(avgTtftMs)}
               </span>
               <span className="inline-flex items-center gap-1">
@@ -646,13 +642,12 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
         </div>
 
         {/* Card 4 — Hiệu suất Tối ưu (Cache & Nén) */}
-        <div className="glass-panel group relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl p-4 transition-all duration-200 hover:border-cyan-400/35">
-          <div className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-cyan-400/12 blur-2xl opacity-75 transition-opacity group-hover:opacity-100" />
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Hiệu suất Tối ưu
             </span>
-            <span className="flex size-7 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/12 text-cyan-300">
+            <span className="flex size-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-slate-300">
               <span className="material-symbols-outlined notranslate text-[16px]" translate="no" suppressHydrationWarning>
                 savings
               </span>
@@ -676,7 +671,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
                 Đã nén
               </span>
               <span
-                className="block truncate font-mono text-lg font-extrabold text-cyan-300 tabular-nums"
+                className="block truncate font-mono text-lg font-extrabold text-[#4f7cff] tabular-nums"
                 title={fmtFull(tokensSaved)}
               >
                 {fmtCompact(tokensSaved)}
@@ -687,7 +682,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
           <div className="relative pt-0.5">
             <Link
               href="/dashboard/token-saver"
-              className="inline-flex w-full items-center justify-between rounded-lg border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-1.5 text-xs font-semibold text-cyan-300 transition-colors hover:border-cyan-400/45 hover:bg-cyan-400/15"
+              className="inline-flex w-full items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1.5 text-xs font-semibold text-slate-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.08] hover:text-white"
             >
               <span>Mở Tiết kiệm Token →</span>
             </Link>

@@ -1,6 +1,7 @@
 "use server";
 
 import { NextResponse } from "next/server";
+import { getOrSetServerCache } from "@/lib/serverCache";
 import { GET as claudeGet } from "../claude-settings/route";
 import { GET as codexGet } from "../codex-settings/route";
 import { GET as opencodeGet } from "../opencode-settings/route";
@@ -43,18 +44,33 @@ const STATUS_GETTERS = {
   codewhale: codewhaleGet,
 };
 
-// Batch endpoint: gather all CLI tool statuses in one round-trip
-export async function GET() {
-  const entries = await Promise.all(
-    Object.entries(STATUS_GETTERS).map(async ([toolId, getter]) => {
-      try {
-        const res = await getter();
-        const data = await res.json();
-        return [toolId, data];
-      } catch {
-        return [toolId, null];
-      }
-    })
+// Batch endpoint: gather all CLI tool statuses in one round-trip (with SWR server cache)
+export async function GET(request) {
+  const force = request ? new URL(request.url).searchParams.get("refresh") === "1" : false;
+  const jsonPayload = await getOrSetServerCache(
+    "api:cli-tools:all-statuses",
+    async () => {
+      const entries = await Promise.all(
+        Object.entries(STATUS_GETTERS).map(async ([toolId, getter]) => {
+          try {
+            const res = await getter();
+            const data = await res.json();
+            return [toolId, data];
+          } catch {
+            return [toolId, null];
+          }
+        })
+      );
+      return JSON.stringify(Object.fromEntries(entries));
+    },
+    { ttlMs: 3000, staleMs: 10000, force }
   );
-  return NextResponse.json(Object.fromEntries(entries));
+
+  return new NextResponse(jsonPayload, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
 }

@@ -78,7 +78,8 @@ export async function PATCH(request) {
     }
 
     const settings = await updateSettings(body);
-    await syncMitmRuntimeAuth().catch(() => {});
+    // Sync MITM runtime auth file asynchronously so PATCH responds immediately (<3ms)
+    syncMitmRuntimeAuth().catch(() => {});
 
     // Apply outbound proxy settings immediately (no restart required)
     if (

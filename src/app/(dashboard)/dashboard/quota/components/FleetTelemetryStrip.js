@@ -25,14 +25,10 @@ function WindowBar({ tag, pct }) {
 }
 
 function FamilyCapacityPill({ name, accent, pct5h, pctWeekly }) {
-  const dotCls =
-    accent === "indigo"
-      ? "bg-indigo-400 shadow-[0_0_6px_rgba(129,140,248,0.65)]"
-      : "bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.65)]";
-  const labelCls = accent === "indigo" ? "text-indigo-200" : "text-sky-200";
+  const dotCls = accent === "indigo" ? "bg-[#4f7cff]" : "bg-emerald-400";
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-xl bg-[rgba(14,23,52,0.78)] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.12)]">
-      <span className={`inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide ${labelCls}`}>
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-xl bg-[#101116] border border-white/[0.08]">
+      <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-200">
         <span className={`size-1.5 rounded-full shrink-0 ${dotCls}`} />
         {name}
       </span>
@@ -135,16 +131,7 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
   const visibleTiers = TIER_CHIPS.filter((t) => !t.hideZero || (tierCounts[t.key] || 0) > 0);
 
   return (
-    <div className="relative overflow-hidden px-4 py-2.5 bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border-b border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] flex flex-col gap-2 text-xs transform-gpu isolate">
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-y-0 right-0 w-px bg-gradient-to-b from-sky-300/25 via-indigo-400/10 to-transparent"
-        aria-hidden="true"
-      />
-
+    <div className="relative overflow-hidden px-4 py-2.5 bg-[#16171d] border-b border-white/[0.08] flex flex-col gap-2 text-xs">
       {/* Row 1: Family Capacity (Gemini vs Claude, 5h vs Weekly) + Soonest Reset */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -162,16 +149,16 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[rgba(14,23,52,0.75)] border border-white/[0.10] text-slate-300/85 font-mono text-[11px] tabular-nums shrink-0">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#101116] border border-white/[0.08] text-zinc-300 font-mono text-[11px] tabular-nums shrink-0">
           <span
             suppressHydrationWarning
             translate="no"
-            className="material-symbols-outlined notranslate text-[14px] text-sky-300"
+            className="material-symbols-outlined notranslate text-[14px] text-zinc-400"
           >
             schedule
           </span>
-          <span className="text-[10.5px]">Reset gần nhất:</span>
-          <span className="text-sky-100 font-semibold">{earliestResetLabel}</span>
+          <span className="text-[10.5px]">Reset:</span>
+          <span className="text-white font-semibold">{earliestResetLabel}</span>
         </div>
       </div>
 

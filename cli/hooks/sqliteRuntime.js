@@ -136,13 +136,31 @@ function isSqlJsWasmValid() {
   return fs.existsSync(runtimeWasm);
 }
 
+function isBuiltinNodeSqliteAvailable() {
+  if (NODE_MAJOR < 22) return false;
+  try {
+    const mod = require("node:sqlite");
+    return Boolean(mod && typeof mod.DatabaseSync === "function");
+  } catch {
+    return false;
+  }
+}
+
 function ensureSqliteRuntime({ silent = false } = {}) {
   ensureRuntimeDir();
 
+  const hasBuiltinSqlite = isBuiltinNodeSqliteAvailable();
   let sqlJsOk = isSqlJsWasmValid();
-  if (!sqlJsOk) {
+  if (!sqlJsOk && !hasBuiltinSqlite) {
     sqlJsOk = npmInstall([`sql.js@${SQL_JS_VERSION}`], { silent });
     if (sqlJsOk) sqlJsOk = isSqlJsWasmValid();
+  }
+
+  // On Node >= 22 with built-in node:sqlite working, avoid failing postinstall on machines
+  // without Visual Studio Build Tools / Python or slow networks.
+  if (hasBuiltinSqlite) {
+    if (!silent) console.log("✅ SQLite engine ready (built-in node:sqlite)");
+    return { betterSqlite: hasModule("better-sqlite3") && isBetterSqliteBinaryValid(), sqlJs: sqlJsOk, builtinSqlite: true };
   }
 
   const needBetterSqlite = !hasModule("better-sqlite3") || !isBetterSqliteBinaryValid();

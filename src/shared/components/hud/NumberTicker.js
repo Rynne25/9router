@@ -4,6 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/shared/utils/cn";
 import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 
+function formatNumber(val, decimals) {
+  if (decimals > 0) {
+    return val.toLocaleString("en-US", {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+  }
+  return Math.round(val).toLocaleString("en-US");
+}
+
 export function NumberTicker({
   value,
   suffix = "",
@@ -14,24 +24,28 @@ export function NumberTicker({
   const { motionPaused } = useHudPrefs();
   const numericTarget = typeof value === "number" && Number.isFinite(value) ? value : 0;
 
-  const [displayValue, setDisplayValue] = useState(numericTarget);
+  const valueRef = useRef(null);
   const currentRef = useRef(numericTarget);
+  const [initialText] = useState(() => formatNumber(numericTarget, decimals));
 
   useEffect(() => {
+    const node = valueRef.current;
+    if (!node) return;
+
     if (motionPaused) {
       currentRef.current = numericTarget;
-      queueMicrotask(() => setDisplayValue(numericTarget));
+      node.textContent = formatNumber(numericTarget, decimals);
       return;
     }
 
     const startValue = currentRef.current;
     if (Math.abs(numericTarget - startValue) < 1e-6) {
       currentRef.current = numericTarget;
-      queueMicrotask(() => setDisplayValue(numericTarget));
+      node.textContent = formatNumber(numericTarget, decimals);
       return;
     }
 
-    const duration = 450;
+    const duration = 320;
     const startTime = performance.now();
     let rafId = null;
 
@@ -42,13 +56,17 @@ export function NumberTicker({
       const eased = 1 - Math.pow(1 - progress, 3);
       const next = startValue + (numericTarget - startValue) * eased;
       currentRef.current = next;
-      setDisplayValue(next);
+      if (valueRef.current) {
+        valueRef.current.textContent = formatNumber(next, decimals);
+      }
 
       if (progress < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
         currentRef.current = numericTarget;
-        setDisplayValue(numericTarget);
+        if (valueRef.current) {
+          valueRef.current.textContent = formatNumber(numericTarget, decimals);
+        }
       }
     };
 
@@ -56,20 +74,12 @@ export function NumberTicker({
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [numericTarget, motionPaused]);
-
-  const formatted =
-    decimals > 0
-      ? displayValue.toLocaleString(undefined, {
-          minimumFractionDigits: decimals,
-          maximumFractionDigits: decimals,
-        })
-      : Math.round(displayValue).toLocaleString();
+  }, [numericTarget, motionPaused, decimals]);
 
   return (
     <span className={cn("hud-telemetry-num inline-flex items-baseline", className)}>
       {prefix && <span>{prefix}</span>}
-      <span>{formatted}</span>
+      <span ref={valueRef} suppressHydrationWarning>{initialText}</span>
       {suffix && <span>{suffix}</span>}
     </span>
   );

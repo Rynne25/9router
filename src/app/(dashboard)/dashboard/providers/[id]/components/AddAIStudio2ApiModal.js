@@ -28,9 +28,12 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
 
   // Tab 2: Chrome import
   const [chromeProfiles, setChromeProfiles] = useState([]);
+  const [localChromeProfiles, setLocalChromeProfiles] = useState([]);
+  const [chromeDiagnostics, setChromeDiagnostics] = useState(null);
   const [selectedChromeIds, setSelectedChromeIds] = useState(new Set());
   const [chromeLoading, setChromeLoading] = useState(false);
   const [checkingTiers, setCheckingTiers] = useState(false);
+  const [copiedCdpLaunch, setCopiedCdpLaunch] = useState(false);
 
   // Tab 3: Cookie import
   const [cookieText, setCookieText] = useState("");
@@ -61,23 +64,40 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
     onClose?.();
   }, [onClose]);
 
-  // Tab 2: Chrome Profiles Fetcher
+  // Tab 2: Chrome Profiles Fetcher (with 3-tier local diagnostics & multi-browser fallback)
   const fetchChromeProfiles = useCallback(async () => {
     setChromeLoading(true);
     try {
       const res = await fetch("/api/aistudio2api/chrome");
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.profiles)) {
-        setChromeProfiles(data.profiles);
-        const initialSelected = new Set(
-          data.profiles
-            .filter((p) => !p.imported && !p.restricted)
-            .map((p) => p.id)
-        );
-        setSelectedChromeIds(initialSelected);
+      const data = await res.json().catch(() => ({}));
+      const upstreamProfiles = Array.isArray(data.profiles) ? data.profiles : [];
+      const localList = Array.isArray(data.localProfiles) ? data.localProfiles : [];
+      setChromeProfiles(upstreamProfiles);
+      setLocalChromeProfiles(localList);
+      setChromeDiagnostics(data.diagnostics || null);
+
+      const initialSelected = new Set(
+        upstreamProfiles
+          .filter((p) => !p.imported && !p.restricted)
+          .map((p) => p.id)
+      );
+      setSelectedChromeIds(initialSelected);
+
+      if (!res.ok || data.diagnostics?.upstreamError) {
+        setStatusMessage({
+          type: "error",
+          text: data.diagnostics?.upstreamError || data.error || `Không thể quét tài khoản Chrome (HTTP ${res.status}).`,
+        });
       }
     } catch (err) {
-      console.error("Failed to fetch Chrome profiles:", err);
+      setChromeDiagnostics({
+        serviceReachable: false,
+        upstreamError: err?.message || "Lỗi kết nối tới API quét Chrome",
+      });
+      setStatusMessage({
+        type: "error",
+        text: `Lỗi quét tài khoản Chrome: ${err.message}`,
+      });
     } finally {
       setChromeLoading(false);
     }
@@ -394,8 +414,8 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
       size="3xl"
     >
       <div className="flex flex-col gap-4">
-        {/* Navigation Tabs matching AIStudio2API Image 1 */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1 rounded-xl bg-black/20 dark:bg-white/[0.04] border border-white/[0.08]">
+        {/* Navigation Tabs — Apple Liquid Glass Segmented Bar */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 p-1.5 rounded-2xl v25-well">
           {TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -406,10 +426,10 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
                   setActiveTab(tab.id);
                   setStatusMessage(null);
                 }}
-                className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-xs font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] cursor-pointer ${
                   active
-                    ? "bg-sky-400/20 text-sky-100 border border-sky-300/35 shadow-sm font-semibold"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
+                    ? "bg-primary/15 text-primary border border-primary/35 shadow-sm font-semibold"
+                    : "text-text-muted hover:text-text-main hover:bg-surface-2"
                 }`}
               >
                 <span className="material-symbols-outlined text-[18px]">{tab.icon}</span>
@@ -424,10 +444,10 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
           <div
             className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
               statusMessage.type === "error"
-                ? "bg-rose-500/10 border-rose-500/30 text-rose-300"
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-500 dark:text-rose-300"
                 : statusMessage.type === "success"
-                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-300"
-                  : "bg-sky-500/10 border-sky-500/30 text-sky-300"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-300"
+                  : "bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-300"
             }`}
           >
             <span className="material-symbols-outlined text-[16px]">
@@ -531,9 +551,89 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
             </div>
 
             {chromeLoading ? (
-              <div className="py-8 text-center text-xs text-slate-400">Đang quét tài khoản Google trong Chrome...</div>
+              <div className="py-8 text-center text-xs text-text-muted">Đang quét tài khoản Google trong Chrome & các trình duyệt cục bộ...</div>
             ) : chromeProfiles.length === 0 ? (
-              <div className="py-8 text-center text-xs text-slate-400">Không tìm thấy tài khoản Google nào trong Chrome của máy tính này.</div>
+              <div className="rounded-2xl v25-well p-4 flex flex-col gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="material-symbols-outlined text-[20px] text-amber-500 dark:text-amber-300 shrink-0 mt-0.5">
+                    info
+                  </span>
+                  <div className="flex flex-col gap-1 min-w-0">
+                    <span className="text-xs font-semibold text-text-main">
+                      {chromeDiagnostics?.upstreamError
+                        ? "Không thể đọc cookie trực tiếp từ AIStudio2API"
+                        : localChromeProfiles.length > 0
+                          ? `AIStudio2API chưa đọc được cookie trực tiếp, nhưng 9Router phát hiện ${localChromeProfiles.length} tài khoản Google trên máy này`
+                          : "Không tìm thấy profile Google Chrome khả dụng trên máy này"}
+                    </span>
+                    <span className="text-[11px] text-text-muted leading-relaxed">
+                      {chromeDiagnostics?.upstreamError
+                        ? chromeDiagnostics.upstreamError
+                        : chromeDiagnostics?.chromeRunning
+                          ? "Chrome đang chạy hoặc đang bật mã hóa cookie v20 (App-Bound Encryption) khiến AIStudio2API không thể giải mã trực tiếp. Hãy đóng hẳn Chrome rồi bấm Quét lại, hoặc dùng nút đăng nhập nhanh bên dưới."
+                          : "Nếu bạn đăng nhập Gmail trên Edge, Brave, Cốc Cốc hoặc Chrome bản mới (mã hóa v20), hãy dùng Trình duyệt Camoufox hoặc Kết nối CDP bên dưới để nhập ngay trong 1 click."}
+                    </span>
+                  </div>
+                </div>
+
+                {localChromeProfiles.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+                    {localChromeProfiles.map((lp) => (
+                      <div
+                        key={lp.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border-subtle bg-surface px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-text-main truncate">{lp.email}</div>
+                          <div className="text-[10px] text-text-muted truncate">
+                            {lp.browserName} • Profile: {lp.displayName || lp.profile}
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="text-[10px] shrink-0">
+                          {lp.browserName}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border-subtle">
+                  <Button
+                    size="xs"
+                    icon="open_in_browser"
+                    onClick={() => {
+                      setActiveTab("browser");
+                      setStatusMessage(null);
+                    }}
+                  >
+                    Mở Trình duyệt đăng nhập (Khuyên dùng)
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    icon="fingerprint"
+                    onClick={() => {
+                      setActiveTab("antidetect");
+                      setStatusMessage(null);
+                    }}
+                  >
+                    Kết nối qua Chrome CDP (:9222)
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    icon={copiedCdpLaunch ? "check" : "content_copy"}
+                    onClick={() => {
+                      const cmd = 'chrome.exe --remote-debugging-port=9222';
+                      navigator.clipboard?.writeText(cmd).catch(() => {});
+                      setCopiedCdpLaunch(true);
+                      setTimeout(() => setCopiedCdpLaunch(false), 1800);
+                    }}
+                  >
+                    {copiedCdpLaunch ? "Đã copy lệnh CDP" : "Copy lệnh mở Chrome CDP"}
+                  </Button>
+                </div>
+              </div>
             ) : (
               <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1">
                 {chromeProfiles.map((p) => {
@@ -544,10 +644,10 @@ export default function AddAIStudio2ApiModal({ isOpen, onClose, onSuccess }) {
                       key={p.id}
                       className={`flex flex-col p-2.5 rounded-xl border transition-all cursor-pointer ${
                         isRestricted
-                          ? "bg-rose-500/[0.04] border-rose-500/20 opacity-60 cursor-not-allowed"
+                          ? "bg-rose-500/[0.06] border-rose-500/25 opacity-65 cursor-not-allowed"
                           : isChecked
-                            ? "bg-sky-400/10 border-sky-400/30 text-sky-100"
-                            : "bg-white/[0.02] border-white/10 hover:border-white/20"
+                            ? "bg-primary/12 border-primary/35 text-text-main"
+                            : "bg-surface border-border-subtle hover:border-border"
                       }`}
                     >
                       <div className="flex items-center justify-between">

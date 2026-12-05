@@ -4,17 +4,17 @@ import { cn } from "@/shared/utils/cn";
 
 const variants = {
   default:
-    "bg-white/[0.06] text-slate-300 border border-white/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-md",
+    "bg-white/[0.06] text-zinc-300 border border-white/[0.09]",
   primary:
-    "bg-sky-400/12 text-sky-300 border border-sky-400/30 shadow-[inset_0_1px_0_rgba(186,230,253,0.18)] backdrop-blur-md",
+    "bg-[#4f7cff]/15 text-[#9cb7ff] border border-[#4f7cff]/30",
   success:
-    "bg-emerald-400/12 text-emerald-300 border border-emerald-400/30 shadow-[inset_0_1px_0_rgba(167,243,208,0.18)] backdrop-blur-md",
+    "bg-emerald-500/12 text-emerald-300 border border-emerald-500/25",
   warning:
-    "bg-amber-400/12 text-amber-300 border border-amber-400/30 shadow-[inset_0_1px_0_rgba(253,230,138,0.18)] backdrop-blur-md",
+    "bg-amber-500/12 text-amber-300 border border-amber-500/25",
   error:
-    "bg-rose-400/12 text-rose-300 border border-rose-400/30 shadow-[inset_0_1px_0_rgba(254,205,211,0.18)] backdrop-blur-md",
+    "bg-rose-500/12 text-rose-300 border border-rose-500/25",
   info:
-    "bg-indigo-400/14 text-indigo-300 border border-indigo-400/30 shadow-[inset_0_1px_0_rgba(199,210,254,0.18)] backdrop-blur-md",
+    "bg-white/[0.08] text-zinc-200 border border-white/[0.14]",
 };
 
 const sizes = {
@@ -24,12 +24,12 @@ const sizes = {
 };
 
 const dotColors = {
-  success: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]",
-  warning: "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.85)]",
-  error: "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.85)]",
-  info: "bg-indigo-400 shadow-[0_0_8px_rgba(99,102,241,0.85)]",
-  primary: "bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]",
-  default: "bg-slate-400",
+  success: "bg-emerald-400",
+  warning: "bg-amber-400",
+  error: "bg-rose-400",
+  info: "bg-zinc-200",
+  primary: "bg-[#4f7cff]",
+  default: "bg-zinc-400",
 };
 
 export default function Badge({
