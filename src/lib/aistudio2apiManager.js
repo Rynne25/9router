@@ -204,16 +204,43 @@ export async function probeAIStudio2Api(origin = DEFAULT_ORIGIN, timeoutMs = 200
       cache: "no-store",
     });
     if (!res.ok) {
-      return { running: false, status: null, httpStatus: res.status };
+      return { reachable: false, running: false, state: "OFFLINE", status: null, httpStatus: res.status };
     }
     const status = await res.json().catch(() => null);
+    const rawState = String(status?.state || "").toUpperCase();
+    const isRunning = Boolean(
+      status && (rawState === "RUNNING" || status.running === true || (rawState === "" && status.running !== false))
+    );
+    const state = rawState || (isRunning ? "RUNNING" : "STOPPED");
     return {
-      running: Boolean(status && (status.running !== false || status.state === "RUNNING")),
+      reachable: true,
+      running: isRunning,
+      state,
       status,
       httpStatus: res.status,
     };
   } catch {
-    return { running: false, status: null, httpStatus: null };
+    return { reachable: false, running: false, state: "OFFLINE", status: null, httpStatus: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function triggerControlPlaneAction(origin, action = "start", timeoutMs = 6000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${origin.replace(/\/+$/, "")}/api/control/${action}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: "{}",
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok, httpStatus: res.status, data };
+  } catch (err) {
+    return { ok: false, httpStatus: null, error: err.message };
   } finally {
     clearTimeout(timer);
   }
@@ -843,12 +870,63 @@ export async function startAIStudio2Api({
     if (enableAutoStart) {
       await updateSettings({ aistudio2apiAutoStart: true }).catch(() => {});
     }
+    try {
+      const { syncLocalAIStudio2ApiToDb } = await import("@/lib/aistudio2apiSync.js");
+      await syncLocalAIStudio2ApiToDb(addr.origin).catch(() => {});
+    } catch {
+      /* best effort */
+    }
     return {
       ok: true,
       alreadyRunning: true,
       origin: addr.origin,
       pid: getManagedPid(),
       status: probeBefore.status,
+    };
+  }
+
+  // Case 2: AIStudio2API desktop/management server is ALREADY running on :2048 (e.g. state=STOPPED or LAUNCHING).
+  // NEVER spawn a 2nd aistudio2api.exe (single-instance lock causes exit code 0). Instead call /api/control/start!
+  if (probeBefore.reachable) {
+    setInstallState({
+      installStage: "starting",
+      installProgress: 95,
+      installMessage: `AIStudio2API đã mở trên ${addr.listenAddr}, đang kích hoạt dịch vụ API...`,
+      installError: null,
+    });
+    if (probeBefore.state !== "LAUNCHING") {
+      await triggerControlPlaneAction(addr.origin, "start");
+    }
+    const deadline = Date.now() + 18_000;
+    let probe = probeBefore;
+    while (Date.now() < deadline) {
+      probe = await probeAIStudio2Api(addr.origin, 1200);
+      if (probe.running) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    if (enableAutoStart) {
+      await updateSettings({ aistudio2apiAutoStart: true }).catch(() => {});
+    }
+    try {
+      const { syncLocalAIStudio2ApiToDb } = await import("@/lib/aistudio2apiSync.js");
+      await syncLocalAIStudio2ApiToDb(addr.origin).catch(() => {});
+    } catch {
+      /* best effort */
+    }
+    setInstallState({
+      installStage: "done",
+      installProgress: 100,
+      installMessage: probe.running
+        ? "AIStudio2API đang hoạt động."
+        : "AIStudio2API đang khởi động nền (LAUNCHING)...",
+      installError: null,
+    });
+    return {
+      ok: true,
+      alreadyRunning: false,
+      origin: addr.origin,
+      pid: getManagedPid(),
+      status: probe.status,
     };
   }
 
@@ -879,11 +957,17 @@ export async function startAIStudio2Api({
     installError: null,
   });
 
-  const childEnv = resolveInteractiveUserEnv(process.env);
+  // Official AIStudio2API CLI uses `-open-ui=false` + env vars (LISTEN_ADDR, AISTUDIO_AUTH_STATES, AUTO_START).
+  const childEnv = {
+    ...resolveInteractiveUserEnv(process.env),
+    LISTEN_ADDR: addr.listenAddr,
+    AISTUDIO_AUTH_STATES: authDir,
+    AUTO_START: "true",
+  };
   const outFd = fs.openSync(LOG_FILE, "a");
   let child;
   try {
-    child = spawn(resolved.binPath, ["-listen", addr.listenAddr, "-auth", authDir], {
+    child = spawn(resolved.binPath, ["-open-ui=false"], {
       cwd: workDir,
       detached: true,
       windowsHide: true,
@@ -931,25 +1015,43 @@ export async function startAIStudio2Api({
     exitCode = code;
   });
 
-  const deadline = Date.now() + 18_000;
+  const deadline = Date.now() + 20_000;
   let probe = null;
+  let sentControlStart = false;
   while (Date.now() < deadline) {
     if (spawnAsyncError) {
       clearPid();
       throw new Error(`Không thể chạy AIStudio2API: ${spawnAsyncError.message}`);
     }
+    probe = await probeAIStudio2Api(addr.origin, 1200);
+    if (probe.running) break;
+    if (probe.reachable && !sentControlStart && probe.state === "STOPPED") {
+      sentControlStart = true;
+      await triggerControlPlaneAction(addr.origin, "start");
+    }
     if (exited) {
       clearPid();
+      // Single-instance desktop launcher exits with code 0 after delegating to an existing instance.
+      // Re-probe before treating exit code 0 as a failure!
+      if (exitCode === 0) {
+        await new Promise((r) => setTimeout(r, 400));
+        probe = await probeAIStudio2Api(addr.origin, 1500);
+        if (probe.reachable) {
+          if (!probe.running && probe.state !== "LAUNCHING") {
+            await triggerControlPlaneAction(addr.origin, "start");
+            probe = await probeAIStudio2Api(addr.origin, 1500);
+          }
+          break;
+        }
+      }
       const tailLog = readAIStudio2ApiLogs(12).trim();
       const logHint = tailLog ? ` — Chi tiết log:\n${tailLog}` : ` (xem log tại ${LOG_FILE})`;
       throw new Error(`AIStudio2API đã thoát sớm (mã ${exitCode ?? "unknown"})${logHint}`);
     }
-    probe = await probeAIStudio2Api(addr.origin, 1200);
-    if (probe.running) break;
     await new Promise((r) => setTimeout(r, 400));
   }
 
-  if (!probe?.running) {
+  if (!probe?.running && !probe?.reachable) {
     const portUp = await isPortOpen(addr.port, addr.host);
     if (!portUp) {
       throw new Error("AIStudio2API khởi chạy quá thời gian chờ phản hồi.");
@@ -1100,14 +1202,16 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
   return {
     origin: addr.origin,
     isLoopback: addr.isLoopback,
-    installed: Boolean(resolved.binPath),
+    installed: Boolean(resolved.binPath) || probe.reachable,
     managedInstalled: fs.existsSync(MANAGED_BIN_PATH),
     binPath: resolved.binPath,
     binSource: resolved.source,
     aistudioDir: AISTUDIO_DIR,
+    reachable: probe.reachable,
     running: probe.running,
+    serviceState: probe.state,
     managedPid,
-    isExternalRunning: Boolean(probe.running && !managedPid),
+    isExternalRunning: Boolean((probe.running || probe.reachable) && !managedPid),
     autoStart: Boolean(settings?.aistudio2apiAutoStart),
     installedVersion: probe.status?.version || meta?.version || null,
     camoufoxReady: Boolean(probe.status?.camoufox?.ready),

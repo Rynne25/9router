@@ -11,6 +11,7 @@ import {
   probeAIStudio2Api,
   getAIStudio2ApiManagerStatus,
   resolveAIStudio2ApiRelease,
+  startAIStudio2Api,
 } from "../../src/lib/aistudio2apiManager.js";
 
 describe("AIStudio2API Manager", () => {
@@ -115,5 +116,42 @@ describe("AIStudio2API Manager", () => {
     expect(resolved.tag).toBe("v0.3.18");
     expect(resolved.source).toBe("github-web-direct");
     expect(resolved.asset.browser_download_url).toContain("v0.3.18");
+  });
+
+  it("distinguishes reachable STOPPED desktop instance and triggers /api/control/start instead of spawning a duplicate binary", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    // 1. Initial probe: management API reachable on :2048, data-plane STOPPED
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ state: "STOPPED", running: false, version: "v0.3.17" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    // 2. POST /api/control/start
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, state: "LAUNCHING" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    // 3. Follow-up probe: RUNNING
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ state: "RUNNING", running: true, version: "v0.3.17" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    // 4. Optional background sync /api/accounts call
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ accounts: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+    const res = await startAIStudio2Api({ origin: "http://127.0.0.1:2048", autoInstall: false });
+    expect(res.ok).toBe(true);
+    expect(res.status?.state).toBe("RUNNING");
+    expect(String(fetchMock.mock.calls[1][0])).toBe("http://127.0.0.1:2048/api/control/start");
   });
 });

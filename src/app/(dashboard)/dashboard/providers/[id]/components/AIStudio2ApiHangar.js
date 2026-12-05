@@ -73,14 +73,15 @@ export default function AIStudio2ApiHangar({
         }
       }
 
-      if (!svcRes?.running) {
+      const isApiReachable = Boolean(svcRes?.reachable || svcRes?.running);
+      if (!isApiReachable) {
         if (startEpoch === lastMutationAtRef.current) {
           setAccounts([]);
           setActiveTasks([]);
         }
         if (svcRes) {
           setCachedData(AISTUDIO_BUNDLE_CACHE_KEY, {
-            statusRes: { running: false, origin: svcRes.origin },
+            statusRes: { running: false, reachable: false, origin: svcRes.origin },
             svcRes,
             accounts: [],
           });
@@ -322,7 +323,9 @@ export default function AIStudio2ApiHangar({
   const isConnected =
     (serverStatus?.connected !== false && Boolean(serverStatus?.running)) ||
     Boolean(serviceInfo?.running);
-  const isInstalled = Boolean(serviceInfo?.installed) || isConnected;
+  const isReachable = Boolean(serviceInfo?.reachable) || isConnected;
+  const isLaunching = String(serviceInfo?.serviceState || serverStatus?.state || "").toUpperCase() === "LAUNCHING";
+  const isInstalled = Boolean(serviceInfo?.installed) || isReachable;
   const isInstalling = Boolean(serviceInfo?.installing) || serviceActionLoading === "setup";
 
   return (
@@ -353,9 +356,11 @@ export default function AIStudio2ApiHangar({
                   variant={
                     isConnected
                       ? "success"
-                      : isInstalling || isProbing
+                      : isInstalling || isProbing || isLaunching
                         ? "primary"
-                        : "error"
+                        : isReachable
+                          ? "warning"
+                          : "error"
                   }
                   className="text-[11px] gap-1 font-mono"
                 >
@@ -364,20 +369,26 @@ export default function AIStudio2ApiHangar({
                       "size-1.5 rounded-full",
                       isConnected
                         ? "bg-emerald-400"
-                        : isInstalling || isProbing
+                        : isInstalling || isProbing || isLaunching
                           ? "bg-[#4f7cff] animate-pulse"
-                          : "bg-rose-400"
+                          : isReachable
+                            ? "bg-amber-400"
+                            : "bg-rose-400"
                     )}
                   />
                   {isConnected
                     ? "RUNNING"
                     : isInstalling
                       ? "SETTING UP"
-                      : isProbing
-                        ? "SYNCING"
-                        : isInstalled
-                          ? "STOPPED"
-                          : "NOT INSTALLED"}
+                      : isLaunching
+                        ? "LAUNCHING"
+                        : isProbing
+                          ? "SYNCING"
+                          : isReachable
+                            ? "STANDBY"
+                            : isInstalled
+                              ? "STOPPED"
+                              : "NOT INSTALLED"}
                 </Badge>
                 {(serverStatus?.version || serviceInfo?.installedVersion) && (
                   <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
@@ -462,7 +473,7 @@ export default function AIStudio2ApiHangar({
               size="sm"
               icon="person_add"
               onClick={() => modalState.setShowAIStudio2ApiModal?.(true)}
-              disabled={!isConnected}
+              disabled={!isReachable}
             >
               Thêm Google
             </Button>
@@ -471,7 +482,7 @@ export default function AIStudio2ApiHangar({
               variant="secondary"
               icon="refresh"
               onClick={handleBulkRefresh}
-              disabled={refreshing || !isConnected}
+              disabled={refreshing || !isReachable}
             >
               {refreshing ? "Đang quét..." : "Làm mới"}
             </Button>
