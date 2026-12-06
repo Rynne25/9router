@@ -19,11 +19,11 @@ import RoutingPreferencesCard from "./components/RoutingPreferencesCard";
 import ShutdownModal from "./components/ShutdownModal";
 
 function getLocaleFromCookie() {
-  if (typeof document === "undefined") return "en";
+  if (typeof document === "undefined") return "vi";
   const cookie = document.cookie
     .split(";")
     .find((c) => c.trim().startsWith(`${LOCALE_COOKIE}=`));
-  const value = cookie ? decodeURIComponent(cookie.split("=")[1]) : "en";
+  const value = cookie ? decodeURIComponent(cookie.split("=")[1]) : "vi";
   return normalizeLocale(value);
 }
 
@@ -82,18 +82,9 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-1 sm:px-0 space-y-5">
-      {/* Obsidian Prism Glass System Settings Hero */}
-      <section className="glass-panel-elevated relative overflow-hidden rounded-2xl p-5">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-sky-400/15 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-16 left-1/3 h-36 w-52 rounded-full bg-indigo-500/12 blur-3xl"
-        />
-
+    <div className="w-full space-y-5">
+      {/* Smoked Glass System Settings Header */}
+      <section className="glass-surface relative overflow-hidden rounded-2xl px-5 py-4">
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -111,14 +102,14 @@ export default function ProfilePage() {
                 />
                 {isRemoteHost ? "Remote Mode" : "Local Mode"}
               </span>
-              <span className="inline-flex items-center rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300">
+              <span className="inline-flex items-center rounded-full border border-white/[0.10] bg-white/[0.05] px-2.5 py-0.5 font-mono text-[10px] font-medium text-text-muted">
                 {APP_CONFIG.name} v{APP_CONFIG.version}
               </span>
             </div>
-            <h1 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-text-main">
               Cài đặt & Hồ sơ hệ thống
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-400">
+            </h2>
+            <p className="mt-0.5 text-xs sm:text-sm text-text-muted">
               {isRemoteHost
                 ? "Quản lý chiến lược định tuyến, bảo mật, SSO và phiên làm việc từ xa"
                 : "Chế độ cục bộ — toàn bộ dữ liệu được lưu trữ an toàn ngay trên máy của bạn"}
@@ -127,10 +118,10 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {/* macOS Glass Settings Split Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-[240px_minmax(0,1fr)] gap-5 items-start">
-        {/* Left macOS-style Glass Category Sidebar */}
-        <nav className="glass-panel rounded-2xl p-2.5 flex flex-row md:flex-col gap-1.5 overflow-x-auto md:overflow-visible shrink-0 sticky top-20">
+      {/* Smoked Glass Settings Split Layout */}
+      <div className="grid grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)] gap-5 items-start">
+        {/* Left Smoked Glass Category Nav */}
+        <nav className="glass-surface rounded-2xl p-2 flex flex-row md:flex-col gap-1 overflow-x-auto md:overflow-visible shrink-0 md:sticky md:top-4">
           {SETTINGS_SECTIONS.map((sec) => {
             const isActive = activeTab === sec.id;
             return (
@@ -138,13 +129,13 @@ export default function ProfilePage() {
                 key={sec.id}
                 type="button"
                 onClick={() => setActiveTab(sec.id)}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap text-left w-full ${
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-xs font-medium transition-all cursor-pointer whitespace-nowrap text-left w-full ${
                   isActive
-                    ? "bg-gradient-to-r from-sky-500/20 to-indigo-500/20 text-sky-200 border border-sky-400/40 shadow-[0_0_14px_rgba(56,189,248,0.2)]"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] border border-transparent"
+                    ? "bg-white/[0.10] text-text-main border border-white/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "text-text-muted hover:text-text-main hover:bg-white/[0.05] border border-transparent"
                 }`}
               >
-                <span className={`material-symbols-outlined text-[18px] ${isActive ? "text-sky-400" : "text-slate-400"}`}>
+                <span className={`material-symbols-outlined text-[18px] ${isActive ? "text-[#85a6ff]" : "text-text-subtle"}`}>
                   {sec.icon}
                 </span>
                 <span>{sec.label}</span>

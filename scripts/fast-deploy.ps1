@@ -91,48 +91,54 @@ if ($LASTEXITCODE -ne 0 -or -not $classifierOutput) {
 $plan = $classifierOutput | ConvertFrom-Json
 $resolvedMode = $plan.resolvedMode
 
-Write-DeployLog ("9Router Fast Deploy | Mode: {0} (Yêu cầu: {1})" -f $resolvedMode, $Mode) "Cyan"
-Write-DeployLog ("Lý do: {0}" -f $plan.reason) "Gray"
-Write-DeployLog ("Phiên bản: Repo v{0} | Đang cài đặt: v{1}" -f $plan.repoVersion, $plan.installedVersion) "Gray"
+Write-DeployLog ("9Router Fast Deploy | Mode: {0} (Yeu cau: {1})" -f $resolvedMode, $Mode) "Cyan"
+Write-DeployLog ("Ly do: {0}" -f $plan.reason) "Gray"
+Write-DeployLog ("Phien ban: Repo v{0} | Dang cai dat: v{1}" -f $plan.repoVersion, $plan.installedVersion) "Gray"
 
 # 2. Safety Guard for HotSync
 if ($Mode -eq "HotSync" -and $plan.hasNextjsChanges -and -not $Force) {
-    Write-Host ""
-    Write-Host "⚠️  CẢNH BÁO BẢO VỆ (HotSync Safety Guard):" -ForegroundColor Yellow
-    Write-Host "Bạn chọn chế độ HotSync (bỏ qua build Next.js) nhưng phát hiện $($plan.buckets.nextjs.Count) file UI/API đã thay đổi:" -ForegroundColor Yellow
-    foreach ($f in ($plan.buckets.nextjs | Select-Object -First 8)) {
-        Write-Host "   - $f" -ForegroundColor DarkYellow
+    if ([bool]$plan.canSkipBuild) {
+        Write-DeployLog "Phat hien cli/app da duoc build moi nhat -> Tu dong chuyen sang Smart -SkipBuild (dong bo UI/API + MITM)..." "Cyan"
+        $resolvedMode = "Smart"
+        $SkipBuild = $true
+    } else {
+        Write-Host ""
+        Write-Host "[!] CANH BAO BAO VE (HotSync Safety Guard):" -ForegroundColor Yellow
+        Write-Host "Ban chon che do HotSync (bo qua build Next.js) nhung phat hien $($plan.buckets.nextjs.Count) file UI/API da thay doi:" -ForegroundColor Yellow
+        foreach ($f in ($plan.buckets.nextjs | Select-Object -First 8)) {
+            Write-Host "   - $f" -ForegroundColor DarkYellow
+        }
+        if ($plan.buckets.nextjs.Count -gt 8) {
+            Write-Host "   ... va $($plan.buckets.nextjs.Count - 8) file khac" -ForegroundColor DarkYellow
+        }
+        Write-Host ""
+        Write-Host "-> Giai phap an toan:" -ForegroundColor Cyan
+        Write-Host "   1. Chay che do Smart de tu dong build nhanh: 'npm run deploy:fast' hoac '-Mode Smart'" -ForegroundColor White
+        Write-Host "   2. Neu co y chi hot-sync file backend/CLI ma khong can build UI: them '-Force'" -ForegroundColor White
+        Write-Host ""
+        exit 2
     }
-    if ($plan.buckets.nextjs.Count -gt 8) {
-        Write-Host "   ... và $($plan.buckets.nextjs.Count - 8) file khác" -ForegroundColor DarkYellow
-    }
-    Write-Host ""
-    Write-Host "👉 Giải pháp an toàn:" -ForegroundColor Cyan
-    Write-Host "   1. Chạy chế độ Smart để tự động build nhanh: `npm run deploy:fast` hoặc `-Mode Smart`" -ForegroundColor White
-    Write-Host "   2. Nếu cố ý chỉ hot-sync file backend/CLI mà không cần build UI: thêm `-Force`" -ForegroundColor White
-    Write-Host ""
-    exit 2
 }
 
 # 3. Dry-Run early exit
 if ($DryRun) {
     Write-Host ""
-    Write-Host "=== KẾ HOẠCH TRIỂN KHAI (DRY-RUN) ===" -ForegroundColor Green
-    Write-Host ("- Chế độ thực thi     : {0}" -f $resolvedMode)
-    Write-Host ("- Biên dịch Next.js   : {0}" -f $(if ($plan.needsNextBuild) { "CÓ (Incremental Turbopack)" } else { "BỎ QUA (Đã có bản build sẵn)" }))
-    Write-Host ("- Biên dịch lại MITM  : {0}" -f $(if ($plan.rebuildMitm) { "CÓ (esbuild ~0.2s)" } else { "BỎ QUA" }))
-    Write-Host ("- Đồng bộ Dependencies: {0}" -f $(if ($plan.syncDeps) { "CÓ (package.json thay đổi)" } else { "BỎ QUA (Giữ nguyên node_modules)" }))
-    Write-Host ("- Thay đổi Next.js    : {0} files" -f $plan.buckets.nextjs.Count)
-    Write-Host ("- Thay đổi CLI/HotSync: {0} files" -f $plan.buckets.hotsync.Count)
-    Write-Host ("- Thay đổi MITM       : {0} files" -f $plan.buckets.mitm.Count)
-    Write-Host ("- Thư mục đích        : {0}" -f $TargetRoot)
+    Write-Host "=== KE HOACH TRIEN KHAI (DRY-RUN) ===" -ForegroundColor Green
+    Write-Host ("- Che do thuc thi     : {0}" -f $resolvedMode)
+    Write-Host ("- Bien dich Next.js   : {0}" -f $(if ($plan.needsNextBuild) { "CO (Incremental Turbopack)" } else { "BO QUA (Da co ban build san)" }))
+    Write-Host ("- Bien dich lai MITM  : {0}" -f $(if ($plan.rebuildMitm) { "CO (esbuild ~0.2s)" } else { "BO QUA" }))
+    Write-Host ("- Dong bo Dependencies: {0}" -f $(if ($plan.syncDeps) { "CO (package.json thay doi)" } else { "BO QUA (Giu nguyen node_modules)" }))
+    Write-Host ("- Thay doi Next.js    : {0} files" -f $plan.buckets.nextjs.Count)
+    Write-Host ("- Thay doi CLI/HotSync: {0} files" -f $plan.buckets.hotsync.Count)
+    Write-Host ("- Thay doi MITM       : {0} files" -f $plan.buckets.mitm.Count)
+    Write-Host ("- Thu muc dich        : {0}" -f $TargetRoot)
     Write-Host "=====================================" -ForegroundColor Green
     exit 0
 }
 
 # 4. Verify Target Root exists for real deploy
 if (-not (Test-Path $TargetRoot)) {
-    throw "Thư mục đích không tồn tại: $TargetRoot. Vui lòng chạy install-local-tgz.ps1 một lần đầu tiên để bootstrap."
+    throw "Thu muc dich khong ton tai: $TargetRoot. Vui long chay install-local-tgz.ps1 mot lan dau tien de bootstrap."
 }
 
 $swTotal = [System.Diagnostics.Stopwatch]::StartNew()
@@ -140,30 +146,30 @@ $buildTimeMs = 0
 
 # 5. Build Phase BEFORE stopping service (Zero downtime during build!)
 if ($resolvedMode -eq "Smart" -and $plan.needsNextBuild -and -not $SkipBuild) {
-    Write-DeployLog "Đang biên dịch Next.js (Incremental Mode)..." "Yellow"
+    Write-DeployLog "Dang bien dich Next.js (Incremental Mode)..." "Yellow"
     $swBuild = [System.Diagnostics.Stopwatch]::StartNew()
     $env:NINEROUTER_INCREMENTAL = "1"
     & node "$repoRoot\cli\scripts\build-cli.js"
     if ($LASTEXITCODE -ne 0) {
-        throw "Biên dịch Next.js thất bại (exit code $LASTEXITCODE)"
+        throw "Bien dich Next.js that bai (exit code $LASTEXITCODE)"
     }
     $swBuild.Stop()
     $buildTimeMs = $swBuild.ElapsedMilliseconds
-    Write-DeployLog ("Biên dịch hoàn tất trong {0:N1}s" -f ($buildTimeMs / 1000)) "Green"
+    Write-DeployLog ("Bien dich hoan tat trong {0:N1}s" -f ($buildTimeMs / 1000)) "Green"
 } elseif ($resolvedMode -eq "HotSync" -and $plan.rebuildMitm) {
-    Write-DeployLog "Đang biên dịch nhanh MITM server (esbuild)..." "Yellow"
+    Write-DeployLog "Dang bien dich nhanh MITM server (esbuild)..." "Yellow"
     $swMitm = [System.Diagnostics.Stopwatch]::StartNew()
     & node "$repoRoot\cli\scripts\buildMitm.js"
     if ($LASTEXITCODE -ne 0) {
-        throw "Biên dịch MITM thất bại (exit code $LASTEXITCODE)"
+        throw "Bien dich MITM that bai (exit code $LASTEXITCODE)"
     }
     $swMitm.Stop()
-    Write-DeployLog ("Biên dịch MITM hoàn tất trong {0:N1}s" -f ($swMitm.ElapsedMilliseconds / 1000)) "Green"
+    Write-DeployLog ("Bien dich MITM hoan tat trong {0:N1}s" -f ($swMitm.ElapsedMilliseconds / 1000)) "Green"
 }
 
 # 6. Check UAC Elevation if service restart is required
 if (-not $SkipServiceRestart -and -not $isAdmin) {
-    Write-DeployLog "Yêu cầu quyền Administrator để dừng và cập nhật service 9Router..." "Yellow"
+    Write-DeployLog "Yeu cau quyen Administrator de dung va cap nhat service 9Router..." "Yellow"
     $childArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Mode `"$resolvedMode`" -TargetRoot `"$TargetRoot`" -TargetAppData `"$TargetAppData`" -SkipBuild"
     if ($Force) { $childArgs += " -Force" }
     if ($ForceKillMitm) { $childArgs += " -ForceKillMitm" }
@@ -180,7 +186,7 @@ $shouldRestartMitm = $mitmChanged -or [bool]$ForceKillMitm
 
 # 7. Fast Service Stop (When not skipped)
 if (-not $SkipServiceRestart) {
-    Write-DeployLog "Đang dừng 9Router service..." "Yellow"
+    Write-DeployLog "Dang dung 9Router service..." "Yellow"
     $taskExists = $false
     $prevErr = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -227,7 +233,7 @@ if (-not $SkipServiceRestart) {
             }
         }
     } else {
-        Write-DeployLog "Giữ nguyên MITM :443 & Hosts Guardian đang chạy (không có thay đổi MITM)..." "DarkCyan"
+        Write-DeployLog "Giu nguyen MITM :443 & Hosts Guardian dang chay (khong co thay doi MITM)..." "DarkCyan"
     }
 
     foreach ($extraName in @("cloudflared", "tray_windows_release")) {
@@ -262,7 +268,7 @@ if (-not $SkipServiceRestart) {
 
 # 8. Delta Sync Phase (robocopy /MT:16)
 $swSync = [System.Diagnostics.Stopwatch]::StartNew()
-Write-DeployLog "Đang đồng bộ thay đổi vào $TargetRoot (Multi-threaded robocopy)..." "Cyan"
+Write-DeployLog "Dang dong bo thay doi vao $TargetRoot (Multi-threaded robocopy)..." "Cyan"
 
 $cliDir = Join-Path $repoRoot "cli"
 $cliAppDir = Join-Path $cliDir "app"
@@ -280,13 +286,13 @@ if ($resolvedMode -eq "Smart") {
 
     # 3. node_modules sync only if dependencies changed or missing in target
     if ($plan.syncDeps -or -not (Test-Path (Join-Path $targetAppDir "node_modules"))) {
-        Write-DeployLog "Đồng bộ thư mục node_modules do có thay đổi dependencies..." "Yellow"
+        Write-DeployLog "Dong bo thu muc node_modules do co thay doi dependencies..." "Yellow"
         Invoke-FastRobocopy (Join-Path $cliAppDir "node_modules") (Join-Path $targetAppDir "node_modules") @("/MIR")
     }
 
     # 4. If CLI top-level dependencies changed
     if ($plan.cliDepsChanged) {
-        Write-DeployLog "Cập nhật npm dependencies cấp CLI..." "Yellow"
+        Write-DeployLog "Cap nhat npm dependencies cap CLI..." "Yellow"
         Push-Location $TargetRoot
         try {
             & npm.cmd install --omit=dev --no-audit --no-fund --prefer-offline 2>&1 | Out-Null
@@ -356,11 +362,11 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 $swSync.Stop()
 $syncTimeMs = $swSync.ElapsedMilliseconds
-Write-DeployLog ("Đồng bộ file hoàn tất trong {0:N1}s" -f ($syncTimeMs / 1000)) "Green"
+Write-DeployLog ("Dong bo file hoan tat trong {0:N1}s" -f ($syncTimeMs / 1000)) "Green"
 
 # 9. Restart & Health Check
 if (-not $SkipServiceRestart) {
-    Write-DeployLog "Đang khởi động lại 9Router service..." "Yellow"
+    Write-DeployLog "Dang khoi dong lai 9Router service..." "Yellow"
     $taskExists = $false
     $prevErr = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -403,9 +409,15 @@ if (-not $SkipServiceRestart) {
     $downtimeMs = $swDowntime.ElapsedMilliseconds
 
     if ($apiOk) {
-        Write-DeployLog ("✅ Service trực tuyến tại :20128 (Downtime: {0:N1}s)" -f ($downtimeMs / 1000)) "Green"
+        Write-DeployLog ("[OK] Service truc tuyen tai :20128 (Downtime: {0:N1}s)" -f ($downtimeMs / 1000)) "Green"
+        if ($shouldRestartMitm) {
+            try {
+                $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/api/cli-tools/antigravity-mitm" -UseBasicParsing -TimeoutSec 3
+                Write-DeployLog "[OK] Da kich hoat dong bo MITM :443 voi bundle moi" "Green"
+            } catch {}
+        }
     } else {
-        Write-DeployLog "⚠️  Cảnh báo: Health check chưa phản hồi HTTP 200 sau 15s" "Yellow"
+        Write-DeployLog "[!] Canh bao: Health check chua phan hoi HTTP 200 sau 15s" "Yellow"
     }
 }
 
@@ -414,9 +426,9 @@ $totalTimeMs = $swTotal.ElapsedMilliseconds
 
 Write-Host ""
 Write-Host "==========================================================" -ForegroundColor Green
-Write-Host ("✨ FAST DEPLOY THÀNH CÔNG -> v{0}" -f $plan.repoVersion) -ForegroundColor Green
-Write-Host ("   • Chế độ     : {0} ({1})" -f $resolvedMode, $plan.reason) -ForegroundColor White
-Write-Host ("   • Build time : {0:N1}s" -f ($buildTimeMs / 1000)) -ForegroundColor Gray
-Write-Host ("   • Sync time  : {0:N1}s" -f ($syncTimeMs / 1000)) -ForegroundColor Gray
-Write-Host ("   • Tổng time  : {0:N1}s" -f ($totalTimeMs / 1000)) -ForegroundColor Cyan
+Write-Host ("[OK] FAST DEPLOY THANH CONG -> v{0}" -f $plan.repoVersion) -ForegroundColor Green
+Write-Host ("   - Che do     : {0} ({1})" -f $resolvedMode, $plan.reason) -ForegroundColor White
+Write-Host ("   - Build time : {0:N1}s" -f ($buildTimeMs / 1000)) -ForegroundColor Gray
+Write-Host ("   - Sync time  : {0:N1}s" -f ($syncTimeMs / 1000)) -ForegroundColor Gray
+Write-Host ("   - Tong time  : {0:N1}s" -f ($totalTimeMs / 1000)) -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Green

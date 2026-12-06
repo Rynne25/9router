@@ -35,7 +35,7 @@ const ThermalGaugeCell = memo(function ThermalGaugeCell({ channel, label }) {
 
   return (
     <div
-      className={`inline-flex items-center justify-between gap-1.5 h-[24px] w-full max-w-[96px] rounded-md px-2 bg-[rgba(14,22,48,0.75)] border shadow-[inset_0_1px_0_rgba(186,230,253,0.08)] select-none ${
+      className={`inline-flex items-center justify-between gap-1.5 h-[24px] w-full max-w-[96px] rounded-md px-2 bg-white/[0.045] border shadow-[inset_0_1px_0_rgba(186,230,253,0.08)] select-none ${
         isCritical ? "border-rose-400/45" : "border-white/[0.10]"
       }`}
       title={
@@ -58,7 +58,7 @@ const ThermalGaugeCell = memo(function ThermalGaugeCell({ channel, label }) {
               className={`h-2.5 w-[3.5px] rounded-[1.5px] transition-colors duration-200 ${
                 isLit
                   ? tone.bar
-                  : "bg-[rgba(16,26,56,0.80)] border border-white/[0.08]"
+                  : "bg-white/[0.045] border border-white/[0.08]"
               }`}
               style={isLit ? { boxShadow: `0 0 6px ${tone.glow}` } : undefined}
             />
@@ -107,10 +107,10 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
       onClick={() => onSelect(conn.id)}
       className={`group grid ${MATRIX_GRID_COLS} items-center gap-3 px-4 py-2.5 transition-colors cursor-pointer text-xs ${
         isSelected
-          ? "bg-gradient-to-r from-sky-500/[0.18] via-indigo-500/[0.12] to-[rgba(14,24,54,0.75)] border-l-2 border-l-sky-300 shadow-[inset_0_1px_0_rgba(186,230,253,0.16)]"
+          ? "bg-gradient-to-r from-sky-500/[0.18] via-indigo-500/[0.12] to-[rgba(8,10,16,0.62)] border-l-2 border-l-sky-300 shadow-[inset_0_1px_0_rgba(186,230,253,0.16)]"
           : locked403
             ? "border-l-2 border-l-rose-400/75 bg-[rgba(32,14,28,0.45)] hover:bg-rose-500/[0.10]"
-            : "border-l-2 border-l-transparent even:bg-[rgba(14,23,50,0.45)] odd:bg-[rgba(9,16,36,0.55)] hover:bg-sky-500/[0.10]"
+            : "border-l-2 border-l-transparent even:bg-white/[0.045] odd:bg-white/[0.045] hover:bg-sky-500/[0.10]"
       } ${!isActive ? "opacity-75" : ""}`}
     >
       {/* 1. Account Identity */}
@@ -152,7 +152,7 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
             )}
             {channels.img && channels.img.pct < 100 && (
               <span
-                className="px-1 py-[1px] rounded bg-[rgba(14,24,54,0.80)] border border-pink-400/30 font-mono text-[9px] text-pink-200 shrink-0"
+                className="px-1 py-[1px] rounded bg-white/[0.045] border border-pink-400/30 font-mono text-[9px] text-pink-200 shrink-0"
                 title={`Flash Image: ${channels.img.pct}%`}
               >
                 IMG {channels.img.pct}%
@@ -240,7 +240,7 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
           onClick={() => onWarmup(conn)}
           disabled={!isAntigravity || isWarming}
           title="Warmup Token"
-          className="size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-amber-300 hover:border-amber-400/45 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+          className="size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-amber-300 hover:border-amber-400/45 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
         >
           <span
             suppressHydrationWarning
@@ -258,7 +258,7 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
           onClick={() => onToggle(conn.id, !isActive)}
           disabled={isToggling}
           title={isActive ? "Tắt kết nối" : "Bật kết nối"}
-          className={`size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 cursor-pointer disabled:opacity-25 ${
+          className={`size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 cursor-pointer disabled:opacity-25 ${
             isActive
               ? "hover:text-rose-300 hover:border-rose-400/45"
               : "hover:text-emerald-300 hover:border-emerald-400/45"
@@ -278,7 +278,7 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
           onClick={() => onToggleHidden?.(conn.id, !conn.isHidden)}
           disabled={isToggling}
           title={conn.isHidden ? "Hiện lại tài khoản" : "Ẩn tài khoản"}
-          className={`size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center cursor-pointer disabled:opacity-25 ${
+          className={`size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center cursor-pointer disabled:opacity-25 ${
             conn.isHidden ? "text-sky-300 border-sky-400/45" : "text-slate-300 hover:text-sky-200 hover:border-sky-300/45"
           }`}
         >
@@ -296,7 +296,7 @@ const EqualizerMatrixRow = memo(function EqualizerMatrixRow({
           onClick={() => onRefresh(conn.id, conn.provider)}
           disabled={isLoading}
           title="Làm mới hạn mức"
-          className="size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/45 cursor-pointer disabled:opacity-25"
+          className="size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/45 cursor-pointer disabled:opacity-25"
         >
           <span
             suppressHydrationWarning
@@ -414,7 +414,7 @@ const EqualizerMatrix = memo(function EqualizerMatrix({
   };
 
   return (
-    <div className="relative m-3 rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transform-gpu isolate">
+    <div className="relative m-3 rounded-2xl overflow-hidden bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transform-gpu isolate backdrop-blur-xl">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent z-20"
         aria-hidden="true"
@@ -425,7 +425,7 @@ const EqualizerMatrix = memo(function EqualizerMatrix({
       />
 
       {/* Matrix Toolbar: Count + Group-by-tier toggle */}
-      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.09] bg-[rgba(14,22,48,0.75)] text-[11px]">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-white/[0.09] bg-white/[0.045] text-[11px]">
         <span className="font-mono text-slate-300/85 tabular-nums">
           {list.length} tài khoản
           {groupByTier && groupedByTier ? ` · ${groupedByTier.length} nhóm gói` : ""}
@@ -436,7 +436,7 @@ const EqualizerMatrix = memo(function EqualizerMatrix({
           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-all cursor-pointer select-none ${
             groupByTier
               ? "bg-gradient-to-b from-sky-400/[0.24] to-indigo-500/[0.18] border-sky-300/50 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.20)]"
-              : "bg-[rgba(16,26,56,0.80)] border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35"
+              : "bg-white/[0.045] border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35"
           }`}
         >
           <span
@@ -454,7 +454,7 @@ const EqualizerMatrix = memo(function EqualizerMatrix({
         <div className="min-w-[860px] divide-y divide-white/[0.06]">
           {/* Sticky Matrix Header (9 columns) */}
           <div
-            className={`sticky top-0 z-10 grid ${MATRIX_GRID_COLS} items-center gap-3 px-4 py-2.5 bg-gradient-to-b from-[rgba(20,32,70,0.94)] to-[rgba(13,22,50,0.96)] backdrop-blur-md border-b border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-[10px] font-mono uppercase tracking-wider text-sky-200/75 select-none`}
+            className={`sticky top-0 z-10 grid ${MATRIX_GRID_COLS} items-center gap-3 px-4 py-2.5 bg-gradient-to-b from-[rgba(20,24,36,0.88)] to-[rgba(9,11,18,0.90)] backdrop-blur-md border-b border-white/[0.11] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-[10px] font-mono uppercase tracking-wider text-sky-200/75 select-none`}
           >
             <div>Tài khoản</div>
             <div>Gói</div>
@@ -472,7 +472,7 @@ const EqualizerMatrix = memo(function EqualizerMatrix({
             <div className="divide-y divide-white/[0.06]">
               {groupedByTier.map((group) => (
                 <div key={group.key}>
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-[rgba(16,26,58,0.82)] border-b border-white/[0.08]">
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-white/[0.045] border-b border-white/[0.08]">
                     <span
                       className={`size-1.5 rounded-full shrink-0 ${
                         TIER_DOT_CLASS[group.key] || TIER_DOT_CLASS.free

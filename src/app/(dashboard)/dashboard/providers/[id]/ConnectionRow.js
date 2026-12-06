@@ -405,7 +405,7 @@ function ConnectionRow({
     if (isAntigravity) {
       return getTierFoilStyle(effectiveTier).rail;
     }
-    return "bg-emerald-500/85 shadow-[0_0_8px_rgba(16,185,129,0.45)]";
+    return "bg-emerald-500/85 shadow-[0_0_8px_rgba(139,92,246,0.45)]";
   };
 
   return (
@@ -416,8 +416,8 @@ function ConnectionRow({
           : undefined
       }
       className={cn(
-        "group relative transform-gpu isolate [touch-action:pan-y] flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between",
-        "hover:border-sky-300/40 hover:from-[rgba(20,32,68,0.76)] hover:to-[rgba(10,18,40,0.88)]",
+        "group relative transform-gpu isolate [touch-action:pan-y] flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between backdrop-blur-xl",
+        "hover:border-sky-300/40 hover:from-[rgba(28,33,48,0.66)] hover:to-[rgba(12,15,23,0.70)]",
         showProxyDropdown && "z-30",
         connection.isActive === false && "opacity-60"
       )}
@@ -557,7 +557,7 @@ function ConnectionRow({
                 {proxyDisplayText}
               </span>
               {maskedProxyUrl && (
-                <code className="max-w-full truncate rounded border border-white/[0.08] bg-[rgba(14,22,48,0.72)] px-1.5 py-0.5 font-mono text-[10px] text-sky-200/80 sm:max-w-[260px]">
+                <code className="max-w-full truncate rounded border border-white/[0.08] bg-white/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-sky-200/80 sm:max-w-[260px]">
                   {maskedProxyUrl}
                 </code>
               )}
@@ -574,7 +574,7 @@ function ConnectionRow({
       <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:flex-nowrap sm:justify-end">
         {isAntigravity && (
           <div className="mr-1 flex items-center gap-1.5 border-r border-white/[0.10] pr-2">
-            <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.10] bg-[rgba(14,22,48,0.72)] p-0.5 shadow-sm">
+            <div className="inline-flex items-center gap-0.5 rounded-lg border border-white/[0.10] bg-white/[0.045] p-0.5 shadow-sm">
               <Tooltip
                 text={
                   isActive20
@@ -697,7 +697,7 @@ function ConnectionRow({
                   <div
                     ref={proxyDropdownRef}
                     style={proxyDropdownStyle}
-                    className="z-50 min-w-[168px] max-w-[78vw] overflow-y-auto rounded-xl border border-white/[0.14] bg-gradient-to-b from-[rgba(18,28,62,0.95)] via-[rgba(12,20,46,0.96)] to-[rgba(8,15,35,0.98)] py-1 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(186,230,253,0.18)]"
+                    className="z-50 min-w-[168px] max-w-[78vw] overflow-y-auto rounded-xl border border-white/[0.14] bg-gradient-to-b from-[rgba(20,24,36,0.88)] via-[rgba(14,17,26,0.88)] to-[rgba(9,11,18,0.90)] py-1 backdrop-blur-xl shadow-[0_14px_34px_-6px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(186,230,253,0.18)]"
                   >
                     <button
                       type="button"
@@ -804,7 +804,7 @@ function ConnectionRow({
               <label className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
                 Tài khoản
               </label>
-              <div className="rounded-lg border border-white/[0.12] bg-[rgba(14,22,48,0.78)] px-3 py-2 font-mono text-xs text-sky-100">
+              <div className="rounded-lg border border-white/[0.12] bg-white/[0.045] px-3 py-2 font-mono text-xs text-sky-100">
                 {displayName}
               </div>
             </div>
@@ -839,7 +839,7 @@ function ConnectionRow({
                   {showRawReason ? "Thu gọn" : "Xem chi tiết"}
                 </button>
               </div>
-              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-rose-400/30 bg-[rgba(12,18,40,0.90)] p-3 font-mono text-xs text-rose-300">
+              <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-rose-400/30 bg-[rgba(12,15,23,0.82)] p-3 font-mono text-xs text-rose-300">
                 {showRawReason
                   ? connection.lastError || validationReason
                   : "Vui lòng xác minh tài khoản để tiếp tục."}
@@ -868,7 +868,7 @@ function ConnectionRow({
               </div>
             )}
 
-            <div className="overflow-hidden rounded-lg border border-white/[0.11] bg-[rgba(14,22,48,0.78)]">
+            <div className="overflow-hidden rounded-lg border border-white/[0.11] bg-white/[0.045]">
               <button
                 type="button"
                 onClick={() => setShowQuickFix(!showQuickFix)}
@@ -884,7 +884,7 @@ function ConnectionRow({
               </button>
               {showQuickFix && (
                 <div className="flex flex-col gap-2 border-t border-white/[0.08] p-3 pt-2">
-                  <div className="flex items-center justify-between rounded border border-white/[0.10] bg-[rgba(10,16,36,0.88)] p-2 font-mono text-[11px]">
+                  <div className="flex items-center justify-between rounded border border-white/[0.10] bg-[rgba(12,15,23,0.82)] p-2 font-mono text-[11px]">
                     <code className="truncate text-sky-200">gcloud auth login --update-adc</code>
                     <Button
                       size="xs"

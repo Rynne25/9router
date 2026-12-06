@@ -9,13 +9,13 @@ export default function Drawer({
   title,
   children,
   width = "md",
-  className
+  className,
 }) {
   const widths = {
-    sm: "w-[400px]",
-    md: "w-[500px]",
-    lg: "w-[600px]",
-    xl: "w-[800px]",
+    sm: "w-[min(92vw,400px)]",
+    md: "w-[min(92vw,500px)]",
+    lg: "w-[min(94vw,620px)]",
+    xl: "w-[min(95vw,820px)]",
     full: "w-full",
   };
 
@@ -25,7 +25,9 @@ export default function Drawer({
     } else {
       document.body.style.overflow = "";
     }
-    return () => { document.body.style.overflow = ""; };
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -39,41 +41,40 @@ export default function Drawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50">
-      {/* Overlay */}
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-[85]">
       <div
-        className="absolute inset-0 bg-black/50 backdrop-blur-[2px] fade-in cursor-pointer"
+        className="absolute inset-0 bg-black/70 backdrop-blur-sm animate-fadeIn cursor-pointer"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Drawer panel */}
-      <div className={cn(
-        "absolute right-0 top-0 h-full bg-surface flex flex-col",
-        "shadow-[var(--shadow-elev)]",
-        "slide-in-right",
-        "border-l border-border-subtle",
-        widths[width] || widths.md,
-        className
-      )}>
-        {/* Header */}
-        <div className="flex items-center justify-between p-6 border-b border-border-subtle flex-shrink-0">
-          <div className="flex items-center gap-3">
-            {title && (
-              <h2 className="text-lg font-semibold text-text-main">{title}</h2>
-            )}
-          </div>
+      <div
+        className={cn(
+          "absolute right-0 top-0 h-full glass-elevated flex flex-col animate-slideInRight",
+          "border-l border-white/[0.11]",
+          widths[width] || widths.md,
+          className
+        )}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08] shrink-0">
+          {title ? (
+            <h2 className="text-base font-semibold text-text-main tracking-tight truncate">
+              {title}
+            </h2>
+          ) : (
+            <span />
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-[10px] text-text-muted hover:bg-surface-2 hover:text-text-main transition-colors"
+            aria-label="Đóng"
+            className="flex size-8 items-center justify-center rounded-lg text-text-muted hover:bg-white/[0.08] hover:text-text-main transition-colors"
           >
-            <span className="material-symbols-outlined text-[20px]">close</span>
+            <span className="material-symbols-outlined text-[18px]">close</span>
           </button>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
           {children}
         </div>
       </div>

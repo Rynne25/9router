@@ -1,6 +1,5 @@
 import { Button, Input } from "@/shared/components";
 import Modal from "@/shared/components/Modal";
-import { LOCALE_FLAGS } from "@/shared/constants/locales";
 
 export default function LocalModeCard({
   locale,
@@ -114,7 +113,13 @@ export default function LocalModeCard({
                 <p className="text-xs text-slate-400">Chọn ngôn ngữ hiển thị cho hệ thống</p>
               </div>
             </div>
-            <span className="text-2xl">{LOCALE_FLAGS[locale] || "🌐"}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.06] px-2.5 py-1 font-mono text-xs font-medium text-text-main shrink-0">
+              <span>{(locale || "vi").toUpperCase()}</span>
+              <span className="text-text-subtle">·</span>
+              <span className="font-sans">
+                {locale === "en" ? "English" : "Tiếng Việt"}
+              </span>
+            </span>
           </button>
         </div>
       </section>

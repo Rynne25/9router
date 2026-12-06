@@ -71,14 +71,29 @@ async function trySqlJs() {
  * @param {object} adapter
  * @returns {object} adapter with NUL-safe run/get/all
  */
+const TELEMETRY_SQL_RE = /^\s*(?:INSERT|UPDATE|DELETE)\s+(?:OR\s+\w+\s+)?(?:INTO\s+|FROM\s+)?(?:usageHistory|usageDaily|requestDetails|errorEvents|watchdogReports)\b/i;
+
 function withNullByteSafeParams(adapter) {
   const clean = (params) => (Array.isArray(params) ? params.map(stripNullBytes) : params);
-  return {
+  const wrapped = {
     ...adapter,
-    run: (sql, params = []) => adapter.run(sql, clean(params)),
+    _configEpoch: 0,
+    run: (sql, params = []) => {
+      const res = adapter.run(sql, clean(params));
+      if (!TELEMETRY_SQL_RE.test(String(sql || ""))) {
+        wrapped._configEpoch++;
+      }
+      return res;
+    },
+    transaction: (fn) => {
+      const res = adapter.transaction(fn);
+      wrapped._configEpoch++;
+      return res;
+    },
     get: (sql, params = []) => adapter.get(sql, clean(params)),
     all: (sql, params = []) => adapter.all(sql, clean(params)),
   };
+  return wrapped;
 }
 
 async function initAdapter() {

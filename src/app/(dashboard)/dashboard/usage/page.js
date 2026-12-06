@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import { useSearchParams, useRouter } from "next/navigation";
 import { CardSkeleton } from "@/shared/components/Loading";
 import SegmentedControl from "@/shared/components/SegmentedControl";
-import MagneticButton from "@/shared/components/hud/MagneticButton";
 import UsageStats from "@/shared/components/UsageStats";
 
 const RequestLogger = dynamic(() => import("@/shared/components/RequestLogger"), {
@@ -55,63 +54,50 @@ function UsageContent() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5 px-1 sm:px-0">
-      {/* V25 Obsidian Carbon Telemetry Hero Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 sm:p-5">
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300">
-                <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Trực tiếp
-              </span>
-            </div>
-
-            <h1 className="mt-1.5 text-xl font-bold tracking-tight text-slate-50 sm:text-2xl">
-              Thống kê Lưu lượng
-            </h1>
+    <div className="flex min-w-0 flex-col gap-5">
+      {/* Unified Smoked Glass Telemetry Control Strip */}
+      <section className="glass-surface rounded-2xl px-4 py-3.5 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/12 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-300">
+              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Trực tiếp
+            </span>
+            <SegmentedControl
+              options={[
+                { value: "overview", label: "Tổng quan (Telemetry)" },
+                { value: "details", label: "Chi tiết Request" },
+              ]}
+              value={activeTab}
+              onChange={handleTabChange}
+              size="sm"
+            />
           </div>
 
-          {/* Global Period Selector when in Overview tab */}
           {activeTab === "overview" && (
-            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#1c1d24] p-1 self-start sm:self-auto shrink-0">
+            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-xl glass-well p-1 shrink-0">
               {PERIODS.map((p) => {
                 const isActive = period === p.value;
                 return (
-                  <MagneticButton key={p.value} strength={4}>
-                    <button
-                      type="button"
-                      data-cursor-target="true"
-                      aria-pressed={isActive}
-                      onClick={() => setPeriod(p.value)}
-                      className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                        isActive
-                          ? "bg-[#4f7cff] text-white"
-                          : "text-slate-400 hover:bg-white/[0.06] hover:text-slate-100"
-                      }`}
-                    >
-                      {p.label}
-                    </button>
-                  </MagneticButton>
+                  <button
+                    key={p.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setPeriod(p.value)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-white/[0.12] text-text-main border border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
+                        : "border border-transparent text-text-muted hover:bg-white/[0.05] hover:text-text-main"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
                 );
               })}
             </div>
           )}
         </div>
       </section>
-
-      {/* Main Tab Navigation */}
-      <div className="flex items-center justify-between gap-3">
-        <SegmentedControl
-          options={[
-            { value: "overview", label: "Tổng quan (Telemetry)" },
-            { value: "details", label: "Chi tiết Request" },
-          ]}
-          value={activeTab}
-          onChange={handleTabChange}
-          className="w-full sm:w-auto"
-        />
-      </div>
 
       {/* Tab Panels */}
       {activeTab === "overview" && (

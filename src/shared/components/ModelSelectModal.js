@@ -153,23 +153,31 @@ export default function ModelSelectModal({
     setSearchQuery("");
   }, [onClose]);
 
-  const handleSelectAllVisible = useCallback(() => {
-    if (visibleUnadded.length === 0) return;
-    if (onSelectBatch) {
-      onSelectBatch(visibleUnadded);
-    } else {
-      visibleUnadded.forEach((model) => onSelect(model));
-    }
-  }, [visibleUnadded, onSelectBatch, onSelect]);
+  const handleSelectAllVisible = useCallback(
+    (overrideModels) => {
+      const target = Array.isArray(overrideModels) ? overrideModels : visibleUnadded;
+      if (target.length === 0) return;
+      if (onSelectBatch) {
+        onSelectBatch(target);
+      } else {
+        target.forEach((model) => onSelect(model));
+      }
+    },
+    [visibleUnadded, onSelectBatch, onSelect]
+  );
 
-  const handleDeselectAllVisible = useCallback(() => {
-    if (visibleAdded.length === 0) return;
-    if (onDeselectBatch) {
-      onDeselectBatch(visibleAdded);
-    } else if (onDeselect) {
-      visibleAdded.forEach((model) => onDeselect(model));
-    }
-  }, [visibleAdded, onDeselectBatch, onDeselect]);
+  const handleDeselectAllVisible = useCallback(
+    (overrideModels) => {
+      const target = Array.isArray(overrideModels) ? overrideModels : visibleAdded;
+      if (target.length === 0) return;
+      if (onDeselectBatch) {
+        onDeselectBatch(target);
+      } else if (onDeselect) {
+        target.forEach((model) => onDeselect(model));
+      }
+    },
+    [visibleAdded, onDeselectBatch, onDeselect]
+  );
 
   const handleSelect = useCallback(
     (model) => {

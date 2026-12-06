@@ -57,10 +57,10 @@ const HEADROOM_CACHE_KEY = "/api/headroom/status";
 const TOKEN_SAVER_STATS_KEY = "/api/token-saver/stats?period=7d&limit=10";
 
 const PRIMARY_CARD_CLASS =
-  "v25-bento relative overflow-hidden rounded-[22px]";
+  "glass-surface relative overflow-hidden rounded-2xl";
 
 const NESTED_WELL_CLASS =
-  "v25-well";
+  "glass-well";
 
 const DEFAULT_MITM_STATUS = {
   running: false,
@@ -210,11 +210,11 @@ function PrismaticSheen() {
 }
 
 const LED_TONES = {
-  emerald: "bg-emerald-400",
-  amber: "bg-amber-400",
+  emerald: "bg-violet-400",
+  amber: "bg-fuchsia-400",
   rose: "bg-rose-400",
-  sky: "bg-[#4f7cff]",
-  indigo: "bg-[#4f7cff]",
+  sky: "bg-blue-400",
+  indigo: "bg-violet-400",
   off: "bg-zinc-500",
 };
 
@@ -250,10 +250,10 @@ const SapphireButton = memo(function SapphireButton({
       className={cn(
         "inline-flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors duration-150 select-none",
         tone === "primary"
-          ? "border-[#6b93ff]/40 bg-[#4f7cff] text-white hover:bg-[#628bff]"
+          ? "border-violet-300/25 bg-gradient-to-b from-[#7265db] to-[#594ec2] text-white hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
           : tone === "emerald"
-            ? "border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/22"
-            : "border-white/[0.09] bg-white/[0.05] text-zinc-200 hover:border-white/[0.18] hover:text-white",
+            ? "border-violet-300/24 bg-violet-500/[0.14] text-violet-100 hover:bg-violet-500/22"
+            : "border-white/[0.09] bg-white/[0.045] text-zinc-200 hover:border-violet-300/25 hover:text-white",
         isDisabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
         className
       )}
@@ -291,7 +291,7 @@ const TierChip = memo(function TierChip({ tier, label }) {
 
 /**
  * 8-cell Thermal Fuel-Cell micro-bar (v0.5.148 Luminous Sapphire standard).
- * Empty cells: bg-[rgba(16,26,56,0.80)] border border-white/[0.08] (NEVER flat black).
+ * Empty cells: bg-white/[0.045] border border-white/[0.08] (NEVER flat black).
  */
 const CompactFuelCell = memo(function CompactFuelCell({
   label,
@@ -306,17 +306,17 @@ const CompactFuelCell = memo(function CompactFuelCell({
 
   const activeCellClass =
     clamped >= 50
-      ? "bg-emerald-300/85 shadow-[0_0_6px_rgba(52,211,153,0.4)]"
+      ? "bg-violet-400/75"
       : clamped >= 20
-        ? "bg-amber-300/85 shadow-[0_0_6px_rgba(251,191,36,0.4)]"
-        : "bg-rose-300/85 shadow-[0_0_6px_rgba(251,113,133,0.4)]";
+        ? "bg-indigo-300/70"
+        : "bg-rose-400/75";
 
   const textTone = !hasPct
     ? "text-slate-400"
     : clamped >= 50
-      ? "text-emerald-200"
+      ? "text-violet-200"
       : clamped >= 20
-        ? "text-amber-200"
+        ? "text-indigo-200"
         : "text-rose-200";
 
   return (
@@ -328,7 +328,7 @@ const CompactFuelCell = memo(function CompactFuelCell({
         {label}
       </span>
       <div
-        className="inline-flex items-center gap-[2px] rounded border border-white/[0.08] bg-[rgba(12,20,44,0.72)] px-1 py-0.5"
+        className="inline-flex items-center gap-[2px] rounded border border-white/[0.08] bg-white/[0.045] px-1 py-0.5"
         role="meter"
         aria-label={`${label} Quota`}
         aria-valuemin={0}
@@ -346,7 +346,7 @@ const CompactFuelCell = memo(function CompactFuelCell({
                   ? "animate-pulse bg-sky-400/25"
                   : isLit
                     ? activeCellClass
-                    : "bg-[rgba(16,26,56,0.80)] border border-white/[0.08]"
+                    : "bg-white/[0.045] border border-white/[0.08]"
               )}
             />
           );
@@ -361,40 +361,40 @@ const CompactFuelCell = memo(function CompactFuelCell({
 
 const STAGE_THEMES = {
   rtkEnabled: {
-    edge: "border-l-2 border-l-emerald-400/75",
-    iconActive: "border-emerald-300/30 bg-emerald-400/14 text-emerald-200",
-    iconIdle: "border-emerald-400/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-emerald-300/25 bg-emerald-400/10 text-emerald-200",
+    edge: "border-l-2 border-l-violet-400/45",
+    iconActive: "border-violet-300/22 bg-violet-400/[0.11] text-violet-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-violet-300/22 bg-violet-400/[0.09] text-violet-200",
   },
   toonEnabled: {
-    edge: "border-l-2 border-l-sky-400/75",
-    iconActive: "border-sky-300/30 bg-sky-400/14 text-sky-200",
-    iconIdle: "border-sky-400/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-sky-300/25 bg-sky-400/10 text-sky-200",
+    edge: "border-l-2 border-l-blue-400/45",
+    iconActive: "border-blue-300/22 bg-blue-400/[0.11] text-blue-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-blue-300/22 bg-blue-400/[0.09] text-blue-200",
   },
   toolDedupEnabled: {
-    edge: "border-l-2 border-l-indigo-400/75",
-    iconActive: "border-indigo-300/30 bg-indigo-400/14 text-indigo-200",
-    iconIdle: "border-indigo-400/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-indigo-300/25 bg-indigo-400/10 text-indigo-200",
+    edge: "border-l-2 border-l-indigo-400/45",
+    iconActive: "border-indigo-300/22 bg-indigo-400/[0.11] text-indigo-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-indigo-300/22 bg-indigo-400/[0.09] text-indigo-200",
   },
   headroomEnabled: {
-    edge: "border-l-2 border-l-violet-400/75",
-    iconActive: "border-violet-300/30 bg-violet-400/14 text-violet-200",
-    iconIdle: "border-violet-400/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-violet-300/25 bg-violet-400/10 text-violet-200",
+    edge: "border-l-2 border-l-violet-400/45",
+    iconActive: "border-violet-300/22 bg-violet-400/[0.11] text-violet-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-violet-300/22 bg-violet-400/[0.09] text-violet-200",
   },
   cavemanEnabled: {
-    edge: "border-l-2 border-l-amber-300/75",
-    iconActive: "border-amber-300/30 bg-amber-400/14 text-amber-200",
-    iconIdle: "border-sky-300/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-amber-300/25 bg-amber-400/10 text-amber-200",
+    edge: "border-l-2 border-l-indigo-400/45",
+    iconActive: "border-indigo-300/22 bg-indigo-400/[0.11] text-indigo-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-indigo-300/22 bg-indigo-400/[0.09] text-indigo-200",
   },
   ponytailEnabled: {
-    edge: "border-l-2 border-l-teal-400/75",
-    iconActive: "border-teal-300/30 bg-teal-400/14 text-teal-200",
-    iconIdle: "border-teal-400/18 bg-[rgba(14,26,54,0.72)] text-slate-400",
-    pillActive: "border-teal-300/25 bg-teal-400/10 text-teal-200",
+    edge: "border-l-2 border-l-blue-400/45",
+    iconActive: "border-blue-300/22 bg-blue-400/[0.11] text-blue-200",
+    iconIdle: "border-white/[0.08] bg-white/[0.04] text-text-subtle",
+    pillActive: "border-blue-300/22 bg-blue-400/[0.09] text-blue-200",
   },
 };
 
@@ -413,7 +413,7 @@ const CompressionStageRow = memo(function CompressionStageRow({
   return (
     <div
       className={cn(
-        "relative flex items-center justify-between gap-2 rounded-2xl border px-3 py-2.5 transition-colors duration-150 min-w-0",
+        "relative flex items-center justify-between gap-1.5 rounded-2xl border px-2.5 py-2 transition-colors duration-150 min-w-0",
         NESTED_WELL_CLASS,
         warn
           ? "border-rose-500/35"
@@ -422,28 +422,28 @@ const CompressionStageRow = memo(function CompressionStageRow({
             : "opacity-85 hover:opacity-100"
       )}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center gap-1.5 min-w-0 flex-1">
         <span
           className={cn(
-            "flex size-7 shrink-0 items-center justify-center rounded-xl border transition-colors",
+            "flex size-6.5 shrink-0 items-center justify-center rounded-lg border transition-colors",
             checked
-              ? "border-[#4f7cff]/40 bg-[#4f7cff]/15 text-[#9cb7ff]"
+              ? "border-[#6c93ff]/40 bg-[#6c93ff]/15 text-[#9cb7ff]"
               : "border-white/[0.08] bg-white/[0.04] text-zinc-400"
           )}
         >
-          <span className="material-symbols-outlined text-[15px]">{icon}</span>
+          <span className="material-symbols-outlined text-[14px]">{icon}</span>
         </span>
-        <div className="min-w-0 flex items-center gap-1.5" data-i18n-skip="true">
-          <span className="text-xs font-semibold text-zinc-100 truncate">{name}</span>
+        <div className="min-w-0 flex items-center gap-1" data-i18n-skip="true">
+          <span className="text-[11.5px] font-semibold text-text-main truncate">{name}</span>
           <V25TooltipIcon text={subtitle ? `${code}: ${subtitle}` : code} />
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {badgeText ? (
           <span
             className={cn(
-              "hidden sm:inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium tabular-nums whitespace-nowrap",
+              "hidden sm:inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums whitespace-nowrap",
               warn
                 ? "border-rose-500/30 bg-rose-500/12 text-rose-300"
                 : checked
@@ -584,7 +584,7 @@ const FleetRosterRow = memo(function FleetRosterRow({
             title="Làm nóng nhanh tài khoản này"
             aria-label={`Warmup ${row.label}`}
             className={cn(
-              "inline-flex size-6.5 items-center justify-center rounded-lg border border-white/[0.10] bg-[rgba(18,28,62,0.72)] text-slate-300 hover:border-amber-300/40 hover:text-amber-200 transition-colors cursor-pointer",
+              "inline-flex size-6.5 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.045] text-slate-300 hover:border-amber-300/40 hover:text-amber-200 transition-colors cursor-pointer",
               warmingUp && "opacity-50 cursor-not-allowed"
             )}
           >
@@ -606,7 +606,7 @@ const FleetRosterRow = memo(function FleetRosterRow({
             title="Đồng bộ lại Quota của tài khoản này"
             aria-label={`Làm mới quota ${row.label}`}
             className={cn(
-              "inline-flex size-6.5 items-center justify-center rounded-lg border border-white/[0.10] bg-[rgba(18,28,62,0.72)] text-slate-300 hover:border-sky-300/40 hover:text-sky-200 transition-colors cursor-pointer",
+              "inline-flex size-6.5 items-center justify-center rounded-lg border border-white/[0.10] bg-white/[0.045] text-slate-300 hover:border-sky-300/40 hover:text-sky-200 transition-colors cursor-pointer",
               (refreshing || row.loading) && "opacity-50 cursor-not-allowed"
             )}
           >
@@ -1562,7 +1562,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
         name: "Dedup SHA",
         subtitle: `Chế độ ${savers.toolDedupMode === "recency" ? "Recency" : "Cache-Safe"} bảo toàn bộ đệm`,
         icon: "content_copy",
-        badgeText: savers.toolDedupEnabled ? fmtLayerSaved("dedup", "Cache-Safe") : "Tắt",
+        badgeText: savers.toolDedupEnabled ? fmtLayerSaved("dedup", "An toàn") : "Tắt",
       },
       {
         key: "headroomEnabled",
@@ -1578,7 +1578,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
           ? ":8787 On"
           : savers.headroomEnabled
             ? "Chờ"
-            : "Off",
+            : "Tắt",
         warn: savers.headroomEnabled && !headroomStatus?.running,
       },
       {
@@ -1962,12 +1962,12 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                         ? fmtCompact(savedTokensTotal)
                         : `${armedCount}/6`}
                     </span>
-                    <span className="rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-100">
+                    <span className="rounded-full bg-white/[0.06] border border-white/[0.11] px-2.5 py-0.5 font-mono text-[10px] font-medium text-violet-200">
                       {armedCount}/6 tầng
                     </span>
                   </div>
                 </div>
-                <V25Sparkline color="#6ee7b7" width={92} height={30} />
+                <V25Sparkline color="#9f8df5" width={92} height={30} />
               </div>
 
               <div className="grid grid-cols-3 gap-2">
@@ -1994,7 +1994,9 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                 <div className="v25-well rounded-2xl px-2.5 py-2 flex flex-col">
                   <span className="font-mono text-sm font-bold text-white tabular-nums">
                     {streamTelemetry.avgLatencyMs !== null
-                      ? `${streamTelemetry.avgLatencyMs}ms`
+                      ? streamTelemetry.avgLatencyMs >= 1000
+                        ? `${(streamTelemetry.avgLatencyMs / 1000).toFixed(1)}s`
+                        : `${streamTelemetry.avgLatencyMs}ms`
                       : telemetrySummary.activeProviderConnectionsCount}
                   </span>
                   <span className="text-[10px] text-white/65">
@@ -2058,7 +2060,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                   disabled={headroomBusy}
                   className="text-[11px] text-white/75 hover:text-white cursor-pointer"
                 >
-                  Sidecar {headroomStatus?.running ? ":8787 On" : ":8787 Off"}
+                  Sidecar :8787 {headroomStatus?.running ? "Bật" : "Tắt"}
                 </button>
               </div>
             </div>
@@ -2121,7 +2123,7 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Compact Filter Pills */}
-            <div className="inline-flex items-center rounded-full border border-white/[0.08] bg-[#101116] p-0.5 text-[11px]">
+            <div className="inline-flex items-center rounded-xl glass-well p-0.5 text-[11px]">
               {[
                 { id: "all", label: `Tất cả (${fleetRows.length})` },
                 { id: "healthy", label: "Sẵn sàng" },
@@ -2131,14 +2133,13 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
                   key={tab.id}
                   type="button"
                   onClick={() => {
-                    safePlaySound("click");
                     startTransition(() => setRosterFilter(tab.id));
                   }}
                   className={cn(
-                    "rounded-full px-2.5 py-1 font-medium transition-colors cursor-pointer whitespace-nowrap",
+                    "rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer whitespace-nowrap",
                     rosterFilter === tab.id
-                      ? "bg-[#4f7cff] text-white"
-                      : "text-zinc-400 hover:text-zinc-100"
+                      ? "bg-white/[0.12] text-text-main border border-white/[0.14]"
+                      : "border border-transparent text-text-muted hover:text-text-main"
                   )}
                 >
                   {tab.label}
@@ -2166,9 +2167,9 @@ export default function AntigravityCommandCenter({ machineId = "" }) {
         >
           {poolTotal > 0 ? (
             <>
-              {healthyWidthPct > 0 ? <div style={{ width: `${healthyWidthPct}%` }} className="h-full bg-emerald-400 transition-all duration-300" /> : null}
-              {lowWidthPct > 0 ? <div style={{ width: `${lowWidthPct}%` }} className="h-full bg-amber-400 transition-all duration-300" /> : null}
-              {exhaustedWidthPct > 0 ? <div style={{ width: `${exhaustedWidthPct}%` }} className="h-full bg-rose-400 transition-all duration-300" /> : null}
+              {healthyWidthPct > 0 ? <div style={{ width: `${healthyWidthPct}%` }} className="h-full bg-violet-400/80 transition-all duration-300" /> : null}
+              {lowWidthPct > 0 ? <div style={{ width: `${lowWidthPct}%` }} className="h-full bg-indigo-400/70 transition-all duration-300" /> : null}
+              {exhaustedWidthPct > 0 ? <div style={{ width: `${exhaustedWidthPct}%` }} className="h-full bg-rose-400/80 transition-all duration-300" /> : null}
               {disabledWidthPct > 0 ? <div style={{ width: `${disabledWidthPct}%` }} className="h-full bg-white/15 transition-all duration-300" /> : null}
             </>
           ) : (

@@ -350,7 +350,7 @@ export default function ConsoleLogClient() {
                   <span
                     className={`relative inline-flex size-2 rounded-full ${
                       connected
-                        ? "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                        ? "bg-emerald-400 shadow-[0_0_8px_rgba(168,85,247,0.9)]"
                         : "bg-rose-400"
                     }`}
                   />
@@ -358,9 +358,9 @@ export default function ConsoleLogClient() {
                 <span className="hidden sm:inline-flex items-center rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider text-sky-300">
                   Console Stream
                 </span>
-                <h1 className="text-sm sm:text-base font-bold text-slate-50 tracking-tight">
-                  Nhật ký Console
-                </h1>
+                <h2 className="text-sm sm:text-base font-semibold text-text-main tracking-tight">
+                  Luồng Console trực tiếp
+                </h2>
               </div>
 
               <span

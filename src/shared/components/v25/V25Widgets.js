@@ -70,10 +70,9 @@ export const V25ArcGauge = memo(function V25ArcGauge({
       >
         <defs>
           <linearGradient id={gradId} x1="0%" y1="50%" x2="100%" y2="30%">
-            <stop offset="0%" stopColor="#38bdf8" />
-            <stop offset="42%" stopColor="#7dd3fc" />
-            <stop offset="76%" stopColor="#fbbf24" />
-            <stop offset="100%" stopColor="#f59e0b" />
+            <stop offset="0%" stopColor="#60a5fa" />
+            <stop offset="48%" stopColor="#818cf8" />
+            <stop offset="100%" stopColor="#a78bfa" />
           </linearGradient>
         </defs>
 
@@ -114,7 +113,7 @@ export const V25ArcGauge = memo(function V25ArcGauge({
             fill="#ffffff"
             style={{ filter: "drop-shadow(0 2px 6px rgba(15,23,42,0.35))" }}
           />
-          <circle r="3" fill="#2563eb" />
+          <circle r="3" fill="#7c6ae6" />
         </g>
 
         {/* Bottom-left & bottom-right scale labels */}
@@ -137,7 +136,7 @@ export const V25ArcGauge = memo(function V25ArcGauge({
       </svg>
 
       {/* Center metric stack */}
-      <div className="pointer-events-none absolute inset-x-0 top-[23%] flex flex-col items-center text-center">
+      <div className="pointer-events-none absolute inset-x-0 top-[30%] flex flex-col items-center text-center">
         <span className="text-[9.5px] font-semibold uppercase tracking-[0.14em] text-text-muted">
           {label}
         </span>
@@ -151,7 +150,7 @@ export const V25ArcGauge = memo(function V25ArcGauge({
           </span>
         ) : null}
         {badge ? (
-          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] max-w-[148px] truncate">
+          <span className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-violet-300/22 bg-violet-400/[0.10] px-2.5 py-0.5 text-[10px] font-medium text-violet-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] max-w-[148px] truncate">
             <span>{badge}</span>
           </span>
         ) : null}

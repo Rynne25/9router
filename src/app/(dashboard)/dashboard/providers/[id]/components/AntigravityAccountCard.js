@@ -108,7 +108,7 @@ export function ThermalFuelCellBar({
   const activeCells = hasPct ? Math.round((clamped / 100) * TOTAL_CELLS) : 0;
 
   const getCellColor = (pct) => {
-    if (pct >= 50) return "bg-emerald-300/80 shadow-[0_0_8px_rgba(52,211,153,0.45)]";
+    if (pct >= 50) return "bg-emerald-300/80 shadow-[0_0_8px_rgba(168,85,247,0.45)]";
     if (pct >= 20) return "bg-amber-300/80 shadow-[0_0_8px_rgba(251,191,36,0.45)]";
     return "bg-rose-300/85 shadow-[0_0_8px_rgba(251,113,133,0.45)]";
   };
@@ -133,7 +133,7 @@ export function ThermalFuelCellBar({
         </span>
       )}
       <div
-        className="inline-flex w-fit items-center gap-[2px] rounded border border-white/[0.08] bg-[rgba(12,20,44,0.70)] px-1 py-0.5"
+        className="inline-flex w-fit items-center gap-[2px] rounded border border-white/[0.08] bg-white/[0.045] px-1 py-0.5"
         role="meter"
         aria-label={`${label} Fuel-Cell`}
         aria-valuemin={0}
@@ -151,7 +151,7 @@ export function ThermalFuelCellBar({
                   ? "animate-pulse bg-sky-400/20"
                   : isActive
                     ? getCellColor(clamped)
-                    : "bg-[rgba(16,26,56,0.80)] border border-white/[0.08]"
+                    : "bg-white/[0.045] border border-white/[0.08]"
               )}
             />
           );
@@ -565,7 +565,7 @@ function AntigravityAccountCard({
       <div
         ref={proxyDropdownRef}
         style={proxyDropdownStyle}
-        className="z-50 min-w-[172px] max-w-[78vw] overflow-y-auto rounded-xl border border-white/[0.12] bg-[rgba(12,20,46,0.96)] py-1 shadow-[0_12px_36px_rgba(0,0,0,0.6)] backdrop-blur-xl"
+        className="z-50 min-w-[172px] max-w-[78vw] overflow-y-auto rounded-xl border border-white/[0.12] bg-[rgba(12,15,23,0.82)] py-1 shadow-[0_12px_36px_rgba(0,0,0,0.6)] backdrop-blur-xl"
       >
         <button
           type="button"
@@ -612,7 +612,7 @@ function AntigravityAccountCard({
           <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Tài khoản
           </label>
-          <div className="rounded-lg border border-white/[0.10] bg-[rgba(10,16,38,0.85)] px-3 py-2 font-mono text-xs text-slate-100">
+          <div className="rounded-lg border border-white/[0.10] bg-white/[0.045] px-3 py-2 font-mono text-xs text-slate-100">
             {displayName}
           </div>
         </div>
@@ -647,7 +647,7 @@ function AntigravityAccountCard({
               {showRawReason ? "Thu gọn" : "Xem chi tiết"}
             </button>
           </div>
-          <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-rose-300/25 bg-[rgba(12,20,44,0.90)] p-3 font-mono text-xs text-rose-200/90">
+          <div className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-rose-300/25 bg-[rgba(12,15,23,0.82)] p-3 font-mono text-xs text-rose-200/90">
             {showRawReason
               ? connection.lastError || validationReason
               : "Vui lòng xác minh tài khoản để tiếp tục."}
@@ -676,7 +676,7 @@ function AntigravityAccountCard({
           </div>
         )}
 
-        <div className="overflow-hidden rounded-lg border border-white/[0.10] bg-[rgba(10,16,38,0.80)]">
+        <div className="overflow-hidden rounded-lg border border-white/[0.10] bg-white/[0.045]">
           <button
             type="button"
             onClick={() => setShowQuickFix(!showQuickFix)}
@@ -692,7 +692,7 @@ function AntigravityAccountCard({
           </button>
           {showQuickFix && (
             <div className="flex flex-col gap-2 border-t border-white/[0.07] p-3 pt-2">
-              <div className="flex items-center justify-between rounded border border-white/[0.10] bg-[rgba(8,14,32,0.85)] p-2 font-mono text-[11px]">
+              <div className="flex items-center justify-between rounded border border-white/[0.10] bg-white/[0.045] p-2 font-mono text-[11px]">
                 <code className="truncate text-sky-200/90">gcloud auth login --update-adc</code>
                 <Button
                   size="xs"
@@ -806,7 +806,7 @@ function AntigravityAccountCard({
     return (
       <tr
         className={cn(
-          "group border-b border-white/[0.06] text-xs transition-colors even:bg-[rgba(14,23,50,0.45)] odd:bg-[rgba(9,16,36,0.55)] hover:bg-sky-500/[0.12]",
+          "group border-b border-white/[0.06] text-xs transition-colors even:bg-white/[0.045] odd:bg-white/[0.045] hover:bg-sky-500/[0.12]",
           connection.isActive === false && "opacity-55",
           isSelected && "bg-sky-500/[0.10] border-l-2 border-l-sky-400"
         )}
@@ -1105,7 +1105,7 @@ function AntigravityAccountCard({
   return (
     <article
       className={cn(
-        "group relative flex min-w-0 flex-col justify-between rounded-xl bg-gradient-to-b from-[rgba(18,28,62,0.75)] via-[rgba(12,20,46,0.80)] to-[rgba(8,15,35,0.90)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.14)] hover:border-sky-300/35 hover:shadow-[0_12px_36px_-6px_rgba(56,189,248,0.18)] transition-all p-3.5 pl-4 backdrop-blur-md transform-gpu isolate",
+        "group relative flex min-w-0 flex-col justify-between rounded-xl bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] border border-white/[0.11] shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.14)] hover:border-sky-300/35 hover:shadow-[0_12px_36px_-6px_rgba(56,189,248,0.18)] transition-all p-3.5 pl-4 backdrop-blur-md transform-gpu isolate",
         foilStyle.cardGlow,
         connection.isActive === false && "opacity-55",
         isSelected && "border-sky-300/40 bg-sky-400/[0.12] ring-1 ring-sky-300/30",

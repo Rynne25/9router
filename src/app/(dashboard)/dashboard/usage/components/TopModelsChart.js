@@ -13,7 +13,7 @@ import {
 const PALETTE = [
   { fill: "#38BDF8", gradient: "from-sky-400 to-indigo-500" },
   { fill: "#6366F1", gradient: "from-indigo-400 to-violet-500" },
-  { fill: "#34D399", gradient: "from-emerald-400 to-teal-500" },
+  { fill: "#a855f7", gradient: "from-emerald-400 to-teal-500" },
   { fill: "#FBBF24", gradient: "from-amber-400 to-orange-500" },
   { fill: "#FB7185", gradient: "from-rose-400 to-pink-500" },
   { fill: "#A78BFA", gradient: "from-violet-400 to-fuchsia-500" },

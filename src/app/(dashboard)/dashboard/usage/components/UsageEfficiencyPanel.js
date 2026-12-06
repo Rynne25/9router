@@ -26,7 +26,7 @@ function getThermalTone(value, maxVal) {
   }
   const ratio = value / maxVal;
   if (ratio >= 0.75) {
-    return "bg-gradient-to-t from-cyan-400 to-emerald-400 border border-emerald-300/60 shadow-[0_0_10px_rgba(52,211,153,0.45)]";
+    return "bg-gradient-to-t from-cyan-400 to-emerald-400 border border-emerald-300/60 shadow-[0_0_10px_rgba(168,85,247,0.45)]";
   }
   if (ratio >= 0.35) {
     return "bg-indigo-500/75 border border-indigo-400/50";

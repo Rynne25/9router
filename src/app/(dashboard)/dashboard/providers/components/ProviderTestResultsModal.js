@@ -112,7 +112,7 @@ export default function ProviderTestResultsModal({ results, onClose }) {
         className="glass-panel-elevated relative rounded-2xl w-full max-w-[600px] max-h-[86vh] sm:max-h-[80vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#0b1224]/85 backdrop-blur-xl rounded-t-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3.5 border-b border-white/10 bg-[#0d1018]/85 backdrop-blur-xl rounded-t-2xl">
           <h3 className="text-sm font-semibold text-text-main">Kết quả kiểm tra kết nối</h3>
           <button
             type="button"

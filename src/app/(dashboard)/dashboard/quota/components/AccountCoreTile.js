@@ -24,7 +24,7 @@ function FamilyMetricCard({ label, accent, pct, fiveHourPct, weeklyPct, resetLab
   const hasWeekly = weeklyPct !== undefined && weeklyPct !== null;
 
   return (
-    <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-[rgba(14,22,48,0.75)] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(186,230,253,0.08)] min-w-0">
+    <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-white/[0.045] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(186,230,253,0.08)] min-w-0">
       <MiniFamilyArc
         label={label}
         pct={pct}
@@ -93,10 +93,10 @@ const AccountCoreTile = memo(function AccountCoreTile({
       onClick={() => onSelect(conn.id)}
       className={`group relative rounded-2xl border p-3 text-left transition-all duration-200 cursor-pointer overflow-hidden transform-gpu isolate ${
         selected
-          ? "border-sky-300/55 bg-gradient-to-b from-sky-500/[0.14] via-[rgba(14,24,54,0.85)] to-[rgba(9,16,38,0.92)] shadow-[0_12px_30px_-6px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(186,230,253,0.24)] ring-1 ring-sky-300/40"
+          ? "border-sky-300/55 bg-gradient-to-b from-sky-500/[0.14] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] shadow-[0_12px_30px_-6px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(186,230,253,0.24)] ring-1 ring-sky-300/40"
           : locked403
-            ? "bg-gradient-to-b from-[rgba(36,16,32,0.72)] via-[rgba(18,16,38,0.86)] to-[rgba(10,14,32,0.94)] border-rose-400/35 hover:border-rose-300/60 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(253,164,175,0.12)]"
-            : "bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] border-white/[0.10] hover:border-sky-300/35 hover:from-[rgba(22,34,74,0.84)] hover:via-[rgba(14,24,52,0.88)] hover:to-[rgba(10,18,40,0.94)] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.14)]"
+            ? "bg-gradient-to-b from-[rgba(36,16,32,0.72)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] border-rose-400/35 hover:border-rose-300/60 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(253,164,175,0.12)]"
+            : "bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] border-white/[0.10] hover:border-sky-300/35 hover:from-[rgba(28,33,48,0.66)] hover:via-[rgba(18,22,34,0.62)] hover:to-[rgba(12,15,23,0.70)] shadow-[0_10px_28px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.14)] backdrop-blur-xl"
       } ${!isActive ? "opacity-75" : ""}`}
       title={`${getConnectionLabel(conn) || conn.id}${locked403 ? ` · ${locked403.summary}` : ""} · Bấm để xem chi tiết`}
     >
@@ -161,7 +161,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
         {/* Body: Dual Mini-Arcs OR Clear Empty-Quota State */}
         {showEmptyQuotaState ? (
           <div
-            className="rounded-xl px-2.5 py-2 bg-[rgba(16,26,56,0.80)] border border-white/[0.08] flex flex-col gap-1.5"
+            className="rounded-xl px-2.5 py-2 bg-white/[0.045] border border-white/[0.08] flex flex-col gap-1.5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-1.5 text-[11px] text-sky-200/85 leading-snug">
@@ -183,7 +183,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
                 type="button"
                 onClick={() => onRefresh(conn.id, conn.provider)}
                 disabled={isLoading}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium bg-[rgba(14,22,48,0.85)] border border-sky-300/30 text-sky-200 hover:border-sky-300/60 hover:bg-sky-500/15 transition-colors cursor-pointer disabled:opacity-40"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium bg-white/[0.045] border border-sky-300/30 text-sky-200 hover:border-sky-300/60 hover:bg-sky-500/15 transition-colors cursor-pointer disabled:opacity-40"
               >
                 <span
                   suppressHydrationWarning
@@ -199,7 +199,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
                   type="button"
                   onClick={() => onWarmup(conn)}
                   disabled={warmingUp}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium bg-[rgba(14,22,48,0.85)] border border-amber-400/30 text-amber-200 hover:border-amber-400/60 hover:bg-amber-500/15 transition-colors cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-medium bg-white/[0.045] border border-amber-400/30 text-amber-200 hover:border-amber-400/60 hover:bg-amber-500/15 transition-colors cursor-pointer disabled:opacity-40"
                 >
                   <span
                     suppressHydrationWarning
@@ -217,8 +217,8 @@ const AccountCoreTile = memo(function AccountCoreTile({
           </div>
         ) : isLoading && !channels.hasData ? (
           <div className="grid grid-cols-2 gap-2">
-            <div className="h-[52px] rounded-xl bg-[rgba(16,26,56,0.80)] border border-white/[0.08] animate-pulse" />
-            <div className="h-[52px] rounded-xl bg-[rgba(16,26,56,0.80)] border border-white/[0.08] animate-pulse" />
+            <div className="h-[52px] rounded-xl bg-white/[0.045] border border-white/[0.08] animate-pulse" />
+            <div className="h-[52px] rounded-xl bg-white/[0.045] border border-white/[0.08] animate-pulse" />
           </div>
         ) : isAntigravity ? (
           <div className="grid grid-cols-2 gap-1.5">
@@ -259,7 +259,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
                 resetLabel={channels.claudeResetLabel}
               />
             ) : (
-              <div className="flex items-center justify-center px-2 py-1.5 rounded-xl bg-[rgba(14,22,48,0.55)] border border-white/[0.07] text-[10px] text-slate-400/80 font-mono">
+              <div className="flex items-center justify-center px-2 py-1.5 rounded-xl bg-white/[0.045] border border-white/[0.07] text-[10px] text-slate-400/80 font-mono">
                 {providerLabel(conn.provider)}
               </div>
             )}
@@ -271,7 +271,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
           <div className="flex items-center gap-2 text-[10px] font-mono text-slate-300/80 truncate">
             {channels.img && channels.img.pct < 100 && (
               <span
-                className="px-1.5 py-0.5 rounded-md bg-[rgba(14,24,54,0.76)] border border-white/[0.10] inline-flex items-center gap-1"
+                className="px-1.5 py-0.5 rounded-md bg-white/[0.045] border border-white/[0.10] inline-flex items-center gap-1"
                 title={`Flash Image: ${channels.img.pct}%`}
               >
                 <span className="text-pink-300 font-bold">IMG</span>
@@ -294,7 +294,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
               </span>
             )}
             {!isAntigravity && (
-              <span className="px-1.5 py-[1px] rounded bg-[rgba(14,24,54,0.72)] border border-white/[0.09] text-sky-200/85 text-[9.5px]">
+              <span className="px-1.5 py-[1px] rounded bg-white/[0.045] border border-white/[0.09] text-sky-200/85 text-[9.5px]">
                 {providerLabel(conn.provider)}
               </span>
             )}
@@ -304,7 +304,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
 
       {/* Floating Hover Quick Action Bar */}
       <div
-        className="absolute top-2 right-2 flex items-center gap-1 rounded-xl bg-gradient-to-b from-[rgba(18,28,62,0.94)] to-[rgba(10,18,42,0.96)] border border-sky-300/25 px-1 py-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shadow-[0_8px_20px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)] backdrop-blur-md z-20"
+        className="absolute top-2 right-2 flex items-center gap-1 rounded-xl bg-gradient-to-b from-[rgba(20,24,36,0.88)] to-[rgba(9,11,18,0.90)] border border-sky-300/25 px-1 py-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shadow-[0_8px_20px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)] backdrop-blur-md z-20"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -312,7 +312,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
           onClick={() => onWarmup(conn)}
           disabled={!isAntigravity || warmingUp}
           title="Warmup Token"
-          className="size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-amber-300 hover:border-amber-400/45 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
+          className="size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-amber-300 hover:border-amber-400/45 cursor-pointer disabled:opacity-25 disabled:pointer-events-none"
         >
           <span
             suppressHydrationWarning
@@ -330,7 +330,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
           onClick={() => onToggle(conn.id, !isActive)}
           disabled={toggling}
           title={isActive ? "Tắt kết nối" : "Bật kết nối"}
-          className={`size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 cursor-pointer disabled:opacity-25 ${
+          className={`size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 cursor-pointer disabled:opacity-25 ${
             isActive
               ? "hover:text-rose-300 hover:border-rose-400/45"
               : "hover:text-emerald-300 hover:border-emerald-400/45"
@@ -350,7 +350,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
           onClick={() => onToggleHidden?.(conn.id, !conn.isHidden)}
           disabled={toggling}
           title={conn.isHidden ? "Hiện lại tài khoản" : "Ẩn tài khoản"}
-          className={`size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center cursor-pointer disabled:opacity-25 ${
+          className={`size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center cursor-pointer disabled:opacity-25 ${
             conn.isHidden ? "text-sky-300 border-sky-400/45" : "text-slate-300 hover:text-sky-200 hover:border-sky-300/45"
           }`}
         >
@@ -368,7 +368,7 @@ const AccountCoreTile = memo(function AccountCoreTile({
           onClick={() => onRefresh(conn.id, conn.provider)}
           disabled={isLoading}
           title="Làm mới hạn mức"
-          className="size-6 rounded-lg bg-[rgba(16,26,56,0.82)] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/45 cursor-pointer disabled:opacity-25"
+          className="size-6 rounded-lg bg-white/[0.045] border border-white/[0.10] grid place-items-center text-slate-300 hover:text-sky-200 hover:border-sky-300/45 cursor-pointer disabled:opacity-25"
         >
           <span
             suppressHydrationWarning

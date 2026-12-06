@@ -52,16 +52,16 @@ export default function CLIToolsPageClient({ machineId: _machineId = "" }) {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      {/* Hero Bento Header */}
-      <section className="glass-panel-elevated rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-sky-400/20">
+      {/* Smoked Glass Header */}
+      <section className="glass-surface rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="size-10 rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(56,189,248,0.25)]">
+          <div className="size-10 rounded-xl border border-violet-400/25 bg-gradient-to-br from-violet-500/20 to-fuchsia-500/15 text-purple-200 flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-[20px]">terminal</span>
           </div>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
+            <h2 className="text-base font-semibold text-text-main tracking-tight">
               Công cụ CLI &amp; Tích hợp IDE
-            </h1>
+            </h2>
             <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
               Cấu hình tự động kết nối Claude Code, Codex, Aider, OpenCode, Kiro và các công cụ lập trình AI vào 9Router.
             </p>
@@ -70,7 +70,7 @@ export default function CLIToolsPageClient({ machineId: _machineId = "" }) {
 
         <div className="flex items-center gap-2 font-mono text-xs shrink-0">
           <span className="glass-well rounded-xl px-3 py-1.5 text-text-muted flex items-center gap-2">
-            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+            <span className="size-2 rounded-full bg-gradient-to-tr from-violet-400 to-fuchsia-400 shadow-[0_0_8px_rgba(168,85,247,0.8)]" />
             <span>{regularTools.length + mitmTools.length} công cụ hỗ trợ</span>
           </span>
         </div>

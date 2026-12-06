@@ -30,14 +30,14 @@ function getStatus(status, tool) {
   if (status.has9Router) {
     return {
       label: "Đã kết nối",
-      cls: "border-emerald-400/35 bg-emerald-500/15 text-emerald-300",
-      dot: "bg-emerald-400 shadow-[0_0_6px_#34d399]",
+      cls: "border-violet-400/35 bg-violet-500/16 text-purple-100",
+      dot: "bg-gradient-to-tr from-violet-400 to-fuchsia-400 shadow-[0_0_8px_rgba(168,85,247,0.8)]",
     };
   }
   return {
     label: "Chưa cấu hình",
-    cls: "border-amber-400/35 bg-amber-500/15 text-amber-300",
-    dot: "bg-amber-400",
+    cls: "border-fuchsia-400/35 bg-fuchsia-500/14 text-fuchsia-200",
+    dot: "bg-fuchsia-400",
   };
 }
 

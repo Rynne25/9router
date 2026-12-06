@@ -16,7 +16,7 @@ export function ModelRow({ model, fullModel, copied, onCopy, testStatus, isCusto
     : testStatus === "error"
       ? "border-rose-400/45"
       : "border-white/10 hover:border-sky-400/35";
-  const iconColor = testStatus === "ok" ? "#34D399" : testStatus === "error" ? "#FB7185" : undefined;
+  const iconColor = testStatus === "ok" ? "#a855f7" : testStatus === "error" ? "#FB7185" : undefined;
 
   return (
     <div className={`glass-well group px-3 py-2 rounded-xl border ${borderColor} transition-colors`}>

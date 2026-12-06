@@ -10,6 +10,7 @@ import { setCachedData, invalidateCache } from "@/shared/utils/swrCache";
 
 const ROUTE_ITEMS = [
   { id: "nav-dashboard", label: "Trung tâm Antigravity", hint: "/dashboard", icon: "radar", group: "Điều hướng", path: "/dashboard", shortcut: "G D" },
+  { id: "nav-watchdog", label: "Giám sát AI", hint: "/dashboard/watchdog", icon: "health_and_safety", group: "Điều hướng", path: "/dashboard/watchdog", shortcut: "G W" },
   { id: "nav-mitm", label: "Proxy MITM", hint: "/dashboard/mitm", icon: "security", group: "Điều hướng", path: "/dashboard/mitm", shortcut: "G M" },
   { id: "nav-quota", label: "Bảng Quota", hint: "/dashboard/quota", icon: "speed", group: "Điều hướng", path: "/dashboard/quota", shortcut: "G Q" },
   { id: "nav-antigravity", label: "Tài khoản Antigravity", hint: "/dashboard/providers/antigravity", icon: "satellite_alt", group: "Điều hướng", path: "/dashboard/providers/antigravity", shortcut: "G A" },
@@ -244,66 +245,6 @@ export function CommandPalette() {
         group: "Thao tác",
         type: "ag-warmup",
       },
-      {
-        id: "act-theme",
-        label: `Đổi giao diện (${isDark ? "Sáng" : "Tối"})`,
-        hint: isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối",
-        icon: isDark ? "light_mode" : "dark_mode",
-        group: "Tùy chỉnh",
-        type: "theme",
-      },
-      {
-        id: "act-motion",
-        label: motionPaused ? "Bật hiệu ứng HUD" : "Tạm dừng hiệu ứng HUD",
-        hint: motionPaused ? "Kích hoạt lại chuyển động nền & bộ đếm" : "Đóng băng hiệu ứng để đỡ rối mắt",
-        icon: motionPaused ? "play_circle" : "pause_circle",
-        group: "Tùy chỉnh",
-        type: "motion",
-      },
-      {
-        id: "act-cursor-reticle",
-        label: `Chuột: Ngắm${cursorPreset === "reticle" ? " (Đang bật)" : ""}`,
-        hint: "Khung ngắm HUD bám các nút & mục tiêu tương tác",
-        icon: "my_location",
-        group: "Chuột",
-        type: "cursor",
-        preset: "reticle",
-      },
-      {
-        id: "act-cursor-fluid",
-        label: `Chuột: Khói lỏng${cursorPreset === "fluid" ? " (Đang bật)" : ""}`,
-        hint: "Dải khói neon theo tốc độ con trỏ & sóng nhấn",
-        icon: "water_drop",
-        group: "Chuột",
-        type: "cursor",
-        preset: "fluid",
-      },
-      {
-        id: "act-cursor-magnetic",
-        label: `Chuột: Nam châm${cursorPreset === "magnetic" ? " (Đang bật)" : ""}`,
-        hint: "Vòng hào quang nam châm bám nút bấm & xung nhấn",
-        icon: "adjust",
-        group: "Chuột",
-        type: "cursor",
-        preset: "magnetic",
-      },
-      {
-        id: "act-cursor-off",
-        label: `Chuột: Tắt${cursorPreset === "off" ? " (Đang bật)" : ""}`,
-        hint: "Chỉ sử dụng con trỏ mặc định của hệ thống",
-        icon: "mouse",
-        group: "Chuột",
-        type: "cursor",
-        preset: "off",
-      },
-      {
-        id: "act-sound",
-        label: soundEnabled ? "Tắt âm thanh HUD" : "Bật âm thanh HUD",
-        hint: soundEnabled ? "Tắt âm báo thao tác Web Audio" : "Bật âm báo nhẹ khi thao tác",
-        icon: soundEnabled ? "volume_off" : "volume_up",
-        group: "Tùy chỉnh",
-        type: "sound",
-      },
     ];
 
     const allItems = [...ROUTE_ITEMS, ...actionItems];
@@ -315,7 +256,7 @@ export function CommandPalette() {
         item.hint.toLowerCase().includes(q) ||
         item.group.toLowerCase().includes(q)
     );
-  }, [query, isDark, motionPaused, soundEnabled, cursorPreset]);
+  }, [query]);
 
   const safeSelectedIndex = items.length > 0 ? Math.min(selectedIndex, items.length - 1) : 0;
 
@@ -593,10 +534,8 @@ export function CommandPalette() {
       onClose={handleDialogClose}
       onKeyDown={handleKeyDown}
       className={cn(
-        "hud-command-dialog m-auto w-[min(92vw,620px)] max-h-[78vh] rounded-2xl p-0",
-        "bg-[var(--color-surface)]/95 text-[var(--color-text-main)] border border-black/10 dark:border-white/12",
-        "shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl overflow-hidden",
-        "backdrop:bg-slate-950/65 backdrop:backdrop-blur-sm"
+        "hud-command-dialog m-auto w-[min(92vw,620px)] max-h-[78vh] rounded-2xl p-0 overflow-hidden",
+        "backdrop:bg-black/70 backdrop:backdrop-blur-md"
       )}
     >
       {/* Top specular hairline */}
@@ -606,9 +545,9 @@ export function CommandPalette() {
       />
 
       {/* Search bar */}
-      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-surface-2)]">
-        <span className="material-symbols-outlined text-[20px] text-brand-500">
-          terminal
+      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-white/[0.08] bg-white/[0.03]">
+        <span className="material-symbols-outlined text-[20px] text-[#85a6ff]">
+          search
         </span>
         <input
           ref={inputRef}
@@ -619,11 +558,11 @@ export function CommandPalette() {
             setQuery(e.target.value);
             setSelectedIndex(0);
           }}
-          placeholder="Nhập trang, lệnh hoặc tùy chọn HUD..."
+          placeholder="Tìm nhanh trang hoặc lệnh hệ thống..."
           aria-label="Lọc lệnh nhanh"
-          className="w-full bg-transparent text-sm text-[var(--color-text-main)] placeholder:text-[var(--color-text-subtle)] focus:outline-none"
+          className="w-full bg-transparent text-sm text-text-main placeholder:text-text-subtle focus:outline-none"
         />
-        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded border border-[var(--color-border)] font-mono text-[10px] text-[var(--color-text-muted)]">
+        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md border border-white/[0.12] bg-white/[0.05] font-mono text-[10px] text-text-muted">
           ESC
         </kbd>
       </div>
@@ -632,10 +571,10 @@ export function CommandPalette() {
       {feedback && (
         <div
           className={cn(
-            "px-4 py-2 text-xs font-mono border-b border-[var(--color-border)] flex items-center justify-between gap-2",
+            "px-4 py-2 text-xs font-mono border-b border-white/[0.08] flex items-center justify-between gap-2",
             feedback.ok
-              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-300"
-              : "bg-rose-500/10 text-rose-600 dark:text-rose-300"
+              ? "bg-emerald-500/12 text-emerald-300"
+              : "bg-rose-500/12 text-rose-300"
           )}
         >
           <span className="truncate">{feedback.text}</span>
@@ -652,7 +591,7 @@ export function CommandPalette() {
       {/* Results list */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1">
         {items.length === 0 ? (
-          <div className="py-10 text-center text-sm text-[var(--color-text-muted)] font-mono">
+          <div className="py-10 text-center text-sm text-text-muted">
             Không tìm thấy trang hoặc lệnh phù hợp.
           </div>
         ) : (
@@ -669,15 +608,15 @@ export function CommandPalette() {
                 className={cn(
                   "w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-left transition-colors",
                   isActive
-                    ? "bg-brand-500/12 border border-brand-500/30 text-[var(--color-text-main)]"
-                    : "border border-transparent hover:bg-[var(--color-surface-2)] text-[var(--color-text-main)]"
+                    ? "bg-white/[0.09] border border-white/[0.14] text-text-main shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "border border-transparent hover:bg-white/[0.05] text-text-main"
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
                     className={cn(
                       "material-symbols-outlined text-[18px] shrink-0",
-                      isActive ? "text-brand-500" : "text-[var(--color-text-muted)]",
+                      isActive ? "text-[#85a6ff]" : "text-text-muted",
                       isBusy && "animate-spin"
                     )}
                   >
@@ -685,18 +624,18 @@ export function CommandPalette() {
                   </span>
                   <div className="min-w-0">
                     <div className="text-sm font-medium truncate">{item.label}</div>
-                    <div className="text-[11px] font-mono text-[var(--color-text-subtle)] truncate">
+                    <div className="text-[11px] font-mono text-text-subtle truncate">
                       {item.hint}
                     </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {item.shortcut && (
-                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--color-surface)] border border-[var(--color-border)] font-mono text-[10px] text-[var(--color-text-muted)]">
+                    <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.10] font-mono text-[10px] text-text-muted">
                       {item.shortcut}
                     </kbd>
                   )}
-                  <span className="px-2 py-0.5 rounded-md bg-[var(--color-surface-2)] border border-[var(--color-border-subtle)] font-mono text-[10px] uppercase tracking-wider text-[var(--color-text-muted)]">
+                  <span className="px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08] font-mono text-[10px] uppercase tracking-wider text-text-muted">
                     {item.group}
                   </span>
                 </div>
@@ -707,7 +646,7 @@ export function CommandPalette() {
       </div>
 
       {/* Footer hints */}
-      <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--color-border)] bg-[var(--color-surface-2)] font-mono text-[11px] text-[var(--color-text-subtle)]">
+      <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.08] bg-black/25 font-mono text-[11px] text-text-subtle">
         <div className="flex items-center gap-3">
           <span>↑↓ Di chuyển</span>
           <span>↵ Thực thi</span>

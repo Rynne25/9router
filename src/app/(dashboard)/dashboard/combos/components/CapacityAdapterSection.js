@@ -111,7 +111,7 @@ const CapacityAdapterCap = memo(function CapacityAdapterCap({
   return (
     <div
       className={cn(
-        "relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transition-opacity [touch-action:pan-y]",
+        "relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] transition-opacity [touch-action:pan-y]",
         !enabled && "opacity-65"
       )}
     >
@@ -154,7 +154,7 @@ const CapacityAdapterCap = memo(function CapacityAdapterCap({
         </div>
 
         <div className="flex w-full flex-wrap items-center justify-between gap-2.5 sm:w-auto sm:justify-end sm:shrink-0">
-          <div className="inline-flex items-center gap-2.5 rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs text-slate-200">
+          <div className="inline-flex items-center gap-2.5 rounded-xl border border-white/[0.13] bg-white/[0.045] px-3 py-1.5 text-xs text-slate-200">
             <SoftToggle
               checked={roundRobin}
               onChange={(v) => patch({ roundRobin: v })}
@@ -181,7 +181,7 @@ const CapacityAdapterCap = memo(function CapacityAdapterCap({
       </div>
 
       {models.length === 0 ? (
-        <div className="relative z-10 mt-3.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] px-4 py-3.5 text-center text-xs text-slate-300/85">
+        <div className="relative z-10 mt-3.5 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-white/[0.13] bg-white/[0.045] px-4 py-3.5 text-center text-xs text-slate-300/85">
           <span className="material-symbols-outlined text-[16px] text-sky-300/85">shield_spark</span>
           <span>
             Chưa gán model riêng trong nhóm — tự động định tuyến an toàn về{" "}
@@ -191,10 +191,10 @@ const CapacityAdapterCap = memo(function CapacityAdapterCap({
           </span>
         </div>
       ) : (
-        <div className="relative z-10 mt-3.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] [touch-action:pan-y]">
+        <div className="relative z-10 mt-3.5 overflow-x-auto overscroll-contain [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.13] bg-white/[0.045] [touch-action:pan-y]">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-white/[0.10] bg-[rgba(18,28,62,0.72)] text-slate-300/85">
+              <tr className="border-b border-white/[0.10] bg-white/[0.045] text-slate-300/85">
                 <th className="w-12 px-3 py-2.5 font-semibold text-center">#</th>
                 <th className="px-3 py-2.5 font-semibold">Model đảm nhiệm</th>
                 <th className="w-24 px-3 py-2.5 font-semibold text-center">Thứ tự</th>
@@ -205,7 +205,7 @@ const CapacityAdapterCap = memo(function CapacityAdapterCap({
               {models.map((model, index) => (
                 <tr
                   key={`${model}-${index}`}
-                  className="even:bg-[rgba(16,26,58,0.45)] odd:bg-[rgba(11,19,44,0.55)] hover:bg-sky-400/[0.09] transition-colors"
+                  className="even:bg-white/[0.045] odd:bg-white/[0.045] hover:bg-sky-400/[0.09] transition-colors"
                 >
                   <td className="px-3 py-2.5 text-center font-sans">
                     <span
@@ -318,7 +318,7 @@ export default function CapacityAdapterSection({
 }) {
   return (
     <section className="flex min-w-0 flex-col gap-3.5 transform-gpu [touch-action:pan-y]">
-      <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+      <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
         <div
           className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
           aria-hidden="true"

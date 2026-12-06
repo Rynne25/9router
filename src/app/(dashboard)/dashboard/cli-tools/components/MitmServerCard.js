@@ -622,7 +622,7 @@ export default function MitmServerCard({
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] px-3 py-2 flex flex-col gap-1 focus-within:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors min-w-0">
+          <label className="relative overflow-hidden rounded-xl glass-well px-3 py-2 flex flex-col gap-1 focus-within:border-[#6c93ff]/55 transition-colors min-w-0">
             <span className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[13px] text-slate-400">lan</span>
               <span>URL Router</span>
@@ -637,7 +637,7 @@ export default function MitmServerCard({
             />
           </label>
 
-          <label className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] px-3 py-2 flex flex-col gap-1 focus-within:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-colors min-w-0">
+          <label className="relative overflow-hidden rounded-xl glass-well px-3 py-2 flex flex-col gap-1 focus-within:border-[#6c93ff]/55 transition-colors min-w-0">
             <span className="text-[11px] font-medium text-slate-300 flex items-center gap-1.5">
               <span className="material-symbols-outlined text-[13px] text-slate-400">vpn_key</span>
               <span>API Key</span>
@@ -795,7 +795,7 @@ export default function MitmServerCard({
               return (
                 <div
                   key={chk.id || chk.label}
-                  className="relative overflow-hidden rounded-xl border border-white/[0.08] bg-[#111218] p-2.5 flex flex-col gap-1 min-w-0 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
+                  className="relative overflow-hidden rounded-xl glass-well p-2.5 flex flex-col gap-1 min-w-0"
                 >
                   <div className="flex items-center justify-between gap-1.5 min-w-0">
                     <span className="flex items-center gap-1.5 text-xs font-medium text-text-main truncate">
@@ -828,7 +828,7 @@ export default function MitmServerCard({
 
       {/* Drawer Section 4: Compact Bridge Event Log */}
       <div className="border-t border-white/[0.08] flex flex-col">
-        <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-[#111218] border-b border-white/[0.06]">
+        <div className="px-4 py-2.5 flex items-center justify-between gap-2 bg-black/30 border-b border-white/[0.06]">
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-[15px] text-slate-400 shrink-0">
               history
@@ -854,7 +854,7 @@ export default function MitmServerCard({
           )}
         </div>
 
-        <div className="bg-[#111218]/50 px-4 py-2 max-h-48 overflow-y-auto divide-y divide-white/[0.06] custom-scrollbar overscroll-contain touch-pan-y [webkit-overflow-scrolling:touch]">
+        <div className="bg-black/25 px-4 py-2 max-h-48 overflow-y-auto divide-y divide-white/[0.06] custom-scrollbar overscroll-contain touch-pan-y [webkit-overflow-scrolling:touch]">
           {recentBridgeEvents.length === 0 ? (
             <p className="text-[11px] text-slate-500 py-3 text-center">
               Chưa có sự kiện cứu hộ hoặc đồng bộ nào.
@@ -912,9 +912,9 @@ export default function MitmServerCard({
               <div className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-300">
                 <span className="material-symbols-outlined text-[17px]">radar</span>
               </div>
-              <h1 className="text-base font-semibold tracking-tight text-text-main leading-none">
-                Proxy MITM
-              </h1>
+              <h2 className="text-sm font-semibold tracking-tight text-text-main leading-none">
+                Trạng thái Proxy MITM
+              </h2>
             </div>
 
             {/* Single Quiet Live Status Pill */}
@@ -1010,7 +1010,7 @@ export default function MitmServerCard({
               <div
                 role="radiogroup"
                 aria-label="Chế độ cầu nối MITM"
-                className="inline-flex items-center rounded-xl border border-white/[0.08] bg-[#111218] p-0.5 gap-0.5 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]"
+                className="inline-flex items-center rounded-xl glass-well p-0.5 gap-0.5"
               >
                 <button
                   type="button"
@@ -1169,7 +1169,7 @@ export default function MitmServerCard({
       {/* Password Modal */}
       {showPasswordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
+          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl glass-elevated p-5 sm:p-6">
             <h3 className="font-semibold text-text-main">Yêu cầu mật khẩu sudo</h3>
             <div className="flex items-start gap-3 p-3 bg-amber-500/[0.08] border border-amber-500/20 rounded-xl">
               <span className="material-symbols-outlined text-amber-200 text-[20px]">warning</span>
@@ -1222,7 +1222,7 @@ export default function MitmServerCard({
       {/* Port 443 Conflict Modal */}
       {port443Conflict && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
+          <div className="mx-4 flex w-full max-w-md flex-col gap-4 rounded-2xl glass-elevated p-5 sm:p-6">
             <h3 className="font-semibold text-text-main">
               Cổng <span className="font-mono tabular-nums">443</span> đang bị chiếm dụng
             </h3>

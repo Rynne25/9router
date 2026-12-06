@@ -31,11 +31,11 @@ const ACCENT_MAP = {
   },
   emerald: {
     bracket: "border-emerald-400/50",
-    dot: "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]",
-    glow: "rgba(52, 211, 153, 0.14)",
+    dot: "bg-emerald-400 shadow-[0_0_8px_rgba(168,85,247,0.75)]",
+    glow: "rgba(168,85,247, 0.14)",
     borderHover: "group-hover/hud:border-emerald-400/35",
-    beamStart: "rgba(52, 211, 153, 0.92)",
-    beamEnd: "rgba(16, 185, 129, 0.55)",
+    beamStart: "rgba(168,85,247, 0.92)",
+    beamEnd: "rgba(139,92,246, 0.55)",
   },
   rose: {
     bracket: "border-rose-400/50",

@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import Button from "@/shared/components/Button";
 import Drawer from "@/shared/components/Drawer";
 import Pagination from "@/shared/components/Pagination";
+import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { cn } from "@/shared/utils/cn";
 import { AI_PROVIDERS, getProviderByAlias } from "@/shared/constants/providers";
 import {
@@ -115,6 +116,20 @@ export default function RequestDetailsTab() {
     provider: "",
     startDate: "",
     endDate: "",
+  });
+
+  const {
+    containerRef: detailsTableRef,
+    startIndex: detailsStartIndex,
+    endIndex: detailsEndIndex,
+    topSpacerHeight: detailsTopSpacer,
+    bottomSpacerHeight: detailsBottomSpacer,
+  } = useVirtualList({
+    count: details.length,
+    rowHeight: 56,
+    overscan: 3,
+    threshold: 10,
+    defaultViewportHeight: 480,
   });
 
   useEffect(() => {
@@ -280,9 +295,12 @@ export default function RequestDetailsTab() {
 
       {/* Request Details Table */}
       <div className="glass-panel overflow-hidden rounded-2xl">
-        <div className="overflow-x-auto">
+        <div
+          ref={detailsTableRef}
+          className="max-h-[520px] overflow-x-auto overflow-y-auto custom-scrollbar"
+        >
           <table className="w-full min-w-[920px]">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-[#0d101b]">
               <tr className="border-b border-white/10 bg-white/[0.03] font-mono text-[10.5px] uppercase tracking-wider text-slate-400">
                 <th className="p-4 text-left font-semibold">Thời gian</th>
                 <th className="p-4 text-left font-semibold">Model</th>
@@ -314,65 +332,96 @@ export default function RequestDetailsTab() {
                   </td>
                 </tr>
               ) : (
-                details.map((detail, index) => (
-                  <tr
-                    key={`${detail.id}-${index}`}
-                    className="transition-colors hover:bg-white/[0.04]"
-                  >
-                    <td className="whitespace-nowrap p-4 font-mono text-xs text-slate-300 tabular-nums">
-                      {new Date(detail.timestamp).toLocaleString("vi-VN")}
-                    </td>
-                    <td className="max-w-[240px] truncate p-4 font-mono text-xs font-semibold text-slate-100">
-                      {detail.model}
-                    </td>
-                    <td className="max-w-[180px] truncate p-4 text-xs text-slate-200">
-                      <span className="inline-flex items-center rounded-full border border-indigo-400/25 bg-indigo-500/12 px-2.5 py-0.5 font-medium text-indigo-200">
-                        {getProviderName(detail.provider, providerNameCache)}
-                      </span>
-                    </td>
-                    <td className="p-4 text-right font-mono text-xs text-slate-200 tabular-nums">
-                      {getInputTokens(detail.tokens).toLocaleString()}
-                    </td>
-                    <td className="p-4 text-right font-mono text-xs text-sky-300 tabular-nums">
-                      {getCachedTokens(detail.tokens) > 0
-                        ? getCachedTokens(detail.tokens).toLocaleString()
-                        : "—"}
-                    </td>
-                    <td className="p-4 text-right font-mono text-xs text-slate-400 tabular-nums">
-                      {getCacheCreationTokens(detail.tokens) > 0
-                        ? getCacheCreationTokens(detail.tokens).toLocaleString()
-                        : "—"}
-                    </td>
-                    <td className="p-4 text-right font-mono text-xs text-emerald-300 tabular-nums">
-                      {getOutputTokens(detail.tokens).toLocaleString()}
-                    </td>
-                    <td className="p-4 text-xs text-slate-400">
-                      <div className="flex flex-col gap-0.5 font-mono text-[11px] tabular-nums">
-                        <div>
-                          TTFT:{" "}
-                          <span className="text-sky-300">
-                            {detail.latency?.ttft || 0}ms
-                          </span>
-                        </div>
-                        <div>
-                          Tổng:{" "}
-                          <span className="text-slate-200">
-                            {detail.latency?.total || 0}ms
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="p-4 text-center">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleViewDetail(detail)}
-                      >
-                        Chi tiết
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+                <>
+                  {detailsTopSpacer > 0 && (
+                    <tr aria-hidden="true">
+                      <td
+                        colSpan={9}
+                        style={{
+                          height: detailsTopSpacer,
+                          padding: 0,
+                          border: 0,
+                        }}
+                      />
+                    </tr>
+                  )}
+                  {details
+                    .slice(detailsStartIndex, detailsEndIndex)
+                    .map((detail, localIdx) => {
+                      const index = detailsStartIndex + localIdx;
+                      return (
+                        <tr
+                          key={`${detail.id}-${index}`}
+                          className="transition-colors hover:bg-white/[0.04]"
+                        >
+                          <td className="whitespace-nowrap p-4 font-mono text-xs text-slate-300 tabular-nums">
+                            {new Date(detail.timestamp).toLocaleString("vi-VN")}
+                          </td>
+                          <td className="max-w-[240px] truncate p-4 font-mono text-xs font-semibold text-slate-100">
+                            {detail.model}
+                          </td>
+                          <td className="max-w-[180px] truncate p-4 text-xs text-slate-200">
+                            <span className="inline-flex items-center rounded-full border border-indigo-400/25 bg-indigo-500/12 px-2.5 py-0.5 font-medium text-indigo-200">
+                              {getProviderName(detail.provider, providerNameCache)}
+                            </span>
+                          </td>
+                          <td className="p-4 text-right font-mono text-xs text-slate-200 tabular-nums">
+                            {getInputTokens(detail.tokens).toLocaleString()}
+                          </td>
+                          <td className="p-4 text-right font-mono text-xs text-sky-300 tabular-nums">
+                            {getCachedTokens(detail.tokens) > 0
+                              ? getCachedTokens(detail.tokens).toLocaleString()
+                              : "—"}
+                          </td>
+                          <td className="p-4 text-right font-mono text-xs text-slate-400 tabular-nums">
+                            {getCacheCreationTokens(detail.tokens) > 0
+                              ? getCacheCreationTokens(detail.tokens).toLocaleString()
+                              : "—"}
+                          </td>
+                          <td className="p-4 text-right font-mono text-xs text-emerald-300 tabular-nums">
+                            {getOutputTokens(detail.tokens).toLocaleString()}
+                          </td>
+                          <td className="p-4 text-xs text-slate-400">
+                            <div className="flex flex-col gap-0.5 font-mono text-[11px] tabular-nums">
+                              <div>
+                                TTFT:{" "}
+                                <span className="text-sky-300">
+                                  {detail.latency?.ttft || 0}ms
+                                </span>
+                              </div>
+                              <div>
+                                Tổng:{" "}
+                                <span className="text-slate-200">
+                                  {detail.latency?.total || 0}ms
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="p-4 text-center">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleViewDetail(detail)}
+                            >
+                              Chi tiết
+                            </Button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {detailsBottomSpacer > 0 && (
+                    <tr aria-hidden="true">
+                      <td
+                        colSpan={9}
+                        style={{
+                          height: detailsBottomSpacer,
+                          padding: 0,
+                          border: 0,
+                        }}
+                      />
+                    </tr>
+                  )}
+                </>
               )}
             </tbody>
           </table>

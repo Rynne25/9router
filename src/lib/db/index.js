@@ -47,6 +47,8 @@ export {
   getModelAliases, setModelAlias, deleteModelAlias,
   getCustomModels, addCustomModel, deleteCustomModel,
   getMitmAlias, setMitmAliasAll,
+  getMitmCustomModels, setMitmCustomModels,
+  getMitmHiddenModels, setMitmHiddenModels,
 } from "./repos/aliasRepo.js";
 
 // Pricing
@@ -58,6 +60,20 @@ export {
 export {
   getDisabledModels, getDisabledByProvider, disableModels, enableModels,
 } from "./repos/disabledModelsRepo.js";
+
+// AI System Watchdog
+export {
+  saveWatchdogReport,
+  getWatchdogReports,
+  getWatchdogReportById,
+  updateWatchdogReportStatus,
+  appendWatchdogChatMessage,
+  deleteWatchdogReport,
+  clearWatchdogReports,
+  getLatestReportBySignature,
+  getMutedSignatures,
+  getOpenWatchdogSummary,
+} from "./repos/watchdogRepo.js";
 
 // Usage
 export {

@@ -9,7 +9,7 @@ function WindowBar({ tag, pct }) {
   return (
     <div className="flex items-center gap-1.5 font-mono text-[10.5px] tabular-nums">
       <span className="text-slate-400/85 text-[9.5px]">{tag}</span>
-      <div className="w-10 h-1.5 rounded-full bg-[rgba(16,26,56,0.82)] border border-white/[0.08] overflow-hidden shrink-0">
+      <div className="w-10 h-1.5 rounded-full bg-white/[0.045] border border-white/[0.08] overflow-hidden shrink-0">
         {hasPct && (
           <div
             className={`h-full rounded-full transition-all duration-300 ${tone.bar}`}
@@ -27,7 +27,7 @@ function WindowBar({ tag, pct }) {
 function FamilyCapacityPill({ name, accent, pct5h, pctWeekly }) {
   const dotCls = accent === "indigo" ? "bg-[#4f7cff]" : "bg-emerald-400";
   return (
-    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-xl bg-[#101116] border border-white/[0.08]">
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2.5 py-1 rounded-xl glass-well">
       <span className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-zinc-200">
         <span className={`size-1.5 rounded-full shrink-0 ${dotCls}`} />
         {name}
@@ -131,7 +131,7 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
   const visibleTiers = TIER_CHIPS.filter((t) => !t.hideZero || (tierCounts[t.key] || 0) > 0);
 
   return (
-    <div className="relative overflow-hidden px-4 py-2.5 bg-[#16171d] border-b border-white/[0.08] flex flex-col gap-2 text-xs">
+    <div className="relative overflow-hidden px-4 py-2.5 bg-black/25 border-b border-white/[0.07] flex flex-col gap-2 text-xs">
       {/* Row 1: Family Capacity (Gemini vs Claude, 5h vs Weekly) + Soonest Reset */}
       <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +149,7 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#101116] border border-white/[0.08] text-zinc-300 font-mono text-[11px] tabular-nums shrink-0">
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl glass-well text-text-muted font-mono text-[11px] tabular-nums shrink-0">
           <span
             suppressHydrationWarning
             translate="no"
@@ -178,7 +178,7 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
                 className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-medium transition-all cursor-pointer select-none ${
                   active
                     ? `${TIER_CLASS[t.key]} ring-1 ring-sky-300/45 shadow-[0_0_12px_rgba(56,189,248,0.22)]`
-                    : "bg-[rgba(14,22,48,0.75)] border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35"
+                    : "bg-white/[0.045] border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35"
                 }`}
               >
                 <span className={`size-1.5 rounded-full shrink-0 ${TIER_DOT_CLASS[t.key]}`} />
@@ -201,7 +201,7 @@ const FleetTelemetryStrip = memo(function FleetTelemetryStrip({
               className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[11px] font-medium transition-all cursor-pointer select-none ${
                 chip.active
                   ? "bg-gradient-to-b from-sky-400/[0.22] to-indigo-500/[0.16] border border-sky-300/55 text-sky-100 shadow-[0_0_12px_rgba(56,189,248,0.20),inset_0_1px_0_rgba(186,230,253,0.20)]"
-                  : "bg-[rgba(14,22,48,0.75)] border border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35 hover:bg-[rgba(18,28,62,0.84)]"
+                  : "bg-white/[0.045] border border-white/[0.10] text-slate-300/85 hover:text-sky-100 hover:border-sky-300/35 hover:bg-white/[0.08]"
               }`}
             >
               {chip.led && <span className={`size-1.5 rounded-full shrink-0 ${chip.led}`} />}

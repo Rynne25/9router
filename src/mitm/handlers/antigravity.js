@@ -1,5 +1,6 @@
 const { err, createResponseDumper } = require("../logger");
 const { IS_DEV } = require("../config");
+const { getCustomModelTarget } = require("../dbReader");
 const { fetchRouterWithFailSafe, tryFailSafePassthrough, tryHttpFailSafePassthrough, pipeSSE } = require("./base");
 
 /**
@@ -11,10 +12,16 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
   const dumper = IS_DEV ? createResponseDumper(req, "intercept-antigravity") : null;
   const isStream = req.url.includes(":streamGenerateContent");
   let originalModel = null;
-  const isExternalProvider = Boolean(mappedModel && !String(mappedModel).startsWith("ag/"));
+  const mappedStr = mappedModel ? String(mappedModel) : "";
+  const slashIdx = mappedStr.indexOf("/");
+  const providerPrefix = slashIdx > 0 ? mappedStr.slice(0, slashIdx).toLowerCase() : "";
+  let isExternalProvider = Boolean(providerPrefix && providerPrefix !== "ag" && providerPrefix !== "antigravity");
   try {
     const body = JSON.parse(bodyBuffer.toString());
     originalModel = body.model || null;
+    if (originalModel && getCustomModelTarget("antigravity", originalModel)) {
+      isExternalProvider = true;
+    }
     body.model = mappedModel;
     const tl = body.request?.generationConfig?.thinkingConfig?.thinkingLevel;
     if (tl && !isExternalProvider) {

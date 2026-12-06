@@ -3,7 +3,7 @@ import REGISTRY from "../../open-sse/providers/registry/index.js";
 import aistudio2apiRegistry from "../../open-sse/providers/registry/aistudio2api.js";
 import { PROVIDERS, PROVIDER_MODELS, PROVIDER_MEDIA } from "../../open-sse/providers/index.js";
 import { getExecutor } from "../../open-sse/executors/index.js";
-import { AIStudio2APIExecutor } from "../../open-sse/executors/aistudio2api.js";
+import { AIStudio2APIExecutor, parseAIStudio2ApiResetAtMs } from "../../open-sse/executors/aistudio2api.js";
 import { getCapabilitiesForModel } from "../../open-sse/providers/capabilities.js";
 import { getThinkingLevels } from "../../open-sse/providers/thinkingLevels.js";
 import { applyThinking } from "../../open-sse/translator/concerns/thinkingUnified.js";
@@ -406,5 +406,111 @@ describe("AIStudio2API Verification Fallback", () => {
     const restricted = checkFallbackError(403, "account_restricted: Google 已限制该账户使用 AI Studio", 0, "aistudio2api");
     expect(restricted.shouldFallback).toBe(true);
     expect(restricted.cooldownMs).toBeGreaterThanOrEqual(3600000);
+  });
+
+  it("fails over immediately on 429/503 with zero same-account retries and skips OAuth refresh", () => {
+    expect(aistudio2apiRegistry.transport.retry["429"]).toEqual({ attempts: 0, delayMs: 0 });
+    expect(aistudio2apiRegistry.transport.retry["503"]).toEqual({ attempts: 0, delayMs: 0 });
+    const exec = new AIStudio2APIExecutor();
+    expect(exec.noAuth).toBe(true);
+  });
+
+  it("parses ISO earliest-available, Chinese reset time, relative resets-in, and Retry-After on 429", () => {
+    const now = Date.parse("2026-12-06T00:50:00+07:00");
+
+    const isoOnly = parseAIStudio2ApiResetAtMs(
+      null,
+      '{"error":{"code":429,"message":"All available accounts for model gemini-4-neon are cooling down, earliest available at 2026-12-06T01:08:16+07:00"}}',
+      now
+    );
+    expect(isoOnly).toBe(Date.parse("2026-12-06T01:08:16+07:00"));
+
+    const zhIso = parseAIStudio2ApiResetAtMs(
+      null,
+      "模型 gemini-4-neon 的可用账户均在冷却，最早恢复时间 2026-12-06T01:08:16+07:00；套餐限额",
+      now
+    );
+    expect(zhIso).toBe(Date.parse("2026-12-06T01:08:16+07:00"));
+
+    const rel = parseAIStudio2ApiResetAtMs(
+      null,
+      "You've reached your usage limit for this model (resets in 14 hours, 6 minutes)",
+      now
+    );
+    expect(rel).toBe(now + (14 * 60 + 6) * 60 * 1000);
+
+    const retryAfterResp = { headers: new Headers({ "retry-after": "180" }) };
+    expect(parseAIStudio2ApiResetAtMs(retryAfterResp, "rate limit", now)).toBe(now + 180_000);
+
+    const exec = new AIStudio2APIExecutor();
+    const parsed = exec.parseError(
+      { status: 429, headers: new Headers() },
+      "You've reached your usage limit (resets in 45 minutes)"
+    );
+    expect(parsed.status).toBe(429);
+    expect(parsed.resetsAtMs).toBeGreaterThan(Date.now() + 44 * 60 * 1000);
+  });
+
+  it("never aborts failover on 400 missing/disabled account, 403 entitlement, or 429 without timestamp", async () => {
+    const { checkFallbackError } = await import("open-sse/services/accountFallback.js");
+
+    const missing = checkFallbackError(
+      400,
+      '{"error":{"code":400,"message":"No eligible AI Studio accounts: account hiuz25hg@gmail.com does not exist","status":"INVALID_ARGUMENT"}}',
+      0,
+      "aistudio2api"
+    );
+    expect(missing.shouldFallback).toBe(true);
+    expect(missing.accountMissing).toBe(true);
+    expect(missing.cooldownMs).toBeGreaterThanOrEqual(3600000);
+
+    const noAccount503 = checkFallbackError(
+      503,
+      '{"error":{"code":503,"message":"No account can serve this request (accounts service restricted: 8)","status":"UNAVAILABLE"}}',
+      0,
+      "aistudio2api"
+    );
+    expect(noAccount503.shouldFallback).toBe(true);
+
+    const entitlementEn = checkFallbackError(
+      403,
+      "Model gemini-4-neon requires one of these entitlements, which the accounts available to this request (free@gmail.com) do not have: Paid API key; Google AI Pro or Ultra subscription",
+      0,
+      "aistudio2api"
+    );
+    expect(entitlementEn.shouldFallback).toBe(true);
+    expect(entitlementEn.modelScoped).toBe(true);
+    expect(entitlementEn.modelUnsupported).toBeFalsy();
+    expect(entitlementEn.cooldownMs).toBeGreaterThanOrEqual(6 * 3600000);
+
+    const entitlementZh = checkFallbackError(
+      403,
+      "模型 gemini-4-neon 需要以下任一权益，本次请求可用的账户 free@gmail.com 都不具备：付费 API key；Google AI Pro 或 Ultra 订阅",
+      0,
+      "aistudio2api"
+    );
+    expect(entitlementZh.shouldFallback).toBe(true);
+    expect(entitlementZh.modelScoped).toBe(true);
+
+    const plain429 = checkFallbackError(429, "Rate limit exceeded", 0, "aistudio2api");
+    expect(plain429.shouldFallback).toBe(true);
+    expect(plain429.cooldownMs).toBeGreaterThanOrEqual(60000);
+  });
+});
+
+describe("AIStudio2API Dedicated Flagship Thinking Variants", () => {
+  it("resolves upstream model IDs with thinking suffixes for 3.8 Flash, Neon, Argon, Hydrogen without touching Antigravity", async () => {
+    const { getModelUpstreamId } = await import("open-sse/config/providerModels.js");
+    expect(getModelUpstreamId("aistudio2api", "gemini-3.8-flash-low")).toBe("gemini-3.8-flash(low)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-3.8-flash-medium")).toBe("gemini-3.8-flash(medium)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-3.8-flash-high")).toBe("gemini-3.8-flash(high)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-4-neon-extra")).toBe("gemini-4-neon(extra)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-4-argon-medium")).toBe("gemini-4-argon(medium)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-4-hydrogen-extra")).toBe("gemini-4-hydrogen(extra)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-4-hydrogen(extra)")).toBe("gemini-4-hydrogen(extra)");
+
+    // Antigravity remains untouched
+    expect(getModelUpstreamId("ag", "gemini-4-neon-extra")).toBe("gemini-4-neon-extra(extra)");
+    expect(getModelUpstreamId("ag", "gemini-4-hydrogen-extra")).toBe("gemini-4-hydrogen-xhigh(extra)");
   });
 });

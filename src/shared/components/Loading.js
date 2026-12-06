@@ -2,20 +2,19 @@
 
 import { cn } from "@/shared/utils/cn";
 
-// Spinner loading
 export function Spinner({ size = "md", className }) {
   const sizes = {
-    sm: "size-4",
-    md: "size-6",
-    lg: "size-8",
-    xl: "size-12",
+    sm: "size-4 text-[16px]",
+    md: "size-6 text-[24px]",
+    lg: "size-8 text-[32px]",
+    xl: "size-12 text-[48px]",
   };
 
   return (
     <span
       className={cn(
-        "material-symbols-outlined animate-spin text-brand-500",
-        sizes[size],
+        "material-symbols-outlined animate-spin text-[#85a6ff]",
+        sizes[size] || sizes.md,
         className
       )}
     >
@@ -24,22 +23,20 @@ export function Spinner({ size = "md", className }) {
   );
 }
 
-// Full page loading
-export function PageLoading({ message = "Loading..." }) {
+export function PageLoading({ message = "Đang tải..." }) {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-bg">
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center smoked-aurora-canvas">
       <Spinner size="xl" />
-      <p className="mt-4 text-text-muted">{message}</p>
+      <p className="mt-4 text-sm text-text-muted">{message}</p>
     </div>
   );
 }
 
-// Skeleton loading
 export function Skeleton({ className, ...props }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-[10px] bg-surface-2",
+        "animate-pulse rounded-xl bg-white/[0.06]",
         className
       )}
       {...props}
@@ -47,16 +44,15 @@ export function Skeleton({ className, ...props }) {
   );
 }
 
-// Card skeleton
 export function CardSkeleton() {
   return (
-    <div className="p-6 rounded-[14px] border border-border-subtle bg-surface shadow-[var(--shadow-soft)]">
+    <div className="p-5 rounded-2xl glass-surface">
       <div className="flex items-center justify-between mb-4">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="size-10 rounded-[10px]" />
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="size-9 rounded-xl" />
       </div>
-      <Skeleton className="h-8 w-16 mb-2" />
-      <Skeleton className="h-3 w-20" />
+      <Skeleton className="h-7 w-20 mb-2" />
+      <Skeleton className="h-3 w-24" />
     </div>
   );
 }

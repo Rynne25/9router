@@ -376,7 +376,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
             className={cn(
               "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-mono font-semibold tracking-tight transition-all",
               mitmLive
-                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(16,185,129,0.45)]"
+                ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(139,92,246,0.45)]"
                 : "border-border bg-surface-2/80 text-text-muted hover:text-text-main hover:border-brand-500/35"
             )}
           >
@@ -407,7 +407,7 @@ export default function Header({ onMenuClick, showMenuButton = true }) {
               className={cn(
                 "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border text-[11px] font-mono font-semibold tracking-tight transition-all",
                 headroomLive
-                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(16,185,129,0.45)]"
+                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-400/60 shadow-[0_0_12px_-4px_rgba(139,92,246,0.45)]"
                   : headroomStarting
                     ? "border-brand-500/35 bg-brand-500/10 text-brand-700 dark:text-brand-300 hover:border-brand-400/55"
                     : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:border-amber-400/55"

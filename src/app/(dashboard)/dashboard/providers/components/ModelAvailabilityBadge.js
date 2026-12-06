@@ -12,7 +12,7 @@ import { Button } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
 
 const STATUS_CONFIG = {
-  available: { icon: "check_circle", color: "#22c55e", label: "Available" },
+  available: { icon: "check_circle", color: "#a855f7", label: "Available" },
   cooldown: { icon: "schedule", color: "#f59e0b", label: "Cooldown" },
   unavailable: { icon: "error", color: "#ef4444", label: "Unavailable" },
   unknown: { icon: "help", color: "#6b7280", label: "Unknown" },
@@ -121,7 +121,7 @@ export default function ModelAvailabilityBadge() {
             <div className="flex items-center gap-2">
               <span
                 className="material-symbols-outlined text-[16px]"
-                style={{ color: isHealthy ? "#22c55e" : "#f59e0b" }}
+                style={{ color: isHealthy ? "#a855f7" : "#f59e0b" }}
               >
                 {isHealthy ? "verified" : "warning"}
               </span>

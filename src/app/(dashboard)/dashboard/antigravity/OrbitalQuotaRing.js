@@ -32,26 +32,26 @@ function getQuotaTone(percentage, isBlocked) {
   }
   if (percentage >= 50) {
     return {
-      stroke: "#6EE7B7",
-      strokeEnd: "#7DD3FC",
-      glow: "rgba(52, 211, 153, 0.40)",
-      text: "text-emerald-200",
-      orbit: "rgba(110, 231, 183, 0.24)",
-      track: "rgba(125, 211, 252, 0.14)",
-      lensFill: "rgba(52, 211, 153, 0.07)",
-      lensStroke: "rgba(167, 243, 208, 0.20)",
+      stroke: "#9F8DF5",
+      strokeEnd: "#7CA3F4",
+      glow: "rgba(124, 106, 230, 0.22)",
+      text: "text-violet-200",
+      orbit: "rgba(167, 139, 250, 0.18)",
+      track: "rgba(124, 106, 230, 0.12)",
+      lensFill: "rgba(124, 106, 230, 0.06)",
+      lensStroke: "rgba(196, 181, 253, 0.16)",
     };
   }
   if (percentage >= 20) {
     return {
-      stroke: "#FCD34D",
-      strokeEnd: "#7DD3FC",
-      glow: "rgba(251, 191, 36, 0.38)",
-      text: "text-amber-200",
-      orbit: "rgba(252, 211, 77, 0.24)",
-      track: "rgba(129, 140, 248, 0.14)",
-      lensFill: "rgba(251, 191, 36, 0.07)",
-      lensStroke: "rgba(253, 230, 138, 0.20)",
+      stroke: "#B4A3FA",
+      strokeEnd: "#8E7CE6",
+      glow: "rgba(167, 139, 250, 0.20)",
+      text: "text-violet-200",
+      orbit: "rgba(196, 181, 253, 0.18)",
+      track: "rgba(124, 106, 230, 0.12)",
+      lensFill: "rgba(167, 139, 250, 0.06)",
+      lensStroke: "rgba(221, 214, 254, 0.16)",
     };
   }
   return {

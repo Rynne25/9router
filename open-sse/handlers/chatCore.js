@@ -928,7 +928,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     } catch { /* telemetry must never break responses */ }
   };
 
-  const sharedCtx = { provider, model, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, onTokenSaverUsage: recordTokenSaverUsage, pxpipe: pxpipeSummary, reqTag, log, spans, routerMeta };
+  const sharedCtx = { provider, model, body, stream, translatedBody, finalBody, requestStartTime, connectionId, apiKey, clientRawRequest, onRequestSuccess, onTokenSaverUsage: recordTokenSaverUsage, pxpipe: pxpipeSummary, reqTag, log, spans, routerMeta, requestSignal };
   const appendLog = (extra) => appendRequestLog({ model, provider, connectionId, ...extra }).catch(() => { });
   const trackDone = () => trackPendingRequest(model, provider, connectionId, false);
 

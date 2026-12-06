@@ -10,6 +10,14 @@ import {
   getEarliestModelLockUntil,
 } from "open-sse/services/accountFallback.js";
 import { MAX_RATE_LIMIT_COOLDOWN_MS } from "open-sse/config/errorConfig.js";
+import { getModelUpstreamId } from "open-sse/config/providerModels.js";
+import { stripThinkingSuffix } from "open-sse/translator/concerns/thinkingUnified.js";
+
+function normalizeAIStudioBaseModel(model) {
+  if (!model) return model;
+  const upstream = getModelUpstreamId("aistudio2api", model) || model;
+  return stripThinkingSuffix(upstream) || upstream;
+}
 import { resolveProviderId, FREE_PROVIDERS } from "@/shared/constants/providers.js";
 import {
   getAntigravityQuotaCache,
@@ -212,12 +220,20 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
     let skippedUnsupported = 0;
     let skippedExhausted = 0;
 
+    const resolveLockModel = (m) => (providerId === "aistudio2api" && m ? normalizeAIStudioBaseModel(m) : m);
+    const isConnLocked = (c, m) => {
+      if (isModelLockActive(c, m)) return true;
+      const baseM = resolveLockModel(m);
+      return Boolean(baseM && baseM !== m && isModelLockActive(c, baseM));
+    };
+
     // Filter out model-locked, excluded, unsupported, and quota-exhausted connections
     // WITHOUT disabling the account toggle (other models on the same account still work).
-    const availableConnections = connections.filter(c => {
+    let availableConnections = connections.filter(c => {
       if (excludeSet.has(c.id)) return false;
-      if (isModelLockActive(c, model)) return false;
+      if (isConnLocked(c, model)) return false;
       // AIStudio2API: skip accounts that require verification, are restricted, or are disabled
+      // Note: state === "busy" means the account is healthy and serving a concurrent request.
       if (providerId === "aistudio2api") {
         const psd = c.providerSpecificData || {};
         const isIndividual = Boolean(psd.aistudioAccount) && !psd.isPoolConnection;
@@ -227,7 +243,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
           c.testStatus === "verification_required" ||
           c.testStatus === "disabled" ||
           c.testStatus === "restricted" ||
-          (isIndividual && psd.state && psd.state !== "ready")
+          (isIndividual && psd.state && psd.state !== "ready" && psd.state !== "busy")
         ) {
           log.debug("AUTH", `aistudio2api | skip account ${psd.aistudioAccount || c.name || c.id?.slice(0, 8)} (state=${psd.state || c.testStatus}, verificationRequired=${Boolean(psd.verificationRequired)})`);
           return false;
@@ -263,10 +279,23 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
       log.debug("AG_QUOTA", `${targetModel || model} | filtered ${skippedUnsupported} unsupported, ${skippedExhausted} cache-blocked (${availableConnections.length}/${connections.length} ready)`);
     }
 
+    // AIStudio2API: prefer individual accounts over Pool connections so 9Router tracks per-account
+    // cooldowns/telemetry accurately, and prefer idle ("ready") accounts over currently "busy" ones.
+    // Pool connections remain available as automatic fallback when all individual accounts are locked/excluded.
+    if (providerId === "aistudio2api" && availableConnections.length > 1) {
+      const individualConns = availableConnections.filter(
+        c => Boolean(c.providerSpecificData?.aistudioAccount) && !c.providerSpecificData?.isPoolConnection
+      );
+      if (individualConns.length > 0) {
+        const readyIndividual = individualConns.filter(c => c.providerSpecificData?.state !== "busy");
+        availableConnections = readyIndividual.length > 0 ? readyIndividual : individualConns;
+      }
+    }
+
     log.debug("AUTH", `${provider} | available: ${availableConnections.length}/${connections.length}`);
     connections.forEach(c => {
       const excluded = excludeSet.has(c.id);
-      const locked = isModelLockActive(c, model);
+      const locked = isConnLocked(c, model);
       if (excluded || locked) {
         const lockUntil = getEarliestModelLockUntil(c);
         log.debug("AUTH", `  → ${c.id?.slice(0, 8)} | ${excluded ? "excluded" : ""} ${locked ? `modelLocked(${model}) until ${lockUntil}` : ""}`);
@@ -275,7 +304,7 @@ export async function getProviderCredentials(provider, excludeConnectionIds = nu
 
     if (availableConnections.length === 0) {
       // Find earliest persistent lock or lazy Antigravity quota-cache reset for retry timing.
-      const lockedConns = connections.filter(c => isModelLockActive(c, model));
+      const lockedConns = connections.filter(c => isConnLocked(c, model));
       const expiries = lockedConns.map(c => getEarliestModelLockUntil(c)).filter(Boolean);
       if (isAntigravity && model && antigravityQuotaCache) {
         connections.forEach((c) => {
@@ -457,21 +486,30 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
   // GitHub premium-request exhaustion is account-wide until the next UTC month.
   const githubResetAtMs = githubMonthlyResetMs(status, errorText, provider);
 
+  const providerId = resolveProviderId(provider);
+
   // Provider-specific precise cooldown (e.g. codex usage_limit_reached resets_at) overrides backoff
-  let shouldFallback, cooldownMs, newBackoffLevel, modelUnsupported = false;
+  let shouldFallback, cooldownMs, newBackoffLevel, modelUnsupported = false, accountMissing = false, modelScoped = false;
   if (githubResetAtMs) {
     shouldFallback = true;
     cooldownMs = githubResetAtMs - Date.now();
     newBackoffLevel = 0;
   } else if (resetsAtMs && resetsAtMs > Date.now()) {
     shouldFallback = true;
-    // Antigravity quota API provides exact per-model resetAt. Do not truncate it.
-    cooldownMs = resolveProviderId(provider) === "antigravity"
+    // Antigravity quota API and AIStudio2API provide exact per-model resetAt. Do not truncate it.
+    cooldownMs = providerId === "antigravity" || providerId === "aistudio2api"
       ? resetsAtMs - Date.now()
       : Math.min(resetsAtMs - Date.now(), MAX_RATE_LIMIT_COOLDOWN_MS);
     newBackoffLevel = 0;
   } else {
-    ({ shouldFallback, cooldownMs, newBackoffLevel, modelUnsupported } = checkFallbackError(status, errorText, backoffLevel, resolveProviderId(provider)));
+    ({
+      shouldFallback,
+      cooldownMs,
+      newBackoffLevel,
+      modelUnsupported,
+      accountMissing,
+      modelScoped,
+    } = checkFallbackError(status, errorText, backoffLevel, providerId));
   }
   if (!shouldFallback) return { shouldFallback: false, cooldownMs: 0, classifiedAs: meta.noQuotaMetadata ? "detailFreeQuota" : undefined };
 
@@ -541,25 +579,40 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     };
   }
 
-  // Release cache affinity pin when account is rate-limited, unauthorized, forbidden, or exhausted
-  if ([401, 402, 403, 409, 429].includes(Number(status)) || githubResetAtMs) {
+  if (accountMissing && providerId === "aistudio2api") {
+    const psd = await loadLatestPsd();
+    updatedProviderSpecificData = {
+      ...psd,
+      state: "missing",
+      enabled: false,
+    };
+  }
+
+  // Release cache affinity pin when account is rate-limited, unauthorized, forbidden, missing, or unavailable
+  if ([400, 401, 402, 403, 409, 429, 503].includes(Number(status)) || githubResetAtMs || accountMissing) {
     unpinConnectionById(connectionId);
   }
 
-  const lockUpdate = buildModelLockUpdate(githubResetAtMs ? null : model, cooldownMs);
+  const effectiveLockModel =
+    githubResetAtMs || accountMissing
+      ? null
+      : providerId === "aistudio2api" && model
+        ? normalizeAIStudioBaseModel(model)
+        : model;
+  const lockUpdate = buildModelLockUpdate(effectiveLockModel, cooldownMs);
 
   const connectionPatch = {
     ...lockUpdate,
     ...(updatedProviderSpecificData ? { providerSpecificData: updatedProviderSpecificData } : {}),
   };
-  if (isTosViolation403) {
+  if (isTosViolation403 || (accountMissing && providerId === "aistudio2api")) {
     connectionPatch.isActive = false;
     connectionPatch.testStatus = "error";
     connectionPatch.lastError = reason;
     connectionPatch.errorCode = status;
     connectionPatch.lastErrorAt = new Date().toISOString();
-  } else if (!isModelScoped404 && !isUnsupported) {
-    // For model-specific 404 (or unsupported model), NEVER pollute the healthy account's
+  } else if (!isModelScoped404 && !isUnsupported && !modelScoped) {
+    // For model-specific 404/entitlement (or unsupported model), NEVER pollute the healthy account's
     // global testStatus / lastError / errorCode / backoffLevel — keep it scoped to modelLock_*.
     connectionPatch.testStatus = "unavailable";
     connectionPatch.lastError = reason;
@@ -605,9 +658,11 @@ export async function clearAccountError(connectionId, currentConnection, model =
 
   if (!conn.testStatus && !conn.lastError && allLockKeys.length === 0) return;
 
-  // Keys to clear: current model's lock + all expired locks
+  // Keys to clear: current model's lock (including stripped/upstream base model) + all expired locks
+  const baseModel = model ? normalizeAIStudioBaseModel(model) : null;
   const keysToClear = allLockKeys.filter(k => {
     if (model && k === `modelLock_${model}`) return true; // succeeded model
+    if (baseModel && k === `modelLock_${baseModel}`) return true; // thinking-suffix normalized lock
     if (model && k === "modelLock___all") return true;    // account-level lock
     const expiry = conn[k];
     return expiry && new Date(expiry).getTime() <= now;   // expired

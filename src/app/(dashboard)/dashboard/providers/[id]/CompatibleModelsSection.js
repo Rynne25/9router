@@ -13,7 +13,7 @@ function CompatibleModelRow({ modelId, fullModel, copied, onCopy, onDeleteAlias,
       : "border-white/10 hover:border-sky-400/35";
 
   const iconColor = testStatus === "ok"
-    ? "#34D399"
+    ? "#a855f7"
     : testStatus === "error"
       ? "#FB7185"
       : undefined;

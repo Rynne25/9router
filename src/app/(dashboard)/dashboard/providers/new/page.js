@@ -82,7 +82,7 @@ export default function NewProviderPage() {
           <span className="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>
         </Link>
-        <h1 className="text-2xl font-semibold tracking-tight text-text-main">Thêm nhà cung cấp mới</h1>
+        <h2 className="text-xl font-semibold tracking-tight text-text-main">Thêm nhà cung cấp mới</h2>
         <p className="text-sm text-text-muted mt-1">
           Cấu hình nhà cung cấp AI mới để sử dụng cho các ứng dụng và combo định tuyến.
         </p>

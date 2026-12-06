@@ -119,41 +119,38 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
 
   return (
     <div className="flex w-full flex-col gap-5">
-      {/* Asymmetric Hero Bento Bar */}
-      <section className="glass-panel-elevated rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 border border-sky-400/20">
+      {/* Smoked Glass Endpoint Summary Bar */}
+      <section className="glass-surface rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3 min-w-0">
-          <div className="size-10 rounded-xl border border-sky-400/35 bg-sky-500/15 text-sky-300 flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(56,189,248,0.25)]">
+          <div className="size-10 rounded-xl border border-white/[0.11] bg-white/[0.06] text-[#85a6ff] flex items-center justify-center shrink-0">
             <span className="material-symbols-outlined text-[20px]">api</span>
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-text-main tracking-tight">
-                Endpoint &amp; Khóa API
-              </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-emerald-300">
+              <h2 className="text-base font-semibold text-text-main tracking-tight">
+                Cổng Gateway &amp; Khóa API
+              </h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300">
                 <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 /v1 ĐANG MỞ
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <code className="truncate rounded-lg glass-well px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-300 max-w-full sm:max-w-[340px]">
-                {baseUrl}
-              </code>
-              <span className="glass-well rounded-lg px-2 py-0.5 font-mono text-[11px] text-text-muted flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+              <span className="glass-well rounded-lg px-2.5 py-0.5 font-mono text-[11px] text-text-muted flex items-center gap-1">
                 <span>Khóa API:</span>
-                <NumberTicker value={activeKeysCount} className="font-bold text-text-main" />
+                <NumberTicker value={activeKeysCount} className="font-semibold text-text-main" />
               </span>
               <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider ${
                   requireApiKey
-                    ? "border-sky-400/35 bg-sky-500/12 text-sky-300"
+                    ? "border-[#6c93ff]/35 bg-[#6c93ff]/12 text-[#b3c8ff]"
                     : "border-amber-400/35 bg-amber-500/12 text-amber-300"
                 }`}
               >
                 {requireApiKey ? "Xác thực: Bắt buộc" : "Xác thực: Mở"}
               </span>
               {tunnelOnline && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/12 px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider text-emerald-300">
                   Tunnel Online
                 </span>
               )}
@@ -163,9 +160,9 @@ export default function EndpointPageClient({ machineId: _machineId = "" }) {
 
         <Link
           href="/dashboard"
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 font-mono text-xs font-semibold text-sky-200 hover:bg-sky-500/25 transition-colors"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.06] px-3.5 text-xs font-medium text-text-main hover:bg-white/[0.11] hover:border-white/[0.18] transition-colors"
         >
-          <span className="material-symbols-outlined text-[15px]">rocket_launch</span>
+          <span className="material-symbols-outlined text-[15px] text-[#85a6ff]">dashboard</span>
           <span>Tổng quan</span>
         </Link>
       </section>

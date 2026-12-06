@@ -399,6 +399,11 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
     if (result.success) return result.response;
 
+    // Client already disconnected/aborted — never lock a healthy account or cascade to next account
+    if (request?.signal?.aborted || result.status === 499) {
+      return result.response;
+    }
+
     if (result.status === 429 || result.status === 409 || result.status === 401 || result.status === 403) {
       if (sessionId) unpinConnection(sessionId);
       unpinConnectionById(credentials.connectionId);
@@ -474,12 +479,14 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
               : shouldFallback
                 ? "accountCooldown"
                 : "requestScoped",
-        cooldownMs: quotaResetMs ? Math.max(0, quotaResetMs - Date.now()) : 0,
+        cooldownMs: quotaResetMs ? Math.max(0, quotaResetMs - Date.now()) : (markResult.cooldownMs || 0),
         message: typeof result.error === "string" ? result.error : String(result.error ?? ""),
       });
     }
 
     if (shouldFallback) {
+      if (sessionId) unpinConnection(sessionId);
+      unpinConnectionById(credentials.connectionId);
       log.warn("FALLBACK", `⇄ ACC:${credentials.connectionName} UNAVAILABLE (${result.status}) → NEXT ACCOUNT`);
       excludeConnectionIds.add(credentials.connectionId);
       lastError = result.error;

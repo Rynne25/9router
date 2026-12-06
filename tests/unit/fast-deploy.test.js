@@ -130,7 +130,7 @@ describe("Fast Deploy PowerShell Script E2E Sandbox", () => {
       const ps1Path = path.join(repoRoot, "scripts", "fast-deploy.ps1");
       const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${ps1Path}" -TargetRoot "${tempDir}" -DryRun -SkipServiceRestart`;
       const out = execSync(cmd, { encoding: "utf8", windowsHide: true });
-      expect(out).toContain("KẾ HOẠCH TRIỂN KHAI (DRY-RUN)");
+      expect(out).toContain("KE HOACH TRIEN KHAI (DRY-RUN)");
       expect(fs.readdirSync(tempDir)).toHaveLength(0);
     } finally {
       fs.rmSync(tempDir, { recursive: true, force: true });
@@ -147,7 +147,7 @@ describe("Fast Deploy PowerShell Script E2E Sandbox", () => {
       const out = execSync(cmd, { encoding: "utf8", windowsHide: true });
       const elapsed = (Date.now() - start) / 1000;
 
-      expect(out).toContain("FAST DEPLOY THÀNH CÔNG");
+      expect(out).toContain("FAST DEPLOY THANH CONG");
       expect(elapsed).toBeLessThan(8); // Generous timeout for Windows IO, typically < 3s
 
       // Verify synced runtime files
@@ -178,7 +178,7 @@ describe("Fast Deploy PowerShell Script E2E Sandbox", () => {
         const cmd = `powershell -NoProfile -ExecutionPolicy Bypass -File "${ps1Path}" -TargetRoot "${tempDir}" -Mode Smart -SkipBuild -SkipServiceRestart`;
         const out = execSync(cmd, { encoding: "utf8", windowsHide: true });
 
-        expect(out).toContain("FAST DEPLOY THÀNH CÔNG");
+        expect(out).toContain("FAST DEPLOY THANH CONG");
         expect(fs.existsSync(path.join(tempDir, "cli.js"))).toBe(true);
         expect(fs.existsSync(path.join(targetAppDir, "custom-server.js"))).toBe(true);
 

@@ -7,11 +7,15 @@ const IS_WIN = process.platform === "win32";
 const MITM_PORT = 443;
 
 function isProcessAlive(pid) {
+  const numPid = Number(pid);
+  if (!numPid || !Number.isFinite(numPid) || numPid <= 0) return false;
   try {
-    process.kill(pid, 0);
+    process.kill(numPid, 0);
     return true;
   } catch (err) {
-    return err.code === "EACCES";
+    // Windows OpenProcess(ERROR_ACCESS_DENIED) throws EPERM when checking an elevated PID
+    // from a non-elevated process; POSIX throws EACCES. Both mean the process IS alive.
+    return err.code === "EACCES" || err.code === "EPERM";
   }
 }
 

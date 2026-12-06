@@ -197,7 +197,7 @@ function CompositionRing({ cachedTokens = 0, freshInputTokens = 0, outputTokens 
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <defs>
           <linearGradient id={cacheGradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34D399" />
+            <stop offset="0%" stopColor="#a855f7" />
             <stop offset="100%" stopColor="#22D3EE" />
           </linearGradient>
           <linearGradient id={freshGradId} x1="0" y1="0" x2="1" y2="1">
@@ -371,7 +371,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3.5 xl:grid-cols-12">
       {/* Left Hero Panel (5 cols): Token & Savings Composition Reactor */}
-      <div className="relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 sm:p-5 transition-all duration-200 hover:border-white/[0.12] xl:col-span-5">
+      <div className="relative flex min-w-0 flex-col justify-between gap-4 overflow-hidden rounded-2xl glass-surface glass-surface-interactive p-4 sm:p-5 xl:col-span-5">
 
         {/* Header */}
         <div className="relative flex flex-wrap items-center justify-between gap-2">
@@ -477,7 +477,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
       {/* Right Precision Instrument Grid (7 cols, 2x2 cards) */}
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:col-span-7">
         {/* Card 1 — Lưu lượng Request */}
-        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl glass-surface glass-surface-interactive p-4">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Lưu lượng Request
@@ -518,7 +518,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
         </div>
 
         {/* Card 2 — Tỷ lệ Thành công */}
-        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl glass-surface glass-surface-interactive p-4">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Tỷ lệ Thành công
@@ -571,7 +571,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
                     cell === null
                       ? "bg-white/[0.06]"
                       : cell.ok
-                        ? "bg-emerald-400/85 hover:bg-emerald-300 shadow-[0_0_6px_rgba(52,211,153,0.3)]"
+                        ? "bg-gradient-to-t from-violet-500/85 to-blue-400/85 hover:from-violet-400 hover:to-fuchsia-400 shadow-[0_0_8px_rgba(168,85,247,0.35)]"
                         : "bg-rose-500/85 hover:bg-rose-400 shadow-[0_0_6px_rgba(244,63,94,0.4)]"
                   }`}
                 />
@@ -582,7 +582,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
         </div>
 
         {/* Card 3 — Hiệu năng Latency & TTFT */}
-        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl glass-surface glass-surface-interactive p-4">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Hiệu năng Latency & TTFT
@@ -642,7 +642,7 @@ export default function OverviewCards({ stats, telemetry, saverStats = null }) {
         </div>
 
         {/* Card 4 — Hiệu suất Tối ưu (Cache & Nén) */}
-        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#16171d] p-4 transition-all duration-200 hover:border-white/[0.12]">
+        <div className="relative flex min-w-0 flex-col justify-between gap-2.5 overflow-hidden rounded-2xl glass-surface glass-surface-interactive p-4">
           <div className="relative flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Hiệu suất Tối ưu

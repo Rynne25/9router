@@ -85,31 +85,48 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
   const existingConns = await getProviderConnections({ provider: "aistudio2api" });
 
   const connByAccount = new Map();
-  let poolConn = null;
+  const poolConns = [];
 
   for (const conn of existingConns) {
     const acc = conn.providerSpecificData?.aistudioAccount;
     if (acc) {
       connByAccount.set(acc, conn);
     } else {
-      poolConn = conn;
+      poolConns.push(conn);
     }
   }
 
-  const hasAnyReady = accounts.some(
-    (acc) => acc.enabled !== false && acc.state === "ready" && !acc.verification_required
-  );
+  // An account in "busy" state is healthy and actively serving a request.
+  // An account in "cooldown" is temporarily rate-limited on :2048 and must remain isActive: true
+  // (with testStatus: "unavailable") so brief cooldowns never cause a 5-minute 404 blackout.
+  const isOperationalAccount = (acc) =>
+    acc.enabled !== false &&
+    (acc.state === "ready" || acc.state === "busy") &&
+    !acc.verification_required;
 
-  // Ensure 1 pool connection exists for load balancing across all ready accounts
-  if (!poolConn) {
+  const isEligibleAccount = (acc) =>
+    acc.enabled !== false &&
+    acc.state !== "disabled" &&
+    acc.state !== "restricted" &&
+    !acc.verification_required;
+
+  const readyIndividualCount = accounts.filter(isOperationalAccount).length;
+  const hasAnyEligible = accounts.some(isEligibleAccount);
+  const desiredPoolPriority = readyIndividualCount > 0 ? 50 : 1;
+
+  // Keep 1 pool connection as automatic fallback (low priority when individual accounts exist)
+  // and deactivate duplicate legacy pool entries so individual rotation stays balanced.
+  const primaryPool =
+    poolConns.find((c) => c.providerSpecificData?.isPoolConnection) || poolConns[0] || null;
+  if (!primaryPool) {
     await createProviderConnection({
       provider: "aistudio2api",
       name: "AIStudio2API (Pool xoay vòng)",
       authType: "apikey",
       apiKey: apiKey || "",
-      priority: 1,
-      isActive: hasAnyReady,
-      testStatus: hasAnyReady ? "active" : "error",
+      priority: desiredPoolPriority,
+      isActive: hasAnyEligible,
+      testStatus: hasAnyEligible ? "active" : "error",
       lastError: null,
       providerSpecificData: {
         baseUrl: origin,
@@ -117,26 +134,52 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
         isPoolConnection: true,
       },
     }).catch(() => {});
-  } else if (hasAnyReady && (poolConn.testStatus === "error" || poolConn.isActive === false)) {
-    await updateProviderConnection(poolConn.id, {
-      isActive: true,
-      testStatus: "active",
-      lastError: null,
-      lastErrorType: null,
-      providerSpecificData: {
-        ...(poolConn.providerSpecificData || {}),
-        baseUrl: origin,
-        isPoolConnection: true,
-      },
-    }).catch(() => {});
+  } else {
+    const needsPoolUpdate =
+      primaryPool.providerSpecificData?.isPoolConnection !== true ||
+      primaryPool.priority !== desiredPoolPriority ||
+      (hasAnyEligible && (primaryPool.testStatus === "error" || primaryPool.isActive === false));
+    if (needsPoolUpdate) {
+      await updateProviderConnection(primaryPool.id, {
+        isActive: hasAnyEligible,
+        priority: desiredPoolPriority,
+        testStatus: hasAnyEligible ? "active" : primaryPool.testStatus,
+        lastError: hasAnyEligible ? null : primaryPool.lastError,
+        lastErrorType: hasAnyEligible ? null : primaryPool.lastErrorType,
+        providerSpecificData: {
+          ...(primaryPool.providerSpecificData || {}),
+          baseUrl: origin,
+          aistudioAccount: "",
+          isPoolConnection: true,
+        },
+      }).catch(() => {});
+    }
+    for (const dup of poolConns) {
+      if (dup.id === primaryPool.id) continue;
+      if (dup.isActive !== false || dup.providerSpecificData?.isPoolConnection !== true) {
+        await updateProviderConnection(dup.id, {
+          isActive: false,
+          priority: 99,
+          providerSpecificData: {
+            ...(dup.providerSpecificData || {}),
+            baseUrl: origin,
+            aistudioAccount: "",
+            isPoolConnection: true,
+          },
+        }).catch(() => {});
+      }
+    }
   }
 
   let synced = 0;
+  const liveAccountIds = new Set();
   for (const acc of accounts) {
+    if (acc?.id) liveAccountIds.add(String(acc.id).toLowerCase().trim());
     const isVerif = Boolean(acc.verification_required);
     const isDisabled = acc.enabled === false || acc.state === "disabled";
     const isRestricted = acc.state === "restricted" && !isVerif;
-    const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
+    const isReady = isOperationalAccount(acc);
+    const isEligible = isEligibleAccount(acc);
     const existing = connByAccount.get(acc.id);
 
     const testStatus = isReady
@@ -147,7 +190,9 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
           ? "verification_required"
           : isRestricted
             ? "restricted"
-            : "unknown";
+            : acc.state === "cooldown"
+              ? "unavailable"
+              : "unknown";
 
     const lastError = isReady
       ? null
@@ -166,6 +211,7 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
       enabled: acc.enabled !== false,
       modelsCount: Array.isArray(acc.models) ? acc.models.length : 0,
       verificationRequired: isVerif,
+      deviceBoundSession: Boolean(acc.device_bound_session),
       message: acc.message || "",
       locale: acc.locale || "",
       timezone: acc.timezone || "",
@@ -202,7 +248,28 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
     synced++;
   }
 
-  return { synced };
+  // Deactivate stale individual connections that no longer exist in AIStudio2API (:2048)
+  // so 9Router never sends X-AIStudio-Account for deleted accounts (400 "account does not exist").
+  let deactivatedStale = 0;
+  for (const [accId, staleConn] of connByAccount.entries()) {
+    const key = String(accId || "").toLowerCase().trim();
+    if (!key || liveAccountIds.has(key)) continue;
+    if (staleConn.isActive !== false || staleConn.testStatus !== "error") {
+      await updateProviderConnection(staleConn.id, {
+        isActive: false,
+        testStatus: "error",
+        lastError: "Tài khoản không còn tồn tại trong AIStudio2API (đã tự động ngắt)",
+        providerSpecificData: {
+          ...(staleConn.providerSpecificData || {}),
+          state: "missing",
+          enabled: false,
+        },
+      }).catch(() => {});
+      deactivatedStale++;
+    }
+  }
+
+  return { synced, deactivatedStale };
 }
 
 /**
@@ -254,8 +321,10 @@ export async function importRemoteAIStudio2ApiAccount(remoteAccount, request = n
       (a) => String(a.id).toLowerCase() === String(accountId).toLowerCase()
     );
 
-    if (existingAcc && existingAcc.enabled !== false && existingAcc.state === "ready") {
-      return { imported: false, reason: "already_ready_locally" };
+    if (existingAcc) {
+      // Never overwrite an existing local account via /import/cookies:
+      // cookie-only import strips Google DBSC device binding and turns the account into a ~2h expiring session.
+      return { imported: false, reason: "already_exists_locally" };
     }
 
     const importRes = await fetchAIStudio2Api(

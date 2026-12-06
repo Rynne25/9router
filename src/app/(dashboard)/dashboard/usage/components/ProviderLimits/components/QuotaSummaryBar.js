@@ -16,7 +16,7 @@ function getAvgColorClass(avgPct) {
 function getSegmentActiveClass(avgPct) {
   if (avgPct === null || avgPct === undefined) return "bg-slate-400/50";
   if (avgPct > 70) {
-    return "bg-gradient-to-t from-emerald-500 to-emerald-300 shadow-[0_0_9px_rgba(16,185,129,0.65)] ring-1 ring-emerald-300/40";
+    return "bg-gradient-to-t from-emerald-500 to-emerald-300 shadow-[0_0_9px_rgba(139,92,246,0.65)] ring-1 ring-emerald-300/40";
   }
   if (avgPct >= 30) {
     return "bg-gradient-to-t from-amber-500 to-amber-300 shadow-[0_0_9px_rgba(245,158,11,0.6)] ring-1 ring-amber-300/40";
@@ -26,7 +26,7 @@ function getSegmentActiveClass(avgPct) {
 
 function getGaugeShellClass(avgPct) {
   if (avgPct === null || avgPct === undefined) return "border-brand-500/20 bg-black/[0.025] dark:bg-white/[0.03]";
-  if (avgPct > 70) return "border-emerald-500/30 bg-emerald-500/[0.06] shadow-[0_0_16px_-8px_rgba(16,185,129,0.55)]";
+  if (avgPct > 70) return "border-emerald-500/30 bg-emerald-500/[0.06] shadow-[0_0_16px_-8px_rgba(139,92,246,0.55)]";
   if (avgPct >= 30) return "border-amber-500/30 bg-amber-500/[0.06] shadow-[0_0_16px_-8px_rgba(245,158,11,0.5)]";
   return "border-rose-500/35 bg-rose-500/[0.07] shadow-[0_0_16px_-8px_rgba(244,63,94,0.55)]";
 }
@@ -164,7 +164,7 @@ export default function QuotaSummaryBar({
 
           {/* Healthy Count */}
           <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.08] px-2 py-0.5 font-mono text-emerald-700 dark:text-emerald-300">
-            <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.75)]" />
+            <span className="size-1.5 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(139,92,246,0.75)]" />
             <span className="text-[10.5px] uppercase tracking-wider">Sẵn sàng</span>
             <NumberTicker value={healthyCount} className="font-bold tabular-nums" />
           </div>

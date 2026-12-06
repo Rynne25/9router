@@ -127,9 +127,9 @@ export default function SkillsPage() {
               {SKILLS.length} Skill khả dụng
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-50">
+          <h2 className="text-lg font-semibold tracking-tight text-text-main">
             Kỹ năng Agent (Skills)
-          </h1>
+          </h2>
           <p className="text-xs sm:text-sm text-slate-400">
             Sao chép nhanh liên kết <code className="font-mono text-sky-300">SKILL.md</code> để AI Agent hoặc MCP Client tự động khám phá Endpoint, xác thực và gọi API 9Router
           </p>

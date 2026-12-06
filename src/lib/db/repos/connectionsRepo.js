@@ -99,8 +99,30 @@ function deriveConnectionName(data, fallbackName) {
   return fallbackName;
 }
 
+const connectionsCacheByDb = new WeakMap();
+
+function getCachedConnectionsState(db) {
+  const epoch = db?._configEpoch;
+  if (typeof epoch !== "number") return null;
+  let state = connectionsCacheByDb.get(db);
+  if (!state || state.epoch !== epoch) {
+    state = { epoch, queries: new Map(), byId: new Map() };
+    connectionsCacheByDb.set(db, state);
+  }
+  return state;
+}
+
 export async function getProviderConnections(filter = {}) {
   const db = await getAdapter();
+  const state = getCachedConnectionsState(db);
+  const cacheKey = `${filter.provider || "*"}\0${filter.isActive === undefined ? "*" : filter.isActive ? "1" : "0"}`;
+  if (state) {
+    const cachedList = state.queries.get(cacheKey);
+    if (cachedList) {
+      return cachedList.map((c) => ({ ...c }));
+    }
+  }
+
   const where = [];
   const params = [];
   if (filter.provider) { where.push("provider = ?"); params.push(filter.provider); }
@@ -109,13 +131,23 @@ export async function getProviderConnections(filter = {}) {
   const rows = db.all(sql, params);
   const list = rows.map(rowToConn);
   list.sort((a, b) => (a.priority || 999) - (b.priority || 999));
-  return list;
+  if (state) {
+    state.queries.set(cacheKey, list);
+  }
+  return list.map((c) => ({ ...c }));
 }
 
 export async function getProviderConnectionById(id) {
   const db = await getAdapter();
+  const state = getCachedConnectionsState(db);
+  if (state && state.byId.has(id)) {
+    const hit = state.byId.get(id);
+    return hit ? { ...hit } : null;
+  }
   const row = db.get(`SELECT * FROM providerConnections WHERE id = ?`, [id]);
-  return rowToConn(row);
+  const conn = rowToConn(row);
+  if (state) state.byId.set(id, conn);
+  return conn ? { ...conn } : null;
 }
 
 // Internal sync reorder — must be called INSIDE a transaction.

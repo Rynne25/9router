@@ -86,7 +86,7 @@ export default function AntigravityRotationCircuit({
             <span
               className={cn(
                 "size-1.5 rounded-full",
-                healthyCount > 0 ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" : issueCount > 0 ? "bg-rose-400" : "bg-sky-400"
+                healthyCount > 0 ? "bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.8)]" : issueCount > 0 ? "bg-rose-400" : "bg-sky-400"
               )}
             />
             <span>{strategyTitle}</span>
@@ -124,7 +124,7 @@ export default function AntigravityRotationCircuit({
             <span className="text-[11px] font-semibold text-sky-300 tracking-wide uppercase">
               Lưu lượng
             </span>
-            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)] ml-auto" />
+            <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.8)] ml-auto" />
           </div>
 
           <div className="flex items-start gap-3">
@@ -265,7 +265,7 @@ export default function AntigravityRotationCircuit({
           onMouseLeave={() => setActiveStation(null)}
           className={cn(
             "glass-well rounded-2xl p-4 flex flex-col justify-between gap-3 border transition-all duration-200",
-            activeStation === 3 ? "border-emerald-400/60 shadow-[0_8px_24px_-8px_rgba(52,211,153,0.3)]" : "border-white/10 hover:border-emerald-400/35"
+            activeStation === 3 ? "border-emerald-400/60 shadow-[0_8px_24px_-8px_rgba(168,85,247,0.3)]" : "border-white/10 hover:border-emerald-400/35"
           )}
         >
           <div className="flex items-center justify-between gap-2">
@@ -278,7 +278,7 @@ export default function AntigravityRotationCircuit({
             <span
               className={cn(
                 "size-2 rounded-full ml-auto",
-                healthyCount > 0 ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" : "bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.8)]"
+                healthyCount > 0 ? "bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.8)]" : "bg-rose-400 shadow-[0_0_6px_rgba(251,113,133,0.8)]"
               )}
             />
           </div>

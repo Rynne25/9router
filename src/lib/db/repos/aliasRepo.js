@@ -6,9 +6,24 @@ import { invalidateServerCache } from "../../serverCache.js";
 const aliasKv = makeKv("modelAliases");
 const customKv = makeKv("customModels");
 const mitmKv = makeKv("mitmAlias");
+const mitmCustomModelsKv = makeKv("mitmCustomModels");
+const mitmHiddenModelsKv = makeKv("mitmHiddenModels");
+
+const aliasCacheByDb = new WeakMap();
 
 // modelAliases: key=alias, value=modelString
 export async function getModelAliases() {
+  const db = await getAdapter();
+  const epoch = db?._configEpoch;
+  if (typeof epoch === "number") {
+    const hit = aliasCacheByDb.get(db);
+    if (hit && hit.epoch === epoch) return { ...hit.value };
+    const rows = db.all(`SELECT key, value FROM kv WHERE scope = 'modelAliases'`);
+    const out = {};
+    for (const r of rows) out[r.key] = parseJson(r.value);
+    aliasCacheByDb.set(db, { epoch, value: out });
+    return { ...out };
+  }
   return await aliasKv.getAll();
 }
 
@@ -70,4 +85,32 @@ export async function getMitmAlias(toolName) {
 
 export async function setMitmAliasAll(toolName, mappings) {
   await mitmKv.set(toolName, mappings || {});
+}
+
+// mitmCustomModels: key=toolName, value=array of injected catalog model definitions
+export async function getMitmCustomModels(toolName) {
+  if (toolName) {
+    const v = await mitmCustomModelsKv.get(toolName);
+    return Array.isArray(v) ? v : [];
+  }
+  return await mitmCustomModelsKv.getAll();
+}
+
+export async function setMitmCustomModels(toolName, models) {
+  await mitmCustomModelsKv.set(toolName, Array.isArray(models) ? models : []);
+}
+
+export async function getMitmHiddenModels(toolName) {
+  if (toolName) {
+    const v = await mitmHiddenModelsKv.get(toolName);
+    return Array.isArray(v) ? v : [];
+  }
+  return await mitmHiddenModelsKv.getAll();
+}
+
+export async function setMitmHiddenModels(toolName, hiddenIds) {
+  const cleaned = Array.isArray(hiddenIds)
+    ? [...new Set(hiddenIds.map((x) => String(x || "").trim()).filter(Boolean))]
+    : [];
+  await mitmHiddenModelsKv.set(toolName, cleaned);
 }

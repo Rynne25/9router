@@ -16,8 +16,28 @@ function rowToKey(row) {
   };
 }
 
+const apiKeysCacheByDb = new WeakMap();
+
+function getCachedApiKeysState(db) {
+  const epoch = db?._configEpoch;
+  if (typeof epoch !== "number") return null;
+  const hit = apiKeysCacheByDb.get(db);
+  if (hit && hit.epoch === epoch) return hit;
+
+  const list = db.all(`SELECT * FROM apiKeys ORDER BY createdAt ASC`).map(rowToKey);
+  const byKey = new Map();
+  for (const item of list) {
+    if (item.key) byKey.set(item.key, item);
+  }
+  const state = { epoch, list, byKey };
+  apiKeysCacheByDb.set(db, state);
+  return state;
+}
+
 export async function getApiKeys() {
   const db = await getAdapter();
+  const state = getCachedApiKeysState(db);
+  if (state) return state.list.map((k) => ({ ...k }));
   const rows = db.all(`SELECT * FROM apiKeys ORDER BY createdAt ASC`);
   return rows.map(rowToKey);
 }
@@ -32,6 +52,11 @@ export async function getApiKeyById(id) {
 export async function getApiKeyByKey(key) {
   if (!key) return null;
   const db = await getAdapter();
+  const state = getCachedApiKeysState(db);
+  if (state) {
+    const found = state.byKey.get(key);
+    return found ? { ...found } : null;
+  }
   const row = db.get(`SELECT * FROM apiKeys WHERE key = ?`, [key]);
   return rowToKey(row);
 }

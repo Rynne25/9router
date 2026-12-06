@@ -70,13 +70,13 @@ export default function ProviderDetailHeader({
         <Link
           href="/dashboard/providers"
           data-cursor-target
-          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-md transition-colors hover:border-sky-300/40 hover:text-sky-200"
+          className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-white/[0.11] bg-white/[0.045] px-3 py-1.5 text-xs font-medium text-slate-300 backdrop-blur-md transition-colors hover:border-sky-300/40 hover:text-sky-200"
         >
           <span className="material-symbols-outlined text-[16px]">arrow_back</span>
           <span>Quay lại Nhà cung cấp</span>
         </Link>
 
-        <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-5 sm:p-6 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+        <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-5 sm:p-6 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
             aria-hidden="true"
@@ -97,7 +97,7 @@ export default function ProviderDetailHeader({
           <div className="relative z-10 flex min-w-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
               <div
-                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-sky-300/30 bg-[rgba(14,22,48,0.78)] shadow-inner"
+                className="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-sky-300/30 bg-white/[0.045] shadow-inner"
                 style={{
                   backgroundColor: providerInfo.color ? `${providerInfo.color}18` : undefined,
                   boxShadow: providerInfo.color ? `0 0 24px -8px ${providerInfo.color}66` : undefined,
@@ -150,7 +150,7 @@ export default function ProviderDetailHeader({
                 </h1>
 
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] px-2.5 py-1 text-sky-100">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] px-2.5 py-1 text-sky-100 backdrop-blur-xl">
                     <span className="size-1.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]" />
                     <NumberTicker value={connectionsCount} className="font-mono font-semibold tabular-nums text-sky-200" />
                     <span className="text-slate-300">kết nối</span>
@@ -158,7 +158,7 @@ export default function ProviderDetailHeader({
 
                   {connections.length > 0 && (
                     <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-emerald-300">
-                      <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                      <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.8)]" />
                       <NumberTicker value={healthyCount} className="font-mono font-semibold tabular-nums" />
                       <span>sẵn sàng</span>
                     </span>
@@ -180,7 +180,7 @@ export default function ProviderDetailHeader({
                 <Link
                   href="/dashboard/quota?provider=antigravity"
                   data-cursor-target
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/12 px-3.5 text-xs font-semibold text-emerald-300 shadow-[0_0_18px_-6px_rgba(52,211,153,0.45)] transition-colors hover:bg-emerald-400/20"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-400/12 px-3.5 text-xs font-semibold text-emerald-300 shadow-[0_0_18px_-6px_rgba(168,85,247,0.45)] transition-colors hover:bg-emerald-400/20"
                 >
                   <span className="material-symbols-outlined text-[16px]">data_usage</span>
                   <span>Bảng Quota</span>
@@ -211,7 +211,7 @@ export default function ProviderDetailHeader({
       )}
 
       {Boolean(noticeMessage) && !providerInfo.deprecated && (
-        <div className="relative overflow-hidden transform-gpu isolate flex flex-col gap-2 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(18,32,68,0.78)] via-[rgba(12,22,48,0.84)] to-[rgba(8,15,35,0.92)] px-4 py-3 backdrop-blur-xl sm:flex-row sm:items-center">
+        <div className="relative overflow-hidden transform-gpu isolate flex flex-col gap-2 rounded-2xl border border-sky-300/30 bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] px-4 py-3 backdrop-blur-xl sm:flex-row sm:items-center">
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
             aria-hidden="true"
@@ -235,7 +235,7 @@ export default function ProviderDetailHeader({
       )}
 
       {isCompatible && providerNode && (
-        <div className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+        <div className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
             aria-hidden="true"

@@ -17,7 +17,7 @@ export default function ComboSelectionToolbar({
   onClearSelection,
 }) {
   return (
-    <div className="relative overflow-hidden transform-gpu isolate flex min-w-0 flex-col gap-2.5 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] px-4 py-2.5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] sm:flex-row sm:items-center sm:justify-between [touch-action:pan-y]">
+    <div className="relative overflow-hidden transform-gpu isolate flex min-w-0 flex-col gap-2.5 rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] px-4 py-2.5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)] sm:flex-row sm:items-center sm:justify-between [touch-action:pan-y]">
       {/* Signature Prismatic Edge Sheens */}
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
@@ -37,7 +37,7 @@ export default function ComboSelectionToolbar({
               if (el) el.indeterminate = someSelected && !allSelected;
             }}
             onChange={onToggleSelectAll}
-            className="size-4 rounded border-white/25 bg-[rgba(14,22,48,0.80)] text-sky-400 focus:ring-sky-400/40 cursor-pointer"
+            className="size-4 rounded border-white/20 bg-black/50 text-[#6c93ff] focus:ring-[#6c93ff]/40 cursor-pointer"
           />
           <span className="font-medium">
             {someSelected ? `Đã chọn ${selectedCount} combo` : `Chọn tất cả (${filteredCount})`}
@@ -52,7 +52,7 @@ export default function ComboSelectionToolbar({
 
       <div className="relative z-10 flex min-w-0 flex-wrap items-center gap-2">
         {normalizedQuery && (
-          <span className="rounded-lg border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-2.5 py-1 font-mono text-[11px] tabular-nums text-sky-200/90">
+          <span className="rounded-lg glass-well px-2.5 py-1 font-mono text-[11px] tabular-nums text-text-muted">
             Hiển thị {filteredCount}/{totalCount}
           </span>
         )}
@@ -68,7 +68,7 @@ export default function ComboSelectionToolbar({
                   const v = e.target.value;
                   if (v) onBulkSetStrategy(v);
                 }}
-                selectClassName="!bg-[rgba(14,22,48,0.80)] !border-white/[0.13] py-1.5 text-xs text-sky-50 hover:!border-sky-300/35"
+                selectClassName="py-1.5 text-xs"
               />
             </div>
             <button
@@ -86,7 +86,7 @@ export default function ComboSelectionToolbar({
               type="button"
               onClick={onClearSelection}
               disabled={bulkBusy}
-              className="inline-flex items-center rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs font-medium text-slate-300 transition-colors hover:border-sky-300/30 hover:text-sky-100 disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center rounded-xl border border-white/[0.11] bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:border-white/[0.20] hover:text-text-main disabled:opacity-50 cursor-pointer"
             >
               Bỏ chọn
             </button>

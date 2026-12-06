@@ -94,6 +94,22 @@ const DEFAULT_SETTINGS = {
   syncLastRunAt: null,
   syncLastStatus: null,
   syncDiscoveredPeer: null,
+  // AI System Watchdog (Hybrid 4-layer health monitor via AIStudio2API gemini-3.8-flash)
+  watchdogConfig: {
+    enabled: true,
+    checkIntervalSec: 90,
+    periodicSummaryMin: 0,
+    cooldownMin: 15,
+    model: "gemini-3.8-flash",
+    thinkingLevel: "low",
+    fallbackModel: "",
+    sources: {
+      consoleLogs: true,
+      requestErrors: true,
+      providers: true,
+      sidecars: true,
+    },
+  },
 };
 
 // Keyed by db adapter instance so test suites opening fresh SQLite files never read stale state.
@@ -137,18 +153,28 @@ export function mergeWithDefaults(raw) {
       }
     }
   }
+  if (merged.watchdogConfig && typeof merged.watchdogConfig === "object") {
+    merged.watchdogConfig = {
+      ...DEFAULT_SETTINGS.watchdogConfig,
+      ...merged.watchdogConfig,
+      sources: {
+        ...DEFAULT_SETTINGS.watchdogConfig.sources,
+        ...(merged.watchdogConfig.sources || {}),
+      },
+    };
+  }
   return merged;
 }
 
 export async function getSettings() {
   const db = await getAdapter();
   const cached = settingsCacheByDb.get(db);
-  if (cached) {
-    return structuredClone(cached);
+  if (cached && cached.epoch === db._configEpoch) {
+    return structuredClone(cached.value);
   }
   const raw = await readRaw(db);
   const merged = mergeWithDefaults(raw);
-  settingsCacheByDb.set(db, structuredClone(merged));
+  settingsCacheByDb.set(db, { epoch: db._configEpoch || 0, value: structuredClone(merged) });
   return merged;
 }
 
@@ -166,7 +192,7 @@ export async function updateSettings(updates) {
     );
   });
   const merged = mergeWithDefaults(next);
-  settingsCacheByDb.set(db, structuredClone(merged));
+  settingsCacheByDb.set(db, { epoch: db._configEpoch || 0, value: structuredClone(merged) });
   return merged;
 }
 

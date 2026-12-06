@@ -32,7 +32,7 @@ export function getLocked403Details(conn) {
 }
 
 export const LED_CLASS = {
-  healthy: "bg-emerald-400 shadow-[0_0_8px_2px_rgba(52,211,153,0.65)]",
+  healthy: "bg-emerald-400 shadow-[0_0_8px_2px_rgba(168,85,247,0.65)]",
   low: "bg-amber-400 shadow-[0_0_8px_2px_rgba(251,191,36,0.6)]",
   exhausted: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.65)]",
   blocked: "bg-rose-500 shadow-[0_0_8px_2px_rgba(244,63,94,0.65)]",
@@ -68,7 +68,7 @@ export const TIER_DOT_CLASS = {
   plus: "bg-sky-400 shadow-[0_0_6px_rgba(56,189,248,0.65)]",
   pro_jiro: "bg-cyan-300 shadow-[0_0_6px_rgba(103,232,249,0.65)]",
   ultra: "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.65)]",
-  enterprise: "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.65)]",
+  enterprise: "bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.65)]",
 };
 
 export const SUMMARY_KEY = /_?(session|weekly)$/i;
@@ -177,8 +177,8 @@ export function pctTone(pct) {
   if (n > 30) {
     return {
       bar: "bg-emerald-400",
-      stroke: "#34d399",
-      glow: "rgba(52,211,153,0.55)",
+      stroke: "#a855f7",
+      glow: "rgba(168,85,247,0.55)",
       text: "text-emerald-300",
       softBg: "bg-emerald-500/10",
       border: "border-emerald-500/30",

@@ -1,32 +1,42 @@
-// JSON cache for mitmAlias — read by standalone MITM server (no SQLite native binding).
-// Source of truth = SQLite kv['mitmAlias']. JSON is a read-replica synced on app start
-// and after every UI write.
+// JSON cache for mitmAlias / mitmCustomModels / mitmHiddenModels — read by standalone MITM server.
+// Source of truth = SQLite kv tables. JSON is a read-replica synced on app start and after every UI write.
 import fs from "fs";
 import path from "path";
 import { DATA_DIR } from "@/lib/dataDir.js";
 
 const CACHE_FILE = path.join(DATA_DIR, "mitm", "aliases.json");
+const CUSTOM_MODELS_FILE = path.join(DATA_DIR, "mitm", "custom-models.json");
+const HIDDEN_MODELS_FILE = path.join(DATA_DIR, "mitm", "hidden-models.json");
 
-function writeAtomic(data) {
-  const dir = path.dirname(CACHE_FILE);
+function writeAtomic(filePath, data) {
+  const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
-  const tmp = `${CACHE_FILE}.tmp`;
+  const tmp = `${filePath}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf8");
-  fs.renameSync(tmp, CACHE_FILE);
+  fs.renameSync(tmp, filePath);
 }
 
-// Sync entire mitmAlias map from DB → JSON file
+// Sync entire mitmAlias + mitmCustomModels + mitmHiddenModels maps from DB → JSON files
 export async function syncToJson() {
   try {
-    const { getMitmAlias } = await import("@/lib/db/repos/aliasRepo.js");
-    const all = await getMitmAlias();
-    writeAtomic(all || {});
+    const {
+      getMitmAlias,
+      getMitmCustomModels,
+      getMitmHiddenModels,
+    } = await import("@/lib/db/repos/aliasRepo.js");
+    const [allAliases, allCustomModels, allHiddenModels] = await Promise.all([
+      getMitmAlias(),
+      getMitmCustomModels(),
+      getMitmHiddenModels(),
+    ]);
+    writeAtomic(CACHE_FILE, allAliases || {});
+    writeAtomic(CUSTOM_MODELS_FILE, allCustomModels || {});
+    writeAtomic(HIDDEN_MODELS_FILE, allHiddenModels || {});
   } catch (e) {
     console.log("[mitmAliasCache] sync failed:", e.message);
   }
 }
 
-// Update cache for a single tool after UI saves to DB
 export function writeAliasForTool(tool, mappings) {
   try {
     let current = {};
@@ -34,8 +44,34 @@ export function writeAliasForTool(tool, mappings) {
       try { current = JSON.parse(fs.readFileSync(CACHE_FILE, "utf8")); } catch { /* corrupted → reset */ }
     }
     current[tool] = mappings || {};
-    writeAtomic(current);
+    writeAtomic(CACHE_FILE, current);
   } catch (e) {
     console.log("[mitmAliasCache] write failed:", e.message);
+  }
+}
+
+export function writeCustomModelsForTool(tool, models) {
+  try {
+    let current = {};
+    if (fs.existsSync(CUSTOM_MODELS_FILE)) {
+      try { current = JSON.parse(fs.readFileSync(CUSTOM_MODELS_FILE, "utf8")); } catch { /* corrupted → reset */ }
+    }
+    current[tool] = Array.isArray(models) ? models : [];
+    writeAtomic(CUSTOM_MODELS_FILE, current);
+  } catch (e) {
+    console.log("[mitmAliasCache] custom models write failed:", e.message);
+  }
+}
+
+export function writeHiddenModelsForTool(tool, hiddenIds) {
+  try {
+    let current = {};
+    if (fs.existsSync(HIDDEN_MODELS_FILE)) {
+      try { current = JSON.parse(fs.readFileSync(HIDDEN_MODELS_FILE, "utf8")); } catch { /* corrupted → reset */ }
+    }
+    current[tool] = Array.isArray(hiddenIds) ? hiddenIds : [];
+    writeAtomic(HIDDEN_MODELS_FILE, current);
+  } catch (e) {
+    console.log("[mitmAliasCache] hidden models write failed:", e.message);
   }
 }

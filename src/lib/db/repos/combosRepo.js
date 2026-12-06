@@ -15,20 +15,52 @@ function rowToCombo(row) {
   };
 }
 
+const combosCacheByDb = new WeakMap();
+
+function getCachedCombosState(db) {
+  const epoch = db?._configEpoch;
+  if (typeof epoch !== "number") return null;
+  const hit = combosCacheByDb.get(db);
+  if (hit && hit.epoch === epoch) return hit;
+
+  const list = db.all(`SELECT * FROM combos ORDER BY createdAt ASC`).map(rowToCombo);
+  const byName = new Map();
+  const byId = new Map();
+  for (const c of list) {
+    if (c.name && !byName.has(c.name)) byName.set(c.name, c);
+    if (c.id) byId.set(c.id, c);
+  }
+  const state = { epoch, list, byName, byId };
+  combosCacheByDb.set(db, state);
+  return state;
+}
+
 export async function getCombos() {
   const db = await getAdapter();
+  const state = getCachedCombosState(db);
+  if (state) return state.list.map((c) => ({ ...c, models: [...c.models] }));
   const rows = db.all(`SELECT * FROM combos ORDER BY createdAt ASC`);
   return rows.map(rowToCombo);
 }
 
 export async function getComboById(id) {
   const db = await getAdapter();
+  const state = getCachedCombosState(db);
+  if (state) {
+    const c = state.byId.get(id);
+    return c ? { ...c, models: [...c.models] } : null;
+  }
   const row = db.get(`SELECT * FROM combos WHERE id = ?`, [id]);
   return rowToCombo(row);
 }
 
 export async function getComboByName(name) {
   const db = await getAdapter();
+  const state = getCachedCombosState(db);
+  if (state) {
+    const c = state.byName.get(name);
+    return c ? { ...c, models: [...c.models] } : null;
+  }
   const row = db.get(`SELECT * FROM combos WHERE name = ?`, [name]);
   return rowToCombo(row);
 }

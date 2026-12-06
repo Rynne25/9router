@@ -1,16 +1,120 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, memo } from "react";
 import Image from "next/image";
 import PropTypes from "prop-types";
 import { Button, Input, Badge, Toggle } from "@/shared/components";
 import { NumberTicker } from "@/shared/components/hud";
+import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { cn } from "@/shared/utils/cn";
 import { getCachedData, setCachedData } from "@/shared/utils/swrCache";
 import ProviderModelsCard from "./ProviderModelsCard";
 import CustomConfigCard from "../CustomConfigCard";
 
 const AISTUDIO_BUNDLE_CACHE_KEY = "/api/aistudio2api/bundle";
+const AVATAR_COLORS = [
+  "#3355ff",
+  "#2dd4bf",
+  "#38bdf8",
+  "#f59e0b",
+  "#ec4899",
+  "#a855f7",
+  "#6366f1",
+];
+
+const AccountTableRow = memo(function AccountTableRow({
+  acc,
+  idx,
+  isSelected,
+  onSelect,
+}) {
+  const isVerif = Boolean(acc.verification_required);
+  const isDisabled = acc.enabled === false || acc.state === "disabled";
+  const isRestricted =
+    !isVerif &&
+    (acc.state === "restricted" ||
+      (acc.message && acc.message.includes("受限")));
+  const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
+  const avatarBg = AVATAR_COLORS[idx % AVATAR_COLORS.length];
+  const rawName = String(acc.label || acc.id || "AC");
+  const initials = rawName.slice(0, 2).toUpperCase();
+
+  return (
+    <tr
+      onClick={() => onSelect(acc.id)}
+      className={cn(
+        "cursor-pointer transition-colors",
+        isSelected ? "bg-white/[0.13]" : "hover:bg-white/[0.05]"
+      )}
+    >
+      <td className="py-2.5 px-3.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="size-6 rounded-full flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
+            style={{ backgroundColor: avatarBg }}
+          >
+            {initials}
+          </span>
+          <span
+            className={cn(
+              "font-medium truncate max-w-[220px] sm:max-w-[260px]",
+              isSelected ? "text-white font-semibold" : "text-white/85"
+            )}
+          >
+            {acc.label || acc.id}
+          </span>
+        </div>
+      </td>
+      <td className="py-2.5 px-3 whitespace-nowrap">
+        <span
+          className={cn(
+            "text-[11px] font-medium",
+            acc.benefit_tier === "Pro" ? "text-emerald-300" : "text-white/55"
+          )}
+        >
+          {acc.benefit_tier === "Pro" ? "Pro" : "Free"}
+        </span>
+      </td>
+      <td className="py-2.5 px-3 whitespace-nowrap">
+        {isDisabled ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-white/60">
+            <span className="size-1.5 rounded-full bg-white/45" />
+            Đã tắt
+          </span>
+        ) : isVerif ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#3355ff]/25 border border-[#5c82ff]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#b8caff]">
+            <span className="size-1.5 rounded-full bg-[#5c82ff]" />
+            Verify
+          </span>
+        ) : isRestricted ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ff5c7c]/20 border border-[#ff5c7c]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#ff9eb0]">
+            <span className="size-1.5 rounded-full bg-[#ff5c7c]" />
+            Hạn chế
+          </span>
+        ) : isReady ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#7c3aed]/20 border border-[#7c3aed]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#c084fc]">
+            <span className="size-1.5 rounded-full bg-violet-400" />
+            Sẵn sàng
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] text-white/70">
+            {acc.state || "—"}
+          </span>
+        )}
+      </td>
+      <td className="py-2.5 px-3 text-right font-mono text-xs font-bold text-white tabular-nums">
+        {Array.isArray(acc.models) ? acc.models.length : 52}
+      </td>
+    </tr>
+  );
+});
+
+AccountTableRow.propTypes = {
+  acc: PropTypes.object.isRequired,
+  idx: PropTypes.number.isRequired,
+  isSelected: PropTypes.bool.isRequired,
+  onSelect: PropTypes.func.isRequired,
+};
 
 const FILTER_TABS = [
   { key: "all", label: "Tất cả" },
@@ -48,6 +152,7 @@ export default function AIStudio2ApiHangar({
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState("all");
   const [viewMode, setViewMode] = useState("table"); // "table" | "cards"
+  const [iconError, setIconError] = useState(false);
   const [activeTasks, setActiveTasks] = useState([]);
   const [selectedAccountIds, setSelectedAccountIds] = useState(new Set());
   const [selectedId, setSelectedId] = useState(null);
@@ -319,6 +424,20 @@ export default function AIStudio2ApiHangar({
     return filteredAccounts.find((a) => a.id === selectedId) || filteredAccounts[0];
   }, [filteredAccounts, selectedId]);
 
+  const {
+    containerRef: accountTableRef,
+    startIndex: accountStartIndex,
+    endIndex: accountEndIndex,
+    topSpacerHeight: accountTopSpacer,
+    bottomSpacerHeight: accountBottomSpacer,
+  } = useVirtualList({
+    count: filteredAccounts.length,
+    rowHeight: 45,
+    overscan: 2,
+    threshold: 8,
+    defaultViewportHeight: 380,
+  });
+
   const isProbing = loading && !serverStatus && !serviceInfo;
   const isConnected =
     (serverStatus?.connected !== false && Boolean(serverStatus?.running)) ||
@@ -331,101 +450,116 @@ export default function AIStudio2ApiHangar({
   return (
     <div className="flex min-w-0 flex-col gap-5 px-1 sm:px-0">
       {/* AIStudio2API V25 Header Bento */}
-      <section className="v25-bento p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3.5">
-            <div className="relative size-11 shrink-0 rounded-2xl border border-white/[0.10] bg-white/[0.04] p-2 flex items-center justify-center">
-              <Image
-                src="/providers/aistudio2api.png"
-                alt="AIStudio2API"
-                width={28}
-                height={28}
-                className="object-contain"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-              <span className="material-symbols-outlined text-zinc-200 text-[24px] hidden only:block">
-                auto_awesome
-              </span>
+      <section className="v25-bento p-5 sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-4 min-w-0">
+            <div className="relative size-12 shrink-0 rounded-2xl border border-white/[0.10] bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] flex items-center justify-center overflow-hidden">
+              {!iconError ? (
+                <Image
+                  src="/providers/aistudio2api.png"
+                  alt="AIStudio2API"
+                  width={30}
+                  height={30}
+                  className="size-7.5 rounded-lg object-contain"
+                  unoptimized
+                  onError={() => setIconError(true)}
+                />
+              ) : (
+                <span className="material-symbols-outlined text-violet-200/90 text-[24px]">
+                  auto_awesome
+                </span>
+              )}
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold text-white sm:text-xl tracking-tight">AIStudio2API</h1>
-                <Badge
-                  variant={
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-[19px] sm:text-[21px] font-semibold text-white tracking-tight leading-tight">
+                  AIStudio2API
+                </h1>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-wide",
                     isConnected
-                      ? "success"
+                      ? "border-violet-400/25 bg-violet-500/12 text-violet-200"
                       : isInstalling || isProbing || isLaunching
-                        ? "primary"
+                        ? "border-indigo-400/28 bg-indigo-500/12 text-indigo-200"
                         : isReachable
-                          ? "warning"
-                          : "error"
-                  }
-                  className="text-[11px] gap-1 font-mono"
+                          ? "border-amber-400/25 bg-amber-500/10 text-amber-200"
+                          : "border-rose-400/25 bg-rose-500/10 text-rose-200"
+                  )}
                 >
                   <span
                     className={cn(
-                      "size-1.5 rounded-full",
+                      "size-1.5 rounded-full shrink-0",
                       isConnected
-                        ? "bg-emerald-400"
+                        ? "bg-violet-400"
                         : isInstalling || isProbing || isLaunching
-                          ? "bg-[#4f7cff] animate-pulse"
+                          ? "bg-indigo-400 animate-pulse"
                           : isReachable
                             ? "bg-amber-400"
                             : "bg-rose-400"
                     )}
                   />
                   {isConnected
-                    ? "RUNNING"
+                    ? "Đang chạy"
                     : isInstalling
-                      ? "SETTING UP"
+                      ? "Đang cài đặt"
                       : isLaunching
-                        ? "LAUNCHING"
+                        ? "Đang khởi động"
                         : isProbing
-                          ? "SYNCING"
+                          ? "Đang đồng bộ"
                           : isReachable
-                            ? "STANDBY"
+                            ? "Chế độ chờ"
                             : isInstalled
-                              ? "STOPPED"
-                              : "NOT INSTALLED"}
-                </Badge>
+                              ? "Đang tắt"
+                              : "Chưa cài đặt"}
+                </span>
                 {(serverStatus?.version || serviceInfo?.installedVersion) && (
-                  <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+                  <span className="font-mono text-[11px] text-slate-400">
                     {serverStatus?.version || serviceInfo?.installedVersion}
                   </span>
                 )}
-                {isConnected && serviceInfo?.camoufoxReady && (
-                  <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
-                    Camoufox
-                  </span>
-                )}
               </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400 mt-1">
-                <span className="font-mono text-zinc-300">
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-slate-400">
+                <span className="font-mono text-slate-300/95">
                   {serverStatus?.origin || serviceInfo?.origin || "http://127.0.0.1:2048"}
                 </span>
-                <span>• {accounts.length} tài khoản</span>
-                {serviceInfo?.isLoopback !== false && (
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-zinc-300 hover:text-white">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(serviceInfo?.autoStart)}
-                      onChange={(e) => handleServiceAction("toggle-autostart", { autoStart: e.target.checked })}
-                      disabled={serviceActionLoading !== null}
-                      className="size-3.5 rounded border-white/25 bg-white/5 accent-[#4f7cff] cursor-pointer"
-                    />
-                    <span>Tự động bật</span>
-                  </label>
+                <span className="text-slate-600" aria-hidden="true">·</span>
+                <span>
+                  <span className="tabular-nums text-slate-200 font-medium">{accounts.length}</span> tài khoản
+                </span>
+                {isConnected && serviceInfo?.camoufoxReady && (
+                  <>
+                    <span className="text-slate-600" aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1.5 text-slate-300/90">
+                      <span className="size-1.5 rounded-full bg-violet-400/80 shrink-0" />
+                      <span>Camoufox</span>
+                    </span>
+                  </>
                 )}
               </div>
             </div>
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {serviceInfo?.isLoopback !== false && (
               <>
+                <div
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 text-[12px] text-slate-300"
+                  title="Tự động khởi chạy AIStudio2API cùng 9Router"
+                >
+                  <span className="select-none text-slate-300/90">Tự động bật</span>
+                  <Toggle
+                    size="sm"
+                    checked={Boolean(serviceInfo?.autoStart)}
+                    disabled={serviceActionLoading !== null}
+                    ariaLabel="Tự động bật AIStudio2API"
+                    onChange={(nextVal) =>
+                      handleServiceAction("toggle-autostart", { autoStart: nextVal })
+                    }
+                  />
+                </div>
+                <span className="hidden sm:block h-5 w-px bg-white/[0.08] mx-0.5" aria-hidden="true" />
                 {!isConnected ? (
                   <Button
                     size="sm"
@@ -518,19 +652,19 @@ export default function AIStudio2ApiHangar({
 
         {/* First-time Onboarding / Auto-Install Progress Banner */}
         {!isProbing && (!isInstalled || isInstalling) && !isConnected && (
-          <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-500/10 p-4 flex flex-col gap-3">
+          <div className="mt-4 rounded-xl border border-indigo-400/22 bg-indigo-500/[0.08] p-4 flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-3">
-                <span className="material-symbols-outlined text-[24px] text-sky-500 dark:text-sky-300 shrink-0 mt-0.5">
+                <span className="material-symbols-outlined text-[24px] text-indigo-300 shrink-0 mt-0.5">
                   {isInstalling ? "downloading" : "rocket_launch"}
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-text-main">
+                  <h3 className="text-sm font-semibold text-white">
                     {isInstalling
                       ? "Đang tự động cài đặt & thiết lập AIStudio2API..."
                       : "Thiết lập tự động AIStudio2API cho máy mới"}
                   </h3>
-                  <p className="text-xs text-text-muted mt-0.5">
+                  <p className="text-xs text-slate-400 mt-0.5">
                     {isInstalling
                       ? serviceInfo?.installMessage || "Đang tải gói cài đặt trực tiếp từ GitHub Releases..."
                       : "Nhấn nút bên cạnh để 9Router tự tải bản mới nhất (không qua API rate-limit), giải nén và khởi chạy trên cổng 2048."}
@@ -551,7 +685,7 @@ export default function AIStudio2ApiHangar({
                     size="sm"
                     icon="download"
                     onClick={() => handleServiceAction("setup", { async: true })}
-                    className="bg-sky-500 hover:bg-sky-400 text-white font-semibold shrink-0"
+                    className="shrink-0"
                   >
                     Cài đặt & Khởi chạy (1-Click)
                   </Button>
@@ -559,7 +693,7 @@ export default function AIStudio2ApiHangar({
               )}
             </div>
             {showManualInstall && !isInstalling && (
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-sky-500/20">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-white/[0.08]">
                 <Input
                   value={manualFilePath}
                   onChange={(e) => setManualFilePath(e.target.value)}
@@ -632,7 +766,7 @@ export default function AIStudio2ApiHangar({
           </div>
 
           <div className="v25-well rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#2eb867]/22 border border-[#2eb867]/40 text-[#4ade80]">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#7c3aed]/22 border border-[#7c3aed]/40 text-[#c084fc]">
               <span className="material-symbols-outlined text-[17px]">
                 check
               </span>
@@ -774,9 +908,12 @@ export default function AIStudio2ApiHangar({
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl v25-well">
+              <div
+                ref={accountTableRef}
+                className="max-h-[420px] overflow-x-auto overflow-y-auto custom-scrollbar rounded-2xl v25-well"
+              >
                 <table className="w-full text-left text-xs">
-                  <thead>
+                  <thead className="sticky top-0 z-10 bg-[#0d101b]">
                     <tr className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-white/50 font-semibold">
                       <th className="py-2.5 px-3.5">Tài khoản</th>
                       <th className="py-2.5 px-3">Gói</th>
@@ -785,102 +922,44 @@ export default function AIStudio2ApiHangar({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.06]">
-                    {filteredAccounts.map((acc, idx) => {
-                      const isVerif = Boolean(acc.verification_required);
-                      const isDisabled = acc.enabled === false || acc.state === "disabled";
-                      const isRestricted =
-                        !isVerif &&
-                        (acc.state === "restricted" ||
-                          (acc.message && acc.message.includes("受限")));
-                      const isReady = acc.enabled !== false && acc.state === "ready" && !isVerif;
-                      const isSelected = selectedAccount?.id === acc.id;
-                      const avatarColors = [
-                        "#3355ff",
-                        "#2dd4bf",
-                        "#38bdf8",
-                        "#f59e0b",
-                        "#ec4899",
-                        "#22c55e",
-                        "#6366f1",
-                      ];
-                      const avatarBg = avatarColors[idx % avatarColors.length];
-                      const rawName = String(acc.label || acc.id || "AC");
-                      const initials = rawName.slice(0, 2).toUpperCase();
-
-                      return (
-                        <tr
-                          key={acc.id}
-                          onClick={() => setSelectedId(acc.id)}
-                          className={cn(
-                            "cursor-pointer transition-colors",
-                            isSelected
-                              ? "bg-white/[0.13]"
-                              : "hover:bg-white/[0.05]"
-                          )}
-                        >
-                          <td className="py-2.5 px-3.5">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className="size-6 rounded-full flex items-center justify-center font-bold text-[10px] text-white shrink-0 shadow-sm"
-                                style={{ backgroundColor: avatarBg }}
-                              >
-                                {initials}
-                              </span>
-                              <span
-                                className={cn(
-                                  "font-medium truncate max-w-[220px] sm:max-w-[260px]",
-                                  isSelected ? "text-white font-semibold" : "text-white/85"
-                                )}
-                              >
-                                {acc.label || acc.id}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            <span
-                              className={cn(
-                                "text-[11px] font-medium",
-                                acc.benefit_tier === "Pro"
-                                  ? "text-emerald-300"
-                                  : "text-white/55"
-                              )}
-                            >
-                              {acc.benefit_tier === "Pro" ? "Pro" : "Free"}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-3 whitespace-nowrap">
-                            {isDisabled ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] font-medium text-white/60">
-                                <span className="size-1.5 rounded-full bg-white/45" />
-                                Đã tắt
-                              </span>
-                            ) : isVerif ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#3355ff]/25 border border-[#5c82ff]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#b8caff]">
-                                <span className="size-1.5 rounded-full bg-[#5c82ff]" />
-                                Verify
-                              </span>
-                            ) : isRestricted ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#ff5c7c]/20 border border-[#ff5c7c]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#ff9eb0]">
-                                <span className="size-1.5 rounded-full bg-[#ff5c7c]" />
-                                Hạn chế
-                              </span>
-                            ) : isReady ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[#2eb867]/20 border border-[#2eb867]/35 px-2 py-0.5 text-[10.5px] font-medium text-[#6ee7b7]">
-                                <span className="size-1.5 rounded-full bg-[#3be398]" />
-                                Sẵn sàng
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10.5px] text-white/70">
-                                {acc.state || "—"}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-xs font-bold text-white tabular-nums">
-                            {Array.isArray(acc.models) ? acc.models.length : 52}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                    {accountTopSpacer > 0 && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={4}
+                          style={{
+                            height: accountTopSpacer,
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </tr>
+                    )}
+                    {filteredAccounts
+                      .slice(accountStartIndex, accountEndIndex)
+                      .map((acc, localIdx) => {
+                        const idx = accountStartIndex + localIdx;
+                        return (
+                          <AccountTableRow
+                            key={acc.id}
+                            acc={acc}
+                            idx={idx}
+                            isSelected={selectedAccount?.id === acc.id}
+                            onSelect={setSelectedId}
+                          />
+                        );
+                      })}
+                    {accountBottomSpacer > 0 && (
+                      <tr aria-hidden="true">
+                        <td
+                          colSpan={4}
+                          style={{
+                            height: accountBottomSpacer,
+                            padding: 0,
+                            border: 0,
+                          }}
+                        />
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -984,7 +1063,7 @@ export default function AIStudio2ApiHangar({
                         type="button"
                         onClick={() => handleToggleState(acc)}
                         disabled={isToggling}
-                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-[#2eb867] hover:bg-[#25a258] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(46,184,103,0.4)] transition-colors cursor-pointer disabled:opacity-50"
+                        className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-[#7c3aed] hover:bg-[#6d28d9] px-3 py-1.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(124,58,237,0.32)] transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <span className="material-symbols-outlined text-[14px]">
                           {isDisabled ? "play_arrow" : "check"}

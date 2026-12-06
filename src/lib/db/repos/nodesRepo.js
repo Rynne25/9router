@@ -39,8 +39,25 @@ function upsert(db, n) {
   );
 }
 
+const nodesCacheByDb = new WeakMap();
+
+function getCachedNodesList(db) {
+  const epoch = db?._configEpoch;
+  if (typeof epoch !== "number") return null;
+  const hit = nodesCacheByDb.get(db);
+  if (hit && hit.epoch === epoch) return hit.list;
+  const list = db.all(`SELECT * FROM providerNodes`).map(rowToNode);
+  nodesCacheByDb.set(db, { epoch, list });
+  return list;
+}
+
 export async function getProviderNodes(filter = {}) {
   const db = await getAdapter();
+  const cached = getCachedNodesList(db);
+  if (cached) {
+    const filtered = filter.type ? cached.filter((n) => n.type === filter.type) : cached;
+    return filtered.map((n) => ({ ...n }));
+  }
   const where = [];
   const params = [];
   if (filter.type) { where.push("type = ?"); params.push(filter.type); }

@@ -18,36 +18,37 @@ export default function Card({
     none: "",
     xs: "p-3",
     sm: "p-4",
-    md: "p-6",
-    lg: "p-8",
+    md: "p-5",
+    lg: "p-6",
   };
 
   return (
     <div
       className={cn(
-        "relative rounded-2xl",
-        elev ? "glass-panel-elevated" : "glass-panel",
-        hover &&
-          "hover:border-white/20 hover:-translate-y-0.5 transition-all duration-150 cursor-pointer",
+        "relative rounded-3xl",
+        elev ? "glass-elevated" : "glass-surface",
+        hover && "glass-surface-interactive cursor-pointer",
         paddings[padding],
         className
       )}
       {...props}
     >
       {(title || action) && (
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon && (
-              <div className="p-2 rounded-xl bg-white/[0.06] border border-white/[0.10] text-zinc-200 shrink-0">
-                <span className="material-symbols-outlined text-[20px]">{icon}</span>
+              <div className="flex size-9 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6c93ff]/18 to-violet-500/10 border border-[#85a6ff]/25 text-[#9bb8ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] shrink-0">
+                <span className="material-symbols-outlined text-[18px]">{icon}</span>
               </div>
             )}
             <div className="min-w-0">
               {title && (
-                <h3 className="text-text-main font-semibold tracking-tight truncate">{title}</h3>
+                <h3 className="text-[15px] text-text-main font-semibold tracking-tight truncate">
+                  {title}
+                </h3>
               )}
               {subtitle && (
-                <p className="text-sm text-text-muted">{subtitle}</p>
+                <p className="text-xs text-text-muted mt-0.5">{subtitle}</p>
               )}
             </div>
           </div>
@@ -61,13 +62,7 @@ export default function Card({
 
 Card.Section = function CardSection({ children, className, ...props }) {
   return (
-    <div
-      className={cn(
-        "p-4 rounded-xl glass-well",
-        className
-      )}
-      {...props}
-    >
+    <div className={cn("p-4 rounded-xl glass-well", className)} {...props}>
       {children}
     </div>
   );
@@ -78,8 +73,8 @@ Card.Row = function CardRow({ children, className, ...props }) {
     <div
       className={cn(
         "p-3 -mx-3 px-3 transition-colors",
-        "border-b border-white/[0.07] last:border-b-0",
-        "hover:bg-sky-400/[0.04]",
+        "border-b border-white/[0.06] last:border-b-0",
+        "hover:bg-white/[0.04]",
         className
       )}
       {...props}
@@ -99,8 +94,8 @@ Card.ListItem = function CardListItem({
     <div
       className={cn(
         "group flex items-center justify-between p-3 -mx-3 px-3",
-        "border-b border-white/[0.07] last:border-b-0",
-        "hover:bg-sky-400/[0.04] transition-colors",
+        "border-b border-white/[0.06] last:border-b-0",
+        "hover:bg-white/[0.04] transition-colors",
         className
       )}
       {...props}

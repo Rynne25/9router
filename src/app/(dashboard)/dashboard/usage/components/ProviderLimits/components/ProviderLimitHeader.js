@@ -106,7 +106,7 @@ function AutoPingActionButton({ conn, autoPingConfigs, onOpenSchedule }) {
 }
 
 const HEALTH_DOT_STYLES = {
-  healthy: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]",
+  healthy: "bg-emerald-500 shadow-[0_0_8px_rgba(139,92,246,0.75)]",
   low: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.75)]",
   exhausted: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)]",
   blocked: "bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.85)]",

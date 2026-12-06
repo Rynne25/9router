@@ -4,72 +4,152 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { performance } = require("perf_hooks");
 const { DATA_DIR } = require("./paths");
 
 const CACHE_FILE = path.join(DATA_DIR, "mitm", "aliases.json");
+const CUSTOM_MODELS_FILE = path.join(DATA_DIR, "mitm", "custom-models.json");
+const HIDDEN_MODELS_FILE = path.join(DATA_DIR, "mitm", "hidden-models.json");
 const TOOL_STATE_FILE = path.join(DATA_DIR, "mitm", "tool-state.json");
 const FAILSAFE_CONFIG_FILE = path.join(DATA_DIR, "mitm", "failsafe-config.json");
 const RUNTIME_CONFIG_FILE = path.join(DATA_DIR, "mitm", "runtime-config.json");
 const BRIDGE_EVENTS_FILE = path.join(DATA_DIR, "mitm", "bridge-events.json");
 const MAX_BRIDGE_EVENTS = 50;
 
-let cachedData = null;
-let cachedMtimeMs = 0;
+// Shield `:443` MITM hot path from per-request synchronous NTFS statSync storms in production,
+// while preserving 0ms synchronous reload in unit tests (where VITEST / NODE_ENV=test is active).
+const DEFAULT_STAT_TTL_MS = (process.env.VITEST || process.env.NODE_ENV === "test") ? 0 : 250;
+const STAT_TTL_MS = process.env.MITM_STAT_TTL_MS !== undefined
+  ? Math.max(0, Number(process.env.MITM_STAT_TTL_MS) || 0)
+  : DEFAULT_STAT_TTL_MS;
 
-let cachedToolState = null;
-let cachedToolStateMtimeMs = 0;
+function createStatCachedJsonReader(filePath, defaultValue, buildDerived = null) {
+  let hasValue = false;
+  let cachedValue = defaultValue;
+  let cachedDerived = buildDerived ? buildDerived(defaultValue) : null;
+  let cachedStatKey = "";
+  let lastCheckedAt = -Infinity;
 
-let cachedFailSafeConfig = null;
-let cachedFailSafeStatKey = "";
-
-let cachedRuntimeConfig = null;
-let cachedRuntimeStatKey = "";
-
-function readCache() {
-  try {
-    if (!fs.existsSync(CACHE_FILE)) {
-      cachedData = null;
-      cachedMtimeMs = 0;
-      return null;
-    }
-    const { mtimeMs } = fs.statSync(CACHE_FILE);
-    if (cachedData !== null && mtimeMs === cachedMtimeMs) {
-      return cachedData;
-    }
-    cachedData = JSON.parse(fs.readFileSync(CACHE_FILE, "utf-8"));
-    cachedMtimeMs = mtimeMs;
-    return cachedData;
-  } catch {
-    return null;
-  }
+  return {
+    read() {
+      const now = STAT_TTL_MS > 0 ? performance.now() : 0;
+      if (STAT_TTL_MS > 0 && hasValue && (now - lastCheckedAt) < STAT_TTL_MS) {
+        return cachedValue;
+      }
+      lastCheckedAt = now;
+      try {
+        const stat = fs.statSync(filePath);
+        const statKey = `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}`;
+        if (hasValue && statKey === cachedStatKey) {
+          return cachedValue;
+        }
+        const parsed = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+        cachedValue = parsed && typeof parsed === "object" ? parsed : defaultValue;
+        cachedDerived = buildDerived ? buildDerived(cachedValue) : null;
+        cachedStatKey = statKey;
+        hasValue = true;
+        return cachedValue;
+      } catch {
+        cachedValue = defaultValue;
+        cachedDerived = buildDerived ? buildDerived(defaultValue) : null;
+        cachedStatKey = "";
+        hasValue = true;
+        return defaultValue;
+      }
+    },
+    readDerived() {
+      this.read();
+      return cachedDerived;
+    },
+    invalidate() {
+      hasValue = false;
+      cachedStatKey = "";
+      lastCheckedAt = -Infinity;
+    },
+  };
 }
 
-function readToolState() {
-  try {
-    if (!fs.existsSync(TOOL_STATE_FILE)) {
-      cachedToolState = null;
-      cachedToolStateMtimeMs = 0;
-      return {};
+const THINKING_VARIANT_EXPANSIONS = [
+  { suffix: "low", routerEffort: "low" },
+  { suffix: "medium", routerEffort: "medium" },
+  { suffix: "high", routerEffort: "high" },
+  { suffix: "xhigh", routerEffort: "extra" },
+];
+
+function buildCustomModelLookupMap(allCustomModels) {
+  const byTool = new Map();
+  if (!allCustomModels || typeof allCustomModels !== "object") return byTool;
+  for (const [toolName, list] of Object.entries(allCustomModels)) {
+    if (!Array.isArray(list) || list.length === 0) continue;
+    const toolMap = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const item = list[i];
+      if (!item || item.enabled === false) continue;
+      const id = typeof item.id === "string" ? item.id.trim().toLowerCase() : "";
+      const target = typeof item.targetModel === "string" ? item.targetModel.trim() : "";
+      if (id && target) {
+        const baseTarget = target.replace(/\([^()]+\)\s*$/, "").trim() || target;
+        if (!toolMap.has(id)) {
+          toolMap.set(id, target);
+        }
+        for (const v of THINKING_VARIANT_EXPANSIONS) {
+          const variantKey = `${id}-${v.suffix}`;
+          if (!toolMap.has(variantKey)) {
+            toolMap.set(variantKey, `${baseTarget}(${v.routerEffort})`);
+          }
+        }
+      }
     }
-    const { mtimeMs } = fs.statSync(TOOL_STATE_FILE);
-    if (cachedToolState !== null && mtimeMs === cachedToolStateMtimeMs) {
-      return cachedToolState;
-    }
-    cachedToolState = JSON.parse(fs.readFileSync(TOOL_STATE_FILE, "utf-8"));
-    cachedToolStateMtimeMs = mtimeMs;
-    return cachedToolState || {};
-  } catch {
-    return {};
+    if (toolMap.size > 0) byTool.set(toolName, toolMap);
   }
+  return byTool;
+}
+
+const RUNTIME_FALLBACK = Object.freeze({
+  mode: "intercept",
+  bypass: false,
+  routerApiKey: null,
+  routerBaseUrl: null,
+});
+const FAILSAFE_FALLBACK = Object.freeze({ enabled: true });
+
+const aliasReader = createStatCachedJsonReader(CACHE_FILE, null);
+const customModelsReader = createStatCachedJsonReader(CUSTOM_MODELS_FILE, null, buildCustomModelLookupMap);
+const hiddenModelsReader = createStatCachedJsonReader(HIDDEN_MODELS_FILE, null);
+const toolStateReader = createStatCachedJsonReader(TOOL_STATE_FILE, {});
+const failSafeReader = createStatCachedJsonReader(FAILSAFE_CONFIG_FILE, FAILSAFE_FALLBACK);
+const runtimeConfigReader = createStatCachedJsonReader(RUNTIME_CONFIG_FILE, RUNTIME_FALLBACK);
+
+function invalidateMitmReaderCache() {
+  aliasReader.invalidate();
+  customModelsReader.invalidate();
+  hiddenModelsReader.invalidate();
+  toolStateReader.invalidate();
+  failSafeReader.invalidate();
+  runtimeConfigReader.invalidate();
 }
 
 function getMitmAlias(toolName) {
-  const all = readCache();
+  const all = aliasReader.read();
   return all?.[toolName] || null;
 }
 
+function getMitmCustomModels(toolName) {
+  const all = customModelsReader.read();
+  const list = all?.[toolName];
+  return Array.isArray(list) ? list : [];
+}
+
+function getCustomModelTarget(toolName, model) {
+  if (!model || typeof model !== "string") return null;
+  const byTool = customModelsReader.readDerived();
+  const toolMap = byTool?.get(toolName);
+  if (!toolMap) return null;
+  return toolMap.get(model.trim().toLowerCase()) || null;
+}
+
 function isToolRoutingEnabled(toolName) {
-  const state = readToolState();
+  const state = toolStateReader.read();
   if (state && typeof state[toolName] === "boolean") {
     return state[toolName];
   }
@@ -77,23 +157,7 @@ function isToolRoutingEnabled(toolName) {
 }
 
 function readFailSafeConfig() {
-  try {
-    if (!fs.existsSync(FAILSAFE_CONFIG_FILE)) {
-      cachedFailSafeConfig = null;
-      cachedFailSafeStatKey = "";
-      return { enabled: true };
-    }
-    const stat = fs.statSync(FAILSAFE_CONFIG_FILE);
-    const statKey = `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}`;
-    if (cachedFailSafeConfig !== null && statKey === cachedFailSafeStatKey) {
-      return cachedFailSafeConfig;
-    }
-    cachedFailSafeConfig = JSON.parse(fs.readFileSync(FAILSAFE_CONFIG_FILE, "utf-8"));
-    cachedFailSafeStatKey = statKey;
-    return cachedFailSafeConfig || { enabled: true };
-  } catch {
-    return { enabled: true };
-  }
+  return failSafeReader.read() || FAILSAFE_FALLBACK;
 }
 
 function isAutoFailSafeEnabled() {
@@ -107,25 +171,7 @@ function isFallbackOn429Enabled() {
 }
 
 function readRuntimeConfig() {
-  const fallback = { mode: "intercept", bypass: false, routerApiKey: null, routerBaseUrl: null };
-  try {
-    if (!fs.existsSync(RUNTIME_CONFIG_FILE)) {
-      cachedRuntimeConfig = null;
-      cachedRuntimeStatKey = "";
-      return fallback;
-    }
-    const stat = fs.statSync(RUNTIME_CONFIG_FILE);
-    const statKey = `${stat.mtimeMs}:${stat.size}:${stat.ctimeMs}`;
-    if (cachedRuntimeConfig !== null && statKey === cachedRuntimeStatKey) {
-      return cachedRuntimeConfig;
-    }
-    const parsed = JSON.parse(fs.readFileSync(RUNTIME_CONFIG_FILE, "utf-8"));
-    cachedRuntimeConfig = parsed && typeof parsed === "object" ? parsed : fallback;
-    cachedRuntimeStatKey = statKey;
-    return cachedRuntimeConfig;
-  } catch {
-    return fallback;
-  }
+  return runtimeConfigReader.read() || RUNTIME_FALLBACK;
 }
 
 function isGlobalBypassEnabled() {
@@ -210,8 +256,18 @@ function clearBridgeEvents() {
   }
 }
 
+function getMitmHiddenModels(toolName) {
+  const all = hiddenModelsReader.read();
+  const list = all?.[toolName];
+  return Array.isArray(list) ? list : [];
+}
+
 module.exports = {
   getMitmAlias,
+  getMitmCustomModels,
+  getMitmHiddenModels,
+  getCustomModelTarget,
+  invalidateMitmReaderCache,
   isToolRoutingEnabled,
   isAutoFailSafeEnabled,
   readFailSafeConfig,

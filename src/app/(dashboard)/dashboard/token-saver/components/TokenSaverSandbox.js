@@ -182,7 +182,7 @@ function TokenSaverSandbox({
   return (
     <div
       aria-label="Khung X-Ray Sandbox kiểm thử nén trực tiếp"
-      className="@container rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.78)] via-[rgba(12,20,46,0.82)] to-[rgba(9,15,35,0.90)] backdrop-blur-2xl p-4 sm:p-5 space-y-4 transform-gpu isolate shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)]"
+      className="@container rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] backdrop-blur-2xl p-4 sm:p-5 space-y-4 transform-gpu isolate shadow-[inset_0_1px_0_rgba(186,230,253,0.18),0_20px_48px_-14px_rgba(0,0,0,0.65)]"
     >
       {/* Header: Title + Active Pipeline Indicator */}
       <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.07]">
@@ -209,7 +209,7 @@ function TokenSaverSandbox({
                 "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-medium tabular-nums whitespace-nowrap",
                 badge.on
                   ? "border-sky-300/25 bg-sky-400/10 text-sky-200/90"
-                  : "border-white/[0.09] bg-[rgba(14,22,48,0.75)] text-slate-400"
+                  : "border-white/[0.09] bg-white/[0.045] text-slate-400"
               )}
             >
               <span
@@ -240,7 +240,7 @@ function TokenSaverSandbox({
                 "inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer",
                 isCurrent
                   ? "border-sky-300/35 bg-sky-400/15 text-sky-200 shadow-[0_0_10px_rgba(56,189,248,0.12)]"
-                  : "border-white/[0.09] bg-[rgba(14,22,48,0.75)] text-slate-300 hover:text-white hover:border-sky-400/30"
+                  : "border-white/[0.09] bg-white/[0.045] text-slate-300 hover:text-white hover:border-sky-400/30"
               )}
             >
               <span className="material-symbols-outlined text-[14px]">
@@ -268,7 +268,7 @@ function TokenSaverSandbox({
           onChange={(e) => setInputText(e.target.value)}
           rows={5}
           placeholder="Dán nội dung bất kỳ để thử nghiệm..."
-          className="w-full h-36 rounded-xl border border-white/[0.12] bg-[rgba(13,21,46,0.75)] p-3 font-mono text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-sky-300/50 focus:ring-1 focus:ring-sky-400/30 resize-y overscroll-contain touch-pan-y shadow-[inset_0_1px_4px_rgba(0,0,0,0.5)]"
+          className="w-full h-36 rounded-xl border border-white/[0.12] bg-white/[0.045] p-3 font-mono text-xs text-slate-100 leading-relaxed focus:outline-none focus:border-sky-300/50 focus:ring-1 focus:ring-sky-400/30 resize-y overscroll-contain touch-pan-y shadow-[inset_0_1px_4px_rgba(0,0,0,0.5)]"
           style={{ WebkitOverflowScrolling: "touch" }}
         />
       </div>
@@ -297,7 +297,7 @@ function TokenSaverSandbox({
       {result && (
         <div className="space-y-3 pt-2 border-t border-white/[0.07]">
           {/* Calm Telemetry Gauge */}
-          <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,60,0.65)] via-[rgba(12,20,44,0.72)] to-[rgba(9,15,34,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3.5 space-y-3">
+          <div className="rounded-xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] shadow-[inset_0_1px_0_rgba(186,230,253,0.12),0_8px_24px_-6px_rgba(0,0,0,0.5)] p-3.5 space-y-3 backdrop-blur-xl">
             <div className="flex flex-col @[560px]:flex-row @[560px]:items-center justify-between gap-2">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="material-symbols-outlined text-[18px] text-emerald-300 shrink-0">
@@ -320,7 +320,7 @@ function TokenSaverSandbox({
 
             {/* Comparison Bar */}
             <div className="space-y-1">
-              <div className="relative h-2.5 w-full rounded-full bg-[rgba(8,14,32,0.90)] border border-white/[0.12] overflow-hidden">
+              <div className="relative h-2.5 w-full rounded-full bg-[rgba(12,15,23,0.82)] border border-white/[0.12] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-sky-400/80 to-emerald-300/80 shadow-[0_0_8px_rgba(56,189,248,0.2)] transition-all duration-500"
                   style={{ width: `${Math.max(5, 100 - result.savedPct)}%` }}
@@ -341,7 +341,7 @@ function TokenSaverSandbox({
                 {Object.entries(result.breakdown).map(([layer, val]) => (
                   <span
                     key={layer}
-                    className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-[rgba(14,22,48,0.80)] px-2 py-0.5 font-mono text-[10.5px] text-slate-300 tabular-nums"
+                    className="inline-flex items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.045] px-2 py-0.5 font-mono text-[10.5px] text-slate-300 tabular-nums"
                   >
                     <span className="text-slate-400 uppercase">{layer}:</span>
                     <span className="font-semibold text-emerald-200/90">-{val} tok</span>
@@ -353,8 +353,8 @@ function TokenSaverSandbox({
 
           {/* Diff Preview Side-by-Side */}
           <div className="grid grid-cols-1 @[640px]:grid-cols-2 gap-3">
-            <div className="rounded-xl border border-white/[0.12] bg-[rgba(13,21,46,0.75)] shadow-md overflow-hidden">
-              <div className="px-3 py-1.5 border-b border-white/[0.10] bg-[rgba(18,28,62,0.80)] font-mono text-[11px] font-semibold text-slate-300 flex items-center justify-between">
+            <div className="rounded-xl border border-white/[0.12] bg-white/[0.045] shadow-md overflow-hidden">
+              <div className="px-3 py-1.5 border-b border-white/[0.10] bg-white/[0.045] font-mono text-[11px] font-semibold text-slate-300 flex items-center justify-between">
                 <span>GỐC ({result.originalTokens} tokens)</span>
                 <span className="text-slate-400">Trước nén</span>
               </div>
@@ -366,7 +366,7 @@ function TokenSaverSandbox({
               </pre>
             </div>
 
-            <div className="rounded-xl border border-emerald-400/30 bg-[rgba(13,21,46,0.75)] shadow-[0_0_20px_-8px_rgba(52,211,153,0.2)] overflow-hidden">
+            <div className="rounded-xl border border-emerald-400/30 bg-white/[0.045] shadow-[0_0_20px_-8px_rgba(168,85,247,0.2)] overflow-hidden">
               <div className="px-3 py-1.5 border-b border-emerald-400/20 bg-emerald-500/15 font-mono text-[11px] font-semibold text-emerald-200 flex items-center justify-between">
                 <span>SAU NÉN ({result.compressedTokens} tokens)</span>
                 <span className="font-bold text-emerald-300">-{result.savedPct}%</span>

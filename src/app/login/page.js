@@ -150,15 +150,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-bg p-4 relative overflow-hidden">
-      {/* Faint grid background */}
-      <div className="landing-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
-      {/* Ambient Sapphire orb */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full bg-brand-500/[0.08] blur-[100px] pointer-events-none" />
+    <div className="min-h-screen flex items-center justify-center smoked-aurora-canvas p-4 relative overflow-hidden">
+      <div className="landing-grid absolute inset-0 opacity-60 pointer-events-none" aria-hidden="true" />
       <div className="relative z-10 w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-gradient-to-br from-brand-500 to-indigo-600 shadow-[0_0_24px_rgba(99,116,255,0.45)] mb-4 text-white">
-            <span className="material-symbols-outlined text-[24px]">radar</span>
+          <div className="inline-flex items-center justify-center size-13 rounded-2xl glass-elevated mb-4 text-[#85a6ff]">
+            <span className="material-symbols-outlined text-[26px]">radar</span>
           </div>
           <h1 className="text-3xl font-bold text-text-main tracking-tight mb-2">9Router</h1>
           <p className="text-sm text-text-muted">

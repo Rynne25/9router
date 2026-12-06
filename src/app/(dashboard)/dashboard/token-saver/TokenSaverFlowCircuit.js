@@ -118,7 +118,7 @@ const StageItem = memo(function StageItem({
         theme.borderAccent,
         isSelected
           ? "bg-white/[0.04] border-[#4f7cff] shadow-sm"
-          : "bg-[#1c1d24] border-white/[0.08] hover:border-white/[0.14]"
+          : "glass-well hover:border-white/[0.15]"
       )}
     >
       {/* Left Active Cobalt Indicator Bar (thin 2px soft left light bar) */}
@@ -177,10 +177,10 @@ const StageItem = memo(function StageItem({
                     )}
                   />
                   {headroomRunning
-                    ? `${headroomPortLabel} Online`
+                    ? "Đang chạy"
                     : headroomStarting
                       ? "Đang bật"
-                      : `${headroomPortLabel} Offline`}
+                      : "Đang tắt"}
                 </span>
               )}
             </div>
@@ -363,10 +363,10 @@ function TokenSaverFlowCircuit({
   return (
     <aside
       aria-label="Khung đường ống quang học 6 tầng nén"
-      className="relative rounded-2xl border border-white/[0.08] bg-[#16171d] shadow-sm overflow-hidden transform-gpu isolate"
+      className="relative rounded-2xl glass-surface overflow-hidden transform-gpu isolate"
     >
       {/* Top Inlet Cap */}
-      <div className="px-4 py-3 border-b border-white/[0.08] bg-[#1c1d24] flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-white/[0.07] bg-black/25 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative flex items-center justify-center size-6 rounded-md border border-white/[0.08] bg-white/[0.04] text-slate-300 shrink-0">
             <span className="material-symbols-outlined text-[15px]">input</span>
@@ -421,7 +421,7 @@ function TokenSaverFlowCircuit({
       </div>
 
       {/* Bottom Outlet Summary Gauge */}
-      <div className="px-4 py-3 border-t border-white/[0.08] bg-[#1c1d24] space-y-2">
+      <div className="px-4 py-3 border-t border-white/[0.07] bg-black/25 space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <span className="material-symbols-outlined text-[16px] text-[#4f7cff] shrink-0">
@@ -449,7 +449,7 @@ function TokenSaverFlowCircuit({
           </div>
         </div>
 
-        <div className="relative h-2 w-full rounded-full bg-[#16171d] border border-white/[0.08] overflow-hidden">
+        <div className="relative h-2 w-full rounded-full glass-well overflow-hidden">
           <div
             className={cn(
               "h-full rounded-full transition-all duration-300",

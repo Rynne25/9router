@@ -52,7 +52,7 @@ function SectionHeader({ title, count, accent = "cyan", action }) {
           {title}
         </h2>
         {typeof count === "number" && (
-          <span className="rounded-full border border-white/[0.08] bg-[#101116] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
+          <span className="rounded-full glass-well px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-text-muted">
             {count}
           </span>
         )}
@@ -151,7 +151,7 @@ function ImportExportModal({
         )}
 
         {isAuthStep ? (
-          <div className="space-y-3 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] p-3.5">
+          <div className="space-y-3 rounded-xl border border-white/[0.11] bg-white/[0.045] p-3.5">
             <p className="text-xs text-sky-100">
               Nhập mật khẩu bảng điều khiển để xác thực thao tác{" "}
               <span className="font-semibold text-sky-300">
@@ -185,7 +185,7 @@ function ImportExportModal({
               type="button"
               onClick={openExportAuthModal}
               disabled={dbLoading}
-              className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.12] bg-gradient-to-b from-[rgba(18,28,62,0.82)] to-[rgba(10,17,38,0.92)] p-4 text-left transition-all cursor-pointer hover:border-sky-300/45"
+              className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.12] bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] p-4 text-left transition-all cursor-pointer hover:border-sky-300/45 backdrop-blur-xl"
             >
               <div className="flex size-9 items-center justify-center rounded-lg border border-sky-300/30 bg-sky-400/15 text-sky-200">
                 <span className="material-symbols-outlined text-[18px]">download</span>
@@ -204,7 +204,7 @@ function ImportExportModal({
               type="button"
               onClick={() => importFileRef?.current?.click()}
               disabled={dbLoading}
-              className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.12] bg-gradient-to-b from-[rgba(18,28,62,0.82)] to-[rgba(10,17,38,0.92)] p-4 text-left transition-all cursor-pointer hover:border-indigo-300/45"
+              className="group flex flex-col items-start gap-2 rounded-xl border border-white/[0.12] bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] p-4 text-left transition-all cursor-pointer hover:border-indigo-300/45 backdrop-blur-xl"
             >
               <div className="flex size-9 items-center justify-center rounded-lg border border-indigo-400/30 bg-indigo-500/15 text-indigo-200">
                 <span className="material-symbols-outlined text-[18px]">upload_file</span>
@@ -554,7 +554,7 @@ export default function ProvidersPage() {
     { id: "oauth", label: "OAuth", count: oauthCount },
     { id: "free", label: "Miễn phí", count: freeCount },
     { id: "apikey", label: "API Key", count: apikeyCount },
-    { id: "compatible", label: "Tương thích (Compatible)", count: customCount },
+    { id: "compatible", label: "Tương thích API", count: customCount },
   ];
 
   const isTestingAll = ov.testingMode === "all";
@@ -586,9 +586,9 @@ export default function ProvidersPage() {
                 <span className="material-symbols-outlined text-[20px]">hub</span>
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
-                  Nhà cung cấp AI
-                </h1>
+                <h2 className="text-base font-semibold tracking-tight text-text-main sm:text-lg">
+                  Danh mục Nhà cung cấp AI
+                </h2>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400">
                   <span className="inline-flex items-center gap-1.5 text-emerald-300">
                     <span className="size-1.5 rounded-full bg-emerald-400" />
@@ -665,7 +665,7 @@ export default function ProvidersPage() {
                 "inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all cursor-pointer",
                 isTestingAll
                   ? "border-sky-300/50 bg-sky-400/20 text-sky-100 animate-pulse"
-                  : "border-white/[0.12] bg-[rgba(14,22,48,0.75)] text-sky-100 hover:border-sky-300/45 hover:bg-sky-400/15",
+                  : "border-white/[0.12] bg-white/[0.045] text-sky-100 hover:border-sky-300/45 hover:bg-sky-400/15",
                 ov.testingMode && !isTestingAll && "opacity-50 cursor-not-allowed"
               )}
             >
@@ -684,7 +684,7 @@ export default function ProvidersPage() {
               <button
                 type="button"
                 onClick={() => sync.setShowRemoteSyncModal(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] px-3 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.045] px-3 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
               >
                 <span className="material-symbols-outlined text-[15px] text-sky-300">
                   sync_alt
@@ -696,7 +696,7 @@ export default function ProvidersPage() {
             <button
               type="button"
               onClick={() => setShowImportExportModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] px-3 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.045] px-3 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
             >
               <span className="material-symbols-outlined text-[15px] text-indigo-300">
                 import_export
@@ -732,7 +732,7 @@ export default function ProvidersPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
+              <span className="size-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(168,85,247,0.85)]" />
               <h2 className="text-sm font-semibold tracking-tight text-white sm:text-base">
                 Đang kết nối &amp; Sử dụng
               </h2>
@@ -744,12 +744,12 @@ export default function ProvidersPage() {
 
           {/* Spotlight #1: Antigravity Rich Cyan-Indigo Prism Card */}
           {agInfo && (
-            <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-sky-300/35 bg-gradient-to-r from-[rgba(22,38,84,0.88)] via-[rgba(16,26,60,0.88)] to-[rgba(10,18,42,0.94)] p-4 shadow-[0_10px_26px_-8px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(186,230,253,0.22)]">
+            <div className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-sky-300/35 bg-gradient-to-r from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 shadow-[0_10px_26px_-8px_rgba(56,189,248,0.22),inset_0_1px_0_rgba(186,230,253,0.22)] backdrop-blur-xl">
               <PrismaticSheens />
               <div className="relative flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
                   <div
-                    className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sky-300/40 bg-[rgba(14,24,54,0.85)] shadow-[0_0_20px_-6px_rgba(56,189,248,0.45)]"
+                    className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-sky-300/40 bg-white/[0.045] shadow-[0_0_20px_-6px_rgba(56,189,248,0.45)]"
                     style={{
                       backgroundColor: agInfo.color ? `${agInfo.color}1e` : undefined,
                     }}
@@ -776,7 +776,7 @@ export default function ProvidersPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.11] bg-[rgba(14,22,48,0.78)] px-2.5 py-0.5 text-slate-300">
+                      <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.11] bg-white/[0.045] px-2.5 py-0.5 text-slate-300">
                         <span>Tổng</span>
                         <NumberTicker
                           value={agStats.total}
@@ -784,7 +784,7 @@ export default function ProvidersPage() {
                         />
                       </span>
                       <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-emerald-300">
-                        <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
+                        <span className="size-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.8)]" />
                         <span>Đã kết nối</span>
                         <NumberTicker
                           value={agStats.connected}
@@ -813,7 +813,7 @@ export default function ProvidersPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   {agStats.total > 0 && (
-                    <div className="mr-1 flex items-center gap-2 rounded-xl border border-white/[0.10] bg-[rgba(14,22,48,0.72)] px-2.5 py-1.5">
+                    <div className="mr-1 flex items-center gap-2 rounded-xl border border-white/[0.10] bg-white/[0.045] px-2.5 py-1.5">
                       <span className="text-[11px] text-slate-300">Định tuyến</span>
                       <SoftToggle
                         checked={!agStats.allDisabled}
@@ -839,7 +839,7 @@ export default function ProvidersPage() {
                   </Link>
                   <Link
                     href="/dashboard/quota?provider=antigravity"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.78)] px-3 py-1.5 text-xs font-medium text-sky-200 transition-all hover:border-sky-300/45 hover:text-sky-100"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.045] px-3 py-1.5 text-xs font-medium text-sky-200 transition-all hover:border-sky-300/45 hover:text-sky-100"
                   >
                     <span className="material-symbols-outlined text-[15px]">pie_chart</span>
                     <span>Bảng Quota</span>
@@ -918,7 +918,7 @@ export default function ProvidersPage() {
                   "relative inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-all cursor-pointer",
                   isActive
                     ? "border-sky-300/40 bg-sky-400/16 text-sky-50 shadow-[0_0_16px_-6px_rgba(56,189,248,0.45)]"
-                    : "border-white/[0.08] bg-[rgba(14,22,48,0.62)] text-slate-300 hover:border-sky-300/30 hover:text-sky-100"
+                    : "border-white/[0.08] bg-white/[0.045] text-slate-300 hover:border-sky-300/30 hover:text-sky-100"
                 )}
               >
                 <span>{tab.label}</span>
@@ -947,7 +947,7 @@ export default function ProvidersPage() {
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
             {/* Carved Sapphire Search Input */}
-            <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-white/[0.14] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-sky-100 transition-colors focus-within:border-sky-300/50">
+            <div className="relative flex min-w-0 flex-1 items-center rounded-xl border border-white/[0.14] bg-white/[0.045] px-3 py-1.5 text-sky-100 transition-colors focus-within:border-sky-300/50">
               <span className="material-symbols-outlined mr-2 text-[16px] text-slate-400">
                 search
               </span>
@@ -983,13 +983,13 @@ export default function ProvidersPage() {
                   });
                 }}
                 aria-label="Lọc theo trạng thái kết nối"
-                className="w-full rounded-xl border border-white/[0.14] bg-[rgba(14,22,48,0.75)] px-3 py-1.5 text-xs font-medium text-sky-100 transition-colors cursor-pointer focus:border-sky-300/50 focus:outline-none sm:w-auto"
+                className="w-full rounded-xl border border-white/[0.14] bg-white/[0.045] px-3 py-1.5 text-xs font-medium text-sky-100 transition-colors cursor-pointer focus:border-sky-300/50 focus:outline-none sm:w-auto"
               >
                 {STATUS_FILTER_OPTIONS.map((opt) => (
                   <option
                     key={opt.value}
                     value={opt.value}
-                    className="bg-[#0c142e] text-sky-100"
+                    className="bg-[#0d1018] text-sky-100"
                   >
                     {opt.label}
                   </option>
@@ -1005,7 +1005,7 @@ export default function ProvidersPage() {
             <div
               role="group"
               aria-label="Chế độ hiển thị danh mục"
-              className="inline-flex items-center rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] p-0.5"
+              className="inline-flex items-center rounded-xl border border-white/[0.12] bg-white/[0.045] p-0.5"
             >
               <button
                 type="button"
@@ -1019,7 +1019,7 @@ export default function ProvidersPage() {
                 )}
               >
                 <span className="material-symbols-outlined text-[15px]">grid_view</span>
-                <span>Lưới Lăng kính</span>
+                <span>Dạng lưới</span>
               </button>
               <button
                 type="button"
@@ -1169,7 +1169,7 @@ export default function ProvidersPage() {
                 )}
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-sky-300/25 bg-[rgba(14,22,48,0.65)] py-6 text-center text-xs text-slate-300">
+              <div className="rounded-xl border border-dashed border-sky-300/25 bg-white/[0.045] py-6 text-center text-xs text-slate-300">
                 Chưa có nút OpenAI hoặc Anthropic Compatible nào được tạo.
               </div>
             )}
@@ -1329,7 +1329,7 @@ export default function ProvidersPage() {
                   <button
                     type="button"
                     onClick={() => ov.setShowAllApikey(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] px-4 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.045] px-4 py-2 text-xs font-medium text-sky-100 transition-all cursor-pointer hover:border-sky-300/45 hover:bg-sky-400/15"
                   >
                     <span className="material-symbols-outlined text-[15px] text-sky-300">
                       expand_more
@@ -1349,7 +1349,7 @@ export default function ProvidersPage() {
                   <button
                     type="button"
                     onClick={() => ov.setShowAllApikey(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)] px-4 py-2 text-xs font-medium text-slate-300 transition-all cursor-pointer hover:border-sky-300/35 hover:text-sky-100"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.045] px-4 py-2 text-xs font-medium text-slate-300 transition-all cursor-pointer hover:border-sky-300/35 hover:text-sky-100"
                   >
                     <span className="material-symbols-outlined text-[15px]">
                       expand_less

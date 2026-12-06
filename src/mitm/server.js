@@ -13,6 +13,9 @@ const { MITM_DIR } = require("./paths");
 const { generateCert, getCertForDomain } = require("./cert/generate");
 const {
   getMitmAlias,
+  getMitmCustomModels,
+  getMitmHiddenModels,
+  getCustomModelTarget,
   isToolRoutingEnabled,
   isAutoFailSafeEnabled,
   isFallbackOn429Enabled,
@@ -21,6 +24,13 @@ const {
   appendBridgeEvent,
 } = require("./dbReader");
 const { applyAntigravityIdeVersionOverride } = require("./antigravityIdeVersion");
+const {
+  isFetchAvailableModelsRequest,
+  isCountTokensRequest,
+  injectCustomModelsIntoCatalog,
+  decompressResponseBody,
+  rewriteCountTokensBodyForCustomModel,
+} = require("./antigravityCatalog");
 const { isProcessAlive } = require("./portManager");
 const { createRouterMonitor } = require("./routerMonitor");
 const { setRouterMonitor } = require("./handlers/base");
@@ -157,10 +167,14 @@ function collectBodyRaw(req) {
 function getMappedModel(tool, model) {
   if (!model) return null;
   try {
+    const normalizedModel = String(model).replace(/^models\//, "");
+    // Direct match for user-injected custom catalog models (works even when built-in aliases are empty)
+    const customTarget = getCustomModelTarget(tool, normalizedModel);
+    if (customTarget) return customTarget;
+
     const aliases = getMitmAlias(tool);
     if (!aliases) return null;
     // Normalize via synonym map (e.g., public AG names -> backend model ids)
-    const normalizedModel = String(model).replace(/^models\//, "");
     const lookup = MODEL_SYNONYMS?.[tool]?.[normalizedModel] || normalizedModel;
     if (aliases[lookup]) return aliases[lookup];
     if (lookup.endsWith("-xhigh")) {
@@ -477,6 +491,181 @@ async function passthroughHttps(req, res, bodyBuffer, headers, targetHost, onRes
   });
 }
 
+function fetchUpstreamBufferedHttp2(req, bodyBuffer, headers, targetHost, targetIP, isRetry = false) {
+  return new Promise(async (resolve, reject) => {
+    let client;
+    try {
+      client = await h2Pool.getSession(targetHost, targetIP);
+    } catch (e) {
+      return reject(e);
+    }
+
+    const h2Headers = {};
+    for (const [k, v] of Object.entries(headers || {})) {
+      const lk = k.toLowerCase();
+      if (lk.startsWith(":") || lk === "host" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+      if (lk === "te" && String(v).toLowerCase() !== "trailers") continue;
+      h2Headers[lk] = v;
+    }
+    h2Headers[":method"] = req.method;
+    h2Headers[":path"] = req.url;
+    h2Headers[":scheme"] = "https";
+    h2Headers[":authority"] = targetHost;
+
+    let stream;
+    try {
+      stream = client.request(h2Headers, { endStream: bodyBuffer.length === 0 });
+    } catch (reqErr) {
+      h2Pool.evict(targetHost);
+      if (!isRetry) {
+        return fetchUpstreamBufferedHttp2(req, bodyBuffer, headers, targetHost, targetIP, true).then(resolve, reject);
+      }
+      return reject(reqErr);
+    }
+
+    if (bodyBuffer.length > 0) stream.end(bodyBuffer);
+
+    let status = 502;
+    let responseHeaders = {};
+    const chunks = [];
+    let settled = false;
+    const done = (fn, val) => {
+      if (settled) return;
+      settled = true;
+      fn(val);
+    };
+
+    stream.setTimeout(30000, () => {
+      try { stream.close(http2.constants.NGHTTP2_CANCEL); } catch {}
+      done(reject, new Error("Catalog upstream HTTP/2 timeout"));
+    });
+
+    stream.once("response", (hdrs) => {
+      status = hdrs[":status"] || 200;
+      responseHeaders = hdrs;
+    });
+    stream.on("data", (chunk) => chunks.push(chunk));
+    stream.on("end", () => done(resolve, { status, headers: responseHeaders, body: Buffer.concat(chunks), proto: "h2" }));
+    stream.once("error", (e) => {
+      if (!isRetry && chunks.length === 0) {
+        h2Pool.evict(targetHost);
+        settled = true;
+        fetchUpstreamBufferedHttp2(req, bodyBuffer, headers, targetHost, targetIP, true).then(resolve, reject);
+        return;
+      }
+      done(reject, e);
+    });
+  });
+}
+
+function fetchUpstreamBufferedHttps(req, bodyBuffer, headers, targetHost, targetIP) {
+  return new Promise((resolve, reject) => {
+    const forwardHeaders = {};
+    for (const [k, v] of Object.entries(headers || {})) {
+      const lk = k.toLowerCase();
+      if (lk.startsWith(":") || lk === "te" || HTTP1_HOP_BY_HOP_HEADERS.has(lk)) continue;
+      forwardHeaders[k] = v;
+    }
+    forwardHeaders.host = targetHost;
+    forwardHeaders.connection = "keep-alive";
+
+    const forwardReq = https.request({
+      host: targetIP,
+      port: 443,
+      servername: targetHost,
+      path: req.url,
+      method: req.method,
+      headers: forwardHeaders,
+      rejectUnauthorized: REJECT_UNAUTHORIZED,
+      agent: httpsKeepAliveAgent,
+    }, (forwardRes) => {
+      const chunks = [];
+      forwardRes.on("data", (chunk) => chunks.push(chunk));
+      forwardRes.on("end", () => resolve({
+        status: forwardRes.statusCode || 200,
+        headers: forwardRes.headers || {},
+        body: Buffer.concat(chunks),
+        proto: "http/1.1",
+      }));
+      forwardRes.once("error", reject);
+    });
+
+    forwardReq.setTimeout(30000, () => {
+      forwardReq.destroy(new Error("Catalog upstream HTTPS timeout"));
+    });
+    forwardReq.once("error", reject);
+    if (bodyBuffer.length > 0) forwardReq.write(bodyBuffer);
+    forwardReq.end();
+  });
+}
+
+async function interceptAntigravityCatalog(req, res, customModels, hiddenModels = []) {
+  activePassthroughCount++;
+  const startTime = Date.now();
+  try {
+    const bodyBuffer = await collectBodyRaw(req);
+    const targetHost = (req.headers.host || "").split(":")[0] || TARGET_HOSTS[0];
+    const targetIP = await resolveTargetIP(targetHost);
+    const forwardHeaders = { ...req.headers, host: targetHost };
+
+    let upstream = null;
+    try {
+      const proto = await negotiateAlpn(targetHost);
+      if (proto === "h2") {
+        upstream = await fetchUpstreamBufferedHttp2(req, bodyBuffer, forwardHeaders, targetHost, targetIP);
+      }
+    } catch (e) {
+      err(`[mitm] Catalog HTTP/2 fetch failed (${e.message}), fallback to HTTP/1.1`);
+    }
+
+    if (!upstream) {
+      upstream = await fetchUpstreamBufferedHttps(req, bodyBuffer, forwardHeaders, targetHost, targetIP);
+    }
+
+    const outHeaders = sanitizeClientResponseHeaders(upstream.headers, req, res);
+    let responseBuf = upstream.body;
+    let injectedIds = [];
+
+    if (upstream.status === 200 && upstream.body.length > 0) {
+      try {
+        const encodingHeader = upstream.headers["content-encoding"] || upstream.headers["Content-Encoding"] || "";
+        const plainBuf = decompressResponseBody(upstream.body, encodingHeader);
+        const parsed = JSON.parse(plainBuf.toString("utf8"));
+        const result = injectCustomModelsIntoCatalog(parsed, customModels, { hiddenModels });
+        if (result.modified) {
+          responseBuf = Buffer.from(JSON.stringify(result.catalog), "utf8");
+          injectedIds = result.injectedIds;
+          for (const key of Object.keys(outHeaders)) {
+            const lk = key.toLowerCase();
+            if (lk === "content-encoding" || lk === "content-length" || lk === "transfer-encoding") {
+              delete outHeaders[key];
+            }
+          }
+          outHeaders["content-type"] = "application/json; charset=utf-8";
+          outHeaders["content-length"] = String(responseBuf.length);
+        }
+      } catch (injectErr) {
+        // Strict fail-open: return unmodified upstream payload if decode/parse fails
+        err(`[mitm] Catalog injection skipped (fail-open): ${injectErr.message}`);
+      }
+    }
+
+    log(
+      `${req.method} ${req.url} ${upstream.status} in ${Date.now() - startTime}ms proto=${upstream.proto} host=${targetHost}` +
+      (injectedIds.length > 0 ? ` injected=[${injectedIds.join(",")}]` : "")
+    );
+    if (!res.headersSent) res.writeHead(upstream.status, outHeaders);
+    if (!res.destroyed && !res.writableEnded) res.end(responseBuf);
+  } catch (e) {
+    err(`[mitm] Catalog intercept error: ${e.message}`);
+    if (!res.headersSent) res.writeHead(502, { "Content-Type": "text/plain" });
+    if (!res.destroyed && !res.writableEnded) res.end("Bad Gateway");
+  } finally {
+    activePassthroughCount = Math.max(0, activePassthroughCount - 1);
+    maybeFinishDrain();
+  }
+}
+
 // Zero-buffering streaming passthrough (no collectBodyRaw, no HOST_REWRITE, no body edits)
 async function passthroughStream(req, res) {
   if (typeof req.pause === "function") req.pause();
@@ -769,6 +958,27 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
 
     if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
       log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
+      return passthroughStream(req, res);
+    }
+
+    // Inject user-configured custom models and hide eye-disabled models in Antigravity 2.0's :fetchAvailableModels catalog
+    if (isFetchAvailableModelsRequest(tool, req)) {
+      const customModels = getMitmCustomModels(tool).filter((m) => m && m.enabled !== false);
+      const hiddenModels = getMitmHiddenModels(tool);
+      if (customModels.length > 0 || hiddenModels.length > 0) {
+        return interceptAntigravityCatalog(req, res, customModels, hiddenModels);
+      }
+      return passthroughStream(req, res);
+    }
+
+    // Rewrite :countTokens model ID if it targets an injected custom model so upstream doesn't 400
+    if (isCountTokensRequest(tool, req)) {
+      const customModels = getMitmCustomModels(tool).filter((m) => m && m.enabled !== false);
+      if (customModels.length > 0) {
+        const bodyBuffer = await collectBodyRaw(req);
+        const rewritten = rewriteCountTokensBodyForCustomModel(bodyBuffer, (id) => getCustomModelTarget(tool, id));
+        return passthrough(req, res, rewritten || bodyBuffer);
+      }
       return passthroughStream(req, res);
     }
 

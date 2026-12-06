@@ -26,7 +26,7 @@ const STRATEGY_CHIP_META = {
   },
   fallback: {
     label: "Dự phòng tuần tự",
-    tone: "border-sky-300/22 bg-[rgba(14,22,48,0.75)] text-sky-200",
+    tone: "border-sky-300/22 bg-white/[0.045] text-sky-200",
   },
   "round-robin": {
     label: "Xoay vòng",
@@ -123,7 +123,7 @@ function ComboCard({
         }
       }}
       className={cn(
-        "group relative overflow-hidden transform-gpu isolate rounded-2xl border bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 backdrop-blur-xl transition-colors duration-150 [touch-action:pan-y]",
+        "group relative overflow-hidden transform-gpu isolate rounded-2xl border bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 backdrop-blur-xl transition-colors duration-150 [touch-action:pan-y]",
         onSelectCircuit && "cursor-pointer",
         isCircuitActive
           ? "border-sky-300/45 shadow-[0_12px_32px_-8px_rgba(56,189,248,0.28),inset_0_1px_0_rgba(186,230,253,0.22)]"
@@ -161,7 +161,7 @@ function ComboCard({
               type="checkbox"
               checked={selected}
               onChange={onToggleSelect}
-              className="size-4 rounded border-white/25 bg-[rgba(14,22,48,0.80)] text-sky-400 focus:ring-sky-400/40 cursor-pointer"
+              className="size-4 rounded border-white/25 bg-white/[0.045] text-sky-400 focus:ring-sky-400/40 cursor-pointer"
               aria-label={`Chọn ${combo.name}`}
             />
           </label>
@@ -186,7 +186,7 @@ function ComboCard({
                 "inline-flex size-6 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer",
                 isCopied
                   ? "border-emerald-300/35 bg-emerald-400/15 text-emerald-200"
-                  : "border-white/[0.10] bg-[rgba(14,22,48,0.75)] text-slate-300 hover:border-sky-300/35 hover:text-sky-100"
+                  : "border-white/[0.10] bg-white/[0.045] text-slate-300 hover:border-sky-300/35 hover:text-sky-100"
               )}
               title={isCopied ? "Đã sao chép tên combo" : "Sao chép tên combo"}
               aria-label={`Sao chép ${combo.name}`}
@@ -209,7 +209,7 @@ function ComboCard({
 
           {/* Capabilities Badges & Context Window */}
           {comboCaps && (
-            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-2.5 py-0.5 text-[10.5px] font-mono tabular-nums text-slate-300">
+            <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full glass-well px-2.5 py-0.5 text-[10.5px] font-mono tabular-nums text-text-muted">
               <CapacityBadges caps={comboCaps} />
               <span>ctx {fmtK(comboCaps.contextWindow)}</span>
               <span className="text-slate-500">·</span>
@@ -249,17 +249,17 @@ function ComboCard({
           onClick={(e) => e.stopPropagation()}
           className="flex w-full flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:w-auto lg:justify-end lg:shrink-0"
         >
-          <div className="w-full sm:w-[210px]">
+          <div className="w-full sm:w-[260px]">
             <Select
               options={STRATEGY_OPTIONS}
               value={current}
               onChange={(e) => onSetStrategy({ fallbackStrategy: e.target.value })}
-              selectClassName="!bg-[rgba(14,22,48,0.80)] !border-white/[0.13] py-1.5 text-xs text-sky-50 hover:!border-sky-300/35"
+              selectClassName="!bg-white/[0.045] !border-white/[0.13] py-1.5 text-xs text-sky-50 hover:!border-sky-300/35"
               aria-label={`Chiến lược điều phối cho ${combo.name}`}
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] p-1">
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.11] bg-white/[0.045] p-1">
             <button
               type="button"
               disabled={testing || combo.models.length === 0}
@@ -340,7 +340,7 @@ function ComboCard({
       {/* Visual Model Chain Strip: Luminous Sapphire-Tinted Hardware Chips */}
       <div className="relative z-10 mt-3 flex min-w-0 flex-wrap items-center gap-1.5 border-t border-white/[0.07] pt-3">
         {combo.models.length === 0 ? (
-          <span className="rounded-lg border border-dashed border-white/[0.14] bg-[rgba(14,22,48,0.75)] px-2.5 py-1 text-xs text-slate-400 italic">
+          <span className="rounded-lg border border-dashed border-white/[0.14] bg-white/[0.045] px-2.5 py-1 text-xs text-slate-400 italic">
             Chưa có model trong dây chuyền — bấm Sửa để thêm model
           </span>
         ) : (
@@ -358,8 +358,8 @@ function ComboCard({
                 className={cn(
                   "inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-xs transition-colors",
                   index === 0
-                    ? "border-emerald-300/28 bg-[rgba(14,30,54,0.82)] text-emerald-50 shadow-[inset_0_1px_0_rgba(167,243,208,0.12)]"
-                    : "border-white/[0.13] bg-[rgba(14,22,48,0.78)] text-sky-50 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]"
+                    ? "border-emerald-300/28 bg-white/[0.045] text-emerald-50 shadow-[inset_0_1px_0_rgba(233,213,255,0.12)]"
+                    : "border-white/[0.13] bg-white/[0.045] text-sky-50 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]"
                 )}
               >
                 <span
@@ -392,7 +392,7 @@ function ComboCard({
               e.stopPropagation();
               setExpandedChain((prev) => !prev);
             }}
-            className="rounded-lg border border-sky-300/25 bg-[rgba(14,22,48,0.78)] px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition-colors hover:border-sky-300/45 hover:text-sky-100 cursor-pointer"
+            className="rounded-lg border border-sky-300/25 bg-white/[0.045] px-2.5 py-1 font-mono text-[11px] font-semibold text-sky-200 transition-colors hover:border-sky-300/45 hover:text-sky-100 cursor-pointer"
           >
             {expandedChain ? "Thu gọn" : `+${hiddenModelsCount} model nữa`}
           </button>
@@ -403,7 +403,7 @@ function ComboCard({
       {isFusion && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative z-10 mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-3 py-2 text-xs"
+          className="relative z-10 mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/[0.11] bg-white/[0.045] px-3 py-2 text-xs"
         >
           <span className="font-medium text-slate-300">Giám khảo (Judge):</span>
           <button
@@ -432,7 +432,7 @@ function ComboCard({
       {isSmart && routerStatus && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative z-10 mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/[0.11] bg-[rgba(14,22,48,0.75)] px-3 py-2 text-xs"
+          className="relative z-10 mt-2.5 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border border-white/[0.11] bg-white/[0.045] px-3 py-2 text-xs"
         >
           <span className="font-medium text-slate-300">Router AI:</span>
           <button

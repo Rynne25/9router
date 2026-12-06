@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import PropTypes from "prop-types";
 import { NumberTicker } from "@/shared/components/hud";
+import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import { getScheduleSlotLabels } from "@/shared/services/quotaPingSchedule";
 import { cn } from "@/shared/utils/cn";
 import { playHudSound } from "@/shared/utils/hudAudio";
@@ -347,6 +348,23 @@ export default function AntigravityFleetHangar({
   ]);
 
   const selectedSet = useMemo(() => new Set(selectedConnectionIds), [selectedConnectionIds]);
+  const origIndexById = useMemo(
+    () => new Map(connections.map((c, idx) => [c.id, idx])),
+    [connections]
+  );
+  const {
+    containerRef: tacticalTableRef,
+    startIndex: tacticalStartIndex,
+    endIndex: tacticalEndIndex,
+    topSpacerHeight: tacticalTopSpacer,
+    bottomSpacerHeight: tacticalBottomSpacer,
+  } = useVirtualList({
+    count: displayedConnections.length,
+    rowHeight: 46,
+    overscan: 3,
+    threshold: 10,
+    defaultViewportHeight: 460,
+  });
   const hydratingCount = useMemo(
     () => Object.values(quotaLoadingMap).filter(Boolean).length,
     [quotaLoadingMap]
@@ -517,7 +535,7 @@ export default function AntigravityFleetHangar({
               <span>Nhập hàng loạt</span>
             </button>
 
-            <div className="flex flex-wrap items-center gap-0.5 rounded-xl border border-white/[0.08] bg-[#101116] p-0.5">
+            <div className="flex flex-wrap items-center gap-0.5 rounded-xl glass-well p-0.5">
               <button
                 type="button"
                 onClick={handleRefreshAllAndQuotas}
@@ -633,7 +651,7 @@ export default function AntigravityFleetHangar({
         </div>
 
         {/* Bottom Hairline Bar: 2 Calm Workspace Tabs + View Mode Toggle */}
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-[rgba(10,16,38,0.60)] px-4 py-2.5 sm:px-5">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] bg-white/[0.045] px-4 py-2.5 sm:px-5">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
@@ -695,7 +713,7 @@ export default function AntigravityFleetHangar({
                 </span>
               )}
 
-              <div className="flex items-center gap-0.5 rounded-xl border border-white/[0.10] bg-[rgba(10,16,38,0.70)] p-0.5">
+              <div className="flex items-center gap-0.5 rounded-xl border border-white/[0.10] bg-white/[0.045] p-0.5">
                 <button
                   type="button"
                   onClick={() => handleSetViewMode("vault")}
@@ -750,7 +768,7 @@ export default function AntigravityFleetHangar({
       {/* Workspace Tab 1: Fleet Hangar */}
       <div className={cn("flex flex-col gap-4", activeTab === "fleet" ? "block" : "hidden")}>
           {/* Integrated Tactical Filter & Strategy Strip */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,25,56,0.75)] via-[rgba(11,18,42,0.80)] to-[rgba(8,14,34,0.88)] p-3 backdrop-blur-xl sm:p-4 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
+          <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-3 backdrop-blur-xl sm:p-4 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)]">
             <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
               {/* Search + Compact Tier Filter Chips */}
               <div className="flex flex-1 flex-wrap items-center gap-2">
@@ -764,7 +782,7 @@ export default function AntigravityFleetHangar({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm email, tên, projectId..."
                     aria-label="Tìm kiếm tài khoản Antigravity"
-                    className="w-full rounded-xl border border-white/[0.14] bg-[rgba(14,22,48,0.75)] py-1.5 pl-8 pr-7 text-xs text-sky-100 placeholder:text-slate-500 focus-within:border-sky-300/50 focus:border-sky-300/50 focus:outline-none focus:ring-1 focus:ring-sky-300/25"
+                    className="w-full rounded-xl border border-white/[0.14] bg-white/[0.045] py-1.5 pl-8 pr-7 text-xs text-sky-100 placeholder:text-slate-500 focus-within:border-sky-300/50 focus:border-sky-300/50 focus:outline-none focus:ring-1 focus:ring-sky-300/25"
                   />
                   {searchQuery && (
                     <button
@@ -800,7 +818,7 @@ export default function AntigravityFleetHangar({
                           "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                           active
                             ? "border-sky-300/35 bg-sky-400/[0.14] text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.16)]"
-                            : "border-white/[0.08] bg-[rgba(14,22,48,0.65)] text-slate-300 hover:border-white/[0.15] hover:bg-white/[0.05] hover:text-slate-100"
+                            : "border-white/[0.08] bg-white/[0.045] text-slate-300 hover:border-white/[0.15] hover:bg-white/[0.05] hover:text-slate-100"
                         )}
                       >
                         {dotClass && (
@@ -815,7 +833,7 @@ export default function AntigravityFleetHangar({
 
                 {/* Quota Sort Segmented Control */}
                 <div
-                  className="inline-flex items-center rounded-xl border border-white/[0.09] bg-[rgba(14,22,48,0.75)] p-0.5"
+                  className="inline-flex items-center rounded-xl border border-white/[0.09] bg-white/[0.045] p-0.5"
                   role="group"
                   aria-label="Sắp xếp tài khoản"
                 >
@@ -846,7 +864,7 @@ export default function AntigravityFleetHangar({
               </div>
 
               {/* Routing Strategy Segmented Pill + Inline Sticky + Unified Soft Auto-Ping 5h Switch */}
-              <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-white/[0.10] bg-[rgba(14,22,48,0.70)] px-2.5 py-1.5">
+              <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-white/[0.10] bg-white/[0.045] px-2.5 py-1.5">
                 <div className="flex items-center gap-0.5">
                   <button
                     type="button"
@@ -897,7 +915,7 @@ export default function AntigravityFleetHangar({
                       onChange={(e) => actions.onStickyLimitChange?.(e.target.value)}
                       aria-label="Số lượt Sticky Round-Robin"
                       placeholder="1"
-                      className="w-12 rounded-lg border border-white/[0.12] bg-[rgba(10,16,38,0.80)] px-1.5 py-0.5 font-mono text-xs tabular-nums text-sky-100 focus:border-sky-300/50 focus:outline-none"
+                      className="w-12 rounded-lg border border-white/[0.12] bg-white/[0.045] px-1.5 py-0.5 font-mono text-xs tabular-nums text-sky-100 focus:border-sky-300/50 focus:outline-none"
                     />
                   </div>
                 )}
@@ -1004,7 +1022,7 @@ export default function AntigravityFleetHangar({
 
           {/* One-by-One Live Progress Strip */}
           {oneByOne.oneByOneSummary && (
-            <div className="rounded-xl border border-white/[0.10] bg-[rgba(14,22,48,0.70)] px-3.5 py-2.5 text-xs text-slate-300">
+            <div className="rounded-xl border border-white/[0.10] bg-white/[0.045] px-3.5 py-2.5 text-xs text-slate-300">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono tabular-nums">Tổng: {oneByOne.oneByOneSummary.total}</span>
                 <span className="font-mono tabular-nums">Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
@@ -1028,7 +1046,7 @@ export default function AntigravityFleetHangar({
 
           {/* Fleet Accounts Display */}
           {totalCount === 0 ? (
-            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/[0.14] bg-gradient-to-b from-[rgba(18,28,62,0.60)] to-[rgba(10,16,38,0.75)] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] p-10 text-center">
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/[0.14] bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] p-10 text-center backdrop-blur-xl">
               <div className="flex size-12 items-center justify-center rounded-2xl border border-sky-300/25 bg-sky-400/10 text-sky-200/90">
                 <span className="material-symbols-outlined text-[24px]">lock</span>
               </div>
@@ -1064,7 +1082,7 @@ export default function AntigravityFleetHangar({
               </div>
             </div>
           ) : displayedConnections.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/[0.12] bg-gradient-to-b from-[rgba(18,28,62,0.55)] to-[rgba(10,16,38,0.70)] p-10 text-center">
+            <div className="rounded-2xl border border-dashed border-white/[0.12] bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] p-10 text-center backdrop-blur-xl">
               <div className="mx-auto mb-2.5 flex size-11 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.03] text-slate-400">
                 <span className="material-symbols-outlined text-[22px]">filter_alt_off</span>
               </div>
@@ -1096,7 +1114,7 @@ export default function AntigravityFleetHangar({
           ) : viewMode === "vault" ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {displayedConnections.map((conn) => {
-                const origIndex = connections.findIndex((c) => c.id === conn.id);
+                const origIndex = origIndexById.get(conn.id) ?? -1;
                 const disablePriorityMove =
                   antigravityTierFilter !== "all" || Boolean(searchQuery.trim()) || sortBy !== "default";
                 return (
@@ -1132,9 +1150,12 @@ export default function AntigravityFleetHangar({
               })}
             </div>
           ) : (
-            <div className="overflow-x-auto rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] shadow-[0_16px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.12)] backdrop-blur-md custom-scrollbar">
+            <div
+              ref={tacticalTableRef}
+              className="max-h-[500px] overflow-x-auto overflow-y-auto rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] shadow-[0_16px_36px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.12)] custom-scrollbar"
+            >
               <table className="w-full min-w-[840px] table-auto border-collapse text-left text-xs">
-                <thead>
+                <thead className="sticky top-0 z-10 bg-[#0e121e]">
                   <tr className="border-b border-white/[0.12] bg-gradient-to-r from-sky-500/12 via-indigo-500/12 to-transparent text-[11px] font-medium text-sky-200/90">
                     <th className="w-7 px-1 py-2.5 text-center">Chọn</th>
                     <th className="w-8 px-1 py-2.5 font-mono">#</th>
@@ -1147,41 +1168,67 @@ export default function AntigravityFleetHangar({
                   </tr>
                 </thead>
                 <tbody>
-                  {displayedConnections.map((conn) => {
-                    const origIndex = connections.findIndex((c) => c.id === conn.id);
-                    const disablePriorityMove =
-                      antigravityTierFilter !== "all" || Boolean(searchQuery.trim()) || sortBy !== "default";
-                    return (
-                      <AntigravityAccountCard
-                        key={conn.id}
-                        mode="tactical"
-                        connection={conn}
-                        rowIndex={origIndex >= 0 ? origIndex : 0}
-                        isFirst={origIndex <= 0 || disablePriorityMove}
-                        isLast={origIndex >= connections.length - 1 || disablePriorityMove}
-                        isSelected={selectedSet.has(conn.id)}
-                        onToggleSelect={() => toggleSelectConnection(conn.id)}
-                        proxyPools={proxyPools}
-                        activeClients={antigravity.activeClients}
-                        onActiveClientsChange={antigravity.setActiveClients}
-                        quotaEntry={quotaDataMap[conn.id] || null}
-                        isQuotaLoading={Boolean(quotaLoadingMap[conn.id])}
-                        oneByOneStatus={oneByOne.oneByOneResults?.[conn.id] || null}
-                        autoPing={buildAutoPingProp(conn)}
-                        nowMs={nowMs}
-                        onMoveUp={() => origIndex > 0 && actions.onSwapPriority?.(origIndex, origIndex - 1)}
-                        onMoveDown={() =>
-                          origIndex < connections.length - 1 && actions.onSwapPriority?.(origIndex, origIndex + 1)
-                        }
-                        onToggleActive={(isActive) => actions.onToggleActive?.(conn.id, isActive)}
-                    onToggleHidden={(isHidden) => actions.onToggleHidden?.(conn.id, isHidden)}
-                        onUpdateProxy={(proxyPoolId) => actions.onUpdateProxy?.(conn.id, proxyPoolId)}
-                        onEdit={() => actions.onEditConnection?.(conn)}
-                        onDelete={() => actions.onDeleteConnection?.(conn.id)}
-                        onRefresh={actions.onRefresh}
+                  {tacticalTopSpacer > 0 && (
+                    <tr aria-hidden="true">
+                      <td
+                        colSpan={8}
+                        style={{
+                          height: tacticalTopSpacer,
+                          padding: 0,
+                          border: 0,
+                        }}
                       />
-                    );
-                  })}
+                    </tr>
+                  )}
+                  {displayedConnections
+                    .slice(tacticalStartIndex, tacticalEndIndex)
+                    .map((conn) => {
+                      const origIndex = origIndexById.get(conn.id) ?? -1;
+                      const disablePriorityMove =
+                        antigravityTierFilter !== "all" || Boolean(searchQuery.trim()) || sortBy !== "default";
+                      return (
+                        <AntigravityAccountCard
+                          key={conn.id}
+                          mode="tactical"
+                          connection={conn}
+                          rowIndex={origIndex >= 0 ? origIndex : 0}
+                          isFirst={origIndex <= 0 || disablePriorityMove}
+                          isLast={origIndex >= connections.length - 1 || disablePriorityMove}
+                          isSelected={selectedSet.has(conn.id)}
+                          onToggleSelect={() => toggleSelectConnection(conn.id)}
+                          proxyPools={proxyPools}
+                          activeClients={antigravity.activeClients}
+                          onActiveClientsChange={antigravity.setActiveClients}
+                          quotaEntry={quotaDataMap[conn.id] || null}
+                          isQuotaLoading={Boolean(quotaLoadingMap[conn.id])}
+                          oneByOneStatus={oneByOne.oneByOneResults?.[conn.id] || null}
+                          autoPing={buildAutoPingProp(conn)}
+                          nowMs={nowMs}
+                          onMoveUp={() => origIndex > 0 && actions.onSwapPriority?.(origIndex, origIndex - 1)}
+                          onMoveDown={() =>
+                            origIndex < connections.length - 1 && actions.onSwapPriority?.(origIndex, origIndex + 1)
+                          }
+                          onToggleActive={(isActive) => actions.onToggleActive?.(conn.id, isActive)}
+                          onToggleHidden={(isHidden) => actions.onToggleHidden?.(conn.id, isHidden)}
+                          onUpdateProxy={(proxyPoolId) => actions.onUpdateProxy?.(conn.id, proxyPoolId)}
+                          onEdit={() => actions.onEditConnection?.(conn)}
+                          onDelete={() => actions.onDeleteConnection?.(conn.id)}
+                          onRefresh={actions.onRefresh}
+                        />
+                      );
+                    })}
+                  {tacticalBottomSpacer > 0 && (
+                    <tr aria-hidden="true">
+                      <td
+                        colSpan={8}
+                        style={{
+                          height: tacticalBottomSpacer,
+                          padding: 0,
+                          border: 0,
+                        }}
+                      />
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>

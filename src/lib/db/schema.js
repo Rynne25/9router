@@ -3,7 +3,7 @@
 // pre-change safety backup in migrate.js: when the stored version is lower,
 // one lightweight DB backup is taken before applying schema changes. Forgetting
 // to bump only skips that backup — it does NOT break the additive auto-sync.
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const PRAGMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -189,6 +189,32 @@ export const TABLES = {
       "CREATE INDEX IF NOT EXISTS idx_ee_model ON errorEvents(model)",
       "CREATE INDEX IF NOT EXISTS idx_ee_reason ON errorEvents(reason)",
       "CREATE INDEX IF NOT EXISTS idx_ee_class ON errorEvents(classifiedAs)",
+    ],
+  },
+  // AI System Watchdog reports (Hybrid anomaly + periodic + manual scans)
+  watchdogReports: {
+    columns: {
+      id: "TEXT PRIMARY KEY",
+      createdAt: "TEXT NOT NULL",
+      updatedAt: "TEXT NOT NULL",
+      trigger: "TEXT NOT NULL",
+      status: "TEXT NOT NULL",
+      severity: "TEXT NOT NULL",
+      signature: "TEXT NOT NULL",
+      engine: "TEXT NOT NULL",
+      modelUsed: "TEXT",
+      durationMs: "INTEGER",
+      title: "TEXT NOT NULL",
+      summary: "TEXT NOT NULL",
+      issues: "TEXT",
+      metrics: "TEXT",
+      snapshot: "TEXT",
+      chatHistory: "TEXT",
+    },
+    indexes: [
+      "CREATE INDEX IF NOT EXISTS idx_wd_created ON watchdogReports(createdAt DESC)",
+      "CREATE INDEX IF NOT EXISTS idx_wd_status ON watchdogReports(status)",
+      "CREATE INDEX IF NOT EXISTS idx_wd_sig ON watchdogReports(signature)",
     ],
   },
 };

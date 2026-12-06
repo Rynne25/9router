@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/shared/utils/cn";
-import { playHudSound } from "@/shared/utils/hudAudio";
 import Button from "./Button";
 
 export default function Modal({
@@ -52,59 +51,56 @@ export default function Modal({
   if (!isOpen || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
-      {/* Overlay */}
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 animate-fadeIn"
+    >
       <div
-        className="absolute inset-0 bg-slate-950/45 dark:bg-black/65 backdrop-blur-md"
+        className="absolute inset-0 bg-black/70 backdrop-blur-md"
         onClick={closeOnOverlay ? onClose : undefined}
+        aria-hidden="true"
       />
 
-      {/* Modal content — Apple Liquid Glass Elevated Plate */}
       <div
         className={cn(
-          "relative z-10 w-full glass-panel-elevated rounded-[26px] overflow-hidden",
+          "relative z-10 w-full glass-elevated rounded-2xl overflow-hidden",
           sizes[size] || sizes.md,
           className
         )}
       >
-        {/* Header */}
         {(title || showTrafficLights) && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border-subtle">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
             <div className="flex items-center gap-2.5 min-w-0">
               {showTrafficLights && (
                 <span
-                  className="size-2 rounded-full bg-primary shrink-0 shadow-[0_0_8px_rgba(59,107,255,0.7)]"
+                  className="size-2 rounded-full bg-[#6c93ff] shrink-0 shadow-[0_0_8px_rgba(108,147,255,0.75)]"
                   aria-hidden="true"
                 />
               )}
               {title && (
-                <h2 className="text-base font-semibold text-text-main tracking-tight truncate">
+                <h2 className="text-[15px] font-semibold text-text-main tracking-tight truncate">
                   {title}
                 </h2>
               )}
             </div>
             <button
               type="button"
-              onClick={() => {
-                playHudSound("click");
-                onClose();
-              }}
-              aria-label="Close"
-              className="p-1.5 rounded-full text-text-muted hover:bg-surface-2 hover:text-text-main transition-colors shrink-0 ml-2 cursor-pointer"
+              onClick={onClose}
+              aria-label="Đóng"
+              className="flex size-7 items-center justify-center rounded-lg text-text-muted hover:bg-white/[0.08] hover:text-text-main transition-colors shrink-0 ml-2"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
           </div>
         )}
 
-        {/* Body */}
-        <div className="p-6 max-h-[calc(85vh-100px)] overflow-y-auto custom-scrollbar">
+        <div className="p-5 max-h-[calc(85vh-100px)] overflow-y-auto custom-scrollbar">
           {children}
         </div>
 
-        {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-border-subtle bg-surface/60">
+          <div className="flex items-center justify-end gap-2.5 px-5 py-3.5 border-t border-white/[0.08] bg-black/25">
             {footer}
           </div>
         )}
@@ -118,10 +114,10 @@ export function ConfirmModal({
   isOpen,
   onClose,
   onConfirm,
-  title = "Confirm",
+  title = "Xác nhận",
   message,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText = "Xác nhận",
+  cancelText = "Hủy",
   variant = "danger",
   loading = false,
 }) {
@@ -142,7 +138,7 @@ export function ConfirmModal({
         </>
       }
     >
-      <p className="text-text-muted">{message}</p>
+      <p className="text-sm text-text-muted leading-relaxed">{message}</p>
     </Modal>
   );
 }

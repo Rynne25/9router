@@ -62,7 +62,7 @@ export default function ConnectionsCard({
   const isLongList = filteredConnections.length > 20;
 
   return (
-    <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.80)] via-[rgba(12,20,46,0.85)] to-[rgba(8,15,35,0.92)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
+    <section className="relative overflow-hidden transform-gpu isolate [touch-action:pan-y] rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 sm:p-5 backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.16)]">
       <div
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-sky-300/25 via-indigo-400/10 to-transparent"
         aria-hidden="true"
@@ -104,7 +104,7 @@ export default function ConnectionsCard({
       />
 
       {connections.length === 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-sky-300/25 bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-xl border border-dashed border-sky-300/25 bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 sm:flex-row sm:items-center sm:justify-between backdrop-blur-xl">
           <div className="flex items-center gap-3">
             <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-sky-300/30 bg-sky-400/12 text-sky-200">
               <span className="material-symbols-outlined text-[18px]">{isOAuth ? "lock" : "key"}</span>
@@ -161,7 +161,7 @@ export default function ConnectionsCard({
           )}
 
           {oneByOne.oneByOneSummary && (
-            <div className="mb-4 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] px-3.5 py-2.5 text-xs text-slate-300">
+            <div className="mb-4 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] px-3.5 py-2.5 text-xs text-slate-300 backdrop-blur-xl">
               <div className="flex flex-wrap items-center gap-3">
                 <span className="font-mono tabular-nums">Tổng: {oneByOne.oneByOneSummary.total}</span>
                 <span className="font-mono tabular-nums">Hoàn tất: {oneByOne.oneByOneSummary.completed}</span>
@@ -197,7 +197,7 @@ export default function ConnectionsCard({
                     "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer",
                     antigravityTierFilter === tab.key
                       ? "border-sky-300/50 bg-sky-400/18 text-sky-100 shadow-[0_0_14px_-4px_rgba(56,189,248,0.45)]"
-                      : "border-white/[0.10] bg-[rgba(14,22,48,0.72)] text-slate-300 hover:border-sky-300/35 hover:text-sky-100"
+                      : "border-white/[0.10] bg-white/[0.045] text-slate-300 hover:border-sky-300/35 hover:text-sky-100"
                   )}
                 >
                   <span>{tab.label}</span>
@@ -213,7 +213,7 @@ export default function ConnectionsCard({
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAllConnections}
-                className="h-3.5 w-3.5 rounded border-white/25 bg-[rgba(14,22,48,0.80)] accent-sky-400 focus:ring-sky-400"
+                className="h-3.5 w-3.5 rounded border-white/25 bg-white/[0.045] accent-sky-400 focus:ring-sky-400"
               />
               <span>Chọn tất cả</span>
             </label>
@@ -244,7 +244,7 @@ export default function ConnectionsCard({
             </div>
           </div>
 
-          <div className="relative transform-gpu isolate flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] p-1.5 custom-scrollbar">
+          <div className="relative transform-gpu isolate flex min-w-0 max-h-[540px] flex-col divide-y divide-white/[0.06] overflow-y-auto overscroll-contain [touch-action:pan-y] [-webkit-overflow-scrolling:touch] rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-1.5 custom-scrollbar backdrop-blur-xl">
             {visibleConnections.length === 0 ? (
               <div className="py-8 text-center text-xs text-slate-400">
                 Không có kết nối nào phù hợp với bộ lọc gói.
@@ -261,7 +261,7 @@ export default function ConnectionsCard({
                         checked={selectedSet.has(conn.id)}
                         onChange={() => toggleSelectConnection(conn.id)}
                         aria-label={`Chọn ${conn.name || conn.email || "kết nối"}`}
-                        className="h-4 w-4 rounded border-white/25 bg-[rgba(14,22,48,0.80)] accent-sky-400 focus:ring-sky-400"
+                        className="h-4 w-4 rounded border-white/25 bg-white/[0.045] accent-sky-400 focus:ring-sky-400"
                       />
                     </div>
                     <div className="min-w-0 flex-1">

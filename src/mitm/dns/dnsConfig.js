@@ -125,15 +125,49 @@ function flushDNSWinBackground() {
   } catch { /* best effort */ }
 }
 
+function hasHostIpMapping(hostsContent, ip, host) {
+  if (!hostsContent || !ip || !host) return false;
+  const lines = hostsContent.split(/\r?\n/);
+  for (const rawLine of lines) {
+    const clean = rawLine.split("#")[0].trim();
+    if (!clean) continue;
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2 && parts[0] === ip && parts.slice(1).includes(host)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasDualStackHostMapping(hostsContent, host) {
+  return (
+    hasHostIpMapping(hostsContent, "127.0.0.1", host) &&
+    hasHostIpMapping(hostsContent, "::1", host)
+  );
+}
+
+function getMissingHostLines(hostsContent, hosts) {
+  const missing = [];
+  for (const h of hosts) {
+    if (!hasHostIpMapping(hostsContent, "127.0.0.1", h)) {
+      missing.push(`127.0.0.1 ${h}`);
+    }
+    if (!hasHostIpMapping(hostsContent, "::1", h)) {
+      missing.push(`::1 ${h}`);
+    }
+  }
+  return missing;
+}
+
 /**
- * Check if DNS entry exists for a specific host
+ * Check if DNS entry exists for a specific host (both IPv4 127.0.0.1 and IPv6 ::1)
  */
 function checkDNSEntry(host = null) {
   try {
     const hostsContent = fs.readFileSync(HOSTS_FILE, "utf8");
-    if (host) return hostsContent.includes(host);
+    if (host) return hasDualStackHostMapping(hostsContent, host);
     // Legacy: check all antigravity hosts (backward compat)
-    return TOOL_HOSTS.antigravity.every(h => hostsContent.includes(h));
+    return TOOL_HOSTS.antigravity.every(h => hasDualStackHostMapping(hostsContent, h));
   } catch {
     return false;
   }
@@ -147,7 +181,7 @@ function checkAllDNSStatus() {
     const hostsContent = fs.readFileSync(HOSTS_FILE, "utf8");
     const result = {};
     for (const [tool, hosts] of Object.entries(TOOL_HOSTS)) {
-      result[tool] = hosts.every(h => hostsContent.includes(h));
+      result[tool] = hosts.every(h => hasDualStackHostMapping(hostsContent, h));
     }
     return result;
   } catch {
@@ -156,38 +190,38 @@ function checkAllDNSStatus() {
 }
 
 /**
- * Add DNS entries for a specific tool
+ * Add dual-stack (127.0.0.1 + ::1) DNS entries for a specific tool.
+ * Adding ::1 prevents Go/Electron Happy Eyeballs clients from bypassing MITM over real IPv6.
  */
 async function addDNSEntry(tool, sudoPassword) {
   const hosts = TOOL_HOSTS[tool];
   if (!hosts) throw new Error(`Unknown tool: ${tool}`);
 
-  const entriesToAdd = hosts.filter(h => !checkDNSEntry(h));
-  if (entriesToAdd.length === 0) {
-    log(`🌐 DNS ${tool}: already active`);
-    return;
-  }
-
   try {
+    const current = fs.readFileSync(HOSTS_FILE, "utf8");
+    const missingLines = getMissingHostLines(current, hosts);
+    if (missingLines.length === 0) {
+      log(`🌐 DNS ${tool}: already active`);
+      return;
+    }
+
     if (IS_WIN) {
       // Read → trim → append → atomic write (Node-side, no CLI size limit)
-      const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const trimmed = current.replace(/[\r\n\s]+$/g, "");
-      const toAppend = entriesToAdd.map(h => `127.0.0.1 ${h}`).join("\r\n");
+      const toAppend = missingLines.join("\r\n");
       const next = `${trimmed}\r\n${toAppend}\r\n`;
       atomicWriteHostsWin(HOSTS_FILE, current, next);
       flushDNSWinBackground();
     } else {
-      const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const trimmed = current.replace(/[\r\n\s]+$/g, "");
-      const toAppend = entriesToAdd.map(h => `127.0.0.1 ${h}`).join("\n");
+      const toAppend = missingLines.join("\n");
       const next = `${trimmed}\n${toAppend}\n`;
       // Use tee via sudo to overwrite atomically — escape single quotes in content
       const escaped = next.replace(/'/g, "'\\''");
       await execWithPassword(`printf '%s' '${escaped}' | tee ${HOSTS_FILE} > /dev/null`, sudoPassword);
       flushDNS(sudoPassword).catch(() => {});
     }
-    log(`🌐 DNS ${tool}: ✅ added ${entriesToAdd.join(", ")}`);
+    log(`🌐 DNS ${tool}: ✅ added ${missingLines.join(", ")}`);
   } catch (error) {
     const msg = error.message?.includes("incorrect password") ? "Wrong sudo password" : `Failed to add DNS entry: ${error.message}`;
     throw new Error(msg);
@@ -195,13 +229,19 @@ async function addDNSEntry(tool, sudoPassword) {
 }
 
 /**
- * Remove DNS entries for a specific tool
+ * Remove DNS entries for a specific tool (both IPv4 and IPv6 lines)
  */
 async function removeDNSEntry(tool, sudoPassword) {
   const hosts = TOOL_HOSTS[tool];
   if (!hosts) throw new Error(`Unknown tool: ${tool}`);
 
-  const entriesToRemove = hosts.filter(h => checkDNSEntry(h));
+  let current = "";
+  try {
+    current = fs.readFileSync(HOSTS_FILE, "utf8");
+  } catch {
+    return;
+  }
+  const entriesToRemove = hosts.filter(h => current.includes(h));
   if (entriesToRemove.length === 0) {
     log(`🌐 DNS ${tool}: already inactive`);
     return;
@@ -209,13 +249,11 @@ async function removeDNSEntry(tool, sudoPassword) {
 
   try {
     if (IS_WIN) {
-      const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\r\n");
       const next = filtered.replace(/[\r\n\s]+$/g, "") + "\r\n";
       atomicWriteHostsWin(HOSTS_FILE, current, next);
       flushDNSWinBackground();
     } else {
-      const current = fs.readFileSync(HOSTS_FILE, "utf8");
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\n");
       const next = filtered.replace(/[\r\n\s]+$/g, "") + "\n";
       const escaped = next.replace(/'/g, "'\\''");
@@ -268,6 +306,9 @@ function removeAllDNSEntriesSync() {
 
 module.exports = {
   TOOL_HOSTS,
+  hasHostIpMapping,
+  hasDualStackHostMapping,
+  getMissingHostLines,
   addDNSEntry,
   removeDNSEntry,
   removeAllDNSEntries,

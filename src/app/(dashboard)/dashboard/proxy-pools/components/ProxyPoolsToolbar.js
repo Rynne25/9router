@@ -54,7 +54,7 @@ export default function ProxyPoolsToolbar({
       {/* Top Header Row */}
       <div className="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-text-main sm:text-2xl">Proxy Pools</h1>
+          <h2 className="text-lg font-semibold tracking-tight text-text-main">Proxy Pools</h2>
           <p className="text-xs text-text-muted mt-1">
             Quản lý danh sách proxy xoay vòng, serverless relay edge (Cloudflare, Vercel, Deno, Netlify) và gán cho các tài khoản kết nối.
           </p>
@@ -211,7 +211,7 @@ export default function ProxyPoolsToolbar({
             const barTone = !hasLimit
               ? "bg-sky-400"
               : pct > 30
-                ? "bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.45)]"
+                ? "bg-emerald-400 shadow-[0_0_12px_rgba(168,85,247,0.45)]"
                 : pct > 10
                   ? "bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.45)]"
                   : "bg-rose-400 shadow-[0_0_12px_rgba(251,113,133,0.45)]";

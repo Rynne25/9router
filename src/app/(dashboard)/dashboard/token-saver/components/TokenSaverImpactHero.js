@@ -144,9 +144,9 @@ function TokenSaverImpactHero({
       id: "rtk",
       code: "01",
       label: "RTK",
-      barClass: "bg-gradient-to-r from-emerald-400 to-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.5)]",
-      dotClass: "bg-emerald-300 shadow-[0_0_6px_#34d399]",
-      textClass: "text-emerald-200",
+      barClass: "bg-gradient-to-r from-violet-500 to-fuchsia-400 shadow-[0_0_12px_rgba(168,85,247,0.55)]",
+      dotClass: "bg-violet-400 shadow-[0_0_6px_#a855f7]",
+      textClass: "text-purple-200",
       tokens: rtkTok,
       pct: totalSpectrumTokens > 0 ? Math.round((rtkTok / totalSpectrumTokens) * 100) : 0,
     },
@@ -203,7 +203,7 @@ function TokenSaverImpactHero({
   return (
     <section
       aria-label="Khung đo lường và cấu hình nhanh Tiết kiệm Token"
-      className="relative rounded-2xl border border-white/[0.08] bg-[#16171d] shadow-sm overflow-hidden transform-gpu isolate"
+      className="relative rounded-2xl glass-surface overflow-hidden transform-gpu isolate"
     >
       {/* Band 1: Compression Gauge & Live Measurements */}
       <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -212,12 +212,12 @@ function TokenSaverImpactHero({
           <div className="space-y-2.5 min-w-0">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="size-7 rounded-lg border border-white/[0.08] bg-white/[0.04] text-slate-300 flex items-center justify-center shrink-0">
+                <div className="size-7 rounded-lg border border-white/[0.10] bg-white/[0.05] text-[#85a6ff] flex items-center justify-center shrink-0">
                   <span className="material-symbols-outlined text-[16px]">tune</span>
                 </div>
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-text-main truncate">
-                  Tiết kiệm Token
-                </h1>
+                <h2 className="text-base font-semibold tracking-tight text-text-main truncate">
+                  Hiệu quả nén &amp; cấu hình
+                </h2>
               </div>
 
               <span
@@ -230,7 +230,7 @@ function TokenSaverImpactHero({
             </div>
 
             <div className="flex items-baseline gap-2.5 flex-wrap">
-              <span className="font-mono text-3xl sm:text-4xl font-extrabold tracking-tight text-emerald-200/90 drop-shadow-[0_0_14px_rgba(110,231,183,0.18)] tabular-nums">
+              <span className="font-mono text-3xl sm:text-4xl font-extrabold tracking-tight text-emerald-200/90 drop-shadow-[0_0_14px_rgba(192,132,252,0.18)] tabular-nums">
                 <NumberTicker value={tokensSaved} />
               </span>
               <span className="text-xs sm:text-sm font-medium text-slate-400">
@@ -240,7 +240,7 @@ function TokenSaverImpactHero({
           </div>
 
           {/* Clean Muted Secondary Telemetry Strip */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-slate-400 tabular-nums">
+          <div className="rounded-xl glass-well px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-slate-400 tabular-nums">
             <span className="text-slate-300">
               ≈ {pagesEquivalent.toLocaleString()} trang
             </span>
@@ -260,7 +260,7 @@ function TokenSaverImpactHero({
         </div>
 
         {/* Center/Right: Multi-Segment Compression Spectrum Bar + Period Selector */}
-        <div className="lg:col-span-7 rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div className="lg:col-span-7 rounded-xl glass-well p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="size-2 rounded-full bg-emerald-300/80 shrink-0" />
@@ -273,7 +273,7 @@ function TokenSaverImpactHero({
               <div
                 role="group"
                 aria-label="Chọn khoảng thời gian thống kê"
-                className="inline-flex flex-wrap items-center gap-0.5 rounded-lg border border-white/[0.08] bg-[#16171d] p-0.5"
+                className="inline-flex flex-wrap items-center gap-0.5 rounded-lg glass-well p-0.5"
               >
                 {PERIOD_OPTIONS.map((opt) => {
                   const active = activePeriod === opt.id;
@@ -301,7 +301,7 @@ function TokenSaverImpactHero({
                 disabled={effectiveLoading}
                 aria-label="Làm mới thống kê Token Saver"
                 title="Làm mới số liệu thực tế"
-                className="size-7 rounded-lg border border-white/[0.08] bg-[#16171d] hover:border-white/[0.16] hover:text-slate-200 text-slate-400 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                className="size-7 rounded-lg glass-well hover:border-white/[0.16] hover:text-slate-200 text-slate-400 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 shrink-0"
               >
                 <span
                   className={cn(
@@ -318,7 +318,7 @@ function TokenSaverImpactHero({
           {/* Calibrated Horizontal Hardware Spectrum Bar with Tick Marks */}
           <div className="space-y-2.5">
             <div className="relative">
-              <div className="relative h-3.5 w-full rounded-full bg-[#16171d] border border-white/[0.08] overflow-hidden flex">
+              <div className="relative h-3.5 w-full rounded-full glass-well overflow-hidden flex">
                 {totalSpectrumTokens > 0 ? (
                   spectrumLayers.map((layer) => {
                     if (layer.tokens <= 0) return null;
@@ -370,7 +370,7 @@ function TokenSaverImpactHero({
               {spectrumLayers.map((layer) => (
                 <div
                   key={layer.id}
-                  className="rounded-lg border border-white/[0.08] bg-[#16171d] hover:border-white/[0.14] px-2.5 py-1.5 flex flex-col justify-between gap-0.5 min-w-0"
+                  className="rounded-lg glass-well hover:border-white/[0.14] px-2.5 py-1.5 flex flex-col justify-between gap-0.5 min-w-0"
                 >
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className={cn("size-1.5 rounded-full shrink-0", layer.dotClass)} />
@@ -402,7 +402,7 @@ function TokenSaverImpactHero({
       </div>
 
       {/* Band 2: Hairline Control Strip (Smart Presets + Short-Call Skip Inline) */}
-      <div className="border-t border-white/[0.08] bg-[#1c1d24] px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="border-t border-white/[0.07] bg-black/25 px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         {/* Left: 3-Mode Smart Preset Segmented Buttons */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="text-xs font-medium text-slate-400 shrink-0">
@@ -411,7 +411,7 @@ function TokenSaverImpactHero({
           <div
             role="group"
             aria-label="Chọn chế độ cấu hình nhanh"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.08] bg-[#16171d] p-1 max-w-full"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl glass-well p-1 max-w-full"
           >
             {presets.map((preset) => {
               const active = activePreset === preset.id;
@@ -452,7 +452,7 @@ function TokenSaverImpactHero({
 
         {/* Right: Inline Short-Call Skip Switch + Threshold Input + Active Count Pill */}
         <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
-          <div className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#16171d] px-2.5 py-1.5">
+          <div className="inline-flex flex-wrap items-center gap-2 rounded-xl glass-well px-2.5 py-1.5">
             <SoftSwitch
               size="sm"
               checked={shortCallSkipEnabled}
@@ -472,7 +472,7 @@ function TokenSaverImpactHero({
                 onChange={(e) => onShortCallMinCharsChange?.(e.target.value)}
                 onBlur={() => onShortCallMinCharsBlur?.()}
                 aria-label="Số ký tự tối thiểu để kích hoạt nén"
-                className="w-20 rounded-md border border-white/[0.08] bg-[#1c1d24] px-2 py-0.5 font-mono text-xs tabular-nums text-slate-100 focus:border-[#4f7cff] focus:outline-none"
+                className="w-20 rounded-md glass-well px-2 py-0.5 font-mono text-xs tabular-nums text-text-main focus:border-[#6c93ff] focus:outline-none"
               />
               <span className="text-[11px] text-slate-400">ký tự</span>
             </div>

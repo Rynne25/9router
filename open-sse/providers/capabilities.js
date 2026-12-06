@@ -501,14 +501,28 @@ const AS2A_TTS = { audioOutput: true, tools: false, contextWindow: 8192, maxOutp
 
 PROVIDER_CAPABILITIES["aistudio2api"] = {
   "gemini-4-neon": AS2A_GEMINI_4_PRO,
+  "gemini-4-neon-low": AS2A_GEMINI_4_PRO,
+  "gemini-4-neon-medium": AS2A_GEMINI_4_PRO,
+  "gemini-4-neon-high": AS2A_GEMINI_4_PRO,
+  "gemini-4-neon-extra": AS2A_GEMINI_4_PRO,
   "gemini-4-neon-search": AS2A_GEMINI_4_PRO,
   "gemini-4-hydrogen": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen-low": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen-medium": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen-high": AS2A_GEMINI_4_PRO,
+  "gemini-4-hydrogen-extra": AS2A_GEMINI_4_PRO,
   "gemini-4-hydrogen-search": AS2A_GEMINI_4_PRO,
   "gemini-4-argon": AS2A_GEMINI_4_ARGON,
+  "gemini-4-argon-low": AS2A_GEMINI_4_ARGON,
+  "gemini-4-argon-medium": AS2A_GEMINI_4_ARGON,
+  "gemini-4-argon-high": AS2A_GEMINI_4_ARGON,
   "gemini-4-argon-search": AS2A_GEMINI_4_ARGON,
   "gemini-4-carbon": AS2A_GEMINI_4_ARGON,
   "gemini-4-carbon-search": AS2A_GEMINI_4_ARGON,
   "gemini-3.8-flash": AS2A_GEMINI_3_STD,
+  "gemini-3.8-flash-low": AS2A_GEMINI_3_STD,
+  "gemini-3.8-flash-medium": AS2A_GEMINI_3_STD,
+  "gemini-3.8-flash-high": AS2A_GEMINI_3_STD,
   "gemini-3.8-flash-search": AS2A_GEMINI_3_STD,
   "gemini-3.5-flash-lite": AS2A_GEMINI_3_STD,
   "gemini-3.5-flash-lite-search": AS2A_GEMINI_3_STD,
@@ -896,11 +910,41 @@ function isCommandCodeTextOnly(model) {
   }
   return false;
 }
+const BASE_CAPABILITY_CACHE = new Map();
+const MAX_CAPABILITY_CACHE_SIZE = 4096;
+
+function resolveBaseCapabilityTableOrPattern(model, baseModel) {
+  const key = `${model}\0${baseModel}`;
+  let cached = BASE_CAPABILITY_CACHE.get(key);
+  if (cached !== undefined) return cached;
+
+  let found = null;
+  if (MODEL_CAPABILITIES[baseModel]) {
+    found = MODEL_CAPABILITIES[baseModel];
+  } else if (MODEL_CAPABILITIES[model]) {
+    found = MODEL_CAPABILITIES[model];
+  } else {
+    for (const { pattern, caps } of PATTERN_CAPABILITIES) {
+      if (matchPattern(pattern, baseModel) || matchPattern(pattern, model)) {
+        found = caps;
+        break;
+      }
+    }
+  }
+
+  if (BASE_CAPABILITY_CACHE.size >= MAX_CAPABILITY_CACHE_SIZE) {
+    BASE_CAPABILITY_CACHE.clear();
+  }
+  BASE_CAPABILITY_CACHE.set(key, found);
+  return found;
+}
+
 export function getCapabilitiesForModel(provider, model) {
   if (!model) return { ...DEFAULT_CAPABILITIES };
 
   // Canonical exact lookup strips vendor prefix: "anthropic/claude-opus-4.7" -> "claude-opus-4.7".
-  const baseModel = model.includes("/") ? model.split("/").pop() : model;
+  const lastSlash = model.lastIndexOf("/");
+  const baseModel = lastSlash >= 0 ? model.slice(lastSlash + 1) : model;
 
   // CommandCode wire is /alpha/generate for every model. Family patterns
   // (deepseek-v4 → thinkingFormat:deepseek, vision:false) must not win here.
@@ -922,25 +966,21 @@ export function getCapabilitiesForModel(provider, model) {
   // 1. Provider-specific override
   if (provider) {
     const providerCaps = PROVIDER_CAPABILITIES[provider];
-    const cleanBaseModel = baseModel.replace(/\([^()]+\)\s*$/, "").trim();
-    if (providerCaps?.[model]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[model] };
-    if (providerCaps?.[baseModel]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[baseModel] };
-    if (cleanBaseModel !== baseModel && providerCaps?.[cleanBaseModel]) {
-      return { ...DEFAULT_CAPABILITIES, ...providerCaps[cleanBaseModel] };
+    if (providerCaps) {
+      if (providerCaps[model]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[model] };
+      if (providerCaps[baseModel]) return { ...DEFAULT_CAPABILITIES, ...providerCaps[baseModel] };
+      if (baseModel.includes("(")) {
+        const cleanBaseModel = baseModel.replace(/\([^()]+\)\s*$/, "").trim();
+        if (cleanBaseModel !== baseModel && providerCaps[cleanBaseModel]) {
+          return { ...DEFAULT_CAPABILITIES, ...providerCaps[cleanBaseModel] };
+        }
+      }
     }
   }
 
-  // 2. Canonical exact, then catalog overlay so provider-scoped models.dev
-  //    deltas still apply. Step 1 above still short-circuits.
-  if (MODEL_CAPABILITIES[baseModel]) return refine(MODEL_CAPABILITIES[baseModel], provider, model);
-  if (MODEL_CAPABILITIES[model]) return refine(MODEL_CAPABILITIES[model], provider, model);
-
-  // 3. Pattern match (first match wins), refined by catalog + name heuristic
-  for (const { pattern, caps } of PATTERN_CAPABILITIES) {
-    if (matchPattern(pattern, baseModel) || matchPattern(pattern, model)) {
-      return refine(caps, provider, model);
-    }
-  }
+  // 2 & 3. Canonical exact table or pattern match (memoized), refined by catalog + name heuristic
+  const baseHit = resolveBaseCapabilityTableOrPattern(model, baseModel);
+  if (baseHit) return refine(baseHit, provider, model);
 
   // 4. Floor
   return refine(null, provider, model);

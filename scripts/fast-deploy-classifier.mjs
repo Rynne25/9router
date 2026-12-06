@@ -261,32 +261,32 @@ export function analyzeDeployPlan({
   if (requestedMode === "Auto") {
     if (hasDepsChanges) {
       resolvedMode = "Smart";
-      reason = "Dependencies hoặc package.json thay đổi -> Cần chế độ Smart để đồng bộ gói.";
+      reason = "Dependencies hoac package.json thay doi -> Can che do Smart de dong bo goi.";
     } else if (hasNextjsChanges) {
       resolvedMode = "Smart";
       reason = cliAppFresh
-        ? "Mã nguồn Next.js đã có bản build sẵn trong cli/app -> Chế độ Smart (sử dụng bản build sẵn)."
-        : "Mã nguồn Next.js thay đổi -> Cần chế độ Smart để biên dịch lại giao diện/API.";
+        ? "Ma nguon Next.js da co ban build san trong cli/app -> Che do Smart (su dung ban build san)."
+        : "Ma nguon Next.js thay doi -> Can che do Smart de bien dich lai giao dien/API.";
     } else if (hasMitmChanges) {
       resolvedMode = "HotSync";
-      reason = "Chỉ thay đổi MITM server -> HotSync (biên dịch nhanh esbuild ~0.2s).";
+      reason = "Chi thay doi MITM server -> HotSync (bien dich nhanh esbuild ~0.2s).";
     } else if (hasHotsyncChanges) {
       resolvedMode = "HotSync";
-      reason = "Chỉ thay đổi CLI / runtime files -> HotSync trực tiếp (~2-3s).";
+      reason = "Chi thay doi CLI / runtime files -> HotSync truc tiep (~2-3s).";
     } else {
       // No code changes detected: check version mismatch
       if (installedVersion !== repoVersion) {
         resolvedMode = "Smart";
-        reason = `Phiên bản khác nhau (${installedVersion} -> ${repoVersion}) -> Đồng bộ Smart.`;
+        reason = `Phien ban khac nhau (${installedVersion} -> ${repoVersion}) -> Dong bo Smart.`;
       } else {
         resolvedMode = "HotSync";
-        reason = "Không phát hiện thay đổi lớn -> HotSync nhanh.";
+        reason = "Khong phat hien thay doi lon -> HotSync nhanh.";
       }
     }
   } else if (requestedMode === "HotSync") {
-    reason = "Chế độ HotSync được chỉ định thủ công.";
+    reason = "Che do HotSync duoc chi dinh thu cong.";
   } else {
-    reason = "Chế độ Smart được chỉ định thủ công.";
+    reason = "Che do Smart duoc chi dinh thu cong.";
   }
 
   const canSkipBuild = Boolean(skipBuild || (cliAppFresh && !hasDepsChanges));

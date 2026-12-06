@@ -7,7 +7,7 @@ export default function Select({
   options = [],
   value,
   onChange,
-  placeholder = "Select an option",
+  placeholder = "Chọn một tùy chọn",
   error,
   hint,
   disabled = false,
@@ -19,9 +19,9 @@ export default function Select({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label className="text-sm font-medium text-text-main">
+        <label className="text-xs font-medium text-text-main">
           {label}
-          {required && <span className="text-rose-500 ml-1">*</span>}
+          {required && <span className="text-rose-400 ml-1">*</span>}
         </label>
       )}
       <div className="relative">
@@ -30,14 +30,14 @@ export default function Select({
           onChange={onChange}
           disabled={disabled}
           className={cn(
-            "w-full py-2.5 px-3 pr-10 text-sm text-text-main",
+            "w-full py-2 px-3 pr-9 text-sm text-text-main truncate",
             "glass-well rounded-xl appearance-none",
-            "hover:border-white/[0.16]",
-            "focus:outline-none focus:ring-2 focus:ring-sky-400/25 focus:border-sky-400/60 focus:shadow-[0_0_16px_-4px_rgba(56,189,248,0.35)]",
+            "hover:border-white/[0.15]",
+            "focus:outline-none focus:ring-2 focus:ring-[#6c93ff]/30 focus:border-[#6c93ff]/60",
             "transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed",
             "text-[16px] sm:text-sm",
             error &&
-              "ring-1 ring-rose-400 focus:ring-2 focus:ring-rose-400/40 border-rose-400/60",
+              "border-rose-400/70 focus:ring-rose-400/30 focus:border-rose-400",
             selectClassName
           )}
           {...props}
@@ -51,12 +51,12 @@ export default function Select({
             </option>
           ))}
         </select>
-        <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-text-muted">
-          <span className="material-symbols-outlined text-[20px]">expand_more</span>
+        <div className="absolute inset-y-0 right-0 z-10 flex items-center pr-2.5 pointer-events-none text-text-muted">
+          <span className="material-symbols-outlined text-[18px]">expand_more</span>
         </div>
       </div>
       {error && (
-        <p className="text-xs text-rose-500 flex items-center gap-1">
+        <p className="text-xs text-rose-400 flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]">error</span>
           {error}
         </p>

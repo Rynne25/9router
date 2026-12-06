@@ -2,11 +2,14 @@
 
 import { memo, useState, useEffect, useCallback, useMemo, useRef, startTransition } from "react";
 import { Button, Input, ModelSelectModal } from "@/shared/components";
+import { getThinkingLevels } from "open-sse/providers/thinkingLevels.js";
+import { ALIAS_TO_ID } from "@/shared/constants/providers";
 import { playHudSound } from "@/shared/utils/hudAudio";
 import { TOOL_HOSTS } from "@/shared/constants/mitmToolHosts";
 import { getCachedData, setCachedData, fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import Image from "next/image";
 import { createMappingSyncController, putMappings } from "./mitm-mapping-utils";
+import AntigravityInjectedModelsSection from "./AntigravityInjectedModelsSection";
 
 function safePlayHudSound(type) {
   if (typeof window === "undefined") return;
@@ -28,34 +31,34 @@ function getModelDisplayInfo(model) {
 
   if (alias.includes("xhigh") || alias.includes("x-high") || name.toLowerCase().includes("x-high")) {
     badge = "X-High";
-    badgeStyle = "bg-rose-400/[0.07] text-rose-200/85 border-rose-300/20";
+    badgeStyle = "bg-rose-500/10 text-rose-600 dark:text-rose-200/85 border-rose-500/25";
   } else if (alias.includes("extra")) {
     badge = "Extra";
-    badgeStyle = "bg-rose-400/[0.07] text-rose-200/85 border-rose-300/20";
+    badgeStyle = "bg-rose-500/10 text-rose-600 dark:text-rose-200/85 border-rose-500/25";
   } else if (alias.includes("high") || name.toLowerCase().includes("(high)")) {
     badge = "High";
-    badgeStyle = "bg-indigo-400/[0.08] text-indigo-200/85 border-indigo-300/20";
+    badgeStyle = "bg-indigo-500/10 text-indigo-600 dark:text-indigo-200/85 border-indigo-500/25";
   } else if (alias.includes("medium") || name.toLowerCase().includes("(medium)")) {
     badge = "Medium";
-    badgeStyle = "bg-sky-400/[0.08] text-sky-200/90 border-sky-300/20";
+    badgeStyle = "bg-sky-500/10 text-sky-600 dark:text-sky-200/90 border-sky-500/25";
   } else if (alias.includes("tiered") || name.toLowerCase().includes("(tiered)")) {
     badge = "Tiered";
-    badgeStyle = "bg-amber-400/[0.07] text-amber-200/80 border-amber-300/20";
+    badgeStyle = "bg-amber-500/10 text-amber-600 dark:text-amber-200/80 border-amber-500/25";
   } else if (alias.includes("low") || name.toLowerCase().includes("(low)")) {
     badge = "Low";
-    badgeStyle = "bg-emerald-400/[0.08] text-emerald-200/85 border-emerald-300/20";
+    badgeStyle = "bg-emerald-500/10 text-emerald-600 dark:text-emerald-200/85 border-emerald-500/25";
   } else if (alias.includes("thinking") || name.toLowerCase().includes("thinking")) {
     badge = "Thinking";
-    badgeStyle = "bg-indigo-400/[0.08] text-indigo-200/85 border-indigo-300/20";
+    badgeStyle = "bg-indigo-500/10 text-indigo-600 dark:text-indigo-200/85 border-indigo-500/25";
   } else if (alias.includes("image") || name.toLowerCase().includes("image")) {
     badge = "Ảnh";
-    badgeStyle = "bg-sky-400/[0.08] text-sky-200/90 border-sky-300/20";
+    badgeStyle = "bg-sky-500/10 text-sky-600 dark:text-sky-200/90 border-sky-500/25";
   } else if (alias.includes("lite") || name.toLowerCase().includes("lite")) {
     badge = "Lite";
-    badgeStyle = "bg-sky-400/[0.08] text-sky-200/90 border-sky-300/20";
+    badgeStyle = "bg-sky-500/10 text-sky-600 dark:text-sky-200/90 border-sky-500/25";
   } else if (alias.includes("orchestrator") || alias.includes("g1-pro")) {
     badge = "G1 Pro";
-    badgeStyle = "bg-indigo-400/[0.09] text-indigo-200/85 border-indigo-300/22";
+    badgeStyle = "bg-indigo-500/12 text-indigo-600 dark:text-indigo-200/85 border-indigo-500/25";
   }
 
   let shortName = name;
@@ -98,16 +101,55 @@ function getModelDisplayInfo(model) {
   return { shortName, badge, badgeStyle };
 }
 
+const SLOT_LEVEL_LABELS = {
+  none: "Tắt",
+  minimal: "Min",
+  low: "Low",
+  medium: "Med",
+  high: "High",
+  xhigh: "XHigh",
+  extra: "Extra",
+  max: "Max",
+  ultra: "Ultra",
+  thinking: "Think",
+};
+
+function parseTargetThinkingInfo(targetValue) {
+  const raw = String(targetValue || "").trim();
+  const slashIdx = raw.indexOf("/");
+  if (slashIdx <= 0) return null;
+  const providerAlias = raw.slice(0, slashIdx).trim();
+  const modelPart = raw.slice(slashIdx + 1).trim();
+  if (!modelPart || modelPart === "*") return null;
+
+  const sufMatch = modelPart.match(/^(.*)\(([^()]+)\)\s*$/);
+  const baseModelId = sufMatch ? sufMatch[1].trim() : modelPart;
+  const currentLevel = sufMatch ? sufMatch[2].trim().toLowerCase() : "";
+  const providerId = ALIAS_TO_ID?.[providerAlias] || providerAlias;
+  const levels = getThinkingLevels(providerId, baseModelId);
+  if (!Array.isArray(levels) || levels.length === 0) return null;
+
+  return {
+    baseTarget: `${providerAlias}/${baseModelId}`,
+    currentLevel,
+    levels,
+  };
+}
+
 const ModelSlotRow = memo(function ModelSlotRow({
   model,
   mappingValue,
   isStale,
   staleReason,
+  isHidden,
+  showHideButton,
   hasActiveProviders,
   onMappingChange,
   onMappingBlur,
   onResetToPassthrough,
   onOpenSelector,
+  onQuickThinkingChange,
+  onToggleHidden,
 }) {
   const displayInfo = getModelDisplayInfo(model);
   const currentVal = (mappingValue || "").trim();
@@ -115,15 +157,18 @@ const ModelSlotRow = memo(function ModelSlotRow({
   const isPassthroughDefault = Boolean(
     model.defaultPassthrough || model.alias === "gemini-3.5-flash-lite"
   );
+  const thinkingInfo = useMemo(() => parseTargetThinkingInfo(currentVal), [currentVal]);
 
   return (
     <div
-      className={`relative overflow-hidden rounded-xl border p-3 flex flex-col gap-2 transition-colors min-w-0 ${
-        isStale
-          ? "border-amber-400/35 bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)]"
-          : isMapped
-            ? "border-white/[0.12] bg-[#1a1b23] shadow-[0_4px_16px_-4px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.06)] hover:border-white/[0.20]"
-            : "border-white/[0.08] bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.3)] hover:border-white/[0.15]"
+      className={`relative overflow-hidden rounded-2xl border p-3 flex flex-col gap-2 transition-all min-w-0 ${
+        isHidden
+          ? "border-white/[0.06] bg-white/[0.015] opacity-45 hover:opacity-80"
+          : isStale
+            ? "border-amber-500/40 bg-amber-500/[0.06]"
+            : isMapped
+              ? "border-border bg-surface-2 shadow-xs hover:border-primary/45"
+              : "border-border-subtle bg-surface hover:border-border"
       }`}
     >
       {/* Signature optical accent hairline */}
@@ -132,8 +177,8 @@ const ModelSlotRow = memo(function ModelSlotRow({
           isStale
             ? "bg-amber-400"
             : isMapped
-              ? "bg-[#4f7cff]"
-              : "bg-white/[0.08]"
+              ? "bg-primary"
+              : "bg-border-subtle"
         }`}
         aria-hidden="true"
       />
@@ -144,12 +189,12 @@ const ModelSlotRow = memo(function ModelSlotRow({
             <span
               className={`size-1.5 rounded-full shrink-0 ${
                 isStale
-                  ? "bg-amber-300"
+                  ? "bg-amber-400"
                   : isMapped
-                    ? "bg-emerald-300/85"
+                    ? "bg-emerald-400"
                     : isPassthroughDefault
-                      ? "bg-sky-300/65"
-                      : "bg-slate-500/70"
+                      ? "bg-sky-400/75"
+                      : "bg-text-subtle"
               }`}
             />
             <span className="text-xs font-semibold text-text-main truncate">
@@ -157,27 +202,53 @@ const ModelSlotRow = memo(function ModelSlotRow({
             </span>
           </div>
 
-          {isStale ? (
-            <span className="shrink-0 rounded-md border border-amber-300/30 bg-amber-400/[0.09] px-1.5 py-0.5 text-[10px] font-medium text-amber-200/90">
-              Lỗi thời
-            </span>
-          ) : isPassthroughDefault && !isMapped ? (
-            <span className="shrink-0 rounded-md border border-white/[0.07] bg-white/[0.03] px-1.5 py-0.5 text-[10px] font-medium text-slate-400">
-              Đi thẳng mặc định
-            </span>
-          ) : (
-            displayInfo.badge && (
-              <span
-                className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-medium leading-none ${displayInfo.badgeStyle}`}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {showHideButton && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleHidden?.(model.alias);
+                }}
+                title={
+                  isHidden
+                    ? "Đang ẩn khỏi menu Antigravity IDE — bấm để hiện lại"
+                    : "Đang hiện trong menu Antigravity IDE — bấm để ẩn khỏi menu (không mất cấu hình)"
+                }
+                className={`inline-flex items-center justify-center size-6 rounded-full border transition-all cursor-pointer ${
+                  isHidden
+                    ? "border-rose-400/35 bg-rose-500/16 text-rose-200 hover:bg-rose-500/26"
+                    : "border-white/[0.10] bg-white/[0.04] text-text-muted hover:text-emerald-200 hover:border-emerald-400/35"
+                }`}
               >
-                {displayInfo.badge}
+                <span className="material-symbols-outlined text-[13px]">
+                  {isHidden ? "visibility_off" : "visibility"}
+                </span>
+              </button>
+            )}
+
+            {isStale ? (
+              <span className="shrink-0 rounded-full border border-amber-500/35 bg-amber-500/12 px-2 py-0.5 text-[10px] font-medium text-amber-200">
+                Lỗi thời
               </span>
-            )
-          )}
+            ) : isPassthroughDefault && !isMapped ? (
+              <span className="shrink-0 rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-[10px] font-medium text-text-muted">
+                Đi thẳng mặc định
+              </span>
+            ) : (
+              displayInfo.badge && (
+                <span
+                  className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-medium leading-none ${displayInfo.badgeStyle}`}
+                >
+                  {displayInfo.badge}
+                </span>
+              )
+            )}
+          </div>
         </div>
 
         <code
-          className="pl-3 font-mono text-[10.5px] text-slate-400/75 truncate"
+          className="pl-3 font-mono text-[10.5px] text-text-muted truncate"
           data-i18n-skip="true"
         >
           {model.alias}
@@ -195,13 +266,13 @@ const ModelSlotRow = memo(function ModelSlotRow({
             placeholder={
               isPassthroughDefault ? "Đi thẳng gốc (mặc định)" : "Đi thẳng gốc (Passthrough)"
             }
-            className="w-full min-w-0 h-8 pl-2.5 pr-9 bg-[#111218] rounded-lg border border-white/[0.08] text-xs font-mono text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-all"
+            className="w-full min-w-0 h-8 pl-2.5 pr-9 v25-well rounded-lg border border-border-subtle text-xs font-mono text-text-main placeholder:text-text-subtle focus:outline-none focus:border-primary/50 transition-all"
           />
           {mappingValue && (
             <button
               type="button"
               onClick={() => onResetToPassthrough(model.alias)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 size-5 flex items-center justify-center text-slate-400 hover:text-rose-200 rounded transition-colors cursor-pointer"
+              className="absolute right-2 top-1/2 -translate-y-1/2 size-5 flex items-center justify-center text-text-muted hover:text-rose-500 rounded transition-colors cursor-pointer"
               title="Đưa về đi thẳng gốc (Passthrough)"
               aria-label={`Đưa ${model.alias} về đi thẳng gốc`}
             >
@@ -216,7 +287,7 @@ const ModelSlotRow = memo(function ModelSlotRow({
             onClick={() => onResetToPassthrough(model.alias)}
             title={staleReason || "Đích ánh xạ không còn tồn tại"}
             aria-label={`Gỡ về gốc ${model.alias}`}
-            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-amber-300/30 bg-amber-400/[0.09] px-2.5 text-xs font-medium text-amber-200/90 shrink-0 hover:bg-amber-400/18 transition-colors cursor-pointer"
+            className="inline-flex h-8 items-center justify-center gap-1 rounded-lg border border-amber-500/35 bg-amber-500/12 px-2.5 text-xs font-medium text-amber-600 dark:text-amber-200 shrink-0 hover:bg-amber-500/20 transition-colors cursor-pointer"
           >
             <span className="material-symbols-outlined text-[13px]">undo</span>
             <span>Gỡ</span>
@@ -231,14 +302,54 @@ const ModelSlotRow = memo(function ModelSlotRow({
           aria-label={`Chọn model đích cho ${model.alias}`}
           className={`inline-flex h-8 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-medium shrink-0 transition-colors ${
             hasActiveProviders
-              ? "border-white/[0.08] bg-white/[0.025] text-slate-300 hover:text-sky-100 hover:bg-white/[0.06] hover:border-sky-300/30 cursor-pointer"
-              : "opacity-40 cursor-not-allowed border-white/[0.06] text-slate-500 bg-white/[0.02]"
+              ? "border-border-subtle bg-surface text-text-main hover:bg-surface-2 hover:border-primary/45 cursor-pointer"
+              : "opacity-40 cursor-not-allowed border-border-subtle text-text-subtle bg-surface"
           }`}
         >
           <span className="material-symbols-outlined text-[13px]">tune</span>
           <span>Chọn</span>
         </button>
       </div>
+
+      {/* Inline Thinking Level Picker when mapped model supports reasoning */}
+      {thinkingInfo && (
+        <div className="flex flex-wrap items-center gap-1 pt-0.5 pl-0.5">
+          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-text-muted mr-0.5">
+            <span className="material-symbols-outlined text-[12px] text-violet-300/80">psychology</span>
+            <span>Suy nghĩ:</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onQuickThinkingChange(model.alias, thinkingInfo.baseTarget)}
+            className={`px-1.5 py-[2px] rounded-md text-[10px] font-mono font-semibold border transition-colors cursor-pointer ${
+              !thinkingInfo.currentLevel
+                ? "bg-violet-500/22 text-violet-100 border-violet-300/35"
+                : "bg-surface border-border-subtle text-text-muted hover:text-text-main hover:border-border"
+            }`}
+            title="Dùng mức suy nghĩ mặc định của model"
+          >
+            Auto
+          </button>
+          {thinkingInfo.levels.map((lvl) => {
+            const isCur = thinkingInfo.currentLevel === lvl;
+            return (
+              <button
+                key={lvl}
+                type="button"
+                onClick={() => onQuickThinkingChange(model.alias, `${thinkingInfo.baseTarget}(${lvl})`)}
+                className={`px-1.5 py-[2px] rounded-md text-[10px] font-mono font-semibold border transition-colors cursor-pointer ${
+                  isCur
+                    ? "bg-violet-500/24 text-violet-100 border-violet-300/38"
+                    : "bg-surface border-border-subtle text-text-muted hover:text-text-main hover:border-violet-300/30"
+                }`}
+                title={`Đặt mức suy nghĩ ${lvl} cho ${model.alias}`}
+              >
+                {SLOT_LEVEL_LABELS[lvl] || lvl}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 });
@@ -292,6 +403,7 @@ function MitmToolCard({
   const [selectedBulkCombo, setSelectedBulkCombo] = useState(() => combos?.[0]?.name || "");
   const [copiedHosts, setCopiedHosts] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState(null);
   const savedNoticeTimerRef = useRef(null);
 
   const modelMappings = mappingState.mappings;
@@ -599,9 +711,12 @@ function MitmToolCard({
       for (const [alias, target] of Object.entries(PRESET)) {
         next[alias] = target;
       }
+      if (defaultModels.some((m) => m.alias === "gemini-3.8-flash")) {
+        next["gemini-3.8-flash"] = "aistudio2api/gemini-3.8-flash(high)";
+      }
       return next;
     });
-  }, [updateMappings]);
+  }, [defaultModels, updateMappings]);
 
   const clearModelsMappings = useCallback(
     (modelsList = defaultModels) => {
@@ -780,6 +895,45 @@ function MitmToolCard({
     [modelGroups, fillModelsDefault]
   );
 
+  const [hiddenModels, setHiddenModels] = useState([]);
+  const hiddenSet = useMemo(
+    () => new Set(hiddenModels.map((x) => String(x || "").toLowerCase())),
+    [hiddenModels]
+  );
+
+  const handleHiddenModelsChange = useCallback(
+    async (nextHidden, shouldPersist = true) => {
+      const cleaned = Array.isArray(nextHidden) ? nextHidden : [];
+      setHiddenModels(cleaned);
+      if (!shouldPersist) return;
+      try {
+        await fetch("/api/cli-tools/antigravity-mitm/custom-models", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tool: tool.id,
+            hiddenModels: cleaned,
+          }),
+        });
+      } catch {
+        // non-blocking
+      }
+    },
+    [tool.id]
+  );
+
+  const handleToggleBuiltInHidden = useCallback(
+    (alias) => {
+      const target = String(alias || "").trim().toLowerCase();
+      if (!target) return;
+      const next = hiddenSet.has(target)
+        ? hiddenModels.filter((x) => String(x || "").toLowerCase() !== target)
+        : [...hiddenModels, target];
+      handleHiddenModelsChange(next, true);
+    },
+    [hiddenModels, hiddenSet, handleHiddenModelsChange]
+  );
+
   const renderPatchbaySlot = useCallback(
     (model) => (
       <ModelSlotRow
@@ -788,22 +942,30 @@ function MitmToolCard({
         mappingValue={modelMappings[model.alias]}
         isStale={isSlotStale(model.alias)}
         staleReason={staleBySlot[model.alias]?.reason}
+        isHidden={tool.id === "antigravity" && hiddenSet.has(String(model.alias || "").toLowerCase())}
+        showHideButton={tool.id === "antigravity"}
         hasActiveProviders={hasActiveProviders}
         onMappingChange={handleModelMappingChange}
         onMappingBlur={handleMappingBlur}
         onResetToPassthrough={handleResetToPassthrough}
         onOpenSelector={openModelSelector}
+        onQuickThinkingChange={assignSingleAlias}
+        onToggleHidden={handleToggleBuiltInHidden}
       />
     ),
     [
       modelMappings,
       isSlotStale,
       staleBySlot,
+      tool.id,
+      hiddenSet,
       hasActiveProviders,
       handleModelMappingChange,
       handleMappingBlur,
       handleResetToPassthrough,
       openModelSelector,
+      assignSingleAlias,
+      handleToggleBuiltInHidden,
     ]
   );
 
@@ -1070,10 +1232,10 @@ function MitmToolCard({
             )}
 
             {/* Clean 1-Row Toolbar: Quiet Search + Underline Filters + Compact Monochrome Bulk Actions */}
-            <div className="px-4 py-2.5 border-b border-white/[0.08] bg-[#111218] flex flex-wrap items-center justify-between gap-3">
+            <div className="px-4 py-2.5 border-b border-border-subtle bg-surface/60 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
-                <div className="relative w-full sm:w-56 min-w-0">
-                  <span className="material-symbols-outlined text-[14px] text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
+                <div className="relative w-full sm:w-64 sm:min-w-[200px] shrink-0">
+                  <span className="material-symbols-outlined text-[14px] text-text-muted absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">
                     search
                   </span>
                   <input
@@ -1081,14 +1243,14 @@ function MitmToolCard({
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm model hoặc đích..."
-                    className="w-full h-8 pl-8 pr-7 rounded-xl border border-white/[0.08] bg-[#16171d] text-xs text-slate-200 placeholder:text-slate-500 focus:outline-none focus:border-[#4f7cff]/50 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] transition-all"
+                    className="w-full h-8 pl-8 pr-7 rounded-xl border border-border-subtle v25-well text-xs text-text-main placeholder:text-text-subtle focus:outline-none focus:border-primary/50 transition-all"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery("")}
                       aria-label="Xóa từ khóa tìm kiếm"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-text-main cursor-pointer"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-main cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[13px]">close</span>
                     </button>
@@ -1124,13 +1286,13 @@ function MitmToolCard({
                         }}
                         className={`relative inline-flex h-8 items-center gap-1 px-2 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                           active
-                            ? "text-white font-semibold"
-                            : "text-slate-400 hover:text-slate-200"
+                            ? "text-text-main font-semibold"
+                            : "text-text-muted hover:text-text-main"
                         }`}
                       >
                         {active && (
                           <span
-                            className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-[#4f7cff]"
+                            className="pointer-events-none absolute -bottom-px inset-x-0 h-0.5 bg-primary"
                             aria-hidden="true"
                           />
                         )}
@@ -1151,7 +1313,7 @@ function MitmToolCard({
                         aria-label="Chọn Combo áp dụng hàng loạt"
                         value={activeBulkCombo}
                         onChange={(e) => setSelectedBulkCombo(e.target.value)}
-                        className="h-7 rounded-lg border border-white/[0.08] bg-[#16171d] px-2 text-xs font-mono text-slate-200 shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] focus:outline-none focus:border-[#4f7cff]/50 max-w-[130px]"
+                        className="h-7 rounded-lg border border-border-subtle v25-well px-2 text-xs font-mono text-text-main focus:outline-none focus:border-primary/50 max-w-[130px]"
                       >
                         {combos.map((combo) => (
                           <option key={combo.id || combo.name} value={combo.name}>
@@ -1165,7 +1327,7 @@ function MitmToolCard({
                       onClick={() => assignModelsToTarget(activeBulkCombo, filteredModels)}
                       disabled={!activeBulkCombo || filteredModels.length === 0}
                       title={`Áp dụng Combo "${activeBulkCombo}" cho các model đang hiển thị`}
-                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
+                      className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-main hover:bg-surface-2 disabled:opacity-40 transition-colors cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[13px]">layers</span>
                       <span>Gán hàng loạt</span>
@@ -1178,7 +1340,7 @@ function MitmToolCard({
                     type="button"
                     onClick={applyAIStudio2ApiPreset}
                     title="Ánh xạ 1-click toàn bộ slot Gemini & Orchestrator sang AIStudio2API (kèm mức thinking)"
-                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-[#4f7cff]/40 bg-[#4f7cff]/15 px-2.5 text-xs font-medium text-[#9cb7ff] hover:bg-[#4f7cff]/25 disabled:opacity-40 transition-colors cursor-pointer"
+                    className="inline-flex h-7 items-center gap-1 rounded-lg border border-primary/40 bg-primary/15 px-2.5 text-xs font-medium text-primary hover:bg-primary/25 disabled:opacity-40 transition-colors cursor-pointer"
                   >
                     <span className="material-symbols-outlined text-[13px]">bolt</span>
                     <span>Preset AIStudio2API</span>
@@ -1190,7 +1352,7 @@ function MitmToolCard({
                   onClick={() => fillModelsDefault(filteredModels)}
                   disabled={filteredModels.length === 0}
                   title={`Gán mặc định (${tool.id === "kiro" ? "kiro/*" : "ag/*"}) cho danh sách đang hiển thị`}
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] disabled:opacity-40 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-border-subtle bg-surface px-2.5 text-xs font-medium text-text-main hover:bg-surface-2 disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[13px]">auto_fix_high</span>
                   <span>Mặc định</span>
@@ -1198,10 +1360,35 @@ function MitmToolCard({
 
                 <button
                   type="button"
+                  onClick={() => {
+                    const allOpen =
+                      modelGroups.length > 0 &&
+                      modelGroups.every((g, i) =>
+                        expandedGroups ? Boolean(expandedGroups[g.key]) : i === 0
+                      );
+                    const next = {};
+                    for (const g of modelGroups) next[g.key] = !allOpen;
+                    setExpandedGroups(next);
+                  }}
+                  disabled={modelGroups.length === 0}
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.04] px-2.5 text-xs font-medium text-text-muted hover:text-text-main hover:bg-white/[0.08] disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[13px]">unfold_more</span>
+                  <span>
+                    {modelGroups.length > 0 &&
+                    modelGroups.every((g, i) =>
+                      expandedGroups ? Boolean(expandedGroups[g.key]) : i === 0
+                    )
+                      ? "Thu gọn"
+                      : "Mở hết"}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => clearModelsMappings(filteredModels)}
                   disabled={filteredModels.length === 0}
                   title="Xóa ánh xạ của các model đang hiển thị để đi thẳng gốc"
-                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.025] px-2.5 text-xs font-medium text-slate-400 hover:text-rose-200/90 hover:bg-rose-400/[0.08] hover:border-rose-300/20 disabled:opacity-40 transition-colors cursor-pointer"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.10] bg-white/[0.04] px-2.5 text-xs font-medium text-text-muted hover:text-rose-400 hover:bg-rose-500/10 hover:border-rose-500/30 disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[13px]">delete_sweep</span>
                   <span>Đi thẳng</span>
@@ -1212,58 +1399,73 @@ function MitmToolCard({
             {/* Spacious Hairline Patchbay Rows (1-col below xl, 2-col on xl+) */}
             <div className="p-4 flex flex-col gap-3 overscroll-contain touch-pan-y">
               {modelGroups.length > 0 ? (
-                modelGroups.map((grp) => {
+                modelGroups.map((grp, grpIndex) => {
                   const mappedCount = grp.models.filter((m) =>
                     (modelMappings[m.alias] || "").trim()
                   ).length;
+                  const isGroupOpen =
+                    Boolean(searchQuery.trim()) ||
+                    (expandedGroups ? Boolean(expandedGroups[grp.key]) : grpIndex === 0);
+                  const toggleGroup = () => {
+                    setExpandedGroups((prev) => {
+                      const base = prev || Object.fromEntries(modelGroups.map((g, i) => [g.key, i === 0]));
+                      return { ...base, [grp.key]: !isGroupOpen };
+                    });
+                  };
                   return (
-                    <details
+                    <div
                       key={grp.key}
-                      open
-                      className="group rounded-xl border border-white/[0.08] bg-[#16171d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] overflow-hidden transition-colors"
+                      className="rounded-xl border border-white/[0.08] bg-white/[0.02] overflow-hidden transition-colors"
                     >
-                      <summary
-                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none bg-[#111218] hover:bg-white/[0.02] transition-colors border-b border-white/[0.08]"
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/[0.03] hover:bg-white/[0.05] transition-colors">
+                        <button
+                          type="button"
+                          aria-expanded={isGroupOpen}
+                          onClick={toggleGroup}
+                          className="flex flex-1 items-center gap-2 min-w-0 text-left cursor-pointer py-0.5"
+                        >
                           <span className={`material-symbols-outlined text-[15px] ${grp.iconColor}`}>
                             {grp.icon}
                           </span>
-                          <span className="text-xs font-semibold text-text-main tracking-tight">
+                          <span className="text-xs font-semibold text-text-main tracking-tight truncate">
                             {grp.label}
                           </span>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            data-group-key={grp.key}
-                            onClick={handleGroupFillDefault}
-                            className="rounded-md border border-white/[0.08] bg-white/[0.025] px-2 py-0.5 text-[11px] font-medium text-slate-300 hover:text-text-main hover:bg-white/[0.06] transition-colors cursor-pointer"
-                          >
-                            Gán nhóm
-                          </button>
-                          <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                          <span className="font-mono text-[11px] text-text-muted tabular-nums ml-1">
                             {mappedCount}/{grp.models.length}
                           </span>
-                          <span className="material-symbols-outlined text-[16px] text-slate-400 transition-transform group-open:rotate-180">
+                          <span
+                            className={`material-symbols-outlined text-[16px] text-text-muted transition-transform ml-auto ${
+                              isGroupOpen ? "rotate-180" : ""
+                            }`}
+                          >
                             expand_more
                           </span>
-                        </div>
-                      </summary>
+                        </button>
 
-                      <div className="p-3 grid grid-cols-1 xl:grid-cols-2 gap-2.5 border-t border-white/[0.05] overscroll-contain touch-pan-y">
-                        {grp.models.map(renderPatchbaySlot)}
+                        <button
+                          type="button"
+                          data-group-key={grp.key}
+                          onClick={handleGroupFillDefault}
+                          className="rounded-lg border border-white/[0.10] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-text-main hover:border-[#6c93ff]/45 hover:bg-white/[0.09] transition-colors cursor-pointer shrink-0"
+                        >
+                          Gán nhóm
+                        </button>
                       </div>
-                    </details>
+
+                      {isGroupOpen && (
+                        <div className="p-3 grid grid-cols-1 xl:grid-cols-2 gap-2.5 border-t border-white/[0.07] overscroll-contain touch-pan-y">
+                          {grp.models.map(renderPatchbaySlot)}
+                        </div>
+                      )}
+                    </div>
                   );
                 })
               ) : (
-                <div className="rounded-xl border border-white/[0.08] bg-[#111218] shadow-[inset_0_1px_2px_rgba(0,0,0,0.35)] py-8 px-4 text-center flex flex-col items-center gap-2">
-                  <span className="material-symbols-outlined text-[20px] text-slate-500">
+                <div className="rounded-xl border border-border-subtle v25-well py-8 px-4 text-center flex flex-col items-center gap-2">
+                  <span className="material-symbols-outlined text-[20px] text-text-subtle">
                     search_off
                   </span>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-text-muted">
                     {searchQuery
                       ? `Không tìm thấy model nào khớp với "${searchQuery}".`
                       : "Không có slot nào trong bộ lọc hiện tại."}
@@ -1275,7 +1477,7 @@ function MitmToolCard({
                         setSearchQuery("");
                         setStatusFilter("all");
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-medium text-slate-300 hover:bg-white/[0.06] cursor-pointer"
+                      className="rounded-lg border border-border-subtle bg-surface px-3 py-1 text-xs font-medium text-text-main hover:bg-surface-2 cursor-pointer"
                     >
                       Xóa bộ lọc
                     </button>
@@ -1283,18 +1485,27 @@ function MitmToolCard({
                 </div>
               )}
             </div>
+            {tool?.id === "antigravity" && (
+              <AntigravityInjectedModelsSection
+                toolId={tool.id}
+                activeProviders={activeProviders}
+                modelAliases={modelAliases}
+                hiddenModels={hiddenModels}
+                onHiddenModelsChange={handleHiddenModelsChange}
+              />
+            )}
           </div>
         )}
       </section>
 
-      {/* Password Modal */}
+        {/* Password Modal */}
       {showPasswordModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md">
-          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-white/[0.08] bg-[#16171d] p-5 sm:p-6 shadow-[0_16px_48px_rgba(0,0,0,0.85)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md">
+          <div className="mx-4 flex w-full max-w-sm flex-col gap-4 rounded-2xl glass-panel-elevated p-5 sm:p-6">
             <h3 className="font-semibold text-text-main">Yêu cầu mật khẩu sudo</h3>
             <div className="flex items-start gap-3 p-3 bg-amber-500/[0.08] border border-amber-500/20 rounded-xl">
-              <span className="material-symbols-outlined text-amber-200 text-[20px]">warning</span>
-              <p className="text-xs text-slate-300">
+              <span className="material-symbols-outlined text-amber-400 text-[20px]">warning</span>
+              <p className="text-xs text-text-muted">
                 Cần quyền sudo để cập nhật tệp <span className="font-mono">/etc/hosts</span> và làm mới
                 bộ nhớ đệm DNS
               </p>

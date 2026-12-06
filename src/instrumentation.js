@@ -10,5 +10,8 @@ export async function register() {
 
     const { startModelCatalogSync } = await import("@/lib/modelCatalog/sync.js");
     startModelCatalogSync();
+
+    const { startWatchdogScheduler } = await import("@/lib/watchdog/scheduler.js");
+    startWatchdogScheduler();
   }
 }

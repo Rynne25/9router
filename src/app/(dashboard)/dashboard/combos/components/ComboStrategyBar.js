@@ -25,7 +25,7 @@ const STRATEGY_BADGES = [
   {
     name: "Dự phòng tuần tự",
     desc: "#1 → #2",
-    tone: "border-white/[0.12] bg-[rgba(14,22,48,0.75)] text-sky-200/90",
+    tone: "border-white/[0.12] bg-white/[0.045] text-sky-200/90",
     dot: "bg-sky-400/80",
   },
   {
@@ -95,19 +95,19 @@ export default function ComboStrategyBar({
   }, [presetsOpen]);
 
   return (
-    <header className="v25-bento [touch-action:pan-y]">
+    <header className="glass-surface rounded-2xl [touch-action:pan-y]">
       {/* Top Command Row */}
       <div className="relative z-10 flex flex-col gap-4 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
         {/* Left: Title + Live Telemetry Summary */}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.05] text-zinc-200">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.05] text-[#85a6ff]">
               <span className="material-symbols-outlined text-[18px]">layers</span>
             </span>
-            <h1 className="text-lg font-semibold tracking-tight text-white sm:text-xl">
+            <h2 className="text-base font-semibold tracking-tight text-text-main sm:text-lg">
               Kết hợp Model (Combos)
-            </h1>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#101116] px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-zinc-300">
+            </h2>
+            <span className="inline-flex items-center gap-1.5 rounded-full glass-well px-2.5 py-0.5 font-mono text-[11px] tabular-nums text-text-muted">
               <span className="size-1.5 rounded-full bg-emerald-400" />
               <span>
                 {combosCount} combo · {uniqueModelsCount} model
@@ -141,7 +141,7 @@ export default function ComboStrategyBar({
                 onChange={(e) => onSearchChange?.(e.target.value)}
                 placeholder="Tìm combo hoặc model..."
                 aria-label="Tìm kiếm combo"
-                className="w-full rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] py-2 pl-9 pr-8 text-xs text-text-main placeholder:text-slate-400/80 transition-colors focus:border-sky-300/45 focus:outline-none focus:ring-2 focus:ring-sky-400/20"
+                className="w-full rounded-xl glass-well py-2 pl-9 pr-8 text-xs text-text-main placeholder:text-text-subtle transition-colors focus:border-[#6c93ff]/55 focus:outline-none focus:ring-2 focus:ring-[#6c93ff]/25"
               />
               {searchQuery && (
                 <button
@@ -168,7 +168,7 @@ export default function ComboStrategyBar({
                   }}
                   aria-expanded={presetsOpen}
                   aria-haspopup="menu"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.13] bg-[rgba(14,22,48,0.75)] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-sky-300/35 hover:text-sky-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-white/[0.13] bg-white/[0.045] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:border-sky-300/35 hover:text-sky-100 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   title="Tạo nhanh bộ combo mẫu từ Cursor hoặc Claude"
                 >
                   <span
@@ -188,7 +188,7 @@ export default function ComboStrategyBar({
                 {presetsOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 top-full z-30 mt-1.5 w-56 overflow-hidden rounded-xl border border-white/[0.14] bg-gradient-to-b from-[rgba(18,28,62,0.96)] to-[rgba(9,15,35,0.98)] p-1.5 backdrop-blur-xl shadow-[0_16px_36px_-8px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(186,230,253,0.18)]"
+                    className="absolute right-0 top-full z-30 mt-1.5 w-56 overflow-hidden rounded-xl border border-white/[0.14] bg-gradient-to-b from-[rgba(20,24,36,0.88)] to-[rgba(9,11,18,0.90)] p-1.5 backdrop-blur-xl shadow-[0_16px_36px_-8px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(186,230,253,0.18)]"
                   >
                     <button
                       type="button"
@@ -256,7 +256,7 @@ export default function ComboStrategyBar({
       <div
         role="tablist"
         aria-label="Không gian điều phối Combos"
-        className="relative z-10 flex flex-wrap items-center gap-1 border-t border-white/[0.09] bg-[rgba(10,17,40,0.55)] px-3 sm:px-5 pt-1"
+        className="relative z-10 flex flex-wrap items-center gap-1 border-t border-white/[0.09] bg-white/[0.045] px-3 sm:px-5 pt-1"
       >
         {WORKSPACE_TABS.map((tab) => {
           const isActive = activeTab === tab.id;

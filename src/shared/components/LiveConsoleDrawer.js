@@ -186,7 +186,7 @@ export default function LiveConsoleDrawer() {
             paused
               ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
               : connected
-                ? "bg-emerald-400 shadow-[0_0_8px_1px_rgba(52,211,153,0.8)]"
+                ? "bg-emerald-400 shadow-[0_0_8px_1px_rgba(168,85,247,0.8)]"
                 : "bg-slate-500"
           )}
         />

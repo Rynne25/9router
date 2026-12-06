@@ -78,8 +78,8 @@ const MiniFamilyArc = memo(function MiniFamilyArc({
       <svg viewBox="0 0 44 44" width={size} height={size} className="w-full h-full overflow-visible">
         <defs>
           <radialGradient id={`mini-dial-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(24,40,84,0.85)" />
-            <stop offset="100%" stopColor="rgba(11,19,44,0.92)" />
+            <stop offset="0%" stopColor="rgba(22,26,38,0.72)" />
+            <stop offset="100%" stopColor="rgba(9,11,17,0.82)" />
           </radialGradient>
         </defs>
         <circle
@@ -218,9 +218,9 @@ const ConcentricArcCore = memo(function ConcentricArcCore({
       >
         <defs>
           <radialGradient id={`core-dial-grad-${uid}`} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(26,42,88,0.88)" />
-            <stop offset="72%" stopColor="rgba(15,26,58,0.92)" />
-            <stop offset="100%" stopColor="rgba(10,18,42,0.96)" />
+            <stop offset="0%" stopColor="rgba(24,29,42,0.74)" />
+            <stop offset="72%" stopColor="rgba(13,16,25,0.80)" />
+            <stop offset="100%" stopColor="rgba(8,10,16,0.86)" />
           </radialGradient>
           <filter id={`core-glow-${uid}`} x="-30%" y="-30%" width="160%" height="160%">
             <feGaussianBlur stdDeviation="1.5" result="blur" />
@@ -332,7 +332,7 @@ const ConcentricArcCore = memo(function ConcentricArcCore({
             cy={58}
             r={2.2}
             fill={imgTone.stroke}
-            stroke="rgba(14,24,54,0.85)"
+            stroke="rgba(255,255,255,0.14)"
             strokeWidth="0.6"
             className={imgPct <= 5 ? "animate-pulse" : ""}
           />

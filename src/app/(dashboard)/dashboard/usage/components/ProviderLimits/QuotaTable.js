@@ -40,7 +40,7 @@ function getColorClasses(remainingPercentage) {
     return {
       text: "text-emerald-600 dark:text-emerald-400",
       bg: "bg-gradient-to-r from-emerald-500 to-teal-400 text-emerald-400",
-      dot: "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]",
+      dot: "bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.75)]",
     };
   }
 

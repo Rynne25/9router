@@ -57,9 +57,9 @@ export default function QuotaFilterToolbar({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <h1 className="text-sm font-bold tracking-tight text-text-main">
+          <h2 className="text-sm font-semibold tracking-tight text-text-main">
             Theo dõi hạn mức
-          </h1>
+          </h2>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums",

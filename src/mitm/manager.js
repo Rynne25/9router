@@ -420,7 +420,23 @@ async function getMitmStatus() {
     } catch { /* ignore */ }
   }
 
-  const health = running ? await fetchMitmHealth(700, MITM_PORT) : null;
+  // Always probe /_mitm_health when running OR when PID_FILE is missing so an already-running
+  // detached MITM server (e.g. PID 8860 surviving restarts) self-heals its PID_FILE and status.
+  const health = await fetchMitmHealth(700, MITM_PORT);
+  if (!running && health?.ok) {
+    running = true;
+    pid = health.pid || pid || null;
+    serverPid = pid;
+    if (pid) {
+      try {
+        fs.mkdirSync(MITM_DIR, { recursive: true });
+        fs.writeFileSync(PID_FILE, String(pid));
+      } catch { /* best effort */ }
+    }
+  } else if (running && !pid && health?.pid) {
+    pid = health.pid;
+    serverPid = pid;
+  }
   const rawDns = checkAllDNSStatus();
   const toolRouting = await loadDnsToolState();
   const dnsStatus = {};
@@ -529,34 +545,48 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   });
 
   let replacedOldParent = false;
+  let orphanedMitmPid = null;
   if (!serverProcess || serverProcess.killed) {
     try {
+      let savedPid = null;
       if (fs.existsSync(PID_FILE)) {
-        const savedPid = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
-        if (savedPid && isProcessAlive(savedPid)) {
-          const [pollRes, fullHealth] = await Promise.all([
-            pollMitmHealth(1200, MITM_PORT),
-            fetchMitmHealth(1200, MITM_PORT),
-          ]);
-          const existingHealth = fullHealth || pollRes;
-          const bundleFresh = isRuntimeBundleFresh("server.js");
-          if (existingHealth?.ok && existingHealth.h2 === true && bundleFresh) {
-            serverPid = savedPid;
-            log(`♻️ Reusing existing H2 process (PID: ${savedPid})`);
-            await saveMitmSettings(true, sudoPassword);
-            await saveMitmModeSetting("intercept");
-            if (sudoPassword) setCachedPassword(sudoPassword);
-            ensureHostsGuardianRunning();
-            startMitmWatchdog(apiKey);
-            return { running: true, pid: savedPid };
-          }
-          log(`♻️ Existing MITM process (PID: ${savedPid}) needs upgrade/restart (h2=${Boolean(existingHealth?.h2)}, fresh=${bundleFresh}) → restarting`);
-          replacedOldParent = true;
-          await requestGracefulMitmShutdown(800, { keepHosts: true });
-          await new Promise((r) => setTimeout(r, 400));
+        const parsed = parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10);
+        if (parsed && isProcessAlive(parsed)) {
+          savedPid = parsed;
         } else {
-          fs.unlinkSync(PID_FILE);
+          try { fs.unlinkSync(PID_FILE); } catch { /* ignore */ }
         }
+      }
+
+      const [pollRes, fullHealth] = await Promise.all([
+        pollMitmHealth(1000, MITM_PORT),
+        fetchMitmHealth(1000, MITM_PORT),
+      ]);
+      const existingHealth = fullHealth || pollRes;
+      const activePid = existingHealth?.pid || savedPid;
+
+      if (existingHealth?.ok && activePid) {
+        const bundleFresh = isRuntimeBundleFresh("server.js");
+        if (existingHealth.h2 === true && bundleFresh) {
+          serverPid = activePid;
+          try {
+            fs.mkdirSync(MITM_DIR, { recursive: true });
+            fs.writeFileSync(PID_FILE, String(activePid));
+          } catch { /* best effort */ }
+          log(`♻️ Reusing existing H2 process (PID: ${activePid})`);
+          await saveMitmSettings(true, sudoPassword);
+          await saveMitmModeSetting("intercept");
+          if (sudoPassword) setCachedPassword(sudoPassword);
+          await restoreToolDNS(sudoPassword).catch((e) => err(`DNS upgrade failed: ${e.message}`));
+          ensureHostsGuardianRunning();
+          startMitmWatchdog(apiKey);
+          return { running: true, pid: activePid };
+        }
+        log(`♻️ Existing MITM process (PID: ${activePid}) needs upgrade/restart (h2=${Boolean(existingHealth?.h2)}, fresh=${bundleFresh}) → restarting`);
+        replacedOldParent = true;
+        orphanedMitmPid = activePid;
+        await requestGracefulMitmShutdown(800, { keepHosts: true });
+        await new Promise((r) => setTimeout(r, 500));
       }
     } catch { /* ignore */ }
   }
@@ -661,10 +691,10 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
 
   log(`🚀 Starting server... (router: ${mitmRouterBase})`);
   if (IS_WIN) {
-    // Check port 443 — ask user before killing
+    // Check port 443 — auto-reclaim if owned by our own outdated MITM PID, else ask user before killing
     const winOwner = await getPort443Owner(sudoPassword);
     if (winOwner) {
-      if (forceKillPort443) {
+      if (forceKillPort443 || (orphanedMitmPid && winOwner.pid === orphanedMitmPid)) {
         log(`Killing process on port 443 (PID ${winOwner.pid}, name=${winOwner.name})...`);
         await killPort443Owner(winOwner, sudoPassword);
       } else {
@@ -820,9 +850,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   await saveMitmSettings(true, sudoPassword);
   await saveMitmModeSetting("intercept");
   if (sudoPassword) setCachedPassword(sudoPassword);
-  if (replacedOldParent) {
-    await restoreToolDNS(sudoPassword).catch((e) => err(`DNS restore failed: ${e.message}`));
-  }
+  await restoreToolDNS(sudoPassword).catch((e) => err(`DNS restore failed: ${e.message}`));
 
   // Server is healthy — remove lock file (PID file persists as the marker)
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
@@ -918,9 +946,13 @@ async function stopServer(sudoPassword) {
 
   // Kill server process (try graceful /_mitm_shutdown first so hosts cleanup runs cleanly)
   const proc = serverProcess;
-  const pidToKill = proc && !proc.killed
+  let pidToKill = proc && !proc.killed
     ? proc.pid
     : (() => { try { return parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10); } catch { return null; } })();
+  if (!pidToKill) {
+    const liveHealth = await fetchMitmHealth(600, MITM_PORT);
+    if (liveHealth?.pid) pidToKill = liveHealth.pid;
+  }
 
   const gracefulAck = await requestGracefulMitmShutdown(1000);
   if (gracefulAck && pidToKill && isProcessAlive(pidToKill)) {
@@ -1029,7 +1061,7 @@ function shutdownMitmOnExitSync(force = false) {
   const proc = serverProcess;
   const pidToKill = proc && !proc.killed
     ? proc.pid
-    : (() => { try { return parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10); } catch { return null; } })();
+    : serverPid || (() => { try { return parseInt(fs.readFileSync(PID_FILE, "utf-8").trim(), 10); } catch { return null; } })();
   if (pidToKill && isProcessAlive(pidToKill)) {
     try {
       if (IS_WIN) {

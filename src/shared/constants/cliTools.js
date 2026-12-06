@@ -9,7 +9,7 @@ export const MITM_TOOLS = {
     configType: "mitm",
     mitmDomain: "daily-cloudcode-pa.googleapis.com",
     modelAliases: [
-      "gemini-4-neon-extra", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low", "gemini-4-neon",
+      "gemini-4-neon-extra", "gemini-4-neon-xhigh", "gemini-4-neon-high", "gemini-4-neon-medium", "gemini-4-neon-low", "gemini-4-neon",
       "gemini-pro-orchestrator-neon", "gemini-pro-orchestrator-argon", "gemini-pro-orchestrator-carbon", "claude-opus-5-5-orchestrator",
       "gemini-4-argon-extra", "gemini-4-argon-high", "gemini-4-argon-medium", "gemini-4-argon-low", "gemini-4-argon",
       "gemini-4-hydrogen-extra", "gemini-4-hydrogen-high", "gemini-4-hydrogen-xhigh", "gemini-4-hydrogen-medium", "gemini-4-hydrogen-low", "gemini-4-hydrogen",
@@ -22,6 +22,7 @@ export const MITM_TOOLS = {
     ],
     defaultModels: [
       { id: "gemini-4-neon-extra", name: "Gemini 4 Neon (Extra)", alias: "gemini-4-neon-extra" },
+      { id: "gemini-4-neon-xhigh", name: "Gemini 4 Neon (X-High)", alias: "gemini-4-neon-xhigh" },
       { id: "gemini-4-neon-high", name: "Gemini 4 Neon (High)", alias: "gemini-4-neon-high" },
       { id: "gemini-4-neon-medium", name: "Gemini 4 Neon (Medium)", alias: "gemini-4-neon-medium" },
       { id: "gemini-4-neon-low", name: "Gemini 4 Neon (Low)", alias: "gemini-4-neon-low" },

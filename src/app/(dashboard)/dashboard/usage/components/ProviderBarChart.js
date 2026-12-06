@@ -16,7 +16,7 @@ import ProviderIcon from "@/shared/components/ProviderIcon";
 
 const BAR_PALETTE = [
   { start: "#38BDF8", end: "#6366F1", solid: "#38BDF8" },
-  { start: "#34D399", end: "#0D9488", solid: "#34D399" },
+  { start: "#a855f7", end: "#0D9488", solid: "#a855f7" },
   { start: "#FBBF24", end: "#F97316", solid: "#FBBF24" },
   { start: "#818CF8", end: "#6366F1", solid: "#818CF8" },
   { start: "#FB7185", end: "#E11D48", solid: "#FB7185" },

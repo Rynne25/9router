@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, Fragment } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import PropTypes from "prop-types";
 import Card from "@/shared/components/Card";
+import { useVirtualList } from "@/shared/hooks/useVirtualList";
 
 const fmt = (n) => new Intl.NumberFormat().format(n || 0);
 const fmtCost = (n) => `$${(n || 0).toFixed(2)}`;
@@ -135,6 +136,43 @@ export default function UsageTable({
 
   const totalColSpan = columns.length + valueColumns.length;
 
+  const flatRows = useMemo(() => {
+    const rows = [];
+    for (const group of groupedData) {
+      const isExpanded = expanded.has(group.groupKey);
+      rows.push({
+        type: "summary",
+        key: `summary-${group.groupKey}`,
+        group,
+        isExpanded,
+      });
+      if (isExpanded && Array.isArray(group.items)) {
+        for (const item of group.items) {
+          rows.push({
+            type: "detail",
+            key: `detail-${group.groupKey}-${item.key}`,
+            item,
+          });
+        }
+      }
+    }
+    return rows;
+  }, [groupedData, expanded]);
+
+  const {
+    containerRef: usageTableRef,
+    startIndex: usageStartIndex,
+    endIndex: usageEndIndex,
+    topSpacerHeight: usageTopSpacer,
+    bottomSpacerHeight: usageBottomSpacer,
+  } = useVirtualList({
+    count: flatRows.length,
+    rowHeight: 46,
+    overscan: 3,
+    threshold: 10,
+    defaultViewportHeight: 440,
+  });
+
   return (
     <Card className="overflow-hidden rounded-2xl">
       {title ? (
@@ -142,9 +180,12 @@ export default function UsageTable({
           <h3 className="text-sm font-bold text-slate-100">{title}</h3>
         </div>
       ) : null}
-      <div className="overflow-x-auto">
+      <div
+        ref={usageTableRef}
+        className="max-h-[480px] overflow-x-auto overflow-y-auto custom-scrollbar"
+      >
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-white/10 bg-white/[0.03] font-mono text-[10.5px] uppercase tracking-wider text-slate-400">
+          <thead className="sticky top-0 z-10 border-b border-white/10 bg-[#0d101b] font-mono text-[10.5px] uppercase tracking-wider text-slate-400">
             <tr>
               {columns.map((col) => (
                 <th
@@ -171,11 +212,36 @@ export default function UsageTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06]">
-            {groupedData.map((group) => {
-              const isExpanded = expanded.has(group.groupKey);
-              return (
-                <Fragment key={group.groupKey}>
+            {usageTopSpacer > 0 && (
+              <tr aria-hidden="true">
+                <td
+                  colSpan={totalColSpan}
+                  style={{
+                    height: usageTopSpacer,
+                    padding: 0,
+                    border: 0,
+                  }}
+                />
+              </tr>
+            )}
+            {flatRows
+              .slice(usageStartIndex, usageEndIndex)
+              .map((row) => {
+                if (row.type === "detail") {
+                  return (
+                    <tr
+                      key={row.key}
+                      className="group-detail bg-[#040814]/55 transition-colors hover:bg-sky-500/[0.06]"
+                    >
+                      {renderDetailCells(row.item)}
+                      <ValueCells item={row.item} viewMode={viewMode} />
+                    </tr>
+                  );
+                }
+                const { group, isExpanded } = row;
+                return (
                   <tr
+                    key={row.key}
                     className="group-summary cursor-pointer transition-colors hover:bg-white/[0.04]"
                     onClick={() => toggleGroup(group.groupKey)}
                   >
@@ -200,19 +266,20 @@ export default function UsageTable({
                     {renderSummaryCells(group)}
                     <ValueCells item={group.summary} viewMode={viewMode} isSummary />
                   </tr>
-                  {isExpanded &&
-                    group.items.map((item) => (
-                      <tr
-                        key={`detail-${item.key}`}
-                        className="group-detail bg-[#040814]/55 transition-colors hover:bg-sky-500/[0.06]"
-                      >
-                        {renderDetailCells(item)}
-                        <ValueCells item={item} viewMode={viewMode} />
-                      </tr>
-                    ))}
-                </Fragment>
-              );
-            })}
+                );
+              })}
+            {usageBottomSpacer > 0 && (
+              <tr aria-hidden="true">
+                <td
+                  colSpan={totalColSpan}
+                  style={{
+                    height: usageBottomSpacer,
+                    padding: 0,
+                    border: 0,
+                  }}
+                />
+              </tr>
+            )}
             {groupedData.length === 0 && (
               <tr>
                 <td colSpan={totalColSpan} className="px-6 py-10 text-center text-xs text-slate-400">

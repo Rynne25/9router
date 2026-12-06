@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { FREE_PROVIDERS, AI_PROVIDERS } from "@/shared/constants/providers";
 import { getCachedData, fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import { HudFrame, MagneticButton } from "@/shared/components/hud";
+import { useVirtualList } from "@/shared/hooks/useVirtualList";
 import Badge from "./Badge";
 import OverviewCards from "@/app/(dashboard)/dashboard/usage/components/OverviewCards";
 import UsageEfficiencyPanel from "@/app/(dashboard)/dashboard/usage/components/UsageEfficiencyPanel";
@@ -117,6 +118,20 @@ function TimeAgo({ timestamp }) {
 }
 
 function RecentRequests({ requests = [], activeCount = 0 }) {
+  const {
+    containerRef: requestsTableRef,
+    startIndex: requestsStartIndex,
+    endIndex: requestsEndIndex,
+    topSpacerHeight: requestsTopSpacer,
+    bottomSpacerHeight: requestsBottomSpacer,
+  } = useVirtualList({
+    count: requests.length,
+    rowHeight: 42,
+    overscan: 2,
+    threshold: 10,
+    defaultViewportHeight: 360,
+  });
+
   return (
     <HudFrame
       chamfer="md"
@@ -164,7 +179,10 @@ function RecentRequests({ requests = [], activeCount = 0 }) {
             <span className="text-xs font-medium">Chưa có request nào gần đây</span>
           </div>
         ) : (
-          <div className="custom-scrollbar mt-2 flex-1 overflow-y-auto pr-1">
+          <div
+            ref={requestsTableRef}
+            className="custom-scrollbar mt-2 flex-1 overflow-y-auto pr-1"
+          >
             <table className="w-full min-w-[270px] border-collapse text-xs">
               <thead className="sticky top-0 z-10 bg-bg/90 backdrop-blur-md">
                 <tr className="border-b border-border-subtle text-[10px] uppercase tracking-wider text-text-muted">
@@ -175,49 +193,76 @@ function RecentRequests({ requests = [], activeCount = 0 }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle/70">
-                {requests.map((r, i) => {
-                  const ok = !r.status || r.status === "ok" || r.status === "success";
-                  return (
-                    <tr
-                      key={`${r.timestamp}-${i}`}
-                      className="transition-colors hover:bg-surface-2/60"
-                    >
-                      <td className="py-2">
-                        <span
-                          className={`block size-2 rounded-full ${
-                            ok
-                              ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]"
-                              : "bg-rose-400 shadow-[0_0_6px_rgba(248,113,113,0.6)]"
-                          }`}
-                        />
-                      </td>
-                      <td className="py-2 pr-2">
-                        <div
-                          className="max-w-[130px] truncate font-mono text-[11px] font-medium text-text-main"
-                          title={r.model}
-                        >
-                          {r.model}
-                        </div>
-                        {r.provider && (
-                          <div className="text-[10px] text-text-subtle truncate max-w-[120px]">
-                            {r.provider}
+                {requestsTopSpacer > 0 && (
+                  <tr aria-hidden="true">
+                    <td
+                      colSpan={4}
+                      style={{
+                        height: requestsTopSpacer,
+                        padding: 0,
+                        border: 0,
+                      }}
+                    />
+                  </tr>
+                )}
+                {requests
+                  .slice(requestsStartIndex, requestsEndIndex)
+                  .map((r, localIdx) => {
+                    const i = requestsStartIndex + localIdx;
+                    const ok = !r.status || r.status === "ok" || r.status === "success";
+                    return (
+                      <tr
+                        key={`${r.timestamp}-${i}`}
+                        className="transition-colors hover:bg-surface-2/60"
+                      >
+                        <td className="py-2">
+                          <span
+                            className={`block size-2 rounded-full ${
+                              ok
+                                ? "bg-emerald-400 shadow-[0_0_6px_rgba(168,85,247,0.6)]"
+                                : "bg-rose-400 shadow-[0_0_6px_rgba(248,113,113,0.6)]"
+                            }`}
+                          />
+                        </td>
+                        <td className="py-2 pr-2">
+                          <div
+                            className="max-w-[130px] truncate font-mono text-[11px] font-medium text-text-main"
+                            title={r.model}
+                          >
+                            {r.model}
                           </div>
-                        )}
-                      </td>
-                      <td className="py-2 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
-                        <span className="text-indigo-500 dark:text-indigo-400">
-                          {fmt(r.promptTokens)}↑
-                        </span>{" "}
-                        <span className="text-emerald-500 dark:text-emerald-400">
-                          {fmt(r.completionTokens)}↓
-                        </span>
-                      </td>
-                      <td className="py-2 pl-2 text-right font-mono text-[10px] text-text-muted tabular-nums whitespace-nowrap">
-                        <TimeAgo timestamp={r.timestamp} />
-                      </td>
-                    </tr>
-                  );
-                })}
+                          {r.provider && (
+                            <div className="text-[10px] text-text-subtle truncate max-w-[120px]">
+                              {r.provider}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 text-right font-mono text-[11px] tabular-nums whitespace-nowrap">
+                          <span className="text-indigo-500 dark:text-indigo-400">
+                            {fmt(r.promptTokens)}↑
+                          </span>{" "}
+                          <span className="text-emerald-500 dark:text-emerald-400">
+                            {fmt(r.completionTokens)}↓
+                          </span>
+                        </td>
+                        <td className="py-2 pl-2 text-right font-mono text-[10px] text-text-muted tabular-nums whitespace-nowrap">
+                          <TimeAgo timestamp={r.timestamp} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                {requestsBottomSpacer > 0 && (
+                  <tr aria-hidden="true">
+                    <td
+                      colSpan={4}
+                      style={{
+                        height: requestsBottomSpacer,
+                        padding: 0,
+                        border: 0,
+                      }}
+                    />
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>

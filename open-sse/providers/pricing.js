@@ -400,13 +400,28 @@ export const PATTERN_PRICING = [
   { pattern: "grok-*",          pricing: { input: 0.50,  output: 2.00,  cached: 0.25,  reasoning: 3.00,   cache_creation: 0.50  } },
 ];
 
+const COMPILED_PATTERN_CACHE = new Map();
+const PRICING_LOOKUP_CACHE = new Map();
+const MAX_PRICING_CACHE_SIZE = 4096;
+
+function getCompiledPatternRegex(pattern) {
+  let regex = COMPILED_PATTERN_CACHE.get(pattern);
+  if (!regex) {
+    regex = new RegExp(
+      "^" + pattern.split("*").map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$",
+      "i"
+    );
+    COMPILED_PATTERN_CACHE.set(pattern, regex);
+  }
+  return regex;
+}
+
 /**
  * Match a model ID against a glob pattern (* = wildcard). Case-insensitive:
  * registry ids mix casing (e.g. "MiniMax-M2.5" vs "minimax-m2.5").
  */
 export function matchPattern(pattern, model) {
-  const regex = new RegExp("^" + pattern.split("*").map(s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$", "i");
-  return regex.test(model);
+  return getCompiledPatternRegex(pattern).test(model);
 }
 
 /**
@@ -423,6 +438,20 @@ export function matchPattern(pattern, model) {
 export function getPricingForModel(provider, model) {
   if (!model) return null;
 
+  const cacheKey = `${provider || ""}\0${model}`;
+  if (PRICING_LOOKUP_CACHE.has(cacheKey)) {
+    return PRICING_LOOKUP_CACHE.get(cacheKey);
+  }
+
+  const resolved = resolvePricingForModelUncached(provider, model);
+  if (PRICING_LOOKUP_CACHE.size >= MAX_PRICING_CACHE_SIZE) {
+    PRICING_LOOKUP_CACHE.clear();
+  }
+  PRICING_LOOKUP_CACHE.set(cacheKey, resolved);
+  return resolved;
+}
+
+function resolvePricingForModelUncached(provider, model) {
   // 1. Provider-specific override
   if (provider && PROVIDER_PRICING[provider]?.[model]) {
     return PROVIDER_PRICING[provider][model];

@@ -109,21 +109,74 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     };
   }
 
-  // AIStudio2API: account requires Google verification or is restricted -> immediate fallback & long cooldown
-  if (
-    provider === "aistudio2api" &&
-    lowerError &&
-    (lowerError.includes("verify-account") ||
-      lowerError.includes("verification_required") ||
-      lowerError.includes("account_restricted") ||
-      lowerError.includes("要求先验证") ||
-      lowerError.includes("已限制该账户"))
-  ) {
-    return {
-      shouldFallback: true,
-      cooldownMs: 3600000,
-      newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
-    };
+  // AIStudio2API provider-specific account/entitlement/rate-limit rules
+  if (provider === "aistudio2api") {
+    // 1. Account requires Google verification or is restricted -> immediate fallback & 1h cooldown
+    if (
+      lowerError &&
+      (lowerError.includes("verify-account") ||
+        lowerError.includes("verification_required") ||
+        lowerError.includes("account_restricted") ||
+        lowerError.includes("要求先验证") ||
+        lowerError.includes("已限制该账户"))
+    ) {
+      return {
+        shouldFallback: true,
+        cooldownMs: 3600000,
+        newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
+      };
+    }
+
+    // 2. Stale/missing/disabled account (returned as HTTP 400 or 503 by AIStudio2API) must NEVER abort failover
+    if (
+      (status === 400 || status === 503) &&
+      lowerError &&
+      (lowerError.includes("no eligible ai studio accounts") ||
+        lowerError.includes("does not exist") ||
+        lowerError.includes("is disabled") ||
+        lowerError.includes("no account can serve this request") ||
+        lowerError.includes("账户不存在") ||
+        lowerError.includes("账户已禁用") ||
+        lowerError.includes("没有可用账户"))
+    ) {
+      const accountMissing =
+        lowerError.includes("does not exist") ||
+        lowerError.includes("is disabled") ||
+        lowerError.includes("账户不存在") ||
+        lowerError.includes("账户已禁用");
+      return {
+        shouldFallback: true,
+        cooldownMs: 3600000,
+        newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
+        accountMissing,
+      };
+    }
+
+    // 3. Free-tier account lacking Pro/Ultra entitlement for a paid model -> 6h model-scoped lock, keep cascading
+    if (
+      status === 403 &&
+      lowerError &&
+      (lowerError.includes("requires one of these entitlements") ||
+        lowerError.includes("需要以下任一权益") ||
+        lowerError.includes("google ai pro or ultra"))
+    ) {
+      return {
+        shouldFallback: true,
+        cooldownMs: 6 * 3600000,
+        newBackoffLevel: backoffLevel,
+        modelScoped: true,
+      };
+    }
+
+    // 4. Rate limit / quota 429 without explicit reset timestamp -> minimum 60s cooldown instead of 2s
+    if (status === 429) {
+      const newLevel = Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel);
+      return {
+        shouldFallback: true,
+        cooldownMs: Math.max(getQuotaCooldown(newLevel), 60000),
+        newBackoffLevel: newLevel,
+      };
+    }
   }
 
   // 1. Text-based rules first (rate limit, quota, credit, provider-specific text)

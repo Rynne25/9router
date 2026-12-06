@@ -25,19 +25,43 @@ export function getDefaultModel(aliasOrId) {
 // digit-hyphen-digit to digit-dot-digit before lookup. Other providers are left untouched.
 const DOT_VERSION_PROVIDERS = new Set(["kr", "kiro"]);
 
+const MODEL_INDEX_BY_ARRAY = new WeakMap();
+
+function getIndexedModelMap(models) {
+  let entry = MODEL_INDEX_BY_ARRAY.get(models);
+  if (entry && entry.length === models.length) {
+    return entry.map;
+  }
+  const map = new Map();
+  for (let i = 0; i < models.length; i++) {
+    const m = models[i];
+    if (m && m.id && !map.has(m.id)) {
+      map.set(m.id, m);
+    }
+  }
+  MODEL_INDEX_BY_ARRAY.set(models, { length: models.length, map });
+  return map;
+}
+
 // Find a registry entry by id. For Kiro models, tolerates dash/dot version separators
 // ("claude-sonnet-4-5" ~= "claude-sonnet-4.5"). Other providers use exact match only.
 function findModel(models, modelId, aliasOrId) {
   if (!models) return undefined;
-  const baseModelId = typeof modelId === "string"
+  const map = getIndexedModelMap(models);
+  const exact = map.get(modelId);
+  if (exact) return exact;
+
+  const baseModelId = typeof modelId === "string" && modelId.includes("(")
     ? modelId.replace(/\([^()]+\)\s*$/, "").trim()
     : modelId;
-  const found = models.find(m => m.id === modelId || m.id === baseModelId);
-  if (found) return found;
+  if (baseModelId !== modelId) {
+    const baseHit = map.get(baseModelId);
+    if (baseHit) return baseHit;
+  }
   if (!DOT_VERSION_PROVIDERS.has(aliasOrId)) return undefined;
   const normalized = normalizeModelId(baseModelId);
   if (normalized === baseModelId) return undefined;
-  return models.find(m => m.id === normalized);
+  return map.get(normalized);
 }
 
 export function isValidModel(aliasOrId, modelId, passthroughProviders = new Set()) {

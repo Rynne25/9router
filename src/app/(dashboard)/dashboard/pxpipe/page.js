@@ -1,5 +1,5 @@
-import PxpipeClient from "./PxpipeClient";
+import { redirect } from "next/navigation";
 
-export default function PxpipePage() {
-  return <PxpipeClient />;
+export default function PxpipeRedirectPage() {
+  redirect("/dashboard/token-saver");
 }

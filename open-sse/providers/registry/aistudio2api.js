@@ -35,8 +35,8 @@ const aistudio2api = {
       scheme: "raw",
     },
     retry: {
-      "429": { attempts: 2, delayMs: 1000 },
-      "503": { attempts: 2, delayMs: 1500 },
+      "429": { attempts: 0, delayMs: 0 },
+      "503": { attempts: 0, delayMs: 0 },
     },
     modelsFetcher: {
       url: `${AISTUDIO2API_DEFAULT_ORIGIN}/v1/models`,
@@ -96,17 +96,35 @@ const aistudio2api = {
     path: "/v1beta/decisions",
   },
   models: [
-    // LLM Chat & Reasoning Models (Playground channel)
-    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
-    { id: "gemini-4-hydrogen-search", name: "Gemini 4 Hydrogen (Search)" },
+    // AIStudio2API Flagship Series (3.8 Flash, Neon, Argon, Hydrogen + dedicated thinking variants)
+    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
+    { id: "gemini-3.8-flash-low", name: "Gemini 3.8 Flash (Low)", upstreamModelId: "gemini-3.8-flash(low)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-3.8-flash-medium", name: "Gemini 3.8 Flash (Medium)", upstreamModelId: "gemini-3.8-flash(medium)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-3.8-flash-high", name: "Gemini 3.8 Flash (High)", upstreamModelId: "gemini-3.8-flash(high)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-3.8-flash-search", name: "Gemini 3.8 Flash (Search)" },
+
     { id: "gemini-4-neon", name: "Gemini 4 Neon" },
+    { id: "gemini-4-neon-low", name: "Gemini 4 Neon (Low)", upstreamModelId: "gemini-4-neon(low)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-neon-medium", name: "Gemini 4 Neon (Medium)", upstreamModelId: "gemini-4-neon(medium)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-neon-high", name: "Gemini 4 Neon (High)", upstreamModelId: "gemini-4-neon(high)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-neon-extra", name: "Gemini 4 Neon (Extra)", upstreamModelId: "gemini-4-neon(extra)", thinkingLevels: ["low", "medium", "high", "extra"] },
     { id: "gemini-4-neon-search", name: "Gemini 4 Neon (Search)" },
+
     { id: "gemini-4-argon", name: "Gemini 4 Argon" },
+    { id: "gemini-4-argon-low", name: "Gemini 4 Argon (Low)", upstreamModelId: "gemini-4-argon(low)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-4-argon-medium", name: "Gemini 4 Argon (Medium)", upstreamModelId: "gemini-4-argon(medium)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-4-argon-high", name: "Gemini 4 Argon (High)", upstreamModelId: "gemini-4-argon(high)", thinkingLevels: ["low", "medium", "high"] },
     { id: "gemini-4-argon-search", name: "Gemini 4 Argon (Search)" },
+
+    { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
+    { id: "gemini-4-hydrogen-low", name: "Gemini 4 Hydrogen (Low)", upstreamModelId: "gemini-4-hydrogen(low)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-hydrogen-medium", name: "Gemini 4 Hydrogen (Medium)", upstreamModelId: "gemini-4-hydrogen(medium)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-hydrogen-high", name: "Gemini 4 Hydrogen (High)", upstreamModelId: "gemini-4-hydrogen(high)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-hydrogen-extra", name: "Gemini 4 Hydrogen (Extra)", upstreamModelId: "gemini-4-hydrogen(extra)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-hydrogen-search", name: "Gemini 4 Hydrogen (Search)" },
+
     { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
     { id: "gemini-4-carbon-search", name: "Gemini 4 Carbon (Search)" },
-    { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
-    { id: "gemini-3.8-flash-search", name: "Gemini 3.8 Flash (Search)" },
     { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite" },
     { id: "gemini-3.5-flash-lite-search", name: "Gemini 3.5 Flash Lite (Search)" },
     { id: "gemini-3.1-pro-preview", name: "Gemini 3.1 Pro Preview" },

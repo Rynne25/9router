@@ -89,19 +89,19 @@ export function getTierFoilStyle(tier) {
       };
     case "plus":
       return {
-        strip: "bg-teal-300/70",
-        dot: "bg-teal-300",
-        chip: "border border-teal-300/35 bg-teal-400/14 text-teal-200",
-        rail: "bg-teal-400 shadow-[0_0_10px_rgba(45,212,191,0.55)]",
-        cardGlow: "border-l-2 border-l-teal-300/80 shadow-[inset_1px_0_12px_rgba(45,212,191,0.14)]",
+        strip: "bg-blue-400/75",
+        dot: "bg-blue-400",
+        chip: "border border-blue-400/35 bg-blue-500/16 text-blue-200",
+        rail: "bg-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.55)]",
+        cardGlow: "border-l-2 border-l-blue-400/80 shadow-[inset_1px_0_12px_rgba(59,130,246,0.16)]",
       };
     case "enterprise":
       return {
-        strip: "bg-emerald-300/70",
-        dot: "bg-emerald-300",
-        chip: "border border-emerald-300/35 bg-emerald-400/14 text-emerald-200",
-        rail: "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.55)]",
-        cardGlow: "border-l-2 border-l-emerald-300/80 shadow-[inset_1px_0_12px_rgba(52,211,153,0.14)]",
+        strip: "bg-fuchsia-400/75",
+        dot: "bg-fuchsia-400",
+        chip: "border border-fuchsia-400/35 bg-fuchsia-500/16 text-fuchsia-200",
+        rail: "bg-fuchsia-400 shadow-[0_0_10px_rgba(217,70,239,0.55)]",
+        cardGlow: "border-l-2 border-l-fuchsia-400/80 shadow-[inset_1px_0_12px_rgba(217,70,239,0.16)]",
       };
     case "free":
     default:

@@ -8,8 +8,8 @@ import { useHudPrefs } from "@/shared/hooks/useHudPrefs";
 
 function SignalBeam({ active = false, paused = false, highlighted = false, dimmed = false, label = "" }) {
   const gradId = useId();
-  const primary = active ? "#34D399" : "#38BDF8";
-  const secondary = active ? "#10B981" : "#6366F1";
+  const primary = active ? "#a855f7" : "#38BDF8";
+  const secondary = active ? "#8b5cf6" : "#6366F1";
   const curveTop = "M 2 24 C 12 12, 22 12, 34 24";
   const curveBottom = "M 2 24 C 12 36, 22 36, 34 24";
   const dur = highlighted ? "1.0s" : "1.5s";
@@ -227,7 +227,7 @@ export default function EndpointFlowCircuit({
                   : isDimmed(1)
                     ? "opacity-60 border-white/[0.08]"
                     : tunnelLive
-                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
+                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(168,85,247,0.16)]"
                       : "border-white/10 hover:border-sky-400/40"
               )}
             >
@@ -309,7 +309,7 @@ export default function EndpointFlowCircuit({
                   : isDimmed(2)
                     ? "opacity-60 border-white/[0.08]"
                     : requireApiKey
-                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(52,211,153,0.16)]"
+                      ? "border-emerald-400/40 shadow-[0_0_18px_rgba(168,85,247,0.16)]"
                       : "border-amber-400/40 shadow-[0_0_18px_rgba(251,191,36,0.16)]"
               )}
             >

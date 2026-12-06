@@ -331,7 +331,7 @@ export default function MitmPageClient() {
         routerHealthy={routerHealthy}
         autoFailSafe={autoFailSafe}
         fallbackOn429={fallbackOn429}
-        h2={Boolean(mitmStatus?.h2)}
+        h2={mitmStatus?.h2 !== false}
         orphanedHosts={orphanedHosts}
         recentBridgeEventsCount={recentBridgeEventsCount}
         onFocusTool={(toolId) => {

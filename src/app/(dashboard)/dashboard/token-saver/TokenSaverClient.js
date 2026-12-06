@@ -1382,7 +1382,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       className={cn(
                         "rounded-xl border p-3 flex items-start justify-between gap-3 transition-colors",
                         checked && rtkEnabled
-                          ? "border-emerald-400/40 bg-white/[0.05] hover:bg-sky-400/[0.06] shadow-[0_0_14px_rgba(16,185,129,0.1)]"
+                          ? "border-emerald-400/40 bg-white/[0.05] hover:bg-sky-400/[0.06] shadow-[0_0_14px_rgba(139,92,246,0.1)]"
                           : "border-white/[0.09] bg-white/[0.025] hover:bg-white/[0.05] opacity-75"
                       )}
                     >
@@ -1392,7 +1392,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                             className={cn(
                               "size-1.5 rounded-full shrink-0",
                               checked && rtkEnabled
-                                ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                                ? "bg-emerald-400 shadow-[0_0_6px_#a855f7]"
                                 : "bg-white/20"
                             )}
                           />
@@ -1416,7 +1416,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 text-xs text-text-muted space-y-1">
+            <div className="rounded-xl glass-well p-3.5 text-xs text-text-muted space-y-1">
               <div className="font-semibold text-text-main">Cơ chế nén tầng RTK</div>
               <p className="leading-relaxed">
                 Bộ lọc Heuristic phân tích luồng stdout/stderr từ bash, grep, git diff và test runner,
@@ -1469,7 +1469,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </div>
 
             <div className="grid grid-cols-1 @[440px]:grid-cols-2 @[620px]:grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-2">
+              <div className="rounded-xl glass-well p-3 space-y-2">
                 <label className="block text-xs font-medium text-text-muted">
                   Ngưỡng số hàng tối thiểu
                 </label>
@@ -1483,7 +1483,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     onChange={(e) => setToonMinRows(e.target.value)}
                     onBlur={handleToonMinRowsBlur}
                     aria-label="Số hàng JSON tối thiểu để nén TOON"
-                    className="w-20 rounded-lg border border-white/[0.12] bg-[rgba(8,14,32,0.85)] px-2.5 py-1 font-mono text-xs font-bold text-emerald-300 tabular-nums focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
+                    className="w-20 rounded-lg border border-white/[0.12] bg-white/[0.045] px-2.5 py-1 font-mono text-xs font-bold text-emerald-300 tabular-nums focus:border-sky-400/60 focus:outline-none disabled:opacity-50"
                   />
                   <span className="text-xs text-text-muted">hàng</span>
                 </div>
@@ -1492,7 +1492,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-2">
+              <div className="rounded-xl glass-well p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-text-muted">
                     Kiểm tra cấu trúc chặt
@@ -1513,7 +1513,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-1.5">
+              <div className="rounded-xl glass-well p-3 space-y-1.5">
                 <span className="text-xs font-medium text-text-muted">
                   Kích thước kích hoạt
                 </span>
@@ -1526,7 +1526,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 space-y-2">
+            <div className="rounded-xl glass-well p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-text-main">
                   Định dạng nén bảng TOON mẫu
@@ -1535,7 +1535,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   Tiết kiệm ~45% ký tự khóa lặp
                 </span>
               </div>
-              <pre className="p-3 rounded-lg bg-[rgba(8,14,32,0.85)] border border-white/[0.10] font-mono text-[11px] text-slate-200 leading-relaxed overflow-x-auto">
+              <pre className="p-3 rounded-lg bg-white/[0.045] border border-white/[0.10] font-mono text-[11px] text-slate-200 leading-relaxed overflow-x-auto">
 {`users[3]{id,name,role}:
  101,operator,admin
  102,verifier,auditor
@@ -1601,7 +1601,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       className={cn(
                         "text-left p-3.5 rounded-xl border transition-all cursor-pointer",
                         isSelected
-                          ? "border-emerald-400/50 bg-gradient-to-r from-emerald-500/18 to-sky-500/12 shadow-[0_0_18px_rgba(52,211,153,0.14)]"
+                          ? "border-emerald-400/50 bg-gradient-to-r from-emerald-500/18 to-sky-500/12 shadow-[0_0_18px_rgba(168,85,247,0.14)]"
                           : "border-white/[0.09] bg-white/[0.035] hover:bg-sky-400/[0.06] hover:border-white/20"
                       )}
                     >
@@ -1613,7 +1613,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                           className={cn(
                             "size-2 rounded-full shrink-0",
                             isSelected
-                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              ? "bg-emerald-400 shadow-[0_0_6px_#a855f7]"
                               : "bg-white/20"
                           )}
                         />
@@ -1627,7 +1627,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 text-xs text-text-muted leading-relaxed space-y-1.5">
+            <div className="rounded-xl glass-well p-3.5 text-xs text-text-muted leading-relaxed space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-text-main">
                   Dấu vân tay SHA-256 &amp; SimHash 64-bit
@@ -1777,11 +1777,11 @@ export default function TokenSaverClient({ initialSettings = null }) {
             {/* Primary Headroom Controls Grid */}
             <div className="grid grid-cols-1 @[560px]:grid-cols-2 gap-3">
               {/* Compression Mode */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-2">
+              <div className="rounded-xl glass-well p-3 space-y-2">
                 <span className="text-xs font-medium text-text-muted">
                   Chế độ nén Proxy
                 </span>
-                <div className="flex items-center gap-1 rounded-lg bg-[rgba(8,14,32,0.85)] p-1 border border-white/[0.10]">
+                <div className="flex items-center gap-1 rounded-lg bg-white/[0.045] p-1 border border-white/[0.10]">
                   {[
                     { id: "cache", label: "Cache (mặc định)" },
                     { id: "token", label: "Token (nén sâu)" },
@@ -1805,7 +1805,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
 
               {/* Target Ratio */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-1.5">
+              <div className="rounded-xl glass-well p-3 space-y-1.5">
                 <span className="text-xs font-medium text-text-muted">
                   Tỉ lệ giữ lại (--target-ratio)
                 </span>
@@ -1814,12 +1814,12 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   onChange={(e) => setHeadroomTargetRatio(e.target.value)}
                   onBlur={handleHeadroomTargetRatioBlur}
                   placeholder="Tự động (hoặc 0.4)"
-                  inputClassName="font-mono text-xs py-1.5 bg-[rgba(8,14,32,0.85)]"
+                  inputClassName="font-mono text-xs py-1.5 bg-white/[0.045]"
                 />
               </div>
 
               {/* Proxy URL */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-1.5">
+              <div className="rounded-xl glass-well p-3 space-y-1.5">
                 <span className="text-xs font-medium text-text-muted">
                   URL Headroom Proxy
                 </span>
@@ -1828,12 +1828,12 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   onChange={(e) => setHeadroomUrl(e.target.value)}
                   onBlur={handleHeadroomUrlBlur}
                   placeholder="http://localhost:8787"
-                  inputClassName="font-mono text-xs py-1.5 bg-[rgba(8,14,32,0.85)]"
+                  inputClassName="font-mono text-xs py-1.5 bg-white/[0.045]"
                 />
               </div>
 
               {/* Timeout & Internal Port */}
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3 space-y-1.5">
+              <div className="rounded-xl glass-well p-3 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-medium text-text-muted">
                     Thời gian chờ (ms)
@@ -1847,7 +1847,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   onChange={(e) => setHeadroomTimeoutMs(e.target.value)}
                   onBlur={handleHeadroomTimeoutBlur}
                   placeholder="3000"
-                  inputClassName="font-mono text-xs py-1.5 bg-[rgba(8,14,32,0.85)]"
+                  inputClassName="font-mono text-xs py-1.5 bg-white/[0.045]"
                 />
               </div>
             </div>
@@ -1860,7 +1860,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
             {/* Extras Packages: [code] (codeAware) & [ml] (kompress) */}
             {headroomStatus.installed && (
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 space-y-2.5">
+              <div className="rounded-xl glass-well p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-text-main">
@@ -1926,7 +1926,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                           "inline-flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg border cursor-pointer",
                           pending
                             ? "border-sky-400 bg-sky-500/18 text-sky-200"
-                            : "border-white/[0.1] bg-[rgba(8,14,32,0.85)] text-text-muted hover:text-text-main"
+                            : "border-white/[0.1] bg-white/[0.045] text-text-muted hover:text-text-main"
                         )}
                       >
                         <input
@@ -1943,7 +1943,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 </div>
 
                 {installLog && (
-                  <pre className="max-h-32 overflow-auto p-2.5 font-mono text-[11px] rounded-lg bg-[rgba(8,14,32,0.85)] border border-white/[0.10] text-slate-200 whitespace-pre-wrap">
+                  <pre className="max-h-32 overflow-auto p-2.5 font-mono text-[11px] rounded-lg bg-white/[0.045] border border-white/[0.10] text-slate-200 whitespace-pre-wrap">
                     {installLog}
                   </pre>
                 )}
@@ -2009,7 +2009,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       className={cn(
                         "text-left p-3.5 rounded-xl border transition-all cursor-pointer",
                         isSelected
-                          ? "border-emerald-400/50 bg-gradient-to-r from-emerald-500/18 to-sky-500/12 shadow-[0_0_16px_rgba(52,211,153,0.14)]"
+                          ? "border-emerald-400/50 bg-gradient-to-r from-emerald-500/18 to-sky-500/12 shadow-[0_0_16px_rgba(168,85,247,0.14)]"
                           : "border-white/[0.09] bg-white/[0.035] hover:bg-sky-400/[0.06] hover:border-white/20"
                       )}
                     >
@@ -2021,7 +2021,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                           className={cn(
                             "size-2 rounded-full shrink-0",
                             isSelected
-                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              ? "bg-emerald-400 shadow-[0_0_6px_#a855f7]"
                               : "bg-white/20"
                           )}
                         />
@@ -2036,7 +2036,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             </div>
 
             {/* Live Caveman Compression Style Preview */}
-            <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 space-y-2">
+            <div className="rounded-xl glass-well p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-text-main">
                   Xem trước văn phong đầu ra ({cavemanLevel})
@@ -2045,7 +2045,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   Giảm ~65% token đầu ra
                 </span>
               </div>
-              <div className="rounded-lg border border-white/[0.10] bg-[rgba(8,14,32,0.85)] p-2.5 font-mono text-[11.5px] text-emerald-100 leading-relaxed">
+              <div className="rounded-lg border border-white/[0.10] bg-white/[0.045] p-2.5 font-mono text-[11.5px] text-emerald-100 leading-relaxed">
                 {previewText}
               </div>
               <p className="text-xs text-text-muted leading-relaxed">
@@ -2112,7 +2112,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                       className={cn(
                         "text-left p-3.5 rounded-xl border transition-all cursor-pointer",
                         isSelected
-                          ? "border-emerald-400/50 bg-gradient-to-r from-teal-500/18 to-sky-500/12 shadow-[0_0_16px_rgba(52,211,153,0.14)]"
+                          ? "border-emerald-400/50 bg-gradient-to-r from-teal-500/18 to-sky-500/12 shadow-[0_0_16px_rgba(168,85,247,0.14)]"
                           : "border-white/[0.09] bg-white/[0.035] hover:bg-sky-400/[0.06] hover:border-white/20"
                       )}
                     >
@@ -2124,7 +2124,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                           className={cn(
                             "size-2 rounded-full shrink-0",
                             isSelected
-                              ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                              ? "bg-emerald-400 shadow-[0_0_6px_#a855f7]"
                               : "bg-white/20"
                           )}
                         />
@@ -2138,7 +2138,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               </div>
             </div>
 
-            <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-3.5 text-xs text-text-muted space-y-2 leading-relaxed">
+            <div className="rounded-xl glass-well p-3.5 text-xs text-text-muted space-y-2 leading-relaxed">
               <div className="font-semibold text-text-main">
                 Nguyên tắc tối ưu mã nguồn
               </div>
@@ -2164,7 +2164,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           <div
             role="tablist"
             aria-label="Phân mục phụ trợ và Plugins"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.10] bg-[rgba(8,14,32,0.85)] p-1"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-white/[0.10] bg-white/[0.045] p-1"
           >
             {AUX_SUB_TABS.map((sub) => {
               const active = activeAuxSubTab === sub.id;
@@ -2232,7 +2232,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onBlur={handleCustomPromptSave}
               rows={5}
               placeholder="Ví dụ: Luôn viết code sạch, ưu tiên sửa trực tiếp thay vì sinh mã mẫu giả định..."
-              className="w-full rounded-xl border border-white/[0.12] bg-[rgba(13,21,46,0.75)] p-3 font-mono text-xs text-text-main focus:outline-none focus:border-sky-400/60 shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]"
+              className="w-full rounded-xl border border-white/[0.12] bg-white/[0.045] p-3 font-mono text-xs text-text-main focus:outline-none focus:border-sky-400/60 shadow-[inset_0_1px_3px_rgba(0,0,0,0.5)]"
             />
           </div>
         )}
@@ -2334,7 +2334,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
             )}
 
             {pluginState.loading ? (
-              <div className="rounded-xl border border-white/[0.08] bg-[#1c1d24] p-4 text-xs text-text-muted font-mono">
+              <div className="rounded-xl glass-well p-4 text-xs text-text-muted font-mono">
                 Đang quét trạng thái Plugin Antigravity…
               </div>
             ) : (
@@ -2393,7 +2393,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                 {showPluginLog ? "Ẩn log cài đặt" : "Xem log cài đặt"}
               </button>
               {showPluginLog && (
-                <pre className="mt-2 p-3 rounded-xl bg-[rgba(8,14,32,0.85)] border border-white/[0.10] font-mono text-[11px] text-slate-200 max-h-40 overflow-auto whitespace-pre-wrap">
+                <pre className="mt-2 p-3 rounded-xl bg-white/[0.045] border border-white/[0.10] font-mono text-[11px] text-slate-200 max-h-40 overflow-auto whitespace-pre-wrap">
                   {pluginState.logTail || "Chưa có log."}
                 </pre>
               )}
@@ -2430,7 +2430,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
         </div>
 
         {recentLogs.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/[0.14] bg-[rgba(14,22,48,0.5)] py-8 px-4 flex flex-col items-center justify-center text-center gap-3">
+          <div className="rounded-xl border border-dashed border-white/[0.14] bg-white/[0.045] py-8 px-4 flex flex-col items-center justify-center text-center gap-3">
             <div className="size-10 rounded-xl border border-sky-400/30 bg-sky-500/12 text-sky-300 flex items-center justify-center">
               <span className="material-symbols-outlined text-[20px]">science</span>
             </div>
@@ -2472,7 +2472,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               return (
                 <div
                   key={`${item.ts || idx}-${idx}`}
-                  className="rounded-xl border border-white/[0.08] bg-[#1c1d24] hover:border-white/[0.14] px-3 py-2 flex flex-col @[600px]:flex-row @[600px]:items-center justify-between gap-2 min-w-0 transition-colors"
+                  className="rounded-xl glass-well hover:border-white/[0.14] px-3 py-2 flex flex-col @[600px]:flex-row @[600px]:items-center justify-between gap-2 min-w-0 transition-colors"
                 >
                   <div className="flex items-center gap-2 min-w-0 flex-wrap">
                     <span className="font-mono text-[10.5px] text-text-subtle tabular-nums shrink-0">
@@ -2575,13 +2575,13 @@ export default function TokenSaverClient({ initialSettings = null }) {
         {/* Right Studio Workbench (7 cols): Single Precision Chassis with 4 Hairline Tabs */}
         <section
           aria-label="Bàn điều khiển tinh chỉnh Token Saver"
-          className="@container relative xl:col-span-7 min-w-0 rounded-2xl border border-white/[0.08] bg-[#16171d] shadow-sm overflow-hidden transform-gpu isolate"
+          className="@container relative xl:col-span-7 min-w-0 rounded-2xl glass-surface overflow-hidden transform-gpu isolate"
         >
           {/* Hairline Top Tab Bar (zero-overflow at 1280px, 1440px & 390px) */}
           <div
             role="tablist"
             aria-label="Chức năng bàn làm việc Token Saver"
-            className="border-b border-white/[0.08] bg-[#1c1d24] px-1.5 sm:px-2 pt-1 flex flex-wrap @[440px]:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
+            className="border-b border-white/[0.07] bg-black/25 px-1.5 sm:px-2 pt-1 flex flex-wrap @[440px]:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
           >
             {WORKBENCH_TABS.map((tab) => {
               const active = activeWorkbenchTab === tab.id;
@@ -2692,7 +2692,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onChange={(e) => setHeadroomUrl(e.target.value)}
               onBlur={handleHeadroomUrlBlur}
               placeholder="http://localhost:8787"
-              inputClassName="font-mono text-sm bg-[rgba(8,14,32,0.85)] border-white/10"
+              inputClassName="font-mono text-sm bg-white/[0.045] border-white/10"
             />
           </div>
 
@@ -2703,7 +2703,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onChange={(e) => setHeadroomTimeoutMs(e.target.value)}
               onBlur={handleHeadroomTimeoutBlur}
               placeholder="3000"
-              inputClassName="font-mono text-sm bg-[rgba(8,14,32,0.85)] border-white/10"
+              inputClassName="font-mono text-sm bg-white/[0.045] border-white/10"
             />
           </div>
 
@@ -2716,12 +2716,12 @@ export default function TokenSaverClient({ initialSettings = null }) {
               onChange={(e) => setHeadroomTargetRatio(e.target.value)}
               onBlur={handleHeadroomTargetRatioBlur}
               placeholder="Tự động (hoặc 0.4)"
-              inputClassName="font-mono text-sm bg-[rgba(8,14,32,0.85)] border-white/10"
+              inputClassName="font-mono text-sm bg-white/[0.045] border-white/10"
             />
           </div>
 
           {installLog && (
-            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-xs rounded-xl bg-[rgba(8,14,32,0.90)] border border-white/10 text-slate-200 whitespace-pre-wrap">
+            <pre className="max-h-36 overflow-auto p-2.5 font-mono text-xs rounded-xl bg-[rgba(12,15,23,0.82)] border border-white/10 text-slate-200 whitespace-pre-wrap">
               {installLog}
             </pre>
           )}

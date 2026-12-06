@@ -20,15 +20,15 @@ export default function Input({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label htmlFor={props.id} className="text-sm font-medium text-text-main">
+        <label htmlFor={props.id} className="text-xs font-medium text-text-main">
           {label}
-          {required && <span className="text-rose-500 ml-1">*</span>}
+          {required && <span className="text-rose-400 ml-1">*</span>}
         </label>
       )}
       <div className="relative">
         {icon && (
-          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-text-muted">
-            <span className="material-symbols-outlined text-[20px]">{icon}</span>
+          <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-text-subtle">
+            <span className="material-symbols-outlined text-[18px]">{icon}</span>
           </div>
         )}
         <input
@@ -38,23 +38,22 @@ export default function Input({
           onChange={onChange}
           disabled={disabled}
           className={cn(
-            "w-full py-2 px-3 text-sm text-text-main glass-well rounded-xl",
-            "placeholder-text-subtle",
-            "hover:border-white/[0.16]",
-            "focus:outline-none focus:ring-2 focus:ring-[#4f7cff]/30 focus:border-[#4f7cff]/60",
+            "w-full py-2 px-3.5 text-sm text-text-main glass-well rounded-2xl",
+            "placeholder:text-text-subtle",
+            "hover:border-white/[0.15]",
+            "focus:outline-none focus:ring-2 focus:ring-[#6c93ff]/30 focus:border-[#6c93ff]/60",
             "transition-all duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed",
-            // iOS zoom fix
             "text-[16px] sm:text-sm",
-            icon && "pl-10",
+            icon && "pl-9.5",
             error &&
-              "border-rose-400 hover:border-rose-400 focus:ring-2 focus:ring-rose-400/25 focus:border-rose-400 focus:shadow-[0_0_14px_-4px_rgba(251,113,133,0.35)]",
+              "border-rose-400/70 hover:border-rose-400 focus:ring-rose-400/30 focus:border-rose-400",
             inputClassName
           )}
           {...props}
         />
       </div>
       {error && (
-        <p className="text-xs text-rose-500 flex items-center gap-1">
+        <p className="text-xs text-rose-400 flex items-center gap-1">
           <span className="material-symbols-outlined text-[14px]">error</span>
           {error}
         </p>

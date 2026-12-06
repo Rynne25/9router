@@ -1,7 +1,8 @@
+import { memo } from "react";
 import PropTypes from "prop-types";
 import { CapacityBadges } from "@/shared/components";
 
-export default function ModelRow({ model, fullModel, alias, copied, onCopy, testStatus, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
+const ModelRow = memo(function ModelRow({ model, fullModel, alias, copied, onCopy, testStatus, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
   const displayModel = thinkingSuffix ? `${fullModel}(${thinkingSuffix})` : fullModel;
   const borderColor = testStatus === "ok"
     ? "border-emerald-400/40"
@@ -10,7 +11,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
       : "border-white/10 hover:border-sky-400/35";
 
   const iconColor = testStatus === "ok"
-    ? "#34D399"
+    ? "#a855f7"
     : testStatus === "error"
       ? "#FB7185"
       : undefined;
@@ -92,7 +93,9 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
       </div>
     </div>
   );
-}
+});
+
+export default ModelRow;
 
 ModelRow.propTypes = {
   model: PropTypes.shape({

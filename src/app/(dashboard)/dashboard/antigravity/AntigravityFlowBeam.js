@@ -81,7 +81,7 @@ export const SoftToggle = memo(function SoftToggle({
 
 const StationDot = memo(function StationDot({ active = false, tone = "sky", pulse = false }) {
   const tones = {
-    emerald: "bg-emerald-300 shadow-[0_0_8px_rgba(110,231,183,0.6)]",
+    emerald: "bg-emerald-300 shadow-[0_0_8px_rgba(192,132,252,0.6)]",
     sky: "bg-sky-300 shadow-[0_0_8px_rgba(125,211,252,0.6)]",
     indigo: "bg-indigo-300 shadow-[0_0_8px_rgba(165,180,252,0.6)]",
     violet: "bg-violet-300 shadow-[0_0_8px_rgba(196,181,253,0.6)]",
@@ -248,11 +248,11 @@ const AntigravityFlowBeam = memo(function AntigravityFlowBeam({
   const animateCoreToFleet = (mitmRunning || poolOnline) && !isBypass && !motionPaused;
 
   const stationWellBase =
-    "relative overflow-hidden transform-gpu isolate rounded-xl border p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors duration-200 bg-gradient-to-b from-[rgba(16,26,56,0.65)] via-[rgba(11,18,40,0.72)] to-[rgba(8,14,32,0.82)] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)]";
+    "relative overflow-hidden transform-gpu isolate rounded-xl border p-3 flex flex-col justify-between gap-2 min-w-0 transition-colors duration-200 bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] backdrop-blur-xl";
 
   return (
     <section
-      className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(18,28,62,0.82)] via-[rgba(12,20,46,0.86)] to-[rgba(8,15,35,0.92)] backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)] p-3.5 sm:p-4 min-w-0"
+      className="relative overflow-hidden transform-gpu isolate rounded-2xl border border-white/[0.11] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] backdrop-blur-xl shadow-[0_12px_32px_-8px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(186,230,253,0.18)] p-3.5 sm:p-4 min-w-0"
       aria-label="Mạch quang học điều phối 4 trạm"
     >
       {/* Signature Prismatic Edge Sheens */}
@@ -270,7 +270,7 @@ const AntigravityFlowBeam = memo(function AntigravityFlowBeam({
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 36% 70% at 15% 50%, rgba(52,211,153,0.08), transparent 72%), radial-gradient(ellipse 40% 70% at 50% 50%, rgba(56,189,248,0.10), transparent 75%), radial-gradient(ellipse 38% 70% at 86% 50%, rgba(129,140,248,0.10), transparent 72%)",
+            "radial-gradient(ellipse 36% 70% at 15% 50%, rgba(168,85,247,0.14), transparent 72%), radial-gradient(ellipse 40% 70% at 50% 50%, rgba(59,130,246,0.12), transparent 75%), radial-gradient(ellipse 38% 70% at 86% 50%, rgba(217,70,239,0.12), transparent 72%)",
         }}
         aria-hidden="true"
       />
@@ -431,11 +431,11 @@ const AntigravityFlowBeam = memo(function AntigravityFlowBeam({
           idPrefix={`${uid}-w1`}
           active={mitmRunning && dnsActive}
           animate={animateIdeToMitm}
-          startColor="#6EE7B7"
+          startColor="#c084fc"
           endColor="#7DD3FC"
           label=":443"
         />
-        <MobileVerticalFiber active={mitmRunning && dnsActive} color="#6EE7B7" />
+        <MobileVerticalFiber active={mitmRunning && dnsActive} color="#c084fc" />
 
         {/* STATION 02: Cổng HTTP/2 :443 */}
         <div
@@ -607,7 +607,7 @@ const AntigravityFlowBeam = memo(function AntigravityFlowBeam({
           active={poolOnline}
           animate={animateCoreToFleet}
           startColor="#A5B4FC"
-          endColor="#6EE7B7"
+          endColor="#c084fc"
           label=":20128"
         />
         <MobileVerticalFiber active={poolOnline} color="#A5B4FC" />

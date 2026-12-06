@@ -39,9 +39,74 @@ function normalizeOpenAIReasoningLevel(raw) {
   return lower === "extra" ? "extra_high" : raw;
 }
 
+const MAX_PARSED_RESET_MS = 24 * 60 * 60 * 1000;
+
+export function parseAIStudio2ApiResetAtMs(response, bodyText, now = Date.now()) {
+  const candidates = [];
+
+  const retryAfter = response?.headers?.get?.("retry-after");
+  if (retryAfter) {
+    const secs = Number(retryAfter);
+    if (Number.isFinite(secs) && secs > 0) {
+      candidates.push(now + secs * 1000);
+    } else {
+      const parsedDate = Date.parse(retryAfter);
+      if (Number.isFinite(parsedDate) && parsedDate > now) {
+        candidates.push(parsedDate);
+      }
+    }
+  }
+
+  if (typeof bodyText === "string" && bodyText.length > 0) {
+    const isoMatch = bodyText.match(
+      /(?:earliest available at|最早恢复时间)\s*[:：]?\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))/i
+    );
+    if (isoMatch) {
+      const ts = Date.parse(isoMatch[1]);
+      if (Number.isFinite(ts) && ts > now) {
+        candidates.push(ts);
+      }
+    }
+
+    const relMatch = bodyText.match(/resets?\s+in\s+([^)\n.;"']+)/i);
+    if (relMatch) {
+      const seg = relMatch[1];
+      let deltaMs = 0;
+      const d = seg.match(/(\d+)\s*(?:days?|d)\b/i);
+      const h = seg.match(/(\d+)\s*(?:hours?|hrs?|h)\b/i);
+      const m = seg.match(/(\d+)\s*(?:minutes?|mins?|m)\b/i);
+      const s = seg.match(/(\d+)\s*(?:seconds?|secs?|s)\b/i);
+      if (d) deltaMs += Number(d[1]) * 24 * 60 * 60 * 1000;
+      if (h) deltaMs += Number(h[1]) * 60 * 60 * 1000;
+      if (m) deltaMs += Number(m[1]) * 60 * 1000;
+      if (s) deltaMs += Number(s[1]) * 1000;
+      if (deltaMs > 0) {
+        candidates.push(now + deltaMs);
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+  const maxReset = Math.max(...candidates);
+  return Math.min(maxReset, now + MAX_PARSED_RESET_MS);
+}
+
 export class AIStudio2APIExecutor extends DefaultExecutor {
   constructor() {
     super("aistudio2api");
+    // Local gateway auth uses optional API key + X-AIStudio-Account, never OAuth token refresh
+    this.noAuth = true;
+  }
+
+  parseError(response, bodyText) {
+    const base = super.parseError(response, bodyText);
+    if (response?.status === 429 || response?.status === 503) {
+      const resetsAtMs = parseAIStudio2ApiResetAtMs(response, bodyText);
+      if (resetsAtMs) {
+        return { ...base, resetsAtMs };
+      }
+    }
+    return base;
   }
 
   // Bypass DefaultExecutor's withGeminiLongDecode wrapper because AIStudio2API

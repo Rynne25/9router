@@ -26,14 +26,14 @@ function ActionButton({ icon, label, onClick, disabled, busy, tone = "default", 
   const toneCls =
     tone === "danger"
       ? "text-rose-200 hover:border-rose-400/45 hover:bg-rose-500/15"
-      : "text-sky-100 hover:border-sky-300/45 hover:from-[rgba(24,38,82,0.90)] hover:to-[rgba(15,25,56,0.94)]";
+      : "text-sky-100 hover:border-sky-300/45 hover:from-[rgba(28,33,48,0.66)] hover:to-[rgba(12,15,23,0.70)]";
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled || busy}
       title={title}
-      className={`flex items-center gap-1.5 h-8 px-3 rounded-xl bg-gradient-to-b from-[rgba(18,30,66,0.82)] to-[rgba(12,20,46,0.88)] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`}
+      className={`flex items-center gap-1.5 h-8 px-3 rounded-xl bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] border border-white/[0.12] shadow-[inset_0_1px_0_rgba(186,230,253,0.14)] text-xs font-medium transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none ${toneCls}`} backdrop-blur-xl
     >
       <span
         suppressHydrationWarning
@@ -53,7 +53,7 @@ function SelectField({ value, onChange, options, label, className = "" }) {
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-8 rounded-xl px-2.5 text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] outline-none hover:border-sky-300/35 focus:border-sky-300/55 cursor-pointer [&>option]:bg-[#0c142e] [&>option]:text-sky-100 ${className}`}
+      className={`h-8 rounded-xl px-2.5 text-xs bg-white/[0.045] border border-white/[0.14] text-sky-100 shadow-[inset_0_1px_0_rgba(186,230,253,0.10)] outline-none hover:border-sky-300/35 focus:border-sky-300/55 cursor-pointer [&>option]:bg-[#0d1018] [&>option]:text-sky-100 ${className}`}
     >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -633,7 +633,7 @@ export default function FleetDeck() {
             {Array.from({ length: 15 }, (_, i) => (
               <div
                 key={i}
-                className="h-[88px] rounded-2xl bg-gradient-to-b from-[rgba(16,26,56,0.72)] to-[rgba(10,18,40,0.82)] animate-pulse border border-white/[0.09]"
+                className="h-[88px] rounded-2xl bg-gradient-to-b from-[rgba(22,26,38,0.56)] to-[rgba(8,10,16,0.62)] animate-pulse border border-white/[0.09]"
               />
             ))}
           </div>
@@ -692,12 +692,12 @@ export default function FleetDeck() {
 
       {/* 4. Pagination Footer */}
       {data.pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.10] text-xs text-slate-300/80 bg-[rgba(12,20,46,0.60)]">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-white/[0.10] text-xs text-slate-300/80 bg-white/[0.045]">
           <button
             type="button"
             disabled={data.page <= 1}
             onClick={() => startTransition(() => data.setPage(data.page - 1))}
-            className="px-3 py-1 rounded-lg text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
+            className="px-3 py-1 rounded-lg text-xs bg-white/[0.045] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
           >
             Trước
           </button>
@@ -708,7 +708,7 @@ export default function FleetDeck() {
             type="button"
             disabled={data.page >= data.pagination.totalPages}
             onClick={() => startTransition(() => data.setPage(data.page + 1))}
-            className="px-3 py-1 rounded-lg text-xs bg-[rgba(14,22,48,0.75)] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
+            className="px-3 py-1 rounded-lg text-xs bg-white/[0.045] border border-white/[0.14] text-sky-100 disabled:opacity-30 hover:border-sky-300/40 cursor-pointer"
           >
             Sau
           </button>

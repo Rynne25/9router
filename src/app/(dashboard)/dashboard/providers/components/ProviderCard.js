@@ -100,7 +100,7 @@ function ProviderCard({
       >
         <div
           className={cn(
-            "relative overflow-hidden [touch-action:pan-y] rounded-2xl border bg-[#16171d] px-3.5 py-2.5 transition-colors duration-150 cursor-pointer flex items-center justify-between gap-3",
+            "relative overflow-hidden [touch-action:pan-y] rounded-2xl glass-surface glass-surface-interactive px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-3",
             isAntigravity
               ? "border-[#4f7cff]/35 hover:border-[#4f7cff]/60"
               : "border-white/[0.08] hover:border-white/[0.18]",
@@ -114,7 +114,7 @@ function ProviderCard({
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div
               className={cn(
-                "flex size-8 shrink-0 items-center justify-center rounded-lg border bg-[rgba(14,22,48,0.75)]",
+                "flex size-8 shrink-0 items-center justify-center rounded-lg border bg-white/[0.045]",
                 isAntigravity ? "border-sky-300/35" : "border-white/[0.12]"
               )}
               style={iconBgStyle}
@@ -135,7 +135,7 @@ function ProviderCard({
               <h3 className="truncate text-sm font-semibold text-sky-50 transition-colors group-hover:text-sky-300">
                 {provider.name}
               </h3>
-              <span className="rounded border border-white/[0.10] bg-[rgba(14,22,48,0.75)] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              <span className="rounded border border-white/[0.10] bg-white/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                 {authLabel}
               </span>
               {isAntigravity && (
@@ -194,7 +194,7 @@ function ProviderCard({
     >
       <div
         className={cn(
-          "relative overflow-hidden [touch-action:pan-y] h-full rounded-[20px] border bg-[#16171d] p-4 transition-colors duration-150 cursor-pointer flex flex-col justify-between gap-3",
+          "relative overflow-hidden [touch-action:pan-y] h-full rounded-2xl glass-surface glass-surface-interactive p-4 cursor-pointer flex flex-col justify-between gap-3",
           isAntigravity
             ? "border-[#4f7cff]/35 hover:border-[#4f7cff]/60"
             : "border-white/[0.08] hover:border-white/[0.18]",
@@ -209,7 +209,7 @@ function ProviderCard({
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <div
               className={cn(
-                "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border bg-[rgba(14,22,48,0.75)]",
+                "mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border bg-white/[0.045]",
                 isAntigravity ? "border-sky-300/35" : "border-white/[0.12]"
               )}
               style={iconBgStyle}
@@ -279,7 +279,7 @@ function ProviderCard({
         </div>
 
         <div className="mt-auto flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-slate-400">
-          <span className="rounded-md border border-white/[0.10] bg-[rgba(14,22,48,0.75)] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+          <span className="rounded-md border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 font-mono text-[10px] text-slate-300">
             {authLabel}
           </span>
           <span className="inline-flex items-center gap-0.5 text-slate-400 transition-colors group-hover:text-sky-300">

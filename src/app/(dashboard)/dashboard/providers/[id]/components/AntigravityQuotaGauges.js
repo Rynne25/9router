@@ -7,7 +7,7 @@ import { formatResetCountdown } from "./antigravityQuotaHelpers";
 const MINI_CELLS = 6;
 
 function getCellTone(pct) {
-  if (pct >= 50) return "bg-emerald-300/85 shadow-[0_0_6px_rgba(52,211,153,0.45)]";
+  if (pct >= 50) return "bg-emerald-300/85 shadow-[0_0_6px_rgba(168,85,247,0.45)]";
   if (pct >= 20) return "bg-amber-300/85 shadow-[0_0_6px_rgba(251,191,36,0.45)]";
   return "bg-rose-300/90 shadow-[0_0_6px_rgba(251,113,133,0.50)]";
 }
@@ -52,7 +52,7 @@ export function MiniQuotaWindowRow({
       </span>
 
       <div
-        className="inline-flex shrink-0 items-center gap-[2px] rounded border border-white/[0.08] bg-[rgba(14,22,48,0.75)] px-[3px] py-[2px]"
+        className="inline-flex shrink-0 items-center gap-[2px] rounded border border-white/[0.08] bg-white/[0.045] px-[3px] py-[2px]"
         role="meter"
         aria-label={`Quota ${windowLabel}`}
         aria-valuemin={0}
@@ -70,7 +70,7 @@ export function MiniQuotaWindowRow({
                   ? "animate-pulse bg-sky-400/25"
                   : isActive
                     ? getCellTone(clamped)
-                    : "border border-white/[0.08] bg-[rgba(16,26,56,0.80)]"
+                    : "border border-white/[0.08] bg-white/[0.045]"
               )}
             />
           );
@@ -127,7 +127,7 @@ export function FamilyQuotaStack({
   if (compact) {
     if (!hasFamilyData && !isLoading) {
       return (
-        <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.06] bg-[rgba(14,22,48,0.55)] px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
+        <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.06] bg-white/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-slate-500">
           Không có
         </span>
       );
@@ -154,7 +154,7 @@ export function FamilyQuotaStack({
   }
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-lg border border-white/[0.08] bg-[rgba(14,22,48,0.75)] px-2.5 py-2">
+    <div className="flex flex-col gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.045] px-2.5 py-2">
       <div className="flex items-center justify-between gap-1.5">
         <span
           className={cn(
@@ -263,7 +263,7 @@ export function QuotaEmptyState({
     return (
       <div
         className={cn(
-          "flex items-center gap-1.5 rounded-lg border border-sky-300/15 bg-[rgba(14,22,48,0.65)] text-sky-200/80",
+          "flex items-center gap-1.5 rounded-lg border border-sky-300/15 bg-white/[0.045] text-sky-200/80",
           compact ? "px-2 py-1 text-[10.5px]" : "px-3 py-2.5 text-xs"
         )}
       >
@@ -275,7 +275,7 @@ export function QuotaEmptyState({
 
   if (compact) {
     return (
-      <div className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-white/[0.12] bg-[rgba(14,22,48,0.55)] px-2 py-1 text-[10.5px] text-slate-400">
+      <div className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-white/[0.12] bg-white/[0.045] px-2 py-1 text-[10.5px] text-slate-400">
         <span className="material-symbols-outlined text-[13px] text-slate-400/80">hourglass_empty</span>
         <span className="whitespace-nowrap">Chưa có dữ liệu quota</span>
       </div>
@@ -283,7 +283,7 @@ export function QuotaEmptyState({
   }
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-white/[0.12] bg-[rgba(14,22,48,0.65)] px-3 py-2.5">
+    <div className="flex items-center justify-between gap-2 rounded-lg border border-dashed border-white/[0.12] bg-white/[0.045] px-3 py-2.5">
       <div className="flex min-w-0 items-center gap-2">
         <span className="material-symbols-outlined shrink-0 text-[16px] text-slate-400/80">
           hourglass_empty

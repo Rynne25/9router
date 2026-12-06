@@ -6,13 +6,12 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { cn } from "@/shared/utils/cn";
 import { APP_CONFIG, UPDATER_CONFIG } from "@/shared/constants/config";
-import { MEDIA_PROVIDER_KINDS } from "@/shared/constants/providers";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
-import { playHudSound } from "@/shared/utils/hudAudio";
 import { fetchWithCache, fetchJson } from "@/shared/utils/swrCache";
 import useSettingsStore from "@/store/settingsStore";
 import Button from "./Button";
 import AutoUpdateModal from "./AutoUpdateModal";
+import SidebarLiquidPill from "./SidebarLiquidPill";
 
 const ROUTE_WARM_ENDPOINTS = {
   "/dashboard": ["/api/providers?summary=true", "/api/usage/stats"],
@@ -26,38 +25,55 @@ const ROUTE_WARM_ENDPOINTS = {
   "/dashboard/quota": ["/api/providers?summary=true"],
   "/dashboard/endpoint": ["/api/keys", "/api/settings"],
   "/dashboard/token-saver": ["/api/settings", "/api/token-saver/stats"],
+  "/dashboard/watchdog": ["/api/watchdog/status", "/api/watchdog/reports"],
 };
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
-const PRIMARY_RAIL_ITEMS = [
-  { href: "/dashboard", label: "Tổng quan", icon: "home", exact: true },
-  { href: "/dashboard/mitm", label: "Proxy MITM", icon: "shield" },
-  { href: "/dashboard/providers", label: "Nhà cung cấp", icon: "dns" },
-  { href: "/dashboard/providers/aistudio2api", label: "AIStudio2API", icon: "auto_awesome" },
-  { href: "/dashboard/quota", label: "Bảng Quota", icon: "donut_large" },
-  { href: "/dashboard/combos", label: "Combos", icon: "layers" },
-  { href: "/dashboard/usage", label: "Thống kê", icon: "bar_chart" },
-  { href: "/dashboard/token-saver", label: "Tiết kiệm Token", icon: "bolt" },
+const NAV_SECTIONS = [
+  {
+    id: "control",
+    label: "Điều khiển",
+    items: [
+      { href: "/dashboard", label: "Tổng quan", icon: "dashboard", exact: true },
+      { href: "/dashboard/watchdog", label: "Giám sát AI", icon: "health_and_safety" },
+      { href: "/dashboard/mitm", label: "Proxy MITM", icon: "security" },
+      { href: "/dashboard/token-saver", label: "Tiết kiệm Token", icon: "bolt" },
+      { href: "/dashboard/usage", label: "Thống kê", icon: "bar_chart" },
+    ],
+  },
+  {
+    id: "models",
+    label: "Tài khoản & Model",
+    items: [
+      { href: "/dashboard/providers", label: "Nhà cung cấp", icon: "dns" },
+      { href: "/dashboard/providers/antigravity", label: "Antigravity", icon: "manage_accounts" },
+      { href: "/dashboard/providers/aistudio2api", label: "AIStudio2API", icon: "auto_awesome" },
+      { href: "/dashboard/combos", label: "Combos", icon: "layers" },
+      { href: "/dashboard/quota", label: "Bảng Quota", icon: "data_usage" },
+    ],
+  },
+  {
+    id: "system",
+    label: "Hệ thống & Công cụ",
+    items: [
+      { href: "/dashboard/endpoint", label: "Endpoint & Key", icon: "api" },
+      { href: "/dashboard/cli-tools", label: "Công cụ CLI", icon: "terminal" },
+      { href: "/dashboard/proxy-pools", label: "Proxy Pool", icon: "lan" },
+      { href: "/dashboard/skills", label: "Kỹ năng Agent", icon: "extension" },
+      { href: "/dashboard/media-providers/web", label: "Web & Media", icon: "travel_explore" },
+      { href: "/dashboard/console-log", label: "Console", icon: "monitor" },
+      { href: "/dashboard/translator", label: "Trình dịch", icon: "translate", requiresTranslator: true },
+      { href: "/dashboard/profile", label: "Cài đặt", icon: "settings" },
+    ],
+  },
 ];
 
-const EXTRA_DRAWER_ITEMS = [
-  { href: "/dashboard/providers/antigravity", label: "Antigravity", icon: "manage_accounts" },
-  { href: "/dashboard/endpoint", label: "Endpoint & Key", icon: "api" },
-  { href: "/dashboard/cli-tools", label: "Công cụ CLI", icon: "terminal" },
-  { href: "/dashboard/proxy-pools", label: "Proxy Pool", icon: "lan" },
-  { href: "/dashboard/console-log", label: "Console", icon: "monitor" },
-  { href: "/dashboard/skills", label: "Kỹ năng Agent", icon: "extension" },
-  { href: "/dashboard/pxpipe", label: "PXPIPE", icon: "compress" },
-  { href: "/dashboard/media-providers/web", label: "Web & Media", icon: "travel_explore" },
-  { href: "/dashboard/profile", label: "Cài đặt", icon: "settings" },
-  { href: "/dashboard/translator", label: "Trình dịch", icon: "translate", requiresTranslator: true },
-];
-
-function Sidebar({ onClose }) {
+function Sidebar({ collapsed = false, onToggleCollapse, onClose }) {
   const pathname = usePathname();
   const router = useRouter();
   const isMobileDrawer = Boolean(onClose);
+  const isCompact = !isMobileDrawer && collapsed;
 
   const [updateInfo, setUpdateInfo] = useState(null);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -66,13 +82,15 @@ function Sidebar({ onClose }) {
   const [shutdownCountdown, setShutdownCountdown] = useState(0);
   const [enableTranslator, setEnableTranslator] = useState(false);
   const [pendingState, setPendingState] = useState(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [liquidReady, setLiquidReady] = useState(false);
 
   const { copied, copy } = useCopyToClipboard(2000);
   const shutdownTimerRef = useRef(null);
   const prefetchedRoutesRef = useRef(new Set());
   const hoverTimerRef = useRef(null);
-  const moreMenuRef = useRef(null);
+  const navRef = useRef(null);
+  const itemRefs = useRef(new Map());
+  const handleLiquidReady = useCallback(() => setLiquidReady(true), []);
 
   const pendingHref = pendingState && pendingState.from === pathname ? pendingState.href : null;
   const INSTALL_CMD = UPDATER_CONFIG.installCmdLatest;
@@ -100,30 +118,12 @@ function Sidebar({ onClose }) {
       fetch("/api/version")
         .then((res) => res.json())
         .then((data) => {
-          if (data.hasUpdate) setUpdateInfo(data);
+          if (data?.hasUpdate) setUpdateInfo(data);
         })
         .catch(() => {});
     }, 2500);
     return () => clearTimeout(timer);
   }, []);
-
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onPointerDown = (e) => {
-      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
-        setMoreOpen(false);
-      }
-    };
-    const onKeyDown = (e) => {
-      if (e.key === "Escape") setMoreOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [moreOpen]);
 
   const effectivePath = pendingHref || pathname;
 
@@ -134,12 +134,27 @@ function Sidebar({ onClose }) {
     }
     if (href === "/dashboard/providers") {
       return (
-        effectivePath.startsWith("/dashboard/providers") &&
-        !effectivePath.startsWith("/dashboard/providers/aistudio2api")
+        effectivePath === "/dashboard/providers" ||
+        (effectivePath.startsWith("/dashboard/providers/") &&
+          !effectivePath.startsWith("/dashboard/providers/aistudio2api") &&
+          !effectivePath.startsWith("/dashboard/providers/antigravity"))
       );
+    }
+    if (href === "/dashboard/media-providers/web") {
+      return effectivePath.startsWith("/dashboard/media-providers");
     }
     return effectivePath === href || effectivePath.startsWith(`${href}/`);
   };
+
+  const activeHref = (() => {
+    for (const section of NAV_SECTIONS) {
+      for (const item of section.items) {
+        if (item.requiresTranslator && !enableTranslator) continue;
+        if (isActive(item.href, item.exact)) return item.href;
+      }
+    }
+    return null;
+  })();
 
   const handleNavClick = (href, e) => {
     const isModified =
@@ -147,8 +162,6 @@ function Sidebar({ onClose }) {
     if (href && typeof href === "string" && href !== pathname && !isModified) {
       setPendingState({ href, from: pathname });
     }
-    setMoreOpen(false);
-    playHudSound("click");
     onClose?.();
   };
 
@@ -224,221 +237,182 @@ function Sidebar({ onClose }) {
     setShutdownCountdown(0);
   };
 
-  const visibleExtras = EXTRA_DRAWER_ITEMS.filter(
-    (item) => !item.requiresTranslator || enableTranslator
-  );
-  const isExtraActive = visibleExtras.some((item) => isActive(item.href));
-
-  // Mobile drawer keeps full labels for touch ergonomics
-  if (isMobileDrawer) {
-    return (
-      <>
-        <aside className="relative flex flex-col w-[264px] h-full lg-chrome select-none overflow-hidden rounded-r-3xl">
-          <div className="h-14 flex items-center justify-between px-4 border-b border-border-subtle">
-            <Link href="/dashboard" onClick={(e) => handleNavClick("/dashboard", e)} className="flex items-center gap-2.5">
-              <div className="flex items-center justify-center size-8 rounded-xl v25-card-cobalt text-white">
-                <span className="material-symbols-outlined text-[18px]">radar</span>
+  return (
+    <>
+      <aside
+        aria-label="Điều hướng chính"
+        data-i18n-skip="true"
+        className={cn(
+          "relative flex flex-col h-full glass-sidebar select-none transition-[width] duration-200 ease-out",
+          isMobileDrawer ? "w-[264px]" : isCompact ? "w-[68px]" : "w-[232px]"
+        )}
+      >
+        {/* Brand Header */}
+        <div
+          className={cn(
+            "h-14 shrink-0 flex items-center border-b border-white/[0.07]",
+            isCompact ? "justify-center px-2" : "justify-between px-4"
+          )}
+        >
+          <Link
+            href="/dashboard"
+            onClick={(e) => handleNavClick("/dashboard", e)}
+            className="flex items-center gap-2.5 min-w-0 group"
+            title="9Router"
+          >
+            <div className="flex items-center justify-center size-8 shrink-0 rounded-xl bg-white/[0.08] border border-white/[0.14] text-text-main shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] group-hover:bg-white/[0.12] transition-colors">
+              <span className="material-symbols-outlined text-[18px] text-[#85a6ff]">radar</span>
+            </div>
+            {!isCompact && (
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-[15px] font-bold tracking-tight text-text-main truncate">
+                  9Router
+                </span>
+                <span className="text-[10px] font-mono text-text-subtle">
+                  v{APP_CONFIG.version}
+                </span>
               </div>
-              <span className="text-sm font-semibold text-text-main">9Router</span>
-              <span className="text-[10px] font-mono text-text-muted">v{APP_CONFIG.version}</span>
-            </Link>
+            )}
+          </Link>
+
+          {isMobileDrawer ? (
             <button
               type="button"
               onClick={onClose}
               aria-label="Đóng điều hướng"
-              className="p-1.5 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-2 transition-colors"
+              className="flex size-8 items-center justify-center rounded-lg text-text-muted hover:text-text-main hover:bg-white/[0.07] transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]">close</span>
             </button>
-          </div>
-          <nav className="flex-1 overflow-y-auto p-3 space-y-1 custom-scrollbar">
-            {[...PRIMARY_RAIL_ITEMS, ...visibleExtras].map((item) => {
-              const active = isActive(item.href, item.exact);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={(e) => handleNavClick(item.href, e)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]",
-                    active
-                      ? "v25-card-cobalt text-white"
-                      : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                  )}
-                >
-                  <span className="material-symbols-outlined text-[18px]">{item.icon}</span>
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-        </aside>
-        <AutoUpdateModal
-          isOpen={showUpdateModal}
-          onClose={() => setShowUpdateModal(false)}
-          latestVersion={updateInfo?.latestVersion}
-          currentVersion={APP_CONFIG.version}
-        />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <aside
-        aria-label="Thanh điều hướng nhanh"
-        className="relative flex flex-col items-center justify-between w-[54px] py-2.5 px-1.5 rounded-full lg-chrome select-none"
-      >
-        {/* Primary 8 Navigation Icons */}
-        <nav aria-label="Điều hướng chính" className="flex flex-col items-center gap-1.5">
-          {PRIMARY_RAIL_ITEMS.map((item) => {
-            const active = isActive(item.href, item.exact);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                prefetch={IS_DEV ? false : true}
-                aria-current={active ? "page" : undefined}
-                aria-label={item.label}
-                onMouseEnter={() => scheduleHoverPrefetch(item.href)}
-                onMouseLeave={cancelHoverPrefetch}
-                onFocus={() => prefetchRoute(item.href, { warmData: true })}
-                onPointerDown={() => {
-                  cancelHoverPrefetch();
-                  prefetchRoute(item.href, { warmData: true });
-                }}
-                onClick={(e) => handleNavClick(item.href, e)}
-                className={cn(
-                  "group relative flex size-9.5 items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95",
-                  active
-                    ? "v25-card-cobalt text-white"
-                    : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-                )}
+          ) : (
+            !isCompact && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label="Thu gọn thanh bên"
+                title="Thu gọn thanh bên"
+                className="flex size-7 items-center justify-center rounded-lg text-text-subtle hover:text-text-main hover:bg-white/[0.07] transition-colors"
               >
-                <span className={cn("material-symbols-outlined text-[18px]", active && "fill-1")}>
-                  {item.icon}
-                </span>
-                {/* Hover Tooltip */}
-                <span className="pointer-events-none absolute left-[56px] z-50 whitespace-nowrap rounded-xl lg-chrome px-2.5 py-1 text-[11px] font-medium text-text-main opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
+                <span className="material-symbols-outlined text-[17px]">left_panel_close</span>
+              </button>
+            )
+          )}
+        </div>
 
-          {/* Divider */}
-          <div className="my-0.5 h-[1px] w-5 bg-border" />
-
-          {/* Settings */}
-          <Link
-            href="/dashboard/profile"
-            prefetch={IS_DEV ? false : true}
-            onClick={(e) => handleNavClick("/dashboard/profile", e)}
-            aria-label="Cài đặt hệ thống"
-            className={cn(
-              "group relative flex size-9.5 items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95",
-              isActive("/dashboard/profile")
-                ? "v25-card-cobalt text-white"
-                : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-            )}
-          >
-            <span className="material-symbols-outlined text-[18px]">settings</span>
-            <span className="pointer-events-none absolute left-[56px] z-50 whitespace-nowrap rounded-xl lg-chrome px-2.5 py-1 text-[11px] font-medium text-text-main opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              Cài đặt
-            </span>
-          </Link>
-
-          {/* More Utilities Popover Trigger */}
-          <div ref={moreMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                playHudSound("click");
-                setMoreOpen((v) => !v);
-              }}
-              aria-expanded={moreOpen}
-              aria-label="Thêm công cụ"
-              className={cn(
-                "group relative flex size-9.5 items-center justify-center rounded-full transition-all duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-95 cursor-pointer",
-                moreOpen || isExtraActive
-                  ? "bg-surface-3 text-text-main border border-border"
-                  : "text-text-muted hover:bg-surface-2 hover:text-text-main"
-              )}
-            >
-              <span className="material-symbols-outlined text-[18px]">apps</span>
-              {!moreOpen && (
-                <span className="pointer-events-none absolute left-[56px] z-50 whitespace-nowrap rounded-xl lg-chrome px-2.5 py-1 text-[11px] font-medium text-text-main opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                  Mở rộng
-                </span>
-              )}
-            </button>
-
-            {moreOpen && (
-              <div className="absolute left-[60px] bottom-0 z-50 w-64 rounded-[24px] glass-panel-elevated p-2.5 fade-in">
-                <div className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-text-subtle">
-                  Công cụ &amp; Hệ thống
-                </div>
-                <div className="grid grid-cols-2 gap-1">
-                  {visibleExtras.map((ext) => {
-                    const extActive = isActive(ext.href);
+        {/* Navigation Sections */}
+        <nav
+          ref={navRef}
+          className="relative flex-1 overflow-y-auto overflow-x-hidden py-3 px-2.5 custom-scrollbar"
+        >
+          <SidebarLiquidPill
+            navRef={navRef}
+            itemRefs={itemRefs}
+            activeHref={activeHref}
+            isCompact={isCompact}
+            isMobileDrawer={isMobileDrawer}
+            onReady={handleLiquidReady}
+          />
+          <div className="relative z-10 space-y-4">
+            {NAV_SECTIONS.map((section) => {
+              const visibleItems = section.items.filter(
+                (item) => !item.requiresTranslator || enableTranslator
+              );
+              return (
+                <div key={section.id} className="space-y-0.5">
+                  {!isCompact && (
+                    <p className="px-2.5 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-text-subtle">
+                      {section.label}
+                    </p>
+                  )}
+                  {visibleItems.map((item) => {
+                    const active = item.href === activeHref;
                     return (
                       <Link
-                        key={ext.href}
-                        href={ext.href}
-                        onClick={(e) => handleNavClick(ext.href, e)}
+                        key={item.href}
+                        href={item.href}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(item.href, el);
+                          else itemRefs.current.delete(item.href);
+                        }}
+                        aria-current={active ? "page" : undefined}
+                        title={isCompact ? item.label : undefined}
+                        onMouseEnter={() => scheduleHoverPrefetch(item.href)}
+                        onMouseLeave={cancelHoverPrefetch}
+                        onFocus={() => prefetchRoute(item.href, { warmData: true })}
+                        onPointerDown={() => {
+                          cancelHoverPrefetch();
+                          prefetchRoute(item.href, { warmData: true });
+                        }}
+                        onClick={(e) => handleNavClick(item.href, e)}
                         className={cn(
-                          "flex items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium transition-all duration-200",
-                          extActive
-                            ? "v25-card-cobalt text-white"
-                            : "text-text-main hover:bg-surface-2"
+                          "group relative flex items-center rounded-full text-[13px] font-medium transition-colors duration-200 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-violet-300/45",
+                          isCompact ? "justify-center size-10 mx-auto" : "gap-2.5 px-3 py-2",
+                          active
+                            ? liquidReady
+                              ? "border border-transparent text-text-main"
+                              : "bg-gradient-to-r from-violet-500/[0.14] via-indigo-500/[0.08] to-transparent text-text-main border border-violet-300/22 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_18px_-8px_rgba(99,102,241,0.35)]"
+                            : "border border-transparent text-text-muted hover:text-text-main hover:bg-white/[0.045] hover:border-white/[0.07]"
                         )}
                       >
-                        <span className={cn("material-symbols-outlined text-[16px]", extActive ? "text-white" : "text-text-muted")}>
-                          {ext.icon}
+                        <span
+                          className={cn(
+                            "material-symbols-outlined text-[18px] transition-colors duration-200 shrink-0",
+                            active ? "text-violet-300" : "text-text-subtle group-hover:text-text-main"
+                          )}
+                        >
+                          {item.icon}
                         </span>
-                        <span className="truncate">{ext.label}</span>
+                        {!isCompact && <span className="truncate">{item.label}</span>}
                       </Link>
                     );
                   })}
                 </div>
-                <div className="mt-2 pt-2 border-t border-border-subtle">
-                  <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-subtle">
-                    Media API
-                  </div>
-                  <div className="flex flex-wrap gap-1 px-1">
-                    {MEDIA_PROVIDER_KINDS.filter((k) => ["image", "tts", "stt", "video"].includes(k.id)).map((kind) => (
-                      <Link
-                        key={kind.id}
-                        href={`/dashboard/media-providers/${kind.id}`}
-                        onClick={(e) => handleNavClick(`/dashboard/media-providers/${kind.id}`, e)}
-                        className="rounded-lg bg-surface hover:bg-surface-2 border border-border-subtle px-2 py-1 text-[11px] text-text-main transition-colors"
-                      >
-                        {kind.label}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
+              );
+            })}
           </div>
         </nav>
 
-        {updateInfo ? (
-          <button
-            type="button"
-            onClick={() => {
-              playHudSound("click");
-              setShowUpdateModal(true);
-            }}
-            aria-label={`Cập nhật v${updateInfo.latestVersion}`}
-            className="mt-1 flex size-8 items-center justify-center rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 cursor-pointer"
-          >
-            <span className="material-symbols-outlined text-[15px]">system_update</span>
-          </button>
-        ) : null}
+        {/* Footer: Expand Button (when collapsed) / Update & Local Port */}
+        <div className="shrink-0 border-t border-white/[0.07] p-2.5 space-y-2">
+          {updateInfo?.hasUpdate && (
+            <button
+              type="button"
+              onClick={() => setShowUpdateModal(true)}
+              title={`Có bản cập nhật v${updateInfo.latestVersion}`}
+              className={cn(
+                "w-full flex items-center rounded-xl border border-[#6c93ff]/30 bg-[#6c93ff]/12 text-[#b8cdff] hover:bg-[#6c93ff]/20 transition-colors",
+                isCompact ? "justify-center size-10 mx-auto" : "gap-2 px-3 py-2 text-xs font-medium"
+              )}
+            >
+              <span className="material-symbols-outlined text-[16px]">upgrade</span>
+              {!isCompact && (
+                <span className="truncate">Cập nhật v{updateInfo.latestVersion}</span>
+              )}
+            </button>
+          )}
+
+          {isCompact ? (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              aria-label="Mở rộng thanh bên"
+              title="Mở rộng thanh bên"
+              className="flex size-10 mx-auto items-center justify-center rounded-xl text-text-muted hover:text-text-main hover:bg-white/[0.06] transition-colors"
+            >
+              <span className="material-symbols-outlined text-[18px]">left_panel_open</span>
+            </button>
+          ) : (
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-xl glass-well text-[11px] text-text-muted">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="size-1.5 rounded-full bg-violet-400/85 shadow-[0_0_6px_rgba(139,92,246,0.55)] shrink-0" />
+                <span className="font-mono tabular-nums truncate">127.0.0.1:20128</span>
+              </div>
+              <span className="text-[10px] text-violet-300/80 font-medium shrink-0">Live</span>
+            </div>
+          )}
+        </div>
       </aside>
 
-      {/* 1-Click Auto Update Modal */}
       <AutoUpdateModal
         isOpen={showUpdateModal}
         onClose={() => setShowUpdateModal(false)}
@@ -446,31 +420,17 @@ function Sidebar({ onClose }) {
         currentVersion={APP_CONFIG.version}
       />
 
-      {/* Disconnected / Updating Overlay */}
-      {(isDisconnected || isUpdating) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-6">
-          {isUpdating ? (
-            <ManualUpdatePanel
-              latestVersion={updateInfo?.latestVersion}
-              installCmd={INSTALL_CMD}
-              copied={copied}
-              onCopyAndShutdown={handleCopyAndShutdown}
-              onCancel={handleCancelUpdate}
-              countdown={shutdownCountdown}
-              isDisconnected={isDisconnected}
-            />
-          ) : (
-            <div className="text-center p-8 rounded-[22px] glass-panel-elevated max-w-md">
-              <div className="flex items-center justify-center size-14 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 mx-auto mb-4">
-                <span className="material-symbols-outlined text-[28px]">power_off</span>
-              </div>
-              <h2 className="text-lg font-semibold text-white mb-2">Mất kết nối máy chủ</h2>
-              <p className="text-xs text-zinc-400 mb-5">Máy chủ proxy đã dừng hoạt động.</p>
-              <Button variant="secondary" onClick={() => globalThis.location.reload()}>
-                Tải lại trang
-              </Button>
-            </div>
-          )}
+      {(isUpdating || isDisconnected) && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
+          <ShutdownModal
+            isDisconnected={isDisconnected}
+            shutdownCountdown={shutdownCountdown}
+            installCmd={INSTALL_CMD}
+            copied={copied}
+            onCopy={() => copy(INSTALL_CMD)}
+            onCancel={handleCancelUpdate}
+            onCopyAndShutdown={handleCopyAndShutdown}
+          />
         </div>
       )}
     </>
@@ -478,43 +438,55 @@ function Sidebar({ onClose }) {
 }
 
 Sidebar.propTypes = {
+  collapsed: PropTypes.bool,
+  onToggleCollapse: PropTypes.func,
   onClose: PropTypes.func,
 };
 
-function ManualUpdatePanel({
-  latestVersion,
+function ShutdownModal({
+  isDisconnected,
+  shutdownCountdown,
   installCmd,
   copied,
-  onCopyAndShutdown,
+  onCopy,
   onCancel,
-  countdown,
-  isDisconnected,
+  onCopyAndShutdown,
 }) {
-  return (
-    <div className="text-center p-8 rounded-[22px] glass-panel-elevated max-w-md w-full">
-      <div className="flex items-center justify-center size-14 rounded-full bg-white/[0.08] text-white mx-auto mb-4">
-        <span className="material-symbols-outlined text-[28px]">
-          {isDisconnected ? "check_circle" : "system_update"}
-        </span>
-      </div>
-      <h2 className="text-lg font-semibold text-white mb-2">
-        {isDisconnected ? "Máy chủ đã dừng" : `Đang cập nhật v${latestVersion}`}
-      </h2>
-      {!isDisconnected && countdown > 0 ? (
-        <p className="text-xs text-zinc-400 mb-4">
-          Tự dừng sau {countdown}s...
+  if (isDisconnected) {
+    return (
+      <div className="w-full max-w-md rounded-2xl glass-elevated p-6 text-center space-y-4">
+        <div className="size-12 mx-auto rounded-2xl bg-violet-500/15 border border-violet-400/35 flex items-center justify-center text-purple-200">
+          <span className="material-symbols-outlined text-[24px]">power_settings_new</span>
+        </div>
+        <h3 className="text-base font-semibold text-text-main">9Router đã dừng để cập nhật</h3>
+        <p className="text-xs text-text-muted">
+          Chạy lệnh sau trong terminal rồi khởi động lại 9Router:
         </p>
-      ) : null}
-      <div className="rounded-xl bg-black/50 border border-white/[0.08] p-3 font-mono text-xs text-zinc-200 mb-4 break-all">
-        {installCmd}
-      </div>
-      <div className="flex justify-center gap-2">
-        {!isDisconnected && (
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Hủy
+        <div className="flex items-center gap-2 p-2.5 rounded-xl glass-well">
+          <code className="flex-1 text-left font-mono text-xs text-text-main truncate">
+            {installCmd}
+          </code>
+          <Button size="sm" variant="secondary" onClick={onCopy}>
+            {copied ? "Đã chép" : "Chép"}
           </Button>
-        )}
-        <Button size="sm" onClick={onCopyAndShutdown}>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-md rounded-2xl glass-elevated p-6 space-y-4">
+      <h3 className="text-base font-semibold text-text-main">
+        Đang dừng máy chủ sau {shutdownCountdown}s
+      </h3>
+      <p className="text-xs text-text-muted">
+        Lệnh cài đặt đã được chép vào clipboard. Bạn có thể hủy nếu chưa muốn dừng ngay.
+      </p>
+      <div className="flex items-center justify-end gap-2">
+        <Button size="sm" variant="secondary" onClick={onCancel}>
+          Hủy
+        </Button>
+        <Button size="sm" variant="primary" onClick={onCopyAndShutdown}>
           {copied ? "Đã chép lệnh" : "Chép lệnh & Dừng"}
         </Button>
       </div>

@@ -65,7 +65,7 @@ function ApiKeyProviderCard({
       >
         <div
           className={cn(
-            "relative overflow-hidden [touch-action:pan-y] rounded-2xl border border-white/[0.08] bg-[#16171d] px-3.5 py-2.5 transition-colors duration-150 cursor-pointer hover:border-white/[0.18] flex items-center justify-between gap-3",
+            "relative overflow-hidden [touch-action:pan-y] rounded-2xl glass-surface glass-surface-interactive px-3.5 py-2.5 cursor-pointer flex items-center justify-between gap-3",
             isHealthyConnected && "border-l-2 border-l-emerald-500/60",
             hasErrorOnly && "border-l-2 border-l-rose-500/60",
             allDisabled && "opacity-60"
@@ -74,7 +74,7 @@ function ApiKeyProviderCard({
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-[rgba(14,22,48,0.75)]"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/[0.12] bg-white/[0.045]"
               style={iconBgStyle}
             >
               <ProviderIcon
@@ -93,7 +93,7 @@ function ApiKeyProviderCard({
               <h3 className="truncate text-sm font-semibold text-sky-50 transition-colors group-hover:text-sky-300">
                 {provider.name}
               </h3>
-              <span className="rounded border border-white/[0.10] bg-[rgba(14,22,48,0.75)] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              <span className="rounded border border-white/[0.10] bg-white/[0.045] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
                 {authTagLabel}
               </span>
               {isCompatible && (
@@ -153,7 +153,7 @@ function ApiKeyProviderCard({
     >
       <div
         className={cn(
-          "relative overflow-hidden [touch-action:pan-y] h-full rounded-[20px] border border-white/[0.08] bg-[#16171d] p-4 transition-colors duration-150 cursor-pointer hover:border-white/[0.18] flex flex-col justify-between gap-3",
+          "relative overflow-hidden [touch-action:pan-y] h-full rounded-2xl glass-surface glass-surface-interactive p-4 cursor-pointer flex flex-col justify-between gap-3",
           isHealthyConnected && "border-l-2 border-l-emerald-500/60",
           hasErrorOnly && "border-l-2 border-l-rose-500/60",
           allDisabled && "opacity-60"
@@ -163,7 +163,7 @@ function ApiKeyProviderCard({
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <div
-              className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-[rgba(14,22,48,0.75)]"
+              className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.045]"
               style={iconBgStyle}
             >
               <ProviderIcon
@@ -235,7 +235,7 @@ function ApiKeyProviderCard({
         </div>
 
         <div className="mt-auto flex items-center justify-between border-t border-white/[0.08] pt-2.5 text-[11px] text-slate-400">
-          <span className="rounded-md border border-white/[0.10] bg-[rgba(14,22,48,0.75)] px-2 py-0.5 font-mono text-[10px] text-slate-300">
+          <span className="rounded-md border border-white/[0.10] bg-white/[0.045] px-2 py-0.5 font-mono text-[10px] text-slate-300">
             {authTagLabel}
           </span>
           <span className="inline-flex items-center gap-0.5 text-slate-400 transition-colors group-hover:text-sky-300">

@@ -48,10 +48,10 @@ function subscribeCollapse(listener) {
 
 const NODE_STATUS_STYLES = {
   live: {
-    border: "border-emerald-500/45 shadow-[0_0_20px_rgba(16,185,129,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]",
-    highlightBorder: "border-emerald-400/80 ring-1 ring-emerald-400/45 shadow-[0_0_26px_rgba(16,185,129,0.28)]",
+    border: "border-emerald-500/45 shadow-[0_0_20px_rgba(139,92,246,0.14),inset_0_1px_0_rgba(255,255,255,0.08)]",
+    highlightBorder: "border-emerald-400/80 ring-1 ring-emerald-400/45 shadow-[0_0_26px_rgba(139,92,246,0.28)]",
     iconBox: "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-    dot: "bg-emerald-500 shadow-[0_0_7px_rgba(16,185,129,0.85)]",
+    dot: "bg-emerald-500 shadow-[0_0_7px_rgba(139,92,246,0.85)]",
     badge: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
   },
   standby: {
@@ -92,7 +92,7 @@ const NODE_STATUS_STYLES = {
 };
 
 const BEAM_COLORS = {
-  emerald: { primary: "#10B981", secondary: "#34D399" },
+  emerald: { primary: "#8b5cf6", secondary: "#a855f7" },
   cyan: { primary: "#6374FF", secondary: "#8195FB" },
   amber: { primary: "#F59E0B", secondary: "#FBBF24" },
   rose: { primary: "#F43F5E", secondary: "#FB7185" },
@@ -100,7 +100,7 @@ const BEAM_COLORS = {
 };
 
 const DECK_DOT_MAP = {
-  emerald: "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]",
+  emerald: "bg-emerald-500 shadow-[0_0_8px_rgba(139,92,246,0.85)]",
   cyan: "bg-brand-500 shadow-[0_0_8px_rgba(99,116,255,0.8)]",
   amber: "bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.85)]",
   rose: "bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.85)]",
