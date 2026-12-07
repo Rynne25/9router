@@ -375,10 +375,11 @@ function buildCliPackage() {
       }
     }
   }
+  const keepSqlFiles = new Set(["sql-wasm.js", "sql-wasm.wasm"]);
   for (const sqlDistDir of sqlDistDirs) {
     if (fs.existsSync(sqlDistDir)) {
       for (const file of fs.readdirSync(sqlDistDir)) {
-        if (file.includes("debug") || file.endsWith(".zip")) {
+        if (!keepSqlFiles.has(file)) {
           try {
             fs.rmSync(path.join(sqlDistDir, file), { force: true });
           } catch {}
@@ -386,7 +387,7 @@ function buildCliPackage() {
       }
     }
   }
-  console.log("✅ Stripped sql.js debug/zip and traced better-sqlite3");
+  console.log("✅ Stripped unused sql.js variants and traced better-sqlite3");
   console.log("");
 
   // Step 4: Copy static files
@@ -473,7 +474,7 @@ function buildCliPackage() {
       const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         pruneMapsRecursive(fullPath);
-      } else if (entry.name.endsWith(".map")) {
+      } else if (entry.name.endsWith(".map") || entry.name.endsWith(".nft.json")) {
         try {
           prunedBytes += fs.statSync(fullPath).size;
           fs.rmSync(fullPath, { force: true });
@@ -489,7 +490,7 @@ function buildCliPackage() {
     "HD_CAI_DAT_VA_CAP_NHAT.md", "9ROUTER_HANDBOOK.md", "AGENTS.md", "CLAUDE.md",
     "captain-definition", "docker-compose.yml", "Dockerfile",
     "eslint.config.mjs", "jsconfig.json", "postcss.config.mjs", "start.sh",
-    "skills", "images",
+    "package-lock.json", "cli", "scripts", "dist", "skills", "images",
   ];
   for (const name of nonRuntimeEntries) {
     const target = path.join(cliAppDir, name);

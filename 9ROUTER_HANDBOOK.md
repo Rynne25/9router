@@ -216,3 +216,40 @@ Trong đợt vệ sinh repo ngày 29/11/2026:
   - Backend/OAuth/RTK legacy thừa: `src/lib/oauth/utils/banner.js`, `open-sse/handlers/responsesHandler.js`, `open-sse/rtk/registry.js`, `open-sse/services/compact.js`, `open-sse/utils/claudeToolTypeSelfCheck.mjs`.
   - Script dev ad-hoc cũ: `scripts/benchmark-latency.js`, `scripts/test-combo-autoswitch.mjs`.
 - **Quy tắc chống phình bundle CLI:** Mọi tài liệu `.md` hướng dẫn mới đặt ở root cần được liệt kê trong `nonRuntimeEntries` của `cli/scripts/build-cli.js` (hiện đã gồm `9ROUTER_HANDBOOK.md`, `AGENTS.md`, `CLAUDE.md`, `HD_CAI_DAT_VA_CAP_NHAT.md`, `README.md`, `CHANGELOG.md`, `DOCKER.md`) và khớp mẫu bỏ qua của `NON_RUNTIME_REGEX` trong `scripts/fast-deploy-classifier.mjs`.
+
+---
+
+## Phần 5 — Nhật Ký Lỗi Tái Phạm & Quy Tắc Bắt Buộc Để Không Mắc Lại
+
+Mục này ghi lại các sự cố thực tế đã từng gặp để Agent và Operator **tránh lặp lại hoàn toàn**:
+
+### 5.1 Vỡ giao diện HTTP `500` / `ChunkLoadError` sau khi deploy live (`:20128`)
+- **Sai lầm đã gặp:** Đồng bộ `cli/app` vào `%APPDATA%\npm\node_modules\9router\app` bằng `-SkipServiceRestart` hoặc mở `Start-Process` nền (bị Windows Job Object ngắt khi tool exit), khiến tiến trình Node `:20128` cũ vẫn sống với manifest cũ trong RAM và trả về `<link>`/`<script>` tới chunk CSS/JS cũ đã bị xóa -> trang trắng trơn không CSS (`500`).
+- **Cách làm đúng bắt buộc:**
+  1. Luôn để `scripts/fast-deploy.ps1` restart `:20128` trực tiếp, hoặc trong updater (`scripts/install-9router.ps1`, `src/lib/updater/updater.js`) phải xóa `app/.next-cli-build/static` và `app/.next-cli-build/server` ngay trước khi giải nén `tar -xzf`.
+  2. Sau khi deploy, kiểm tra `Get-NetTCPConnection -LocalPort 20128 -State Listen` để xác nhận **PID mới** đã lên và mở browser kiểm tra `200 OK` cho `/_next/static/chunks/*.css` + `*.js`.
+
+### 5.2 Mất model `[9Router]` hoặc model AIStudio2API trong app Antigravity (`lúc có lúc không`)
+- **Sai lầm đã gặp:** Đặt guard `isAutoFailSafeEnabled()` chặn trước `isFetchAvailableModelsRequest` / `isCountTokensRequest` trong `src/mitm/server.js`, để nguyên header `if-none-match`/`if-modified-since` hoặc `accept-encoding: zstd` khiến upstream trả `304`/payload không giải mã được, hoặc đọc `custom-models.json` rỗng mà không fallback về danh sách mặc định.
+- **Cách làm đúng bắt buộc:**
+  1. Giữ intercept `:fetchAvailableModels` và `:countTokens` **nằm trên** block fail-safe của `src/mitm/server.js`; luôn strip `if-none-match`, `if-modified-since` và ép `accept-encoding: gzip, br`.
+  2. Khi cập nhật model mặc định (`antigravityCatalog.js`, `open-sse/providers/registry/aistudio2api.js`), phải inject vào **tất cả** `agentModelSorts[].groups[0]`, giữ fallback `DEFAULT_ANTIGRAVITY_9ROUTER_MODELS` trong `dbReader.js` / `mitmAliasCache.js`, đồng bộ `cli/app/src/mitm/*.js` sang `%APPDATA%\9router\runtime\mitm\`, và **khởi động lại MITM `:443`**.
+
+### 5.3 Đóng gói `.tgz` bị phình dung lượng & cập nhật chậm trên Windows
+- **Sai lầm đã gặp:** Để file `.zip` (installer cũ) ở thư mục gốc repo mà `next.config.mjs` chỉ chặn `./*.tgz`, giữ nguyên 248 file `.nft.json` (`39.1 MB`), giữ biến thể `sql.js` không dùng (`asm`, `worker`, `inline`, `browser` — 2 bản trùng `14.76 MB`), dùng `fs`/`spawn` động không gắn `/*turbopackIgnore: true*/`, và chạy `npm i -g` giải nén hàng nghìn file qua Node.js stream.
+- **Cách làm đúng bắt buộc:**
+  1. Không để file `.zip`/`.tgz` tạm ở thư mục gốc trước khi build; kiểm tra `next.config.mjs` (`outputFileTracingExcludes`) chặn cả `./*.zip` và `./*.tgz`.
+  2. Dùng `/*turbopackIgnore: true*/` cho `fs.existsSync`/`spawn` đường dẫn ngoài repo trong `open-sse/` để Turbopack không trace toàn bộ repo.
+  3. Phát hành GitHub Release qua `npm --prefix cli run pack:cli` luôn đẩy đủ **3 asset**: `9router-<version>.tgz`, `9router.tgz`, và `9router-patch.tgz` (gói delta bỏ `node_modules` từ `cli/scripts/pack-patch.js` để `install-9router.ps1` / `updater.js` giải nén nhanh qua `tar -xzf` khi `.fast-build-deps.sha256` không đổi).
+
+### 5.4 Lỗi chạy Vitest & ESLint sai ngữ cảnh
+- **Sai lầm đã gặp:** Chạy `npx vitest run` trực tiếp không truyền `--config tests/vitest.config.js` (mất alias `@/` và `open-sse/`), hoặc chạy `npm --prefix tests test` trên máy có `vitest` lệch giữa root và `tests/`, hoặc chạy `npm run lint` toàn cục rồi nhầm lỗi pre-existing của upstream.
+- **Cách làm đúng bắt buộc:**
+  - Test từ root bằng: `npx vitest run --config tests/vitest.config.js --maxWorkers=2 tests/unit/<file>.test.js`
+  - Lint riêng file đã sửa bằng: `npx eslint <file1> <file2> ...`
+
+### 5.5 AI Watchdog báo lỗi giả & Lệch giao diện Smoked Frosted Glass
+- **Sai lầm đã gặp:** Dùng `getRecentLogs()` (chuỗi log text thô) làm nguồn dữ liệu cho `collector.js`, truyền lẫn `since` và `sinceMs` vào `errorEventsRepo.js`, vẽ histogram không downsample làm tràn cột ngang, hoặc chừa background đen đặc (`bg-black/25`) / viền xanh neon (`#3be398`) / viền focus đôi trên Sidebar.
+- **Cách làm đúng bắt buộc:**
+  - Mọi thay đổi ở `src/lib/watchdog/` phải vượt qua `tests/unit/watchdog-system.test.js` và xóa báo cáo giả cũ bằng `DELETE /api/watchdog/reports` nếu cần.
+  - Mọi UI mới tuân thủ bảng màu Smoked Frosted Glass (`--glass-well-bg`, Dusk Violet `#8b5cf6`, Slate Indigo `#6366f1`, không xanh lá chói), giới hạn cột biểu đồ (`MAX_BARCODE_BINS = 56` + `overflow-hidden min-w-0`), và luôn xác minh render thực tế trên `http://localhost:20128` bằng browser subagent (kiểm tra `0` console error và `HTTP 200` mọi asset).

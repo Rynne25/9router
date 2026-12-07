@@ -15,8 +15,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Primary Handbook (read first for repo map, Fast Deploy & pitfalls):** `9ROUTER_HANDBOOK.md`
 - **LLM Proxy Engine (`open-sse/`) guide:** `open-sse/AGENTS.md`
 - **Architecture & refactor notes:** `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/refactor-blueprint.md`
-- **Tests:** Run `npm --prefix tests test -- --maxWorkers=2 unit/<file>.test.js` (uses `tests/vitest.config.js` with `@/` and `open-sse/` aliases; avoid bare `npx vitest run` at repo root).
+- **Tests:** Run `npx vitest run --config tests/vitest.config.js --maxWorkers=2 tests/unit/<file>.test.js` (uses `tests/vitest.config.js` with `@/` and `open-sse/` aliases; avoid bare `npx vitest run` without `--config`).
 - **Lint:** Global `npm run lint` contains pre-existing upstream findings — run `npx eslint <changed-files>` on modified files.
+- **Anti-Regression Rules:** Read Section 5 of `9ROUTER_HANDBOOK.md` before modifying MITM (`src/mitm/`), Watchdog (`src/lib/watchdog/`), Packaging (`cli/scripts/build-cli.js`, `next.config.mjs`), or Updater (`scripts/install-9router.ps1`, `src/lib/updater/`).
+- **GitHub Releases (`pack:cli`):** `npm --prefix cli run pack:cli` builds `9router-<ver>.tgz` and `9router-patch.tgz` (delta update without `node_modules`); always upload `9router-<ver>.tgz`, `9router.tgz`, and `9router-patch.tgz` to GitHub Releases.
 - **Fast Deploy loop (`:20128`):**
   1. Edit code -> verify with targeted unit tests & `npx eslint <changed-files>`.
   2. Deploy immediately:

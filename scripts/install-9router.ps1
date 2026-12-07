@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   9Router 1-Click Self-Diagnosing & Self-Healing Installer for Windows.
@@ -141,6 +141,59 @@ function Resolve-ReleaseTarballUrl {
 
 function Download-And-Install([string[]]$CandidateUrls) {
   Write-Step "4/5 Tai ve va cai dat 9Router..."
+
+  $npmGlobalRoot = (& npm.cmd root -g 2>$null | Out-String).Trim()
+  $existingPkgDir = if ($npmGlobalRoot) { Join-Path $npmGlobalRoot "9router" } else { $null }
+  $tarCmd = Get-Command tar.exe -ErrorAction SilentlyContinue
+  $oldDepsFile = if ($existingPkgDir) { Join-Path $existingPkgDir "app\.fast-build-deps.sha256" } else { $null }
+
+  # Ultra-fast Delta Patch path (~3-5s, skips node_modules when dependencies are unchanged)
+  if ($existingPkgDir -and $tarCmd -and $oldDepsFile -and (Test-Path $oldDepsFile) -and (Test-Path (Join-Path $existingPkgDir "app\node_modules")) -and (Test-Path (Join-Path $existingPkgDir "node_modules")) -and (Test-Path (Join-Path $existingPkgDir "cli.js"))) {
+    $oldDepsHash = (Get-Content $oldDepsFile -Raw -ErrorAction SilentlyContinue).Trim()
+    if ($oldDepsHash) {
+      $patchUrl = $null
+      foreach ($u in $CandidateUrls) {
+        if ($u -match "^(https://.*/)[^/]+\.tgz$") {
+          $patchUrl = $Matches[1] + "9router-patch.tgz"
+          break
+        }
+      }
+      if ($patchUrl) {
+        $patchTmp = Join-Path $env:TEMP ("9router-patch-" + [Guid]::NewGuid().ToString("N").Substring(0, 8) + ".tgz")
+        try {
+          Write-Host "  Dang kiem tra goi cap nhat sieu nhanh (delta patch): $patchUrl" -ForegroundColor Gray
+          Invoke-WebRequest -Uri $patchUrl -OutFile $patchTmp -UseBasicParsing -MaximumRedirection 5 -TimeoutSec 60
+          if ((Test-Path $patchTmp) -and ((Get-Item $patchTmp).Length -gt 100000)) {
+            $patchBytes = [System.IO.File]::ReadAllBytes($patchTmp)
+            if ($patchBytes.Length -ge 2 -and $patchBytes[0] -eq 0x1F -and $patchBytes[1] -eq 0x8B) {
+              $newDepsHash = (& tar.exe -xOzf $patchTmp "package/app/.fast-build-deps.sha256" 2>$null | Out-String).Trim()
+              if ($newDepsHash -and ($newDepsHash -eq $oldDepsHash)) {
+                Write-Ok ("Tai delta patch thanh cong (" + [Math]::Round($patchBytes.Length / 1MB, 2) + " MB) — dependencies khong doi, cap nhat sieu nhanh...")
+                Remove-Item (Join-Path $existingPkgDir "app\.next-cli-build\static") -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item (Join-Path $existingPkgDir "app\.next-cli-build\server") -Recurse -Force -ErrorAction SilentlyContinue
+                & tar.exe -xzf $patchTmp -C $existingPkgDir --strip-components=1 2>$null
+                if ($LASTEXITCODE -eq 0) {
+                  $postInstall = Join-Path $existingPkgDir "hooks\postinstall.js"
+                  if (Test-Path $postInstall) {
+                    & node $postInstall
+                  }
+                  Write-Ok "Cap nhat delta patch hoan tat!"
+                  return
+                }
+              } else {
+                Write-Info "Dependencies co thay doi — chuyen sang tai goi day du..."
+              }
+            }
+          }
+        } catch {
+          Write-Info "Khong dung duoc delta patch ($($_.Exception.Message)), chuyen sang tai goi day du..."
+        } finally {
+          if (Test-Path $patchTmp) { Remove-Item $patchTmp -Force -ErrorAction SilentlyContinue }
+        }
+      }
+    }
+  }
+
   $tmpFile = Join-Path $env:TEMP ("9router-install-" + [Guid]::NewGuid().ToString("N").Substring(0, 8) + ".tgz")
   $downloaded = $false
 
@@ -168,11 +221,10 @@ function Download-And-Install([string[]]$CandidateUrls) {
 
   try {
     $fastInstalled = $false
-    $npmGlobalRoot = (& npm.cmd root -g 2>$null | Out-String).Trim()
-    $existingPkgDir = if ($npmGlobalRoot) { Join-Path $npmGlobalRoot "9router" } else { $null }
-    $tarCmd = Get-Command tar.exe -ErrorAction SilentlyContinue
     if ($existingPkgDir -and $tarCmd -and (Test-Path (Join-Path $existingPkgDir "node_modules")) -and (Test-Path (Join-Path $existingPkgDir "cli.js"))) {
       Write-Info "Dang cap nhat nhanh tai cho (tar fast-path)..."
+      Remove-Item (Join-Path $existingPkgDir "app\.next-cli-build\static") -Recurse -Force -ErrorAction SilentlyContinue
+      Remove-Item (Join-Path $existingPkgDir "app\.next-cli-build\server") -Recurse -Force -ErrorAction SilentlyContinue
       & tar.exe -xzf $tmpFile -C $existingPkgDir --strip-components=1 2>$null
       if ($LASTEXITCODE -eq 0) {
         $postInstall = Join-Path $existingPkgDir "hooks\postinstall.js"

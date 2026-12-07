@@ -196,6 +196,64 @@ function resolveGlobalPkgDir() {
   return null;
 }
 
+function cleanStaleNextBuild(pkgDir) {
+  for (const sub of ["static", "server"]) {
+    const dir = path.join(pkgDir, "app", ".next-cli-build", sub);
+    try {
+      if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true });
+    } catch {}
+  }
+}
+
+async function tryDeltaPatchUpdate(tarballUrl, pkgDir) {
+  const oldDepsPath = path.join(pkgDir, "app", ".fast-build-deps.sha256");
+  const appNmPath = path.join(pkgDir, "app", "node_modules");
+  if (!fs.existsSync(oldDepsPath) || !fs.existsSync(appNmPath)) return false;
+
+  const oldDepsHash = fs.readFileSync(oldDepsPath, "utf8").trim();
+  if (!oldDepsHash) return false;
+
+  const patchUrl = tarballUrl.replace(/\/[^/]+\.tgz(\?.*)?$/i, "/9router-patch.tgz$1");
+  if (patchUrl === tarballUrl) return false;
+
+  const tmpFile = path.join(os.tmpdir(), `9router-patch-${Date.now()}.tgz`);
+  try {
+    pushLog(`[updater] checking delta patch: ${patchUrl}`);
+    const res = await fetch(patchUrl, { redirect: "follow" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.writeFileSync(tmpFile, buf);
+
+    const newDepsHash = execSync(`tar -xOzf "${tmpFile}" package/app/.fast-build-deps.sha256`, {
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 15000,
+    }).trim();
+
+    if (!newDepsHash || newDepsHash !== oldDepsHash) {
+      pushLog(`[updater] dependencies changed — switching to full tarball`);
+      return false;
+    }
+
+    pushLog(`[updater] delta patch extracting (${(buf.length / 1048576).toFixed(1)} MB) via tar...`);
+    cleanStaleNextBuild(pkgDir);
+    execSync(`tar -xzf "${tmpFile}" -C "${pkgDir}" --strip-components=1`, {
+      windowsHide: true,
+      timeout: 60000,
+    });
+    const postInstall = path.join(pkgDir, "hooks", "postinstall.js");
+    if (fs.existsSync(postInstall)) {
+      execSync(`node "${postInstall}"`, { cwd: pkgDir, windowsHide: true, timeout: 30000 });
+    }
+    return true;
+  } catch (e) {
+    pushLog(`[updater] delta patch skipped (${e.message})`);
+    return false;
+  } finally {
+    try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}
+  }
+}
+
 async function tryFastTarballUpdate(tarballUrl, pkgDir) {
   const tmpFile = path.join(os.tmpdir(), `9router-update-${Date.now()}.tgz`);
   try {
@@ -205,6 +263,7 @@ async function tryFastTarballUpdate(tarballUrl, pkgDir) {
     const buf = Buffer.from(await res.arrayBuffer());
     fs.writeFileSync(tmpFile, buf);
     pushLog(`[updater] fast-path extracting (${(buf.length / 1048576).toFixed(1)} MB) via tar...`);
+    cleanStaleNextBuild(pkgDir);
     execSync(`tar -xzf "${tmpFile}" -C "${pkgDir}" --strip-components=1`, {
       windowsHide: true,
       timeout: 60000,
@@ -229,6 +288,10 @@ async function runInstall() {
   if (/^https?:\/\/.*\.tgz(\?.*)?$/i.test(packageName)) {
     const pkgDir = resolveGlobalPkgDir();
     if (pkgDir) {
+      if (await tryDeltaPatchUpdate(packageName, pkgDir)) {
+        finalize(true, 0, null);
+        return;
+      }
       const ok = await tryFastTarballUpdate(packageName, pkgDir);
       if (ok) {
         finalize(true, 0, null);
