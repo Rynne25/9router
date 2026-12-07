@@ -182,14 +182,66 @@ function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
 
-function runInstall() {
+function resolveGlobalPkgDir() {
+  try {
+    const isWin = process.platform === "win32";
+    const npmCmd = isWin ? "npm.cmd" : "npm";
+    const root = execSync(`${npmCmd} root -g`, { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
+    if (!root) return null;
+    const pkgDir = path.join(root, "9router");
+    if (fs.existsSync(path.join(pkgDir, "node_modules")) && fs.existsSync(path.join(pkgDir, "cli.js"))) {
+      return pkgDir;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+async function tryFastTarballUpdate(tarballUrl, pkgDir) {
+  const tmpFile = path.join(os.tmpdir(), `9router-update-${Date.now()}.tgz`);
+  try {
+    pushLog(`[updater] fast-path downloading ${tarballUrl}`);
+    const res = await fetch(tarballUrl, { redirect: "follow" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    fs.writeFileSync(tmpFile, buf);
+    pushLog(`[updater] fast-path extracting (${(buf.length / 1048576).toFixed(1)} MB) via tar...`);
+    execSync(`tar -xzf "${tmpFile}" -C "${pkgDir}" --strip-components=1`, {
+      windowsHide: true,
+      timeout: 60000,
+    });
+    const postInstall = path.join(pkgDir, "hooks", "postinstall.js");
+    if (fs.existsSync(postInstall)) {
+      execSync(`node "${postInstall}"`, { cwd: pkgDir, windowsHide: true, timeout: 30000 });
+    }
+    return true;
+  } catch (e) {
+    pushLog(`[updater] fast-path fallback to npm (${e.message})`);
+    return false;
+  } finally {
+    try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile); } catch {}
+  }
+}
+
+async function runInstall() {
   state.attempt += 1;
   setPhase("installing");
-  pushLog(`[updater] attempt ${state.attempt}/${maxRetries} — npm i -g ${packageName} --prefer-online`);
+
+  if (/^https?:\/\/.*\.tgz(\?.*)?$/i.test(packageName)) {
+    const pkgDir = resolveGlobalPkgDir();
+    if (pkgDir) {
+      const ok = await tryFastTarballUpdate(packageName, pkgDir);
+      if (ok) {
+        finalize(true, 0, null);
+        return;
+      }
+    }
+  }
+
+  pushLog(`[updater] attempt ${state.attempt}/${maxRetries} — npm i -g ${packageName} --prefer-online --no-audit --no-fund`);
 
   const isWin = process.platform === "win32";
   const cmd = isWin ? "npm.cmd" : "npm";
-  const args = ["i", "-g", packageName, "--prefer-online"];
+  const args = ["i", "-g", packageName, "--prefer-online", "--no-audit", "--no-fund", "--loglevel=error"];
 
   const child = spawn(cmd, args, {
     stdio: ["ignore", "pipe", "pipe"],

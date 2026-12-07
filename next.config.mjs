@@ -23,6 +23,8 @@ const nextConfig = {
       "./.git/**/*",
       "./*.tgz",
       "./9router-*.tgz",
+      "./*.zip",
+      "./9router-*.zip",
       "./cli/**",
       "./tests/**",
       "./docs/**",

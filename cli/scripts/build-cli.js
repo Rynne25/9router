@@ -497,6 +497,13 @@ function buildCliPackage() {
       try { fs.rmSync(target, { recursive: true, force: true }); } catch {}
     }
   }
+  try {
+    for (const entry of fs.readdirSync(cliAppDir)) {
+      if (entry.endsWith(".zip") || entry.endsWith(".tgz")) {
+        fs.rmSync(path.join(cliAppDir, entry), { force: true });
+      }
+    }
+  } catch {}
   console.log(`✅ Pruned ${prunedMapCount} .map files (~${(prunedBytes / 1048576).toFixed(1)} MB saved) + non-runtime docs\n`);
 
   console.log("✨ CLI package build completed!");

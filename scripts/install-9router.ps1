@@ -167,9 +167,30 @@ function Download-And-Install([string[]]$CandidateUrls) {
   }
 
   try {
-    & npm.cmd install -g $tmpFile --no-audit --no-fund --force
-    if ($LASTEXITCODE -ne 0) {
-      throw "npm install tra ve ma loi $LASTEXITCODE"
+    $fastInstalled = $false
+    $npmGlobalRoot = (& npm.cmd root -g 2>$null | Out-String).Trim()
+    $existingPkgDir = if ($npmGlobalRoot) { Join-Path $npmGlobalRoot "9router" } else { $null }
+    $tarCmd = Get-Command tar.exe -ErrorAction SilentlyContinue
+    if ($existingPkgDir -and $tarCmd -and (Test-Path (Join-Path $existingPkgDir "node_modules")) -and (Test-Path (Join-Path $existingPkgDir "cli.js"))) {
+      Write-Info "Dang cap nhat nhanh tai cho (tar fast-path)..."
+      & tar.exe -xzf $tmpFile -C $existingPkgDir --strip-components=1 2>$null
+      if ($LASTEXITCODE -eq 0) {
+        $postInstall = Join-Path $existingPkgDir "hooks\postinstall.js"
+        if (Test-Path $postInstall) {
+          & node $postInstall
+        }
+        $fastInstalled = $true
+        Write-Ok "Cap nhat nhanh hoan tat!"
+      } else {
+        Write-Warn "Tar fast-path khong kha dung, chuyen sang npm install..."
+      }
+    }
+
+    if (-not $fastInstalled) {
+      & npm.cmd install -g $tmpFile --no-audit --no-fund --force
+      if ($LASTEXITCODE -ne 0) {
+        throw "npm install tra ve ma loi $LASTEXITCODE"
+      }
     }
   } finally {
     if (Test-Path $tmpFile) { Remove-Item $tmpFile -Force -ErrorAction SilentlyContinue }
