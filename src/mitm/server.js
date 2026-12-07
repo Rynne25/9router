@@ -1083,6 +1083,12 @@ function handleSocketOrTlsError(e, socket) {
   }
 }
 
+const activeClientSessions = new Set();
+server.on("session", (session) => {
+  activeClientSessions.add(session);
+  session.once("close", () => activeClientSessions.delete(session));
+});
+
 server.on("clientError", handleSocketOrTlsError);
 server.on("tlsClientError", handleSocketOrTlsError);
 server.on("sessionError", (e) => {
@@ -1143,12 +1149,26 @@ shutdown = (reason = "signal", { drainPassthrough = false, keepHosts = false } =
   try { fs.unlinkSync(PID_FILE); } catch { /* ignore */ }
   try { fs.unlinkSync(TOKEN_FILE); } catch { /* ignore */ }
 
+  const closeClientSessionsGracefully = () => {
+    for (const session of activeClientSessions) {
+      try {
+        if (!session.destroyed) {
+          session.goaway(http2.constants.NGHTTP2_NO_ERROR);
+          session.close();
+        }
+      } catch {}
+    }
+    activeClientSessions.clear();
+  };
+
   const finalizeExit = () => {
+    closeClientSessionsGracefully();
     try { h2Pool.closeAll(); } catch {}
     process.exit(0);
   };
 
   const beginShutdownDrain = () => {
+    closeClientSessionsGracefully();
     if (drainPassthrough && activePassthroughCount > 0) {
       log(`⏳ [Fail-Safe] Draining ${activePassthroughCount} active passthrough stream(s) (max ${DRAIN_TIMEOUT_MS / 1000}s)...`);
       const drainCap = setTimeout(finalizeExit, DRAIN_TIMEOUT_MS);

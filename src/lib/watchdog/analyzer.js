@@ -109,7 +109,7 @@ function extractTextFromCompletion(data) {
  * Direct call to local AIStudio2API service — bypasses 9Router's /api/v1/* pipeline
  * so Watchdog calls never pollute request logs or trigger self-monitoring loops.
  */
-async function callAIStudio2ApiChat({ modelId, thinkingLevel, messages, maxTokens = 2048, timeoutMs = 45000 }) {
+async function callAIStudio2ApiChat({ modelId, thinkingLevel, messages, maxTokens = 2048, timeoutMs = 15000 }) {
   const payload = {
     model: modelId,
     messages,
@@ -273,6 +273,20 @@ function buildTelemetryPromptPayload(snapshot, detection, trigger) {
   ).slice(0, 28000);
 }
 
+function isAIStudio2ApiUnderOverloadStorm(snapshot) {
+  const recentErrors = Array.isArray(snapshot?.requests?.recentErrors) ? snapshot.requests.recentErrors : [];
+  let stormHits = 0;
+  for (const err of recentErrors) {
+    if (String(err?.provider || "").toLowerCase() !== "aistudio2api") continue;
+    const st = Number(err?.status || 0);
+    if (st === 503 || st === 529 || st === 429) {
+      stormHits += 1;
+      if (stormHits >= 5) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Run AI analysis with primary AIStudio2API model -> optional fallback model -> deterministic rule-based fallback.
  */
@@ -289,33 +303,42 @@ export async function analyzeWithWatchdogAI(snapshot, detection, config = {}, { 
 
   const errors = [];
 
-  // 1. Try primary model (AIStudio2API direct by default)
-  try {
-    const raw = primarySpec.isAIStudio2Api
-      ? await callAIStudio2ApiChat({
-          modelId: primarySpec.modelId,
-          thinkingLevel: primarySpec.thinkingLevel,
-          messages,
-        })
-      : await callLocalRouterChat({
-          modelValue: primarySpec.rawValue,
-          messages,
-        });
+  // 1. Try primary model (AIStudio2API direct by default).
+  // Skip hammering AIStudio2API when AIStudio2API itself is actively in a 503/429 storm
+  // so Watchdog never steals satellite slots or stalls for 45-75s during upstream spikes.
+  const skipPrimaryDueToStorm =
+    trigger !== "manual" && primarySpec.isAIStudio2Api && isAIStudio2ApiUnderOverloadStorm(snapshot);
 
-    const parsed = extractJsonObject(raw);
-    if (!parsed || typeof parsed !== "object") {
-      throw new Error("Phản hồi từ AI không phải JSON hợp lệ");
+  if (skipPrimaryDueToStorm) {
+    errors.push(`Primary(${primarySpec.modelId}): bỏ qua tạm thời do AIStudio2API đang có bão 503/429`);
+  } else {
+    try {
+      const raw = primarySpec.isAIStudio2Api
+        ? await callAIStudio2ApiChat({
+            modelId: primarySpec.modelId,
+            thinkingLevel: primarySpec.thinkingLevel,
+            messages,
+          })
+        : await callLocalRouterChat({
+            modelValue: primarySpec.rawValue,
+            messages,
+          });
+
+      const parsed = extractJsonObject(raw);
+      if (!parsed || typeof parsed !== "object") {
+        throw new Error("Phản hồi từ AI không phải JSON hợp lệ");
+      }
+      return sanitizeParsedReport(parsed, snapshot, detection, {
+        trigger,
+        engine: primarySpec.isAIStudio2Api ? "aistudio2api" : "custom-model",
+        modelUsed: primarySpec.isAIStudio2Api
+          ? `aistudio2api/${primarySpec.modelId}`
+          : primarySpec.rawValue,
+        durationMs: Date.now() - startedAt,
+      });
+    } catch (err) {
+      errors.push(`Primary(${primarySpec.modelId}): ${err?.message || String(err)}`);
     }
-    return sanitizeParsedReport(parsed, snapshot, detection, {
-      trigger,
-      engine: primarySpec.isAIStudio2Api ? "aistudio2api" : "custom-model",
-      modelUsed: primarySpec.isAIStudio2Api
-        ? `aistudio2api/${primarySpec.modelId}`
-        : primarySpec.rawValue,
-      durationMs: Date.now() - startedAt,
-    });
-  } catch (err) {
-    errors.push(`Primary(${primarySpec.modelId}): ${err?.message || String(err)}`);
   }
 
   // 2. Try optional fallback model if configured

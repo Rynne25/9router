@@ -223,6 +223,26 @@ if (-not $SkipServiceRestart) {
     }
 
     if ($shouldRestartMitm) {
+        # Try graceful HTTP/2 GOAWAY shutdown first (preserves hosts & lets Antigravity auto-reconnect cleanly)
+        $tokenFile = Join-Path $TargetAppData "9router\mitm\.mitm.token"
+        if (Test-Path $tokenFile) {
+            try {
+                $mitmToken = (Get-Content $tokenFile -Raw -ErrorAction SilentlyContinue).Trim()
+                if ($mitmToken) {
+                    $prevCb = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
+                    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+                    try {
+                        $null = Invoke-WebRequest -Uri "https://127.0.0.1:443/_mitm_shutdown" -Method POST -Headers @{
+                            "x-mitm-shutdown-token" = $mitmToken
+                            "x-mitm-keep-hosts"     = "1"
+                        } -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue
+                        Start-Sleep -Milliseconds 350
+                    } catch {} finally {
+                        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $prevCb
+                    }
+                }
+            } catch {}
+        }
         foreach ($mitmPidName in @(".mitm.pid", ".guardian.pid")) {
             $mitmPidFile = Join-Path $TargetAppData "9router\mitm\$mitmPidName"
             if (Test-Path $mitmPidFile) {
@@ -248,7 +268,11 @@ if (-not $SkipServiceRestart) {
         $ErrorActionPreference = "Continue"
         try {
             foreach ($targetPid in $pidsToStop) {
-                $null = & taskkill.exe /F /T /PID $targetPid 2>&1
+                # Only use tree-kill (/T) when MITM restart is requested; otherwise Stop-Process
+                # kills only the :20128 process so child MITM :443 stays alive with zero disconnect!
+                if ($shouldRestartMitm) {
+                    $null = & taskkill.exe /F /T /PID $targetPid 2>&1
+                }
                 Stop-Process -Id $targetPid -Force -ErrorAction SilentlyContinue
             }
         } catch {} finally {
@@ -391,10 +415,10 @@ if (-not $SkipServiceRestart) {
         }
     }
 
-    # Health check
+    # Health check (allow up to 35s for cold Next.js standalone boot)
     $apiOk = $false
     $pollStart = Get-Date
-    while (((Get-Date) - $pollStart).TotalSeconds -lt 15) {
+    while (((Get-Date) - $pollStart).TotalSeconds -lt 35) {
         try {
             $resp = Invoke-WebRequest -Uri "http://127.0.0.1:20128/api/antigravity/plugins" -UseBasicParsing -TimeoutSec 2
             if ($resp.StatusCode -eq 200) {
@@ -402,7 +426,7 @@ if (-not $SkipServiceRestart) {
                 break
             }
         } catch {}
-        Start-Sleep -Milliseconds 250
+        Start-Sleep -Milliseconds 300
     }
 
     $swDowntime.Stop()
@@ -410,14 +434,15 @@ if (-not $SkipServiceRestart) {
 
     if ($apiOk) {
         Write-DeployLog ("[OK] Service truc tuyen tai :20128 (Downtime: {0:N1}s)" -f ($downtimeMs / 1000)) "Green"
-        if ($shouldRestartMitm) {
-            try {
-                $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/api/cli-tools/antigravity-mitm" -UseBasicParsing -TimeoutSec 3
+        try {
+            $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/dashboard" -UseBasicParsing -TimeoutSec 5
+            $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/api/cli-tools/antigravity-mitm" -UseBasicParsing -TimeoutSec 4
+            if ($shouldRestartMitm) {
                 Write-DeployLog "[OK] Da kich hoat dong bo MITM :443 voi bundle moi" "Green"
-            } catch {}
-        }
+            }
+        } catch {}
     } else {
-        Write-DeployLog "[!] Canh bao: Health check chua phan hoi HTTP 200 sau 15s" "Yellow"
+        Write-DeployLog "[!] Canh bao: Health check chua phan hoi HTTP 200 sau 35s" "Yellow"
     }
 }
 

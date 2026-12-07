@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/shared/components";
 import LanguageSwitcher from "@/shared/components/LanguageSwitcher";
@@ -43,7 +44,16 @@ const SETTINGS_SECTIONS = [
   { id: "system", label: "Hệ thống & SQLite", icon: "computer" },
   { id: "routing", label: "Định tuyến & Proxy", icon: "route" },
   { id: "security", label: "Bảo mật & SSO", icon: "shield" },
+  { id: "tools", label: "Công cụ & Tiện ích", icon: "apps" },
   { id: "server", label: "Điều khiển máy chủ", icon: "power_settings_new" },
+];
+
+const EXTRA_TOOL_LINKS = [
+  { href: "/dashboard/endpoint", label: "Endpoint & Key", desc: "Quản lý endpoint API và khóa truy cập", icon: "api" },
+  { href: "/dashboard/cli-tools", label: "Công cụ CLI", desc: "Kết nối Claude Code, Codex, Droid, OpenCode", icon: "terminal" },
+  { href: "/dashboard/proxy-pools", label: "Proxy Pool", desc: "Cấu hình danh sách proxy đầu ra", icon: "lan" },
+  { href: "/dashboard/skills", label: "Kỹ năng Agent", desc: "Quản lý skills và mở rộng cho Agent", icon: "extension" },
+  { href: "/dashboard/media-providers/web", label: "Web & Media", desc: "Tìm kiếm web, tạo ảnh, TTS/STT và video", icon: "travel_explore" },
 ];
 
 export default function ProfilePage() {
@@ -204,6 +214,37 @@ export default function ProfilePage() {
                 ssoConfig={ssoConfig}
               />
             </div>
+          )}
+
+          {activeTab === "tools" && (
+            <section className="glass-panel rounded-2xl p-5 space-y-4">
+              <div>
+                <h2 className="text-sm font-semibold text-text-main">Công cụ &amp; Tiện ích hệ thống</h2>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Các công cụ ít dùng được thu gọn tại đây để thanh điều hướng luôn gọn gàng (hoặc bấm Ctrl+K để mở nhanh).
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {EXTRA_TOOL_LINKS.map((tool) => (
+                  <Link
+                    key={tool.href}
+                    href={tool.href}
+                    className="glass-well rounded-xl p-3.5 flex items-start gap-3 transition-colors hover:border-violet-400/40 group"
+                  >
+                    <div className="size-9 rounded-lg bg-violet-500/12 border border-violet-400/20 flex items-center justify-center shrink-0 text-violet-300">
+                      <span className="material-symbols-outlined text-[18px]">{tool.icon}</span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-semibold text-text-main group-hover:text-violet-300 transition-colors flex items-center justify-between gap-2">
+                        <span>{tool.label}</span>
+                        <span className="material-symbols-outlined text-[14px] text-text-muted group-hover:text-violet-300">arrow_forward</span>
+                      </div>
+                      <p className="text-[11px] text-text-muted mt-0.5 line-clamp-2">{tool.desc}</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
           )}
 
           {activeTab === "server" && (

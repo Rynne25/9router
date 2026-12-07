@@ -42,6 +42,10 @@ import { recordAccountLatency, unpinConnection, unpinConnectionById } from "../s
 // deprecated model ID never cascades through and locks an entire 20+ account pool.
 const MAX_MODEL_UNSUPPORTED_FALLBACKS = 3;
 
+// Cap consecutive 503/529 upstream overload fallbacks per request so a model-wide
+// Google AI Studio / upstream spike never stalls a single request for 30-60s across 14+ accounts.
+const MAX_CONSECUTIVE_OVERLOAD_FALLBACKS = 2;
+
 /**
  * Handle chat completion request
  * Supports: OpenAI, Claude, Gemini, OpenAI Responses API formats
@@ -287,6 +291,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   // Try with available accounts (fallback on errors)
   const excludeConnectionIds = new Set();
   let consecutiveModelUnsupportedCount = 0;
+  let consecutiveOverloadCount = 0;
   let lastError = null;
   let lastStatus = null;
   let lastHeaders = null;
@@ -451,6 +456,16 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       }
     } else {
       consecutiveModelUnsupportedCount = 0;
+    }
+
+    if (shouldFallback && (Number(result.status) === 503 || Number(result.status) === 529)) {
+      consecutiveOverloadCount += 1;
+      if (consecutiveOverloadCount >= MAX_CONSECUTIVE_OVERLOAD_FALLBACKS) {
+        shouldFallback = false;
+        log.warn("FALLBACK", `⛔ ${provider}/${model} overloaded (${result.status}) on ${consecutiveOverloadCount} accounts — stopping cascade`);
+      }
+    } else {
+      consecutiveOverloadCount = 0;
     }
 
     // Persist the failure with its quota metadata. Without this a 429 leaves no

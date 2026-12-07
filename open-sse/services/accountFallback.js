@@ -177,6 +177,24 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
         newBackoffLevel: newLevel,
       };
     }
+
+    // 5. Model-wide 503/529 high-demand overload -> brief 15s model-scoped cooldown
+    // so other healthy models on the same AIStudio2API account remain immediately usable.
+    if (
+      (status === 503 || status === 529) &&
+      lowerError &&
+      (lowerError.includes("high demand") ||
+        lowerError.includes("unavailable") ||
+        lowerError.includes("overloaded"))
+    ) {
+      return {
+        shouldFallback: true,
+        cooldownMs: 15000,
+        newBackoffLevel: backoffLevel,
+        modelScoped: true,
+        classifiedAs: "overloaded",
+      };
+    }
   }
 
   // 1. Text-based rules first (rate limit, quota, credit, provider-specific text)

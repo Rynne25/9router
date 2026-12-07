@@ -57,11 +57,6 @@ const NAV_SECTIONS = [
     id: "system",
     label: "Hệ thống & Công cụ",
     items: [
-      { href: "/dashboard/endpoint", label: "Endpoint & Key", icon: "api" },
-      { href: "/dashboard/cli-tools", label: "Công cụ CLI", icon: "terminal" },
-      { href: "/dashboard/proxy-pools", label: "Proxy Pool", icon: "lan" },
-      { href: "/dashboard/skills", label: "Kỹ năng Agent", icon: "extension" },
-      { href: "/dashboard/media-providers/web", label: "Web & Media", icon: "travel_explore" },
       { href: "/dashboard/console-log", label: "Console", icon: "monitor" },
       { href: "/dashboard/translator", label: "Trình dịch", icon: "translate", requiresTranslator: true },
       { href: "/dashboard/profile", label: "Cài đặt", icon: "settings" },
@@ -140,8 +135,16 @@ function Sidebar({ collapsed = false, onToggleCollapse, onClose }) {
           !effectivePath.startsWith("/dashboard/providers/antigravity"))
       );
     }
-    if (href === "/dashboard/media-providers/web") {
-      return effectivePath.startsWith("/dashboard/media-providers");
+    if (href === "/dashboard/profile") {
+      return (
+        effectivePath === "/dashboard/profile" ||
+        effectivePath.startsWith("/dashboard/profile/") ||
+        effectivePath.startsWith("/dashboard/endpoint") ||
+        effectivePath.startsWith("/dashboard/cli-tools") ||
+        effectivePath.startsWith("/dashboard/proxy-pools") ||
+        effectivePath.startsWith("/dashboard/skills") ||
+        effectivePath.startsWith("/dashboard/media-providers")
+      );
     }
     return effectivePath === href || effectivePath.startsWith(`${href}/`);
   };

@@ -76,8 +76,25 @@ http.createServer = (...args) => {
   const server = origCreate(...rest, wrapped);
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
+let bootWarmupScheduled = false;
+function scheduleBootWarmup(server) {
+  if (bootWarmupScheduled || process.env.VITEST || process.env.NODE_ENV === "test") return;
+  bootWarmupScheduled = true;
+  const addr = server.address();
+  const listenPort = (addr && typeof addr === "object" && addr.port) || Number(process.env.PORT) || 20128;
+  const timer = setTimeout(() => {
+    const req = http.get(
+      { hostname: "127.0.0.1", port: listenPort, path: "/dashboard", timeout: 8000 },
+      (res) => { res.resume(); }
+    );
+    req.on("error", () => {});
+  }, 1500);
+  if (typeof timer.unref === "function") timer.unref();
+}
+
   server.once("listening", () => {
     startBackgroundTokenRefreshFromCustomServer();
+    scheduleBootWarmup(server);
   });
   const origEmit = server.emit;
   // JBR 25 sends h2c upgrades that the HTTP/1.1 server would otherwise close.
