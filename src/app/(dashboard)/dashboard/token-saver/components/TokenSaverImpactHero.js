@@ -245,7 +245,7 @@ function TokenSaverImpactHero({
               ≈ {pagesEquivalent.toLocaleString()} trang
             </span>
             <span className="text-slate-600 select-none">·</span>
-            <span className="text-emerald-200/90 font-medium">
+            <span className="text-violet-200/90 font-medium">
               ~{fmtUsd(estUsdSaved)}
             </span>
             <span className="text-slate-600 select-none">·</span>
@@ -263,7 +263,7 @@ function TokenSaverImpactHero({
         <div className="lg:col-span-7 rounded-xl glass-well p-3.5 sm:p-4 flex flex-col justify-between gap-3 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="size-2 rounded-full bg-emerald-300/80 shrink-0" />
+              <span className="size-2 rounded-full bg-violet-400 shrink-0" />
               <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
                 Phổ nén trực tiếp theo tầng
               </span>
@@ -283,9 +283,9 @@ function TokenSaverImpactHero({
                       type="button"
                       onClick={() => handleSelectPeriod(opt.id)}
                       className={cn(
-                        "px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer",
+                        "px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer",
                         active
-                          ? "bg-[#4f7cff] text-white"
+                          ? "border border-violet-400/32 bg-violet-500/22 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                           : "text-slate-400 hover:text-slate-200 border border-transparent"
                       )}
                     >
@@ -402,7 +402,7 @@ function TokenSaverImpactHero({
       </div>
 
       {/* Band 2: Hairline Control Strip (Smart Presets + Short-Call Skip Inline) */}
-      <div className="border-t border-white/[0.07] bg-black/25 px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+      <div className="border-t border-white/[0.08] bg-white/[0.03] px-4 sm:px-5 py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         {/* Left: 3-Mode Smart Preset Segmented Buttons */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span className="text-xs font-medium text-slate-400 shrink-0">
@@ -424,14 +424,14 @@ function TokenSaverImpactHero({
                   className={cn(
                     "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer select-none",
                     active
-                      ? "bg-[#4f7cff] text-white"
-                      : "text-slate-400 hover:text-slate-200 border border-transparent hover:bg-white/[0.03]"
+                      ? "border border-violet-400/32 bg-violet-500/22 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                      : "text-slate-400 hover:text-slate-200 border border-transparent hover:bg-white/[0.04]"
                   )}
                 >
                   <span
                     className={cn(
                       "material-symbols-outlined text-[15px]",
-                      active ? "text-white" : "text-slate-400"
+                      active ? "text-violet-200" : "text-slate-400"
                     )}
                   >
                     {preset.icon}
@@ -478,8 +478,8 @@ function TokenSaverImpactHero({
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2.5 py-1.5 font-mono text-xs font-semibold text-slate-300 tabular-nums shrink-0">
-            <span className="size-1.5 rounded-full bg-emerald-300/80" />
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-violet-400/24 bg-violet-500/12 px-2.5 py-1.5 font-mono text-xs font-semibold text-violet-100 tabular-nums shrink-0">
+            <span className="size-1.5 rounded-full bg-violet-400" />
             {activeCount}/6 tầng bật
           </span>
         </div>

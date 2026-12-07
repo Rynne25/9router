@@ -20,13 +20,43 @@ const fmtCost = (n) => {
   return `$${val.toFixed(2)}`;
 };
 
+const MAX_BARCODE_BINS = 56;
+
+function downsampleBuckets(rawBuckets, maxBins = MAX_BARCODE_BINS) {
+  if (!Array.isArray(rawBuckets) || rawBuckets.length <= maxBins) {
+    return Array.isArray(rawBuckets) ? rawBuckets : [];
+  }
+  const total = rawBuckets.length;
+  const binSize = total / maxBins;
+  const result = [];
+  for (let i = 0; i < maxBins; i++) {
+    const startIdx = Math.floor(i * binSize);
+    const endIdx = Math.min(total, Math.max(startIdx + 1, Math.floor((i + 1) * binSize)));
+    const slice = rawBuckets.slice(startIdx, endIdx);
+    if (!slice.length) continue;
+    let tokens = 0;
+    let requests = 0;
+    let cost = 0;
+    for (const item of slice) {
+      tokens += Number(item?.tokens) || 0;
+      requests += Number(item?.requests) || 0;
+      cost += Number(item?.cost) || 0;
+    }
+    const firstLbl = slice[0]?.label || "";
+    const lastLbl = slice[slice.length - 1]?.label || "";
+    const label = firstLbl && lastLbl && firstLbl !== lastLbl ? `${firstLbl} – ${lastLbl}` : firstLbl || lastLbl;
+    result.push({ label, tokens, requests, cost });
+  }
+  return result;
+}
+
 function getThermalTone(value, maxVal) {
   if (!value || value <= 0 || !maxVal || maxVal <= 0) {
     return "bg-white/[0.04] border border-white/[0.05]";
   }
   const ratio = value / maxVal;
   if (ratio >= 0.75) {
-    return "bg-gradient-to-t from-cyan-400 to-emerald-400 border border-emerald-300/60 shadow-[0_0_10px_rgba(168,85,247,0.45)]";
+    return "bg-gradient-to-t from-indigo-400 to-violet-400 border border-violet-300/60 shadow-[0_0_10px_rgba(168,85,247,0.42)]";
   }
   if (ratio >= 0.35) {
     return "bg-indigo-500/75 border border-indigo-400/50";
@@ -35,7 +65,8 @@ function getThermalTone(value, maxVal) {
 }
 
 export default function UsageEfficiencyPanel({ chartData = [], stats = null, saverStats = null }) {
-  const buckets = useMemo(() => (Array.isArray(chartData) ? chartData : []), [chartData]);
+  const rawBuckets = useMemo(() => (Array.isArray(chartData) ? chartData : []), [chartData]);
+  const buckets = useMemo(() => downsampleBuckets(rawBuckets, MAX_BARCODE_BINS), [rawBuckets]);
 
   const maxBucketVal = useMemo(() => {
     if (!buckets.length) return 0;
@@ -57,17 +88,17 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
   const avoidedPct = totalBaseline > 0 ? Math.min(100, Math.round((avoidedTokens / totalBaseline) * 100)) : 0;
   const consumedPct = totalBaseline > 0 ? Math.max(0, 100 - avoidedPct) : 0;
 
-  const firstLabel = buckets[0]?.label || "";
-  const midLabel = buckets.length > 2 ? buckets[Math.floor(buckets.length / 2)]?.label || "" : "";
-  const lastLabel = buckets.length > 1 ? buckets[buckets.length - 1]?.label || "" : "";
+  const firstLabel = rawBuckets[0]?.label || "";
+  const midLabel = rawBuckets.length > 2 ? rawBuckets[Math.floor(rawBuckets.length / 2)]?.label || "" : "";
+  const lastLabel = rawBuckets.length > 1 ? rawBuckets[rawBuckets.length - 1]?.label || "" : "";
 
   return (
     <div className="liquid-glass-card flex min-w-0 flex-col gap-5 overflow-hidden rounded-2xl p-4 sm:p-5 lg:grid lg:grid-cols-12 lg:items-center">
       {/* Left/Top: Temporal Intensity Ribbon */}
-      <div className="flex min-w-0 flex-col gap-2.5 lg:col-span-7">
+      <div className="flex min-w-0 flex-col gap-2.5 overflow-hidden lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-cyan-400/30 bg-cyan-400/12 text-cyan-300">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-violet-400/30 bg-violet-500/14 text-violet-200">
               <span className="material-symbols-outlined notranslate text-[15px]" translate="no" suppressHydrationWarning>
                 barcode_reader
               </span>
@@ -91,20 +122,20 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
               Vừa
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="size-2 rounded-xs bg-emerald-400" />
+              <span className="size-2 rounded-xs bg-violet-400" />
               Đỉnh
             </span>
           </div>
         </div>
 
-        <div className="glass-well flex flex-col gap-1.5 rounded-xl p-2.5">
+        <div className="glass-well flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl p-2.5">
           {!buckets.length ? (
             <div className="flex h-10 items-center justify-center text-xs text-slate-500">
               Chưa có dữ liệu cường độ theo khung giờ
             </div>
           ) : (
             <>
-              <div className="flex h-10 w-full items-stretch gap-1" role="img" aria-label="Biểu đồ nhiệt cường độ lưu lượng">
+              <div className="flex h-10 w-full min-w-0 items-stretch gap-[2px] overflow-hidden" role="img" aria-label="Biểu đồ nhiệt cường độ lưu lượng">
                 {buckets.map((b, idx) => {
                   const val = useRequestMetric ? Number(b.requests) || 0 : Number(b.tokens) || 0;
                   const tone = getThermalTone(val, maxBucketVal);
@@ -113,7 +144,7 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
                     <div
                       key={`${b.label || idx}-${idx}`}
                       title={tooltip}
-                      className={`h-10 min-w-[3px] flex-1 rounded-[4px] transition-all duration-200 hover:brightness-125 ${tone}`}
+                      className={`h-10 min-w-0 flex-1 rounded-[3px] transition-all duration-200 hover:brightness-125 ${tone}`}
                     />
                   );
                 })}
@@ -135,7 +166,7 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
       <div className="flex min-w-0 flex-col gap-3 border-t border-white/10 pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/12 text-emerald-300">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-violet-400/30 bg-violet-500/14 text-violet-200">
               <span className="material-symbols-outlined notranslate text-[15px]" translate="no" suppressHydrationWarning>
                 eco
               </span>
@@ -144,7 +175,7 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
               Hiệu quả Tài nguyên & Cache
             </h3>
           </div>
-          <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/12 px-2 py-0.5 font-mono text-[11px] font-bold text-emerald-300 tabular-nums">
+          <span className="shrink-0 rounded-full border border-violet-400/30 bg-violet-500/14 px-2.5 py-0.5 font-mono text-[11px] font-bold text-violet-200 tabular-nums">
             Tối ưu {avoidedPct}%
           </span>
         </div>
@@ -160,7 +191,7 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
           )}
           {avoidedPct > 0 && (
             <div
-              className="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500"
+              className="h-full bg-gradient-to-r from-indigo-400 to-violet-400 transition-all duration-500"
               style={{ width: `${avoidedPct}%` }}
               title={`Đã tránh nhờ Cache + Nén: ${fmtFull(avoidedTokens)} tokens`}
             />
@@ -180,13 +211,13 @@ export default function UsageEfficiencyPanel({ chartData = [], stats = null, sav
 
           <div className="glass-well rounded-xl px-3 py-2">
             <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <span className="size-2 rounded-full bg-emerald-400" />
+              <span className="size-2 rounded-full bg-violet-400" />
               <span>Đã tránh (Cache + Nén)</span>
             </div>
             <div className="mt-1 flex items-baseline gap-1.5 font-mono tabular-nums" title={`Cache: ${fmtFull(cachedTokens)} | Nén: ${fmtFull(compressedTokens)}`}>
-              <span className="text-sm font-bold text-emerald-300">{fmtCompact(avoidedTokens)}</span>
+              <span className="text-sm font-bold text-violet-200">{fmtCompact(avoidedTokens)}</span>
               {compressedTokens > 0 && (
-                <span className="text-[10px] text-cyan-300">
+                <span className="text-[10px] text-indigo-300">
                   ({fmtCompact(compressedTokens)} nén)
                 </span>
               )}

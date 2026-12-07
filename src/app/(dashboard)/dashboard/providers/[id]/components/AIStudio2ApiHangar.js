@@ -836,9 +836,9 @@ export default function AIStudio2ApiHangar({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
           {/* LEFT MASTER COLUMN (8 cols): White Active Pill Tabs + Frosted Glass Table */}
           <div className="md:col-span-8 flex flex-col gap-3 min-w-0">
-            {/* Toolbar: V25 White Active Pill Filter + Compact Search */}
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="inline-flex flex-wrap items-center gap-1 rounded-full bg-black/25 border border-white/[0.08] p-1">
+            {/* Toolbar: Smoked Frosted Glass Pill Filter + Compact Search */}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.10] bg-white/[0.03] p-1">
                 {FILTER_TABS.map((tab) => {
                   const active = activeFilter === tab.key;
                   const count = counts[tab.key] || 0;
@@ -848,17 +848,17 @@ export default function AIStudio2ApiHangar({
                       type="button"
                       onClick={() => setActiveFilter(tab.key)}
                       className={cn(
-                        "flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer",
+                        "flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-medium whitespace-nowrap transition-all cursor-pointer",
                         active
-                          ? "bg-white text-[#181615] shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
-                          : "text-white/65 hover:text-white"
+                          ? "border border-violet-400/32 bg-violet-500/22 text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                          : "border border-transparent text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]"
                       )}
                     >
                       <span>{tab.label}</span>
                       <span
                         className={cn(
-                          "font-mono text-[10px]",
-                          active ? "text-[#181615]/70" : "text-white/40"
+                          "font-mono text-[10px] tabular-nums",
+                          active ? "text-violet-200" : "text-slate-500"
                         )}
                       >
                         {count}
@@ -868,8 +868,8 @@ export default function AIStudio2ApiHangar({
                 })}
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className="relative w-full sm:w-48">
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="relative w-full sm:w-44">
                   <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-white/45 text-[15px]">
                     search
                   </span>

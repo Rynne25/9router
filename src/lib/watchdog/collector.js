@@ -1,5 +1,5 @@
-import { getConsoleLogs, initConsoleLogCapture } from "@/lib/consoleLogBuffer";
-import { getRecentLogs } from "@/lib/usageDb";
+import { getConsoleLogEntries, getConsoleLogs, initConsoleLogCapture } from "@/lib/consoleLogBuffer";
+import { getRecentLogs, getUsageHistory } from "@/lib/usageDb";
 import { getErrorEvents, getErrorSummary } from "@/lib/db/repos/errorEventsRepo.js";
 import { getProviderConnections, getSettings } from "@/lib/localDb";
 import { getAIStudio2ApiConfig } from "@/lib/aistudio2apiClient";
@@ -36,22 +36,114 @@ function parseTimestampMs(value) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
+export function normalizeConsoleEntry(rawEntry, nowMs = Date.now()) {
+  if (!rawEntry) return null;
+  if (typeof rawEntry === "object") {
+    const message = String(rawEntry.message || "").trim();
+    if (!message) return null;
+    return {
+      timestamp: rawEntry.timestamp || new Date(nowMs).toISOString(),
+      level: String(rawEntry.level || "log").toLowerCase(),
+      message,
+    };
+  }
+  if (typeof rawEntry === "string") {
+    const text = rawEntry.trim();
+    if (!text) return null;
+    let level = "log";
+    if (/\[ERROR\]|❌|\bERROR:/i.test(text)) level = "error";
+    else if (/\[WARN(?:ING)?\]|⚠️|\bWARN:/i.test(text)) level = "warn";
+    return {
+      timestamp: new Date(nowMs).toISOString(),
+      level,
+      message: text,
+    };
+  }
+  return null;
+}
+
+export function normalizeRequestLogEntry(rawEntry) {
+  if (!rawEntry) return null;
+  if (typeof rawEntry === "object") {
+    const rawStatus = String(rawEntry.status ?? rawEntry.statusCode ?? "200")
+      .trim()
+      .toLowerCase();
+    const numericStatus = Number(rawStatus);
+    const status = Number.isFinite(numericStatus)
+      ? numericStatus
+      : rawStatus === "error" || rawStatus === "failed"
+        ? 500
+        : 200;
+    return {
+      timestamp: rawEntry.timestamp || rawEntry.createdAt || null,
+      provider: String(rawEntry.provider || "unknown").toLowerCase(),
+      model: rawEntry.model || "unknown",
+      status,
+      duration: Number(rawEntry.duration ?? rawEntry.durationMs ?? rawEntry.latency ?? 0) || 0,
+      error: rawEntry.error || rawEntry.errorMessage || "",
+    };
+  }
+  if (typeof rawEntry === "string") {
+    // Format from usageRepo.getRecentLogs: "DD-MM-YYYY HH:mm:ss | model | PROVIDER | account | sent | received | status"
+    const parts = rawEntry.split("|").map((s) => s.trim());
+    if (parts.length < 7) return null;
+    const [datePart, modelPart, providerPart, , , , statusPart] = parts;
+    const m = /^(\d{2})-(\d{2})-(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/.exec(datePart);
+    let isoTs = null;
+    if (m) {
+      const [, dd, mm, yyyy, hh, min, ss] = m;
+      const dt = new Date(
+        Number(yyyy),
+        Number(mm) - 1,
+        Number(dd),
+        Number(hh),
+        Number(min),
+        Number(ss)
+      );
+      if (!Number.isNaN(dt.getTime())) isoTs = dt.toISOString();
+    }
+    const rawStatus = String(statusPart || "200").toLowerCase();
+    const numericStatus = Number(rawStatus);
+    const status = Number.isFinite(numericStatus)
+      ? numericStatus
+      : rawStatus === "error" || rawStatus === "failed"
+        ? 500
+        : 200;
+    return {
+      timestamp: isoTs,
+      provider: String(providerPart || "unknown").toLowerCase(),
+      model: modelPart || "unknown",
+      status,
+      duration: 0,
+      error: "",
+    };
+  }
+  return null;
+}
+
 function collectConsoleLayer(nowMs) {
   initConsoleLogCapture();
-  const allLogs = getConsoleLogs() || [];
+  const structuredEntries =
+    typeof getConsoleLogEntries === "function" ? getConsoleLogEntries() : [];
+  const rawList =
+    Array.isArray(structuredEntries) && structuredEntries.length > 0
+      ? structuredEntries
+      : getConsoleLogs() || [];
   const sinceMs = nowMs - WINDOW_MS;
   const recentErrors = [];
   const recentWarns = [];
   const repeatedMap = new Map();
 
-  for (const entry of allLogs) {
-    const msg = String(entry?.message || "");
+  for (const rawEntry of rawList) {
+    const entry = normalizeConsoleEntry(rawEntry, nowMs);
+    if (!entry) continue;
+    const msg = String(entry.message || "");
     // Never inspect Watchdog's own log lines to eliminate self-triggering feedback loops.
     if (msg.includes("[Watchdog]")) continue;
-    const ts = parseTimestampMs(entry?.timestamp);
+    const ts = parseTimestampMs(entry.timestamp);
     if (ts && ts < sinceMs) continue;
 
-    const level = String(entry?.level || "").toLowerCase();
+    const level = String(entry.level || "").toLowerCase();
     if (level === "error" || level === "warn") {
       const normalized = truncateText(msg, 260);
       const item = {
@@ -86,16 +178,30 @@ function collectConsoleLayer(nowMs) {
 
 async function collectRequestLayer(nowMs) {
   const sinceMs = nowMs - WINDOW_MS;
-  const [recentLogs, errorSummary, recentErrorEvents] = await Promise.all([
+  const sinceIso = new Date(sinceMs).toISOString();
+  const [usageRows, recentLogs, errorSummary, recentErrorEvents] = await Promise.all([
+    typeof getUsageHistory === "function"
+      ? getUsageHistory({ startDate: sinceIso }).catch(() => [])
+      : Promise.resolve([]),
     getRecentLogs(150).catch(() => []),
     getErrorSummary(WINDOW_MS).catch(() => []),
-    getErrorEvents({ sinceMs: WINDOW_MS, limit: 30 }).catch(() => []),
+    getErrorEvents({ since: sinceMs, sinceMs: WINDOW_MS, limit: 30 }).catch(() => []),
   ]);
 
-  const windowLogs = (Array.isArray(recentLogs) ? recentLogs : []).filter((entry) => {
-    const ts = parseTimestampMs(entry?.timestamp || entry?.createdAt);
-    return !ts || ts >= sinceMs;
-  });
+  const rawRequestSource =
+    Array.isArray(usageRows) && usageRows.length > 0
+      ? usageRows
+      : Array.isArray(recentLogs)
+        ? recentLogs
+        : [];
+
+  const windowLogs = rawRequestSource
+    .map((raw) => normalizeRequestLogEntry(raw))
+    .filter((entry) => {
+      if (!entry) return false;
+      const ts = parseTimestampMs(entry.timestamp);
+      return Boolean(ts && ts >= sinceMs);
+    });
 
   let totalRequests = windowLogs.length;
   let count4xx = 0;

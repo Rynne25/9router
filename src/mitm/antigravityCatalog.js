@@ -51,6 +51,19 @@ const DEFAULT_ANTIGRAVITY_9ROUTER_MODELS = [
     maxOutputTokens: 65535,
   },
   {
+    id: "9r-gemini-4-carbon",
+    displayName: "Gemini 4 Carbon",
+    targetModel: "aistudio2api/gemini-4-carbon",
+    tagTitle: "9Router",
+    enabled: true,
+    supportsImages: true,
+    supportsThinking: true,
+    thinkingLevels: ["low", "medium", "high", "xhigh"],
+    thinkingBudget: 24576,
+    maxTokens: 1048576,
+    maxOutputTokens: 65535,
+  },
+  {
     id: "9r-gemini-4-hydrogen",
     displayName: "Gemini 4 Hydrogen",
     targetModel: "aistudio2api/gemini-4-hydrogen",
@@ -456,20 +469,33 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
     : [];
 
   if (injectedIds.length > 0) {
-    if (nextSorts.length > 0 && Array.isArray(nextSorts[0]?.groups) && nextSorts[0].groups.length > 0) {
-      const firstSort = { ...nextSorts[0] };
-      const groups = firstSort.groups.map((g, idx) => {
-        if (idx !== 0 || !g || typeof g !== "object") return g;
-        const currentIds = Array.isArray(g.modelIds) ? g.modelIds : [];
-        const existingSet = new Set(currentIds);
-        const appended = injectedIds.filter((id) => !existingSet.has(id));
-        return {
-          ...g,
-          modelIds: [...currentIds, ...appended],
-        };
+    if (nextSorts.length > 0) {
+      let appendedToAnySort = false;
+      nextSorts = nextSorts.map((sort) => {
+        if (!sort || typeof sort !== "object" || !Array.isArray(sort.groups) || sort.groups.length === 0) {
+          return sort;
+        }
+        appendedToAnySort = true;
+        const groups = sort.groups.map((g, idx) => {
+          if (idx !== 0 || !g || typeof g !== "object") return g;
+          const currentIds = Array.isArray(g.modelIds) ? g.modelIds : [];
+          const existingSet = new Set(currentIds);
+          const appended = injectedIds.filter((id) => !existingSet.has(id));
+          return {
+            ...g,
+            modelIds: [...currentIds, ...appended],
+          };
+        });
+        return { ...sort, groups };
       });
-      firstSort.groups = groups;
-      nextSorts[0] = firstSort;
+      if (!appendedToAnySort) {
+        nextSorts = [
+          {
+            displayName: "Recommended",
+            groups: [{ modelIds: [...injectedIds] }],
+          },
+        ];
+      }
     } else {
       nextSorts = [
         {

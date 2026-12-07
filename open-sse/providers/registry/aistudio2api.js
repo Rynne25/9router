@@ -111,9 +111,10 @@ const aistudio2api = {
     { id: "gemini-4-neon-search", name: "Gemini 4 Neon (Search)" },
 
     { id: "gemini-4-argon", name: "Gemini 4 Argon" },
-    { id: "gemini-4-argon-low", name: "Gemini 4 Argon (Low)", upstreamModelId: "gemini-4-argon(low)", thinkingLevels: ["low", "medium", "high"] },
-    { id: "gemini-4-argon-medium", name: "Gemini 4 Argon (Medium)", upstreamModelId: "gemini-4-argon(medium)", thinkingLevels: ["low", "medium", "high"] },
-    { id: "gemini-4-argon-high", name: "Gemini 4 Argon (High)", upstreamModelId: "gemini-4-argon(high)", thinkingLevels: ["low", "medium", "high"] },
+    { id: "gemini-4-argon-low", name: "Gemini 4 Argon (Low)", upstreamModelId: "gemini-4-argon(low)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-argon-medium", name: "Gemini 4 Argon (Medium)", upstreamModelId: "gemini-4-argon(medium)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-argon-high", name: "Gemini 4 Argon (High)", upstreamModelId: "gemini-4-argon(high)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-argon-extra", name: "Gemini 4 Argon (Extra)", upstreamModelId: "gemini-4-argon(extra)", thinkingLevels: ["low", "medium", "high", "extra"] },
     { id: "gemini-4-argon-search", name: "Gemini 4 Argon (Search)" },
 
     { id: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen" },
@@ -124,6 +125,10 @@ const aistudio2api = {
     { id: "gemini-4-hydrogen-search", name: "Gemini 4 Hydrogen (Search)" },
 
     { id: "gemini-4-carbon", name: "Gemini 4 Carbon" },
+    { id: "gemini-4-carbon-low", name: "Gemini 4 Carbon (Low)", upstreamModelId: "gemini-4-carbon(low)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-carbon-medium", name: "Gemini 4 Carbon (Medium)", upstreamModelId: "gemini-4-carbon(medium)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-carbon-high", name: "Gemini 4 Carbon (High)", upstreamModelId: "gemini-4-carbon(high)", thinkingLevels: ["low", "medium", "high", "extra"] },
+    { id: "gemini-4-carbon-extra", name: "Gemini 4 Carbon (Extra)", upstreamModelId: "gemini-4-carbon(extra)", thinkingLevels: ["low", "medium", "high", "extra"] },
     { id: "gemini-4-carbon-search", name: "Gemini 4 Carbon (Search)" },
     { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite" },
     { id: "gemini-3.5-flash-lite-search", name: "Gemini 3.5 Flash Lite (Search)" },

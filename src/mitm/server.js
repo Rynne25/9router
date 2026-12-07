@@ -607,6 +607,12 @@ async function interceptAntigravityCatalog(req, res, customModels, hiddenModels 
     const targetHost = (req.headers.host || "").split(":")[0] || TARGET_HOSTS[0];
     const targetIP = await resolveTargetIP(targetHost);
     const forwardHeaders = { ...req.headers, host: targetHost };
+    delete forwardHeaders["if-none-match"];
+    delete forwardHeaders["If-None-Match"];
+    delete forwardHeaders["if-modified-since"];
+    delete forwardHeaders["If-Modified-Since"];
+    delete forwardHeaders["Accept-Encoding"];
+    forwardHeaders["accept-encoding"] = "gzip, br";
 
     let upstream = null;
     try {
@@ -956,12 +962,9 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
       return passthroughStream(req, res);
     }
 
-    if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
-      log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
-      return passthroughStream(req, res);
-    }
-
     // Inject user-configured custom models and hide eye-disabled models in Antigravity 2.0's :fetchAvailableModels catalog
+    // Runs BEFORE the 9Router health Fail-Safe check because catalog injection reads local custom-models.json
+    // and talks directly to Google upstream without requiring 9Router :20128.
     if (isFetchAvailableModelsRequest(tool, req)) {
       const customModels = getMitmCustomModels(tool).filter((m) => m && m.enabled !== false);
       const hiddenModels = getMitmHiddenModels(tool);
@@ -979,6 +982,11 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
         const rewritten = rewriteCountTokensBodyForCustomModel(bodyBuffer, (id) => getCustomModelTarget(tool, id));
         return passthrough(req, res, rewritten || bodyBuffer);
       }
+      return passthroughStream(req, res);
+    }
+
+    if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
+      log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
       return passthroughStream(req, res);
     }
 

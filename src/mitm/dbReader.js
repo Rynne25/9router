@@ -6,6 +6,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { performance } = require("perf_hooks");
 const { DATA_DIR } = require("./paths");
+const { DEFAULT_ANTIGRAVITY_9ROUTER_MODELS } = require("./antigravityCatalog");
 
 const CACHE_FILE = path.join(DATA_DIR, "mitm", "aliases.json");
 const CUSTOM_MODELS_FILE = path.join(DATA_DIR, "mitm", "custom-models.json");
@@ -76,10 +77,21 @@ const THINKING_VARIANT_EXPANSIONS = [
   { suffix: "xhigh", routerEffort: "extra" },
 ];
 
+function resolveEffectiveCustomModelsMap(allCustomModels) {
+  const base =
+    allCustomModels && typeof allCustomModels === "object" && !Array.isArray(allCustomModels)
+      ? { ...allCustomModels }
+      : {};
+  if (!Array.isArray(base.antigravity) || base.antigravity.length === 0) {
+    base.antigravity = DEFAULT_ANTIGRAVITY_9ROUTER_MODELS;
+  }
+  return base;
+}
+
 function buildCustomModelLookupMap(allCustomModels) {
   const byTool = new Map();
-  if (!allCustomModels || typeof allCustomModels !== "object") return byTool;
-  for (const [toolName, list] of Object.entries(allCustomModels)) {
+  const effectiveMap = resolveEffectiveCustomModelsMap(allCustomModels);
+  for (const [toolName, list] of Object.entries(effectiveMap)) {
     if (!Array.isArray(list) || list.length === 0) continue;
     const toolMap = new Map();
     for (let i = 0; i < list.length; i++) {
@@ -135,7 +147,7 @@ function getMitmAlias(toolName) {
 }
 
 function getMitmCustomModels(toolName) {
-  const all = customModelsReader.read();
+  const all = resolveEffectiveCustomModelsMap(customModelsReader.read());
   const list = all?.[toolName];
   return Array.isArray(list) ? list : [];
 }

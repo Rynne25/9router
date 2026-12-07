@@ -377,37 +377,37 @@ export default function FleetDeck() {
 
   const AURA_THEMES = [
     {
-      auraCls: "v25-aura-rose",
-      ringColor: "#ff5c7c",
-      avatarBg: "linear-gradient(135deg, #ff5c7c 0%, #c92a49 100%)",
+      auraCls: "v25-aura-violet",
+      ringColor: "#a78bfa",
+      avatarBg: "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
+    },
+    {
+      auraCls: "v25-aura-indigo",
+      ringColor: "#818cf8",
+      avatarBg: "linear-gradient(135deg, #6366f1 0%, #4338ca 100%)",
     },
     {
       auraCls: "v25-aura-sky",
-      ringColor: "#4da6ff",
-      avatarBg: "linear-gradient(135deg, #4da6ff 0%, #2c4df0 100%)",
-    },
-    {
-      auraCls: "v25-aura-mint",
-      ringColor: "#3be398",
-      avatarBg: "linear-gradient(135deg, #3be398 0%, #1ea362 100%)",
+      ringColor: "#38bdf8",
+      avatarBg: "linear-gradient(135deg, #38bdf8 0%, #4f46e5 100%)",
     },
   ];
 
   const LEADERBOARD_BARS = [
     {
-      barBg: "linear-gradient(90deg, #1ea362 0%, #3be398 100%)",
-      glow: "0 0 12px rgba(59, 227, 152, 0.55)",
-      avatarBg: "linear-gradient(135deg, #3be398 0%, #1ea362 100%)",
+      barBg: "linear-gradient(90deg, #6d28d9 0%, #a78bfa 100%)",
+      glow: "0 0 12px rgba(139, 92, 246, 0.45)",
+      avatarBg: "linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)",
     },
     {
-      barBg: "linear-gradient(90deg, #2c4df0 0%, #5c8aff 100%)",
-      glow: "0 0 12px rgba(77, 166, 255, 0.55)",
-      avatarBg: "linear-gradient(135deg, #4da6ff 0%, #2c4df0 100%)",
+      barBg: "linear-gradient(90deg, #4338ca 0%, #818cf8 100%)",
+      glow: "0 0 12px rgba(99, 102, 241, 0.45)",
+      avatarBg: "linear-gradient(135deg, #6366f1 0%, #4338ca 100%)",
     },
     {
-      barBg: "linear-gradient(90deg, #c92a49 0%, #ff5c7c 100%)",
-      glow: "0 0 12px rgba(255, 92, 124, 0.55)",
-      avatarBg: "linear-gradient(135deg, #ff5c7c 0%, #c92a49 100%)",
+      barBg: "linear-gradient(90deg, #0284c7 0%, #38bdf8 100%)",
+      glow: "0 0 12px rgba(56, 189, 248, 0.45)",
+      avatarBg: "linear-gradient(135deg, #38bdf8 0%, #4f46e5 100%)",
     },
   ];
 
@@ -436,7 +436,7 @@ export default function FleetDeck() {
                       {item.initials}
                       <span
                         className={`absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-[#181a22] ${
-                          item.isActive ? "bg-[#3be398]" : "bg-amber-400"
+                          item.isActive ? "bg-violet-400" : "bg-amber-400"
                         }`}
                       />
                     </span>
@@ -453,7 +453,7 @@ export default function FleetDeck() {
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                       item.isActive
-                        ? "bg-emerald-500/20 border border-emerald-400/35 text-emerald-200"
+                        ? "bg-violet-500/18 border border-violet-400/32 text-violet-100"
                         : "bg-amber-500/20 border border-amber-400/35 text-amber-200"
                     }`}
                   >

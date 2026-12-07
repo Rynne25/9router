@@ -345,7 +345,7 @@ function Sidebar({ collapsed = false, onToggleCollapse, onClose }) {
                         }}
                         onClick={(e) => handleNavClick(item.href, e)}
                         className={cn(
-                          "group relative flex items-center rounded-full text-[13px] font-medium transition-colors duration-200 outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-violet-300/45",
+                          "group relative flex items-center rounded-full text-[13px] font-medium transition-colors duration-200 outline-none focus:outline-none focus-visible:outline-none",
                           isCompact ? "justify-center size-10 mx-auto" : "gap-2.5 px-3 py-2",
                           active
                             ? liquidReady

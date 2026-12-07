@@ -22,6 +22,7 @@ if (!state.emitter) {
 }
 
 if (!state.pendingLines) state.pendingLines = [];
+if (!state.entries) state.entries = [];
 if (!state.flushTimer) state.flushTimer = null;
 
 const FLUSH_INTERVAL_MS = 100;
@@ -62,11 +63,19 @@ function formatArg(arg) {
   }
 }
 
-function appendLine(line) {
+function appendLine(line, level = "log") {
   state.logs.push(line);
+  state.entries.push({
+    timestamp: new Date().toISOString(),
+    level: String(level || "log").toLowerCase(),
+    message: line,
+  });
   const maxLines = CONSOLE_LOG_CONFIG.maxLines;
   if (state.logs.length > maxLines) {
     state.logs = state.logs.slice(-maxLines);
+  }
+  if (state.entries.length > maxLines) {
+    state.entries = state.entries.slice(-maxLines);
   }
   state.pendingLines.push(line);
   if (state.pendingLines.length >= MAX_BATCH_LINES) {
@@ -86,7 +95,7 @@ export function initConsoleLogCapture() {
   for (const level of consoleLevels) {
     state.originals[level] = console[level];
     console[level] = (...args) => {
-      appendLine(toLogLine(level, args));
+      appendLine(toLogLine(level, args), level);
       state.originals[level](...args);
     };
   }
@@ -98,8 +107,13 @@ export function getConsoleLogs() {
   return state.logs;
 }
 
+export function getConsoleLogEntries() {
+  return state.entries;
+}
+
 export function clearConsoleLogs() {
   state.logs = [];
+  state.entries = [];
   state.emitter.emit("clear");
 }
 

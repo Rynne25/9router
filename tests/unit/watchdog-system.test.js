@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { redactSecrets } from "@/lib/watchdog/collector.js";
+import {
+  redactSecrets,
+  normalizeConsoleEntry,
+  normalizeRequestLogEntry,
+} from "@/lib/watchdog/collector.js";
 import {
   detectAnomalies,
   buildRuleBasedReport,
@@ -183,5 +187,59 @@ describe("AI System Watchdog — Collector, Detector & Analyzer", () => {
     expect(compareSeverity("critical", "warning")).toBeGreaterThan(0);
     expect(compareSeverity("warning", "ok")).toBeGreaterThan(0);
     expect(compareSeverity("ok", "ok")).toBe(0);
+  });
+
+  it("normalizes structured and string console log entries without losing error/warn level", () => {
+    const fixedNow = Date.parse("2026-12-07T06:00:00.000Z");
+    expect(
+      normalizeConsoleEntry({
+        timestamp: "2026-12-07T05:58:00.000Z",
+        level: "ERROR",
+        message: "upstream timeout",
+      }, fixedNow)
+    ).toEqual({
+      timestamp: "2026-12-07T05:58:00.000Z",
+      level: "error",
+      message: "upstream timeout",
+    });
+
+    expect(
+      normalizeConsoleEntry("[12:55:01] [ERROR] ❌ socket hang up", fixedNow)
+    ).toEqual({
+      timestamp: "2026-12-07T06:00:00.000Z",
+      level: "error",
+      message: "[12:55:01] [ERROR] ❌ socket hang up",
+    });
+
+    expect(
+      normalizeConsoleEntry("[12:55:01] [WARN] ⚠️ high latency", fixedNow)?.level
+    ).toBe("warn");
+  });
+
+  it("normalizes structured usageHistory rows and pipe-delimited getRecentLogs strings", () => {
+    expect(
+      normalizeRequestLogEntry({
+        timestamp: "2026-12-07T05:59:00.000Z",
+        provider: "AISTUDIO2API",
+        model: "gemini-4-hydrogen",
+        status: "200",
+        latency: 420,
+      })
+    ).toEqual({
+      timestamp: "2026-12-07T05:59:00.000Z",
+      provider: "aistudio2api",
+      model: "gemini-4-hydrogen",
+      status: 200,
+      duration: 420,
+      error: "",
+    });
+
+    const parsedPipe = normalizeRequestLogEntry(
+      "07-12-2026 12:55:10 | gemini-4-neon | AISTUDIO2API | acc1 | 1200 | 350 | 502"
+    );
+    expect(parsedPipe?.provider).toBe("aistudio2api");
+    expect(parsedPipe?.model).toBe("gemini-4-neon");
+    expect(parsedPipe?.status).toBe(502);
+    expect(parsedPipe?.timestamp).toBeTruthy();
   });
 });

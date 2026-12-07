@@ -1328,14 +1328,14 @@ export default function TokenSaverClient({ initialSettings = null }) {
             <div className="flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 pb-3 border-b border-white/[0.08]">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-semibold text-emerald-300 whitespace-nowrap">
+                  <span className="font-mono text-xs font-semibold text-violet-300 whitespace-nowrap">
                     Tầng 01 · RTK
                   </span>
                   <span
                     className={cn(
                       "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
                       rtkEnabled
-                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        ? "border-violet-400/35 bg-violet-500/15 text-violet-200"
                         : "border-white/10 bg-white/[0.04] text-text-muted"
                     )}
                   >
@@ -1380,10 +1380,10 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     <div
                       key={f.id}
                       className={cn(
-                        "rounded-xl border p-3 flex items-start justify-between gap-3 transition-colors",
+                        "rounded-xl border p-3 flex items-start justify-between gap-3 transition-colors glass-well",
                         checked && rtkEnabled
-                          ? "border-emerald-400/40 bg-white/[0.05] hover:bg-sky-400/[0.06] shadow-[0_0_14px_rgba(139,92,246,0.1)]"
-                          : "border-white/[0.09] bg-white/[0.025] hover:bg-white/[0.05] opacity-75"
+                          ? "border-violet-400/32 bg-violet-500/[0.10] hover:border-violet-400/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]"
+                          : "border-white/[0.09] hover:bg-white/[0.04] opacity-75"
                       )}
                     >
                       <div className="min-w-0 space-y-0.5">
@@ -1392,7 +1392,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
                             className={cn(
                               "size-1.5 rounded-full shrink-0",
                               checked && rtkEnabled
-                                ? "bg-emerald-400 shadow-[0_0_6px_#a855f7]"
+                                ? "bg-violet-400 shadow-[0_0_6px_rgba(168,85,247,0.65)]"
                                 : "bg-white/20"
                             )}
                           />
@@ -2581,7 +2581,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
           <div
             role="tablist"
             aria-label="Chức năng bàn làm việc Token Saver"
-            className="border-b border-white/[0.07] bg-black/25 px-1.5 sm:px-2 pt-1 flex flex-wrap @[440px]:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
+            className="border-b border-white/[0.08] bg-white/[0.03] px-1.5 sm:px-2 pt-1 flex flex-wrap @[440px]:flex-nowrap items-center gap-0.5 sm:gap-1 overflow-x-hidden"
           >
             {WORKBENCH_TABS.map((tab) => {
               const active = activeWorkbenchTab === tab.id;
@@ -2595,27 +2595,27 @@ export default function TokenSaverClient({ initialSettings = null }) {
                   className={cn(
                     "relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 sm:py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer shrink-0 rounded-t-md",
                     active
-                      ? "text-white bg-white/[0.04]"
-                      : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.02]"
+                      ? "text-white bg-violet-500/[0.12]"
+                      : "text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]"
                   )}
                 >
                   <span
                     className={cn(
                       "material-symbols-outlined text-[15px]",
-                      active ? "text-[#4f7cff]" : "text-slate-400"
+                      active ? "text-violet-300" : "text-slate-400"
                     )}
                   >
                     {tab.icon}
                   </span>
                   <span>{tab.label}</span>
                   {tab.id === "live-log" && recentLogs.length > 0 && (
-                    <span className="font-mono text-[9.5px] px-1.5 py-[0.5px] rounded-full bg-[#4f7cff]/15 border border-[#4f7cff]/30 text-[#4f7cff] tabular-nums">
+                    <span className="font-mono text-[9.5px] px-1.5 py-[0.5px] rounded-full bg-violet-500/18 border border-violet-400/32 text-violet-200 tabular-nums">
                       {recentLogs.length}
                     </span>
                   )}
                   {active && (
                     <div
-                      className="pointer-events-none absolute bottom-0 inset-x-0 h-0.5 bg-[#4f7cff]"
+                      className="pointer-events-none absolute bottom-0 inset-x-0 h-0.5 bg-violet-400"
                       aria-hidden="true"
                     />
                   )}

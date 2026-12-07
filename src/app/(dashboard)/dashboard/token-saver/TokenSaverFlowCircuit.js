@@ -24,9 +24,9 @@ const SoftSwitch = memo(function SoftSwitch({ active = false, onClick, label }) 
         onClick?.();
       }}
       className={cn(
-        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/40 select-none",
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/40 select-none",
         active
-          ? "border-sky-300/35 bg-sky-400/20 shadow-[0_0_12px_rgba(56,189,248,0.22)]"
+          ? "border-violet-400/35 bg-violet-500/24 shadow-[0_0_10px_rgba(139,92,246,0.22)]"
           : "border-white/[0.10] bg-white/[0.05] hover:border-white/[0.18]"
       )}
       title={active ? "Nhấp để tắt" : "Nhấp để bật"}
@@ -34,7 +34,7 @@ const SoftSwitch = memo(function SoftSwitch({ active = false, onClick, label }) 
       <span
         className={cn(
           "inline-block size-3.5 transform rounded-full shadow-sm transition-transform duration-200",
-          active ? "bg-sky-100 translate-x-[18px]" : "bg-slate-400 translate-x-[2px]"
+          active ? "bg-violet-100 translate-x-[18px]" : "bg-slate-400 translate-x-[2px]"
         )}
       />
     </button>
@@ -43,9 +43,9 @@ const SoftSwitch = memo(function SoftSwitch({ active = false, onClick, label }) 
 
 const STAGE_THEMES = {
   rtk: {
-    borderAccent: "border-l-2 border-l-emerald-400/60",
-    iconWellActive: "bg-emerald-500/15 border-emerald-400/30 text-emerald-200",
-    iconWellInactive: "border-emerald-500/20 bg-emerald-950/20 text-slate-400",
+    borderAccent: "border-l-2 border-l-violet-400/60",
+    iconWellActive: "bg-violet-500/15 border-violet-400/30 text-violet-200",
+    iconWellInactive: "border-violet-500/20 bg-violet-950/20 text-slate-400",
   },
   toon: {
     borderAccent: "border-l-2 border-l-sky-400/60",
@@ -117,17 +117,17 @@ const StageItem = memo(function StageItem({
         "group relative rounded-xl border p-3 pl-3.5 transition-all duration-150 cursor-pointer select-none",
         theme.borderAccent,
         isSelected
-          ? "bg-white/[0.04] border-[#4f7cff] shadow-sm"
-          : "glass-well hover:border-white/[0.15]"
+          ? "glass-well border-violet-400/38 bg-violet-500/[0.14] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+          : "glass-well hover:border-white/[0.16]"
       )}
     >
-      {/* Left Active Cobalt Indicator Bar (thin 2px soft left light bar) */}
+      {/* Left Active Dusk Violet Indicator Bar */}
       <span
         aria-hidden="true"
         className={cn(
           "absolute left-0 top-2.5 bottom-2.5 w-[2px] rounded-r-full transition-all duration-150",
           isSelected
-            ? "bg-[#4f7cff] opacity-100"
+            ? "bg-violet-400 opacity-100"
             : "bg-white/10 opacity-0 group-hover:opacity-40"
         )}
       />
@@ -202,7 +202,7 @@ const StageItem = memo(function StageItem({
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5 font-mono text-[11px] tabular-nums text-slate-400">
                 <span>{hits.toLocaleString()} lượt</span>
                 <span className="text-slate-600 select-none">·</span>
-                <span className={hits > 0 || tokensSaved > 0 ? "text-emerald-200/90 font-medium" : "text-slate-500"}>
+                <span className={hits > 0 || tokensSaved > 0 ? "text-violet-200/90 font-medium" : "text-slate-500"}>
                   -{fmtCompact(tokensSaved)} tok
                 </span>
               </div>
@@ -366,7 +366,7 @@ function TokenSaverFlowCircuit({
       className="relative rounded-2xl glass-surface overflow-hidden transform-gpu isolate"
     >
       {/* Top Inlet Cap */}
-      <div className="px-4 py-3 border-b border-white/[0.07] bg-black/25 flex items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-white/[0.08] bg-white/[0.03] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative flex items-center justify-center size-6 rounded-md border border-white/[0.08] bg-white/[0.04] text-slate-300 shrink-0">
             <span className="material-symbols-outlined text-[15px]">input</span>
@@ -421,10 +421,10 @@ function TokenSaverFlowCircuit({
       </div>
 
       {/* Bottom Outlet Summary Gauge */}
-      <div className="px-4 py-3 border-t border-white/[0.07] bg-black/25 space-y-2">
+      <div className="px-4 py-3 border-t border-white/[0.08] bg-white/[0.03] space-y-2">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="material-symbols-outlined text-[16px] text-[#4f7cff] shrink-0">
+            <span className="material-symbols-outlined text-[16px] text-violet-300 shrink-0">
               speed
             </span>
             <span className="text-xs sm:text-sm font-semibold text-text-main truncate">
@@ -438,9 +438,9 @@ function TokenSaverFlowCircuit({
               className={cn(
                 "rounded-full border px-2 py-0.5 text-[11px] font-bold",
                 displaySavedPct >= 45
-                  ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-200/90"
+                  ? "border-violet-400/32 bg-violet-500/18 text-violet-100"
                   : displaySavedPct > 0
-                    ? "border-[#4f7cff]/30 bg-[#4f7cff]/10 text-white"
+                    ? "border-indigo-400/30 bg-indigo-500/15 text-indigo-100"
                     : "border-white/10 bg-white/[0.04] text-slate-400"
               )}
             >
@@ -454,8 +454,8 @@ function TokenSaverFlowCircuit({
             className={cn(
               "h-full rounded-full transition-all duration-300",
               displaySavedPct >= 45
-                ? "bg-gradient-to-r from-sky-400/80 to-emerald-300/80 shadow-[0_0_8px_rgba(56,189,248,0.25)]"
-                : "bg-gradient-to-r from-sky-400/60 to-indigo-400/60"
+                ? "bg-gradient-to-r from-violet-500/85 to-indigo-400/85 shadow-[0_0_8px_rgba(139,92,246,0.28)]"
+                : "bg-gradient-to-r from-indigo-400/65 to-violet-400/65"
             )}
             style={{ width: `${Math.max(10, displayEstimatedPct)}%` }}
           />

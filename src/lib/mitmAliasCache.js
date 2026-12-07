@@ -2,7 +2,11 @@
 // Source of truth = SQLite kv tables. JSON is a read-replica synced on app start and after every UI write.
 import fs from "fs";
 import path from "path";
+import { createRequire } from "module";
 import { DATA_DIR } from "@/lib/dataDir.js";
+
+const require = createRequire(import.meta.url);
+const { DEFAULT_ANTIGRAVITY_9ROUTER_MODELS } = require("@/mitm/antigravityCatalog");
 
 const CACHE_FILE = path.join(DATA_DIR, "mitm", "aliases.json");
 const CUSTOM_MODELS_FILE = path.join(DATA_DIR, "mitm", "custom-models.json");
@@ -22,6 +26,7 @@ export async function syncToJson() {
     const {
       getMitmAlias,
       getMitmCustomModels,
+      setMitmCustomModels,
       getMitmHiddenModels,
     } = await import("@/lib/db/repos/aliasRepo.js");
     const [allAliases, allCustomModels, allHiddenModels] = await Promise.all([
@@ -29,8 +34,27 @@ export async function syncToJson() {
       getMitmCustomModels(),
       getMitmHiddenModels(),
     ]);
+    const customMap =
+      allCustomModels && typeof allCustomModels === "object" ? { ...allCustomModels } : {};
+    const existingAg = Array.isArray(customMap.antigravity) ? [...customMap.antigravity] : [];
+    const existingIds = new Set(
+      existingAg.map((m) => String(m?.id || "").trim().toLowerCase()).filter(Boolean)
+    );
+    let agUpdated = false;
+    for (const preset of DEFAULT_ANTIGRAVITY_9ROUTER_MODELS) {
+      const presetId = String(preset.id || "").trim().toLowerCase();
+      if (presetId && !existingIds.has(presetId)) {
+        existingAg.push({ ...preset });
+        existingIds.add(presetId);
+        agUpdated = true;
+      }
+    }
+    customMap.antigravity = existingAg;
+    if (agUpdated && typeof setMitmCustomModels === "function") {
+      await setMitmCustomModels("antigravity", existingAg).catch(() => {});
+    }
     writeAtomic(CACHE_FILE, allAliases || {});
-    writeAtomic(CUSTOM_MODELS_FILE, allCustomModels || {});
+    writeAtomic(CUSTOM_MODELS_FILE, customMap);
     writeAtomic(HIDDEN_MODELS_FILE, allHiddenModels || {});
   } catch (e) {
     console.log("[mitmAliasCache] sync failed:", e.message);

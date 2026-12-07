@@ -103,7 +103,15 @@ export async function getErrorEvents(filter = {}) {
   if (filter.model) { conds.push("model = ?"); params.push(filter.model); }
   if (filter.reason) { conds.push("reason = ?"); params.push(filter.reason); }
   if (filter.classifiedAs) { conds.push("classifiedAs = ?"); params.push(filter.classifiedAs); }
-  if (filter.since) { conds.push("timestamp >= ?"); params.push(new Date(filter.since).toISOString()); }
+  if (filter.since) {
+    conds.push("timestamp >= ?");
+    params.push(new Date(filter.since).toISOString());
+  } else if (filter.sinceMs != null && Number.isFinite(Number(filter.sinceMs))) {
+    const rawMs = Number(filter.sinceMs);
+    const cutoffMs = rawMs < 946684800000 ? Date.now() - rawMs : rawMs;
+    conds.push("timestamp >= ?");
+    params.push(new Date(cutoffMs).toISOString());
+  }
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
   const limit = Math.min(filter.limit || 200, 2000);
   return db.all(`SELECT * FROM errorEvents ${where} ORDER BY id DESC LIMIT ?`, [...params, limit]);
