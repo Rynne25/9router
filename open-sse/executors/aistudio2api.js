@@ -2,6 +2,7 @@ import { BaseExecutor } from "./base.js";
 import { DefaultExecutor } from "./default.js";
 import { resolveAIStudio2ApiBaseUrl } from "../config/providers.js";
 import { ANTHROPIC_API_VERSION } from "../providers/shared.js";
+import { getCapabilitiesForModel } from "../providers/capabilities.js";
 import { stripThinkingSuffix } from "../translator/concerns/thinkingUnified.js";
 
 const NON_GEMINI_REQUEST_KEYS = [
@@ -166,6 +167,10 @@ export class AIStudio2APIExecutor extends DefaultExecutor {
 
     if (fmt === "gemini") {
       for (const k of NON_GEMINI_REQUEST_KEYS) delete transformed[k];
+      const cleanModel = stripThinkingSuffix(model).replace(/^models\//, "");
+      const caps = getCapabilitiesForModel(this.provider || "aistudio2api", cleanModel);
+      const supportsReasoning = Boolean(caps?.reasoning);
+
       if (transformed.generationConfig && typeof transformed.generationConfig === "object") {
         transformed.generationConfig = { ...transformed.generationConfig };
         if (transformed.generationConfig.thinkingConfig && typeof transformed.generationConfig.thinkingConfig === "object") {
@@ -173,8 +178,22 @@ export class AIStudio2APIExecutor extends DefaultExecutor {
           if (tc.thinkingLevel !== undefined) {
             tc.thinkingLevel = normalizeGeminiThinkingLevel(tc.thinkingLevel);
           }
+          if (
+            supportsReasoning &&
+            tc.includeThoughts === undefined &&
+            tc.thinkingBudget !== 0 &&
+            tc.thinkingLevel !== "MINIMAL"
+          ) {
+            tc.includeThoughts = true;
+          }
           transformed.generationConfig.thinkingConfig = tc;
+        } else if (supportsReasoning) {
+          transformed.generationConfig.thinkingConfig = { includeThoughts: true };
         }
+      } else if (supportsReasoning) {
+        transformed.generationConfig = {
+          thinkingConfig: { includeThoughts: true },
+        };
       }
       return transformed;
     }

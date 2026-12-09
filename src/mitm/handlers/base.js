@@ -216,8 +216,11 @@ async function pipeSSE(routerRes, res, dumper) {
   const status = routerRes.status || 200;
   const rawHeaders = { "Content-Type": ct, "Cache-Control": "no-cache", "Connection": "keep-alive" };
   if (ct.includes("text/event-stream")) rawHeaders["X-Accel-Buffering"] = "no";
-  const resHeaders = buildClientResponseHeaders(rawHeaders, res);
-  res.writeHead(status, resHeaders);
+  const headersAlreadySent = Boolean(res.headersSent);
+  if (!headersAlreadySent) {
+    const resHeaders = buildClientResponseHeaders(rawHeaders, res);
+    res.writeHead(status, resHeaders);
+  }
   if (dumper) dumper.writeHeader(routerRes.status, Object.fromEntries(routerRes.headers));
 
   // Disable Nagle's algorithm to immediately flush tokens to IDE
@@ -230,6 +233,22 @@ async function pipeSSE(routerRes, res, dumper) {
       ? routerRes.__cachedErrorText
       : await routerRes.text().catch(() => "");
     if (dumper) { dumper.writeChunk(text); dumper.end(); }
+    if (headersAlreadySent && !ct.includes("text/event-stream")) {
+      let errMsg = text;
+      try {
+        const parsed = JSON.parse(text);
+        errMsg = parsed?.error?.message || parsed?.message || text;
+      } catch {}
+      const ssePayload = JSON.stringify({
+        error: {
+          code: status >= 400 ? status : 500,
+          message: String(errMsg || "Upstream error"),
+          status: "INTERNAL",
+        },
+      });
+      res.end(`data: ${ssePayload}\r\n\r\n`);
+      return;
+    }
     res.end(text);
     return;
   }
@@ -429,6 +448,7 @@ async function pipeTransformedEventStream(routerRes, res, transformFn, state) {
 }
 
 module.exports = {
+  buildClientResponseHeaders,
   fetchRouter,
   fetchRouterWithFailSafe,
   shouldTriggerHttpFailSafe,

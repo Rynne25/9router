@@ -153,6 +153,32 @@ describe("AIStudio2APIExecutor", () => {
     });
   });
 
+  it("auto-enables includeThoughts: true for reasoning Gemini models when thinkingConfig is omitted or partial", () => {
+    const outNoConfig = executor.transformRequest(
+      "gemini-3.8-flash-high",
+      { contents: [{ role: "user", parts: [{ text: "hi" }] }] },
+      true,
+      null
+    );
+    expect(outNoConfig.generationConfig).toEqual({
+      thinkingConfig: { includeThoughts: true },
+    });
+
+    const outPartial = executor.transformRequest(
+      "gemini-4-argon",
+      {
+        contents: [{ role: "user", parts: [{ text: "hi" }] }],
+        generationConfig: { thinkingConfig: { thinkingLevel: "medium" } },
+      },
+      true,
+      null
+    );
+    expect(outPartial.generationConfig.thinkingConfig).toEqual({
+      thinkingLevel: "MEDIUM",
+      includeThoughts: true,
+    });
+  });
+
   it("normalizes reasoning_effort for openai and claude transports", () => {
     const oaiCreds = { runtimeTransport: { format: "openai" } };
     const bodyOai = { model: "gemini-4-hydrogen(extra)", reasoning_effort: "extra" };

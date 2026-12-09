@@ -46,6 +46,141 @@ const MAX_MODEL_UNSUPPORTED_FALLBACKS = 3;
 // Google AI Studio / upstream spike never stalls a single request for 30-60s across 14+ accounts.
 const MAX_CONSECUTIVE_OVERLOAD_FALLBACKS = 2;
 
+const ANTIGRAVITY_EARLY_THINKING_DELAY_MS = 120;
+const ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS = 3000;
+const ANTIGRAVITY_INITIAL_THOUGHT_SSE =
+  'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"\\u200b"}]}}]}}\n\n';
+
+async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
+  const isAntigravityStream =
+    body &&
+    typeof body === "object" &&
+    body.userAgent === "antigravity" &&
+    Array.isArray(body.request?.contents) &&
+    body.stream !== false;
+  if (!isAntigravityStream) {
+    return responsePromise;
+  }
+
+  let settled = false;
+  let fastResponse = null;
+  let fastError = null;
+
+  const tracked = Promise.resolve(responsePromise).then(
+    (res) => {
+      settled = true;
+      fastResponse = res;
+      return res;
+    },
+    (err) => {
+      settled = true;
+      fastError = err;
+      throw err;
+    }
+  );
+
+  await Promise.race([
+    tracked.catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, ANTIGRAVITY_EARLY_THINKING_DELAY_MS)),
+  ]);
+
+  if (settled) {
+    if (fastError) throw fastError;
+    return fastResponse;
+  }
+
+  const encoder = new TextEncoder();
+  let keepAliveTimer = null;
+  let upstreamReader = null;
+
+  const clearKeepAlive = () => {
+    if (keepAliveTimer) {
+      clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+    }
+  };
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      controller.enqueue(encoder.encode(ANTIGRAVITY_INITIAL_THOUGHT_SSE));
+      keepAliveTimer = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(": keep-alive\n\n"));
+        } catch {
+          clearKeepAlive();
+        }
+      }, ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS);
+
+      try {
+        const res = await tracked;
+        clearKeepAlive();
+        if (!res) {
+          controller.close();
+          return;
+        }
+        const ct = res.headers?.get("content-type") || "";
+        if (!res.ok || !res.body || !ct.includes("text/event-stream")) {
+          const errText = await res.text().catch(() => "");
+          let errMsg = errText;
+          try {
+            const parsed = JSON.parse(errText);
+            errMsg = parsed?.error?.message || parsed?.message || errText;
+          } catch {}
+          const sseErr = JSON.stringify({
+            error: {
+              code: res.status || 500,
+              message: String(errMsg || `HTTP ${res.status || 500}`),
+              status: "INTERNAL",
+            },
+          });
+          controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
+          controller.close();
+          return;
+        }
+
+        upstreamReader = res.body.getReader();
+        while (true) {
+          const { done, value } = await upstreamReader.read();
+          if (done) break;
+          if (value) controller.enqueue(value);
+        }
+        controller.close();
+      } catch (err) {
+        clearKeepAlive();
+        try {
+          const sseErr = JSON.stringify({
+            error: {
+              code: 500,
+              message: String(err?.message || "Stream error"),
+              status: "INTERNAL",
+            },
+          });
+          controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
+          controller.close();
+        } catch {}
+      }
+    },
+    cancel() {
+      clearKeepAlive();
+      if (upstreamReader) {
+        try {
+          upstreamReader.cancel().catch(() => {});
+        } catch {}
+      }
+    },
+  });
+
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      "X-Accel-Buffering": "no",
+    },
+  });
+}
+
 /**
  * Handle chat completion request
  * Supports: OpenAI, Claude, Gemini, OpenAI Responses API formats
@@ -156,30 +291,33 @@ export async function handleChat(request, clientRawRequest = null) {
     const comboStickyLimit = settings.comboStickyRoundRobinLimit;
     const comboCfg = comboStrategies[modelStr] || {};
     log.info("CHAT", `Combo "${modelStr}" with ${augmentedModels.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
-    return handleComboChat({
+    return withAntigravityEarlyThinkingFrame(
       body,
-      models: augmentedModels,
-      handleSingleModel: withCapacityAdapterStripping(
-        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
-        adapterAdded
-      ),
-      log,
-      comboName: modelStr,
-      comboStrategy,
-      comboStickyLimit,
-      sessionId,
-      smartPolicy: comboCfg.smartPolicy || "smart",
-      sessionSticky: comboCfg.sessionSticky !== false,
-      confidenceThreshold: typeof comboCfg.confidenceThreshold === "number" ? comboCfg.confidenceThreshold : 0.8,
-      resolveSmartChoice: comboStrategy === "smart"
-        ? (b, m) => resolveSmartChoice({
-            body: b,
-            models: m,
-            routerModel: comboCfg.routerModel,
-            log,
-          })
-        : null,
-    });
+      handleComboChat({
+        body,
+        models: augmentedModels,
+        handleSingleModel: withCapacityAdapterStripping(
+          (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
+          adapterAdded
+        ),
+        log,
+        comboName: modelStr,
+        comboStrategy,
+        comboStickyLimit,
+        sessionId,
+        smartPolicy: comboCfg.smartPolicy || "smart",
+        sessionSticky: comboCfg.sessionSticky !== false,
+        confidenceThreshold: typeof comboCfg.confidenceThreshold === "number" ? comboCfg.confidenceThreshold : 0.8,
+        resolveSmartChoice: comboStrategy === "smart"
+          ? (b, m) => resolveSmartChoice({
+              body: b,
+              models: m,
+              routerModel: comboCfg.routerModel,
+              log,
+            })
+          : null,
+      })
+    );
   }
 
   // Single model request — may still switch to a capacity-adapter model if the
@@ -188,20 +326,26 @@ export async function handleChat(request, clientRawRequest = null) {
   if (soloAugmented.length > 1) {
     const adapterAdded = soloAugmented.filter((m) => m !== modelStr);
     log.info("CHAT", `Capacity adapter for [${[...requiredCapabilities].join(",")}] on "${modelStr}" → trying ${soloAugmented.join(", ")}`);
-    return handleComboChat({
+    return withAntigravityEarlyThinkingFrame(
       body,
-      models: soloAugmented,
-      handleSingleModel: withCapacityAdapterStripping(
-        (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
-        adapterAdded
-      ),
-      log,
-      comboName: modelStr,
-      comboStrategy: getActiveAdapterStrategy(requiredCapabilities, settings)
-    });
+      handleComboChat({
+        body,
+        models: soloAugmented,
+        handleSingleModel: withCapacityAdapterStripping(
+          (b, m) => handleSingleModelChat(b, m, clientRawRequest, request, apiKey),
+          adapterAdded
+        ),
+        log,
+        comboName: modelStr,
+        comboStrategy: getActiveAdapterStrategy(requiredCapabilities, settings)
+      })
+    );
   }
 
-  return handleSingleModelChat(body, modelStr, clientRawRequest, request, apiKey, contextMarker ? `${modelStr.slice(modelStr.indexOf("/") + 1)}[${contextMarker}]` : null);
+  return withAntigravityEarlyThinkingFrame(
+    body,
+    handleSingleModelChat(body, modelStr, clientRawRequest, request, apiKey, contextMarker ? `${modelStr.slice(modelStr.indexOf("/") + 1)}[${contextMarker}]` : null)
+  );
 }
 
 /**
