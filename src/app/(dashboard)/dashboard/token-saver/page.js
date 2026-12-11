@@ -10,6 +10,7 @@ function pickTokenSaverSettings(settings) {
   return {
     rtkEnabled: settings.rtkEnabled !== false,
     jsonPruneEnabled: settings.jsonPruneEnabled !== false,
+    toolSchemaCompactEnabled: settings.toolSchemaCompactEnabled !== false,
     compactEnabled: settings.compactEnabled !== false,
     toonEnabled: settings.toonEnabled !== false,
     toolDedupEnabled: settings.toolDedupEnabled !== false,

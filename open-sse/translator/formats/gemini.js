@@ -440,12 +440,51 @@ function enforceTypeConstraints(obj) {
   }
 }
 
+const PROTO_SCHEMA_TYPE_MAP = {
+  1: "string",
+  2: "number",
+  3: "integer",
+  4: "boolean",
+  5: "array",
+  6: "object",
+};
+
+function normalizeSingleSchemaType(val) {
+  if (typeof val === "number") return PROTO_SCHEMA_TYPE_MAP[val] || "string";
+  if (typeof val === "string") {
+    const lower = val.toLowerCase();
+    return lower === "type_unspecified" ? "object" : lower;
+  }
+  return val;
+}
+
+// Normalize ProtoJSON uppercase types ("OBJECT", "STRING", "ARRAY", etc.) and
+// numeric Proto enum types (1..6) to standard lowercase JSON Schema types
+// before type-constraint passes run.
+function normalizeProtoSchemaTypes(obj) {
+  if (!obj || typeof obj !== "object") return;
+  if (Array.isArray(obj)) {
+    walkChildSchemas(obj, normalizeProtoSchemaTypes);
+    return;
+  }
+  if (typeof obj.type === "string" || typeof obj.type === "number") {
+    obj.type = normalizeSingleSchemaType(obj.type);
+  } else if (Array.isArray(obj.type)) {
+    obj.type = obj.type.map(normalizeSingleSchemaType);
+  }
+  walkChildSchemas(obj, normalizeProtoSchemaTypes);
+}
+
 // Clean JSON Schema for Antigravity API compatibility - removes unsupported keywords recursively
 export function cleanJSONSchemaForAntigravity(schema) {
   if (!schema || typeof schema !== "object") return schema;
 
   // Mutate directly (schema is only used once per request)
   let cleaned = schema;
+
+  // Phase 0: Normalize ProtoJSON uppercase/enum types ("OBJECT" -> "object", "ARRAY" -> "array")
+  // so enforceTypeConstraints never strips properties/required/items from uppercase ProtoJSON schemas.
+  normalizeProtoSchemaTypes(cleaned);
 
   // Phase 1: Convert and prepare
   convertConstToEnum(cleaned);
@@ -488,6 +527,10 @@ export function cleanJSONSchemaForAntigravity(schema) {
   // Phase 5: Add placeholder for empty object schemas (Antigravity requirement)
   function addPlaceholders(obj) {
     if (!obj || typeof obj !== "object") return;
+    if (Array.isArray(obj)) {
+      walkChildSchemas(obj, addPlaceholders);
+      return;
+    }
 
     // Empty schema {} (no type, no properties) after $ref removal — treat as object with placeholder
     if (Object.keys(obj).length === 0) {

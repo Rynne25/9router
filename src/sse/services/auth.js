@@ -496,9 +496,14 @@ export async function markAccountUnavailable(connectionId, status, errorText, pr
     newBackoffLevel = 0;
   } else if (resetsAtMs && resetsAtMs > Date.now()) {
     shouldFallback = true;
-    // Antigravity quota API and AIStudio2API provide exact per-model resetAt. Do not truncate it.
-    cooldownMs = providerId === "antigravity" || providerId === "aistudio2api"
+    // Antigravity quota API provides exact per-model resetAt.
+    // For AIStudio2API, cap at 3 minutes max because Google AI Studio reports midnight UTC
+    // daily reset even for transient RPM limits or temporary demand spikes.
+    const maxAistudio2ApiCooldownMs = 3 * 60 * 1000;
+    cooldownMs = providerId === "antigravity"
       ? resetsAtMs - Date.now()
+      : providerId === "aistudio2api"
+      ? Math.min(resetsAtMs - Date.now(), maxAistudio2ApiCooldownMs)
       : Math.min(resetsAtMs - Date.now(), MAX_RATE_LIMIT_COOLDOWN_MS);
     newBackoffLevel = 0;
   } else {

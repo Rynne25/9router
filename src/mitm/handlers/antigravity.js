@@ -12,7 +12,7 @@ const {
 // Instant zero-width thinking frame (0.15s threshold) so Antigravity IDE immediately
 // transitions from "Working..." to the "Thinking..." indicator while upstream providers
 // (especially AIStudio2API / Google AI Studio Playground) prefill 50k–120k token contexts.
-const EARLY_THINKING_FRAME_DELAY_MS = 150;
+const EARLY_THINKING_FRAME_DELAY_MS = 2800;
 const EARLY_THINKING_KEEPALIVE_MS = 3000;
 const INITIAL_ANTIGRAVITY_THOUGHT_SSE =
   'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"\\u200b"}]}}]}}\r\n\r\n';

@@ -53,6 +53,7 @@ const DEFAULT_SETTINGS = {
   dnsToolEnabled: {},
   rtkEnabled: true,
   jsonPruneEnabled: true,
+  toolSchemaCompactEnabled: true,
   compactEnabled: true,
   toonEnabled: true,
   toolDedupEnabled: true,

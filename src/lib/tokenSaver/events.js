@@ -318,6 +318,7 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
     compact: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     rtk: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     jsonMin: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
+    toolSchema: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     toon: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     dedup: { hits: 0, simhashHits: 0, fileDedupHits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
     headroom: { hits: 0, requests: 0, tokensSaved: 0, bytesSaved: 0 },
@@ -393,6 +394,16 @@ export function computeTokenSaverStats(events, { period = "7d", recentLimit = 40
       byLayer.jsonMin.hits += jsonHits;
       byLayer.jsonMin.tokensSaved += jsonTokens;
       byLayer.jsonMin.bytesSaved += jsonBytes;
+    }
+
+    const toolSchemaHits = Number(ev.toolSchema?.hits) || 0;
+    const toolSchemaTokens = Math.max(0, Number(ev.toolSchema?.tokensSaved) || 0);
+    const toolSchemaBytes = Math.max(0, Number(ev.toolSchema?.bytesSaved) || 0);
+    if (toolSchemaHits > 0 || toolSchemaTokens > 0 || toolSchemaBytes > 0) {
+      byLayer.toolSchema.requests += 1;
+      byLayer.toolSchema.hits += toolSchemaHits;
+      byLayer.toolSchema.tokensSaved += toolSchemaTokens;
+      byLayer.toolSchema.bytesSaved += toolSchemaBytes;
     }
 
     const rtkHits = Number(ev.rtk?.hits) || 0;

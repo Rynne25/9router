@@ -222,6 +222,7 @@ function extractLayerBadges(entry) {
   if ((entry?.compact?.tokensSaved || 0) > 0 || (entry?.compact?.hits || 0) > 0) tags.push("COMPACT");
   if ((entry?.rtk?.tokensSaved || 0) > 0 || (entry?.rtk?.hits || 0) > 0 || entry?.rtk?.applied) tags.push("RTK");
   if ((entry?.jsonMin?.tokensSaved || 0) > 0 || (entry?.jsonMin?.hits || 0) > 0) tags.push("JSON_MIN");
+  if ((entry?.toolSchema?.tokensSaved || 0) > 0 || (entry?.toolSchema?.hits || 0) > 0) tags.push("TOOL_SCHEMA");
   if ((entry?.toon?.tokensSaved || 0) > 0 || (entry?.toon?.hits || 0) > 0 || entry?.toon?.applied) tags.push("TOON");
   if ((entry?.dedup?.tokensSaved || 0) > 0 || (entry?.dedup?.hits || 0) > 0 || entry?.dedup?.applied) tags.push("DEDUP");
   if ((entry?.headroom?.tokensSaved || 0) > 0 || (entry?.headroom?.hits || 0) > 0 || entry?.headroom?.applied) tags.push("HDR");
@@ -246,6 +247,9 @@ export default function TokenSaverClient({ initialSettings = null }) {
 
   const [rtkEnabled, setRtkEnabledState] = useState(() =>
     seedSettings ? seedSettings.rtkEnabled !== false : true
+  );
+  const [toolSchemaCompactEnabled, setToolSchemaCompactEnabled] = useState(() =>
+    seedSettings ? seedSettings.toolSchemaCompactEnabled !== false : true
   );
   const [rtkFilters, setRtkFilters] = useState(() =>
     normalizeRtkFilters(seedSettings?.rtkFilters)
@@ -568,6 +572,17 @@ export default function TokenSaverClient({ initialSettings = null }) {
     const ok = await patchSetting({ rtkFilters: nextFilters });
     if (!ok) {
       setRtkFilters(prevFilters);
+    }
+  };
+
+  const handleToolSchemaCompactToggle = async () => {
+    playHudSound("toggle");
+    const next = !toolSchemaCompactEnabled;
+    const prev = toolSchemaCompactEnabled;
+    setToolSchemaCompactEnabled(next);
+    const ok = await patchSetting({ toolSchemaCompactEnabled: next });
+    if (!ok) {
+      setToolSchemaCompactEnabled(prev);
     }
   };
 
@@ -1223,6 +1238,7 @@ export default function TokenSaverClient({ initialSettings = null }) {
         if (cancelled || !data || typeof data !== "object") return;
         setCachedData("/api/settings", data);
         setRtkEnabledState(data.rtkEnabled !== false);
+        setToolSchemaCompactEnabled(data.toolSchemaCompactEnabled !== false);
         setRtkFilters(normalizeRtkFilters(data.rtkFilters));
         setToonEnabled(data.toonEnabled !== false);
         if (typeof data.toonMinRows === "number" && Number.isFinite(data.toonMinRows)) {
@@ -1413,6 +1429,45 @@ export default function TokenSaverClient({ initialSettings = null }) {
                     </div>
                   );
                 })}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/[0.06] p-3.5 flex flex-col @[640px]:flex-row @[640px]:items-center justify-between gap-3 glass-well">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-mono text-xs font-semibold text-cyan-300 whitespace-nowrap">
+                    TOOL_SCHEMA · Nén định nghĩa công cụ
+                  </span>
+                  <span
+                    className={cn(
+                      "font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold whitespace-nowrap",
+                      toolSchemaCompactEnabled
+                        ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                        : "border-white/10 bg-white/[0.04] text-text-muted"
+                    )}
+                  >
+                    {toolSchemaCompactEnabled ? "Đang bật" : "Đang tắt"}
+                  </span>
+                  <span className="font-mono text-[11px] text-text-muted tabular-nums whitespace-nowrap">
+                    {(Number(byLayer.toolSchema?.hits) || 0).toLocaleString()} hits · -
+                    {fmtCompact(byLayer.toolSchema?.tokensSaved)} tok
+                  </span>
+                </div>
+                <p className="text-xs text-text-muted leading-relaxed">
+                  Tự động rút gọn mô tả dài và loại bỏ metadata thừa ($schema, $id, title, examples)
+                  trên OpenAI, Claude, Gemini/Antigravity — giữ nguyên khóa tham số, required/enum và
+                  prompt-cache prefix; tự chèn gợi ý UTCP Code Mode khi phát hiện.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="font-mono text-xs text-slate-400 whitespace-nowrap">
+                  {toolSchemaCompactEnabled ? "Đang bật" : "Đang tắt"}
+                </span>
+                <SoftSwitch
+                  checked={toolSchemaCompactEnabled}
+                  onChange={handleToolSchemaCompactToggle}
+                  label="Bật hoặc tắt nén Tool Schema"
+                />
               </div>
             </div>
 

@@ -116,6 +116,7 @@ export function createSSEStream(options = {}) {
   let totalContentLength = 0;
   let accumulatedContent = "";
   let accumulatedThinking = "";
+  let hasEmittedToolCall = false;
   let ttftAt = null;
   let sseLineCount = 0;
   let sseEmittedCount = 0;
@@ -170,6 +171,9 @@ export function createSSEStream(options = {}) {
     if (!parsed || typeof parsed !== "object") return;
 
     // Claude format - content & thinking
+    if (parsed.content_block?.type === "tool_use" || parsed.delta?.type === "input_json_delta") {
+      hasEmittedToolCall = true;
+    }
     if (parsed.delta?.text) {
       totalContentLength += parsed.delta.text.length;
       accumulatedContent += parsed.delta.text;
@@ -180,6 +184,9 @@ export function createSSEStream(options = {}) {
     }
 
     // OpenAI format - content & reasoning
+    if (Array.isArray(parsed.choices?.[0]?.delta?.tool_calls) && parsed.choices[0].delta.tool_calls.length > 0) {
+      hasEmittedToolCall = true;
+    }
     if (parsed.choices?.[0]?.delta?.content) {
       totalContentLength += parsed.choices[0].delta.content.length;
       accumulatedContent += parsed.choices[0].delta.content;
@@ -193,6 +200,9 @@ export function createSSEStream(options = {}) {
     const geminiPayload = parsed.response || parsed;
     if (geminiPayload?.candidates?.[0]?.content?.parts) {
       for (const part of geminiPayload.candidates[0].content.parts) {
+        if (part.functionCall) {
+          hasEmittedToolCall = true;
+        }
         if (part.text && typeof part.text === "string") {
           totalContentLength += part.text.length;
           if (part.thought === true) {
@@ -598,10 +608,53 @@ export function createSSEStream(options = {}) {
         if (flushed?.length > 0) {
           for (const item of flushed) {
             if (item === null || item === undefined) continue;
+            const itemPayload = item.response || item;
+            if (itemPayload?.candidates?.[0]?.content?.parts) {
+              for (const part of itemPayload.candidates[0].content.parts) {
+                if (part.functionCall) hasEmittedToolCall = true;
+                else if (part.text && !part.thought) accumulatedContent += part.text;
+              }
+            }
             const output = formatSSE(item, sourceFormat);
             reqLogger?.appendConvertedChunk?.(output);
             controller.enqueue(sharedEncoder.encode(output));
+            sseEmittedCount++;
           }
+        }
+
+        // Guard against Antigravity/Gemini error:
+        // "model output error: model output must contain either output text or tool calls, these cannot both be empty"
+        // If an upstream stream emitted only thought parts (and no non-whitespace text or functionCall),
+        // emit a minimal non-whitespace text part before closing.
+        const isGeminiLikeClient =
+          sourceFormat === FORMATS.ANTIGRAVITY ||
+          sourceFormat === FORMATS.GEMINI ||
+          sourceFormat === FORMATS.GEMINI_CLI ||
+          sourceFormat === FORMATS.VERTEX;
+        if (
+          isGeminiLikeClient &&
+          sseEmittedCount > 0 &&
+          !hasEmittedToolCall &&
+          accumulatedContent.trim().length === 0
+        ) {
+          const innerCandidate = {
+            candidates: [
+              {
+                content: {
+                  role: "model",
+                  parts: [{ text: "..." }],
+                },
+                finishReason: "STOP",
+                index: 0,
+              },
+            ],
+          };
+          const fallbackPayload =
+            sourceFormat === FORMATS.ANTIGRAVITY ? { response: innerCandidate } : innerCandidate;
+          const fallbackOutput = formatSSE(fallbackPayload, sourceFormat);
+          reqLogger?.appendConvertedChunk?.(fallbackOutput);
+          controller.enqueue(sharedEncoder.encode(fallbackOutput));
+          sseEmittedCount++;
         }
 
         // Synthesize response.failed if a Responses passthrough stream never reached a terminal event

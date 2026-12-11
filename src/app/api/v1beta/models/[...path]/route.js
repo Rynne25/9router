@@ -55,12 +55,12 @@ export async function OPTIONS() {
 export async function POST(request, { params }) {
   await ensureInitialized();
 
+  let action;
   try {
     const { path } = await params;
     // path = ["provider", "model:action"] or ["model:action"]
 
     let model;
-    let action; // ":generateContent" | ":streamGenerateContent"
 
     if (path.length >= 2) {
       // Format: /v1beta/models/provider/model:generateContent
@@ -111,13 +111,33 @@ export async function POST(request, { params }) {
       // Transform OpenAI SSE => Gemini SSE on the fly.
       // The @google/genai SDK always uses :streamGenerateContent?alt=sse and
       // expects Gemini SSE chunks (no [DONE] sentinel — stream just closes).
-      return transformOpenAISSEToGeminiSSE(response, model);
+      return await transformOpenAISSEToGeminiSSE(response, model);
     } else {
       // Convert OpenAI JSON response => Gemini GenerateContentResponse
       return await convertOpenAIResponseToGemini(response, model);
     }
   } catch (error) {
     console.log("Error handling Gemini request:", error);
+    const isStream = action === ":streamGenerateContent" || String(request.url).includes(":streamGenerateContent");
+    if (isStream) {
+      return new Response(
+        "data: " + JSON.stringify({
+          error: {
+            code: 500,
+            message: error.message || "Internal server error",
+            status: "INTERNAL",
+          },
+        }) + "\r\n\r\n",
+        {
+          status: 200,
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+            "Access-Control-Allow-Origin": "*",
+          },
+        }
+      );
+    }
     return Response.json(
       { error: { message: error.message, code: 500 } },
       { status: 500 }
@@ -413,6 +433,34 @@ const FINISH_REASON_MAP = {
   content_filter: "SAFETY",
 };
 
+async function createGeminiSSEErrorResponse(upstreamResponse) {
+  let errMsg = "Upstream error";
+  let errStatus = "INTERNAL";
+  try {
+    const text = await upstreamResponse.text();
+    const parsed = JSON.parse(text);
+    errMsg = parsed?.error?.message || parsed?.message || text || errMsg;
+    errStatus = parsed?.error?.status || (upstreamResponse.status === 429 ? "RESOURCE_EXHAUSTED" : "INTERNAL");
+  } catch {}
+
+  const ssePayload = "data: " + JSON.stringify({
+    error: {
+      code: upstreamResponse?.status || 500,
+      message: errMsg,
+      status: errStatus,
+    },
+  }) + "\r\n\r\n";
+
+  return new Response(ssePayload, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      "Access-Control-Allow-Origin": "*",
+    },
+  });
+}
+
 /**
  * Transform an OpenAI SSE stream into a Gemini SSE stream.
  *
@@ -426,14 +474,22 @@ const FINISH_REASON_MAP = {
  *   data: {"candidates":[{"content":{"role":"model","parts":[{"text":""}]},"finishReason":"STOP","index":0}],"usageMetadata":{...}}
  *   (stream closes — no [DONE])
  */
-function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
+async function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
   if (!upstreamResponse.ok || !upstreamResponse.body) {
-    return upstreamResponse;
+    return await createGeminiSSEErrorResponse(upstreamResponse);
   }
 
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   const toolCallBuffers = new Map();
+
+  let hasEmittedChunk = false;
+  let hasEmittedContent = false;
+  let hasEmittedToolCall = false;
+  let hasEmittedThought = false;
+
+  let earlyTimer = null;
+  let keepAliveTimer = null;
 
   const flushToolCalls = (parts) => {
     for (const [, tc] of [...toolCallBuffers.entries()].sort((a, b) => a[0] - b[0])) {
@@ -444,19 +500,70 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
           args: parseToolCallArgs(tc.arguments),
         },
       });
+      hasEmittedToolCall = true;
     }
     toolCallBuffers.clear();
   };
 
+  const clearEarlyTimers = () => {
+    if (earlyTimer) {
+      clearTimeout(earlyTimer);
+      earlyTimer = null;
+    }
+    if (keepAliveTimer) {
+      clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+    }
+  };
+
+  let buffer = "";
+
   const transformStream = new TransformStream({
+    start(controller) {
+      // Early zero-width thinking frame (150ms) so Antigravity IDE immediately
+      // transitions from "Working..." to "Thinking..." while upstream models prefill context.
+      earlyTimer = setTimeout(() => {
+        earlyTimer = null;
+        if (!hasEmittedChunk) {
+          const earlyChunk = {
+            candidates: [
+              {
+                content: {
+                  role: "model",
+                  parts: [{ text: "\u200b", thought: true }],
+                },
+                index: 0,
+              },
+            ],
+          };
+          try {
+            controller.enqueue(encoder.encode("data: " + JSON.stringify(earlyChunk) + "\r\n\r\n"));
+            hasEmittedChunk = true;
+            hasEmittedThought = true;
+          } catch {}
+        }
+      }, 150);
+
+      // Keep-alive ping every 3s to prevent IDE client timeout during large prompt processing or account rotation
+      keepAliveTimer = setInterval(() => {
+        try {
+          controller.enqueue(encoder.encode(": keep-alive\r\n\r\n"));
+        } catch {
+          clearEarlyTimers();
+        }
+      }, 3000);
+    },
+
     transform(chunk, controller) {
-      const text = decoder.decode(chunk, { stream: true });
-      const lines = text.split("\n");
+      buffer += decoder.decode(chunk, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
 
       for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
 
-        const data = line.slice(5).trim();
+        const data = trimmed.slice(5).trim();
 
         // Drop empty lines and the OpenAI [DONE] sentinel.
         // Gemini SSE ends by stream close, no sentinel needed.
@@ -469,22 +576,45 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
           continue;
         }
 
+        // Upstream or handler error inside SSE event
+        if (parsed.error) {
+          clearEarlyTimers();
+          const errPayload = {
+            error: {
+              code: parsed.error.code || 500,
+              message: parsed.error.message || "Model error",
+              status: parsed.error.status || "INTERNAL",
+            },
+          };
+          controller.enqueue(
+            encoder.encode("data: " + JSON.stringify(errPayload) + "\r\n\r\n")
+          );
+          hasEmittedChunk = true;
+          return;
+        }
+
         const choice = parsed.choices?.[0];
         if (!choice) continue;
 
         const delta = choice.delta || {};
 
         const parts = [];
-        if (delta.reasoning_content) {
-          parts.push({ text: delta.reasoning_content, thought: true });
+        const reasoningText = delta.reasoning_content || delta.reasoning;
+        if (reasoningText) {
+          parts.push({ text: reasoningText, thought: true });
+          hasEmittedThought = true;
         }
         if (delta.content) {
           parts.push({ text: delta.content });
+          hasEmittedContent = true;
         }
         if (Array.isArray(delta.images)) {
           for (const img of delta.images) {
             const inlinePart = imageUrlBlockToInlineData(img);
-            if (inlinePart) parts.push(inlinePart);
+            if (inlinePart) {
+              parts.push(inlinePart);
+              hasEmittedContent = true;
+            }
           }
         }
         if (Array.isArray(delta.tool_calls)) {
@@ -505,6 +635,12 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
 
         // Skip pure role-only or tool-call accumulation deltas until finish
         if (parts.length === 0 && !choice.finish_reason) continue;
+
+        // Any real chunk arriving cancels earlyTimer
+        if (earlyTimer) {
+          clearTimeout(earlyTimer);
+          earlyTimer = null;
+        }
 
         const candidate = {
           content: {
@@ -538,9 +674,55 @@ function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
         controller.enqueue(
           encoder.encode("data: " + JSON.stringify(geminiChunk) + "\r\n\r\n")
         );
+        hasEmittedChunk = true;
       }
     },
-    // No flush() needed: Gemini SSE ends by stream close, not a sentinel
+
+    flush(controller) {
+      clearEarlyTimers();
+
+      // 1. Flush any remaining tool calls not flushed yet
+      if (toolCallBuffers.size > 0) {
+        const parts = [];
+        flushToolCalls(parts);
+        if (parts.length > 0) {
+          const finalToolChunk = {
+            candidates: [
+              {
+                content: { role: "model", parts },
+                finishReason: "STOP",
+                index: 0,
+              },
+            ],
+          };
+          try {
+            controller.enqueue(encoder.encode("data: " + JSON.stringify(finalToolChunk) + "\r\n\r\n"));
+            hasEmittedChunk = true;
+          } catch {}
+        }
+      }
+
+      // 2. Critical guard against Antigravity error:
+      // "model output error: model output must contain either output text or tool calls, these cannot both be empty"
+      // If the stream emitted only thoughts (or empty output), we must provide a minimal non-empty text part.
+      if (!hasEmittedContent && !hasEmittedToolCall) {
+        const fallbackChunk = {
+          candidates: [
+            {
+              content: {
+                role: "model",
+                parts: [{ text: "..." }],
+              },
+              finishReason: "STOP",
+              index: 0,
+            },
+          ],
+        };
+        try {
+          controller.enqueue(encoder.encode("data: " + JSON.stringify(fallbackChunk) + "\r\n\r\n"));
+        } catch {}
+      }
+    },
   });
 
   return new Response(upstreamResponse.body.pipeThrough(transformStream), {

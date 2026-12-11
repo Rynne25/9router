@@ -86,4 +86,36 @@ describe("cleanJSONSchemaForAntigravity handles array items and type predicates"
     expect(cleaned.properties.tags.items.type).toBe("string");
     expect(cleaned.properties.tags.items).not.toHaveProperty("properties");
   });
+
+  it("preserves properties, required, and items on uppercase ProtoJSON and numeric enum types", () => {
+    const protoJsonSchema = {
+      type: "OBJECT",
+      properties: {
+        CommandLine: { type: "STRING" },
+        WaitMsBeforeAsync: { type: "INTEGER" },
+        Edits: {
+          type: "ARRAY",
+          items: {
+            type: 6,
+            properties: {
+              Target: { type: 1 },
+              Replacement: { type: "STRING" },
+            },
+            required: ["Target", "Replacement"],
+          },
+        },
+      },
+      required: ["CommandLine", "WaitMsBeforeAsync"],
+    };
+
+    const cleaned = cleanJSONSchemaForAntigravity(structuredClone(protoJsonSchema));
+    expect(cleaned.type).toBe("object");
+    expect(cleaned.properties.CommandLine.type).toBe("string");
+    expect(cleaned.properties.WaitMsBeforeAsync.type).toBe("integer");
+    expect(cleaned.required).toEqual(["CommandLine", "WaitMsBeforeAsync"]);
+    expect(cleaned.properties.Edits.type).toBe("array");
+    expect(cleaned.properties.Edits.items.type).toBe("object");
+    expect(cleaned.properties.Edits.items.properties.Target.type).toBe("string");
+    expect(cleaned.properties.Edits.items.required).toEqual(["Target", "Replacement"]);
+  });
 });

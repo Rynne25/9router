@@ -30,6 +30,8 @@ import { compressToonInMessages, formatToonLog } from "../rtk/toon.js";
 import { dedupeToolResultsInMessages, formatToolDedupLog } from "../rtk/toolDedup.js";
 import { compactResponsesInputForTurnLimit } from "../rtk/turnCompactor.js";
 import { pruneJsonInMessages, formatJsonPruneLog } from "../rtk/jsonPrune.js";
+import { compactToolSchemas, UTCP_CODEMODE_HINT } from "../rtk/toolSchemaCompactor.js";
+import { injectSystemPrompt } from "../rtk/systemInject.js";
 import { compactHybridContext, formatCompactContextLog } from "../rtk/contextCompactor.js";
 import { compressWithHeadroom, formatHeadroomLog, formatHeadroomSizeLog, isHeadroomPhantomSavings } from "../rtk/headroom.js";
 import { compressWithPxpipe } from "../rtk/pxpipe.js";
@@ -179,7 +181,7 @@ export function isBackgroundOrShortCall({ model, upstreamModel, body, translated
   return null;
 }
 
-export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, jsonPruneEnabled = false, compactEnabled = false, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomSmartGate = false, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, shortCallSkipEnabled = true, shortCallMinChars = 1500, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, onTokenSaverEvent = null, onTokenSaverUsage = null, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
+export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, jsonPruneEnabled = false, toolSchemaCompactEnabled, compactEnabled = false, toonEnabled = false, toolDedupEnabled = false, toolDedupMode = "cache-safe", headroomEnabled, headroomSmartGate = false, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, shortCallSkipEnabled = true, shortCallMinChars = 1500, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, customPromptEnabled, customPrompt, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, onTokenSaverEvent = null, onTokenSaverUsage = null, sourceFormatOverride, providerThinking, providerOverrides, claudeCacheTtl, requestSignal = null }) {
   const { provider, model } = modelInfo;
   const requestStartTime = Date.now();
   // Stable per-session color so all lines of one CLI conversation share a tag
@@ -454,6 +456,11 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     ? pruneJsonInMessages(translatedBody, { enabled: true })
     : null);
 
+  // Tool Schema Compactor: deterministically compact verbose tool descriptions & schema boilerplate
+  const toolSchemaStats = tokenSaverEnabled && Boolean(toolSchemaCompactEnabled ?? jsonPruneEnabled)
+    ? compactToolSchemas(translatedBody, { enabled: true })
+    : null;
+
   // TOON: compact uniform JSON arrays in tool results into tabular notation.
   const toonStats = preTranslateToon || compressToonInMessages(translatedBody, { enabled: tokenSaverEnabled && toonEnabled });
 
@@ -504,6 +511,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   if (compactStats?.tokensSaved > 0) xf.push(`COMPACT:${compactStats.tokensSaved}t`);
   if (rtkStats?.hits?.length) xf.push(`RTK:${rtkStats.hits.length}`);
   if (jsonPruneStats?.hits) xf.push(`JSON_MIN:${jsonPruneStats.hits}`);
+  if (toolSchemaStats?.saved > 0) xf.push(`TOOL_SCHEMA:${toolSchemaStats.compactedTools}`);
   if (toonStats?.hits) xf.push(`TOON:${toonStats.hits}`);
   if (dedupStats?.hits) {
     const fileTag = dedupStats.fileDedupHits > 0 ? `+file:${dedupStats.fileDedupHits}` : "";
@@ -537,6 +545,12 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     xf.push(`CUSTOMPROMPT:${customPrompt.trim().length}c`);
   }
 
+  // UTCP Code Mode guard hint: nudge agent to search_tools(limit=5) -> call_tool_chain
+  if (toolSchemaStats?.hasUtcpCodemode && shortSkipReason !== "flash-lite" && shortSkipReason !== "classifier-title") {
+    injectSystemPrompt(translatedBody, finalFormat, UTCP_CODEMODE_HINT);
+    xf.push("CODEMODE_HINT");
+  }
+
   // PXPIPE: image bulky context (Claude-format bodies only), last saver before dispatch
   let pxpipeSummary = null;
   if (tokenSaverEnabled && pxpipeEnabled) {
@@ -557,6 +571,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       const rtkTokensSaved = Math.round(rtkBytesSaved / 4);
       const jsonBytesSaved = Math.max(0, jsonPruneStats?.saved || 0);
       const jsonTokensSaved = Math.round(jsonBytesSaved / 4);
+      const toolSchemaBytesSaved = Math.max(0, toolSchemaStats?.saved || 0);
+      const toolSchemaTokensSaved = Math.round(toolSchemaBytesSaved / 4);
       const compactTokensSaved = Math.max(0, compactStats?.tokensSaved || 0);
       const compactBytesSaved = Math.max(0, compactStats?.bytesSaved || 0);
       const toonBytesSaved = Math.max(0, toonStats?.saved ?? ((toonStats?.bytesBefore || 0) - (toonStats?.bytesAfter || 0)));
@@ -577,15 +593,16 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       const bytesAfter = pxpipeSummary?.applied
         ? (pxpipeSummary.originalChars || rawBodyBytesAfter)
         : (headroomDiagnostics?.after?.bodyBytes || rawBodyBytesAfter);
-      const bytesSaved = rtkBytesSaved + jsonBytesSaved + compactBytesSaved + toonBytesSaved + dedupBytesSaved + headroomBytesSaved;
+      const bytesSaved = rtkBytesSaved + jsonBytesSaved + toolSchemaBytesSaved + compactBytesSaved + toonBytesSaved + dedupBytesSaved + headroomBytesSaved;
       const layerBytesMax = Math.max(
         rtkStats?.bytesBefore || 0,
+        toolSchemaStats?.bytesBefore || 0,
         toonStats?.bytesBefore || 0,
         dedupStats?.bytesBefore || 0,
         headroomDiagnostics?.before?.bodyBytes || 0
       );
       const bytesBefore = Math.max(bytesAfter + bytesSaved, layerBytesMax);
-      const tokensSaved = rtkTokensSaved + jsonTokensSaved + compactTokensSaved + toonTokensSaved + dedupTokensSaved + headroomTokensSaved + pxpipeTokensSaved;
+      const tokensSaved = rtkTokensSaved + jsonTokensSaved + toolSchemaTokensSaved + compactTokensSaved + toonTokensSaved + dedupTokensSaved + headroomTokensSaved + pxpipeTokensSaved;
       const baseTokensAfter = pxpipeSummary?.applied && typeof pxpipeSummary.tokensAfterEst === "number"
         ? pxpipeSummary.tokensAfterEst
         : Math.round(bytesAfter / 4);
@@ -597,6 +614,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       if (compactTokensSaved > 0) layers.push("COMPACT");
       if ((rtkStats?.hits?.length || 0) > 0 || rtkTokensSaved > 0) layers.push("RTK");
       if (jsonTokensSaved > 0 || (jsonPruneStats?.hits || 0) > 0) layers.push("JSON_MIN");
+      if (toolSchemaTokensSaved > 0 || (toolSchemaStats?.hits || 0) > 0) layers.push("TOOL_SCHEMA");
       if ((toonStats?.hits || 0) > 0 || toonTokensSaved > 0) layers.push("TOON");
       if ((dedupStats?.hits || 0) > 0 || dedupTokensSaved > 0) layers.push("DEDUP");
       if (!headroomPhantom && (headroomTokensSaved > 0 || headroomBytesSaved > 0)) layers.push("HEADROOM");
@@ -637,6 +655,12 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
           hits: jsonPruneStats?.hits || 0,
           tokensSaved: jsonTokensSaved,
           bytesSaved: jsonBytesSaved,
+        },
+        toolSchema: {
+          hits: toolSchemaStats?.hits || 0,
+          tokensSaved: toolSchemaTokensSaved,
+          bytesSaved: toolSchemaBytesSaved,
+          hasUtcpCodemode: Boolean(toolSchemaStats?.hasUtcpCodemode),
         },
         toon: {
           hits: toonStats?.hits || 0,

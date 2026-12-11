@@ -46,8 +46,9 @@ const MAX_MODEL_UNSUPPORTED_FALLBACKS = 3;
 // Google AI Studio / upstream spike never stalls a single request for 30-60s across 14+ accounts.
 const MAX_CONSECUTIVE_OVERLOAD_FALLBACKS = 2;
 
-const ANTIGRAVITY_EARLY_THINKING_DELAY_MS = 120;
+const ANTIGRAVITY_EARLY_THINKING_DELAY_MS = 1800;
 const ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS = 3000;
+const ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS = 50 * 1000;
 const ANTIGRAVITY_INITIAL_THOUGHT_SSE =
   'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"\\u200b"}]}}]}}\n\n';
 
@@ -113,8 +114,8 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
 
       try {
         const res = await tracked;
-        clearKeepAlive();
         if (!res) {
+          clearKeepAlive();
           controller.close();
           return;
         }
@@ -126,23 +127,65 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
             const parsed = JSON.parse(errText);
             errMsg = parsed?.error?.message || parsed?.message || errText;
           } catch {}
+          const status = res.status || 500;
+          const cleanErr = String(errMsg || `HTTP ${status}`);
+          const fallbackCandidate = JSON.stringify({
+            response: {
+              candidates: [
+                {
+                  content: {
+                    role: "model",
+                    parts: [{ text: `[9Router Upstream Error ${status}]: ${cleanErr}` }],
+                  },
+                  finishReason: "STOP",
+                  index: 0,
+                },
+              ],
+            },
+          });
           const sseErr = JSON.stringify({
             error: {
-              code: res.status || 500,
-              message: String(errMsg || `HTTP ${res.status || 500}`),
+              code: status,
+              message: cleanErr,
               status: "INTERNAL",
             },
           });
-          controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${fallbackCandidate}\n\ndata: ${sseErr}\n\n`));
           controller.close();
           return;
         }
 
         upstreamReader = res.body.getReader();
+        let firstChunkReceived = false;
+
         while (true) {
-          const { done, value } = await upstreamReader.read();
-          if (done) break;
-          if (value) controller.enqueue(value);
+          let readPromise = upstreamReader.read();
+          if (!firstChunkReceived) {
+            let timeoutId;
+            const timeoutPromise = new Promise((_, reject) => {
+              timeoutId = setTimeout(
+                () => reject(new Error("Upstream model timeout (50s) waiting for response. Please retry or re-compact context.")),
+                ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS
+              );
+            });
+            try {
+              const { done, value } = await Promise.race([readPromise, timeoutPromise]);
+              clearTimeout(timeoutId);
+              firstChunkReceived = true;
+              clearKeepAlive();
+              if (done) break;
+              if (value) controller.enqueue(value);
+            } catch (timeoutErr) {
+              clearTimeout(timeoutId);
+              clearKeepAlive();
+              try { upstreamReader.cancel().catch(() => {}); } catch {}
+              throw timeoutErr;
+            }
+          } else {
+            const { done, value } = await readPromise;
+            if (done) break;
+            if (value) controller.enqueue(value);
+          }
         }
         controller.close();
       } catch (err) {
@@ -499,6 +542,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       ccFilterNaming: !!chatSettings.ccFilterNaming,
       rtkEnabled: !!chatSettings.rtkEnabled,
       jsonPruneEnabled: chatSettings.jsonPruneEnabled !== false,
+      toolSchemaCompactEnabled: chatSettings.toolSchemaCompactEnabled !== false,
       compactEnabled: chatSettings.compactEnabled !== false,
       toonEnabled: chatSettings.toonEnabled !== false,
       toolDedupEnabled: chatSettings.toolDedupEnabled !== false,

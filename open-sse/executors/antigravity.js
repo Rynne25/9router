@@ -331,8 +331,9 @@ export class AntigravityExecutor extends BaseExecutor {
   transformRequest(model, body, stream, credentials) {
     const projectId = credentials?.projectId || this.generateProjectId();
 
-    // OpenAI clients may include stream_options even for non-streaming calls.
-    // Google generateContent rejects that combination before processing the request.
+    // OpenAI clients may include stream / stream_options; Google generateContent
+    // rejects both fields in the JSON payload with HTTP 400 INVALID_ARGUMENT.
+    delete body.stream;
     if (stream !== true) delete body.stream_options;
 
     // ─── Image generation: completely different request structure ───

@@ -37,6 +37,14 @@ export function geminiToOpenAIRequest(model, body, stream) {
     } else if (config.responseMimeType === "application/json") {
       result.response_format = { type: "json_object" };
     }
+    const tc = config.thinkingConfig || config.thinking_config;
+    if (tc) {
+      result.thinkingConfig = tc;
+      const tl = tc.thinkingLevel || tc.thinking_level;
+      if (tl) {
+        result.reasoning_effort = String(tl).toLowerCase();
+      }
+    }
   }
 
   // System instruction

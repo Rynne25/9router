@@ -228,7 +228,11 @@ async function pipeSSE(routerRes, res, dumper) {
     res.socket.setNoDelay(true);
   }
 
-  if (routerRes.__cachedErrorText !== undefined || !routerRes.body) {
+  if (
+    routerRes.__cachedErrorText !== undefined ||
+    !routerRes.body ||
+    (headersAlreadySent && (!routerRes.ok || !ct.includes("text/event-stream")))
+  ) {
     const text = routerRes.__cachedErrorText !== undefined
       ? routerRes.__cachedErrorText
       : await routerRes.text().catch(() => "");
@@ -239,14 +243,30 @@ async function pipeSSE(routerRes, res, dumper) {
         const parsed = JSON.parse(text);
         errMsg = parsed?.error?.message || parsed?.message || text;
       } catch {}
+      const code = status >= 400 ? status : 500;
+      const cleanMsg = String(errMsg || "Upstream error");
+      const fallbackCandidate = JSON.stringify({
+        response: {
+          candidates: [
+            {
+              content: {
+                role: "model",
+                parts: [{ text: `[9Router Error ${code}]: ${cleanMsg}` }],
+              },
+              finishReason: "STOP",
+              index: 0,
+            },
+          ],
+        },
+      });
       const ssePayload = JSON.stringify({
         error: {
-          code: status >= 400 ? status : 500,
-          message: String(errMsg || "Upstream error"),
+          code,
+          message: cleanMsg,
           status: "INTERNAL",
         },
       });
-      res.end(`data: ${ssePayload}\r\n\r\n`);
+      res.end(`data: ${fallbackCandidate}\r\n\r\ndata: ${ssePayload}\r\n\r\n`);
       return;
     }
     res.end(text);
