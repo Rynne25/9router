@@ -15,6 +15,7 @@ const ROUTER_BASE = String(process.env.MITM_ROUTER_BASE || DEFAULT_LOCAL_ROUTER)
 const API_KEY = process.env.ROUTER_API_KEY;
 
 let activeRouterMonitor = null;
+let routerBaseOverride = null;
 
 function setRouterMonitor(monitor) {
   activeRouterMonitor = monitor || null;
@@ -22,6 +23,20 @@ function setRouterMonitor(monitor) {
 
 function getRouterMonitor() {
   return activeRouterMonitor;
+}
+
+function setRouterBaseOverride(nextBaseUrl) {
+  if (!nextBaseUrl || typeof nextBaseUrl !== "string") {
+    routerBaseOverride = null;
+    return null;
+  }
+  const normalized = nextBaseUrl.trim().replace(/\/+$/, "");
+  routerBaseOverride = normalized || null;
+  return routerBaseOverride;
+}
+
+function getEffectiveRouterBaseUrl() {
+  return routerBaseOverride || getDynamicRouterBaseUrl() || ROUTER_BASE;
 }
 
 // Headers that must not be forwarded to 9Router
@@ -57,7 +72,7 @@ async function fetchRouter(openaiBody, path = "/v1/chat/completions", clientHead
     forwarded[k] = v;
   }
 
-  const baseUrl = getDynamicRouterBaseUrl() || ROUTER_BASE;
+  const baseUrl = getEffectiveRouterBaseUrl();
   const apiKey = getDynamicRouterApiKey() || API_KEY;
 
   const response = await fetch(`${baseUrl}${path}`, {
@@ -75,7 +90,41 @@ async function fetchRouter(openaiBody, path = "/v1/chat/completions", clientHead
   return response;
 }
 
-async function fetchRouterWithFailSafe(openaiBody, path = "/v1/chat/completions", clientHeaders = {}, res = null) {
+function sleepHold(ms, signal) {
+  if (!ms || ms <= 0) return Promise.resolve(!signal?.aborted);
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    let onAbort = null;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (signal && onAbort) {
+        try { signal.removeEventListener("abort", onAbort); } catch {}
+      }
+      resolve(ok);
+    };
+    onAbort = () => finish(false);
+    timer = setTimeout(() => finish(true), ms);
+    if (signal) signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+async function fetchRouterWithFailSafe(
+  openaiBody,
+  path = "/v1/chat/completions",
+  clientHeaders = {},
+  res = null,
+  options = {}
+) {
+  const {
+    holdOnDisconnect = false,
+    holdMaxMs = 60000,
+    holdPollMs = 500,
+  } = options || {};
+
   const controller = new AbortController();
   let clientAborted = false;
   let routerDownReason = null;
@@ -95,22 +144,50 @@ async function fetchRouterWithFailSafe(openaiBody, path = "/v1/chat/completions"
     ? activeRouterMonitor.registerInFlight({
         controller,
         canFallback: () =>
-          !clientAborted && (!res || (!res.headersSent && !res.destroyed && !res.writableEnded)),
+          !holdOnDisconnect &&
+          !clientAborted &&
+          (!res || (!res.headersSent && !res.destroyed && !res.writableEnded)),
         markRouterDown: (reason) => {
           routerDownReason = reason;
         },
       })
     : () => {};
 
+  const startedAt = Date.now();
+  let loggedHold = false;
+
   try {
-    return await fetchRouter(openaiBody, path, clientHeaders, controller.signal);
-  } catch (error) {
-    if (routerDownReason) {
-      const e = new Error(`9Router unavailable (${routerDownReason})`);
-      e.__mitmRouterDown = true;
-      throw e;
+    while (true) {
+      try {
+        return await fetchRouter(openaiBody, path, clientHeaders, controller.signal);
+      } catch (error) {
+        if (routerDownReason) {
+          const e = new Error(`9Router unavailable (${routerDownReason})`);
+          e.__mitmRouterDown = true;
+          throw e;
+        }
+        const elapsed = Date.now() - startedAt;
+        if (
+          holdOnDisconnect &&
+          !clientAborted &&
+          !controller.signal.aborted &&
+          isRouterTransportError(error) &&
+          elapsed < holdMaxMs
+        ) {
+          if (!loggedHold) {
+            loggedHold = true;
+            log(`⏳ [MITM Hold] 9Router restarting/unreachable (${error.message}) — holding request up to ${Math.round(holdMaxMs / 1000)}s...`);
+          }
+          const waitMs = Math.min(holdPollMs, holdMaxMs - elapsed);
+          const ok = await sleepHold(waitMs, controller.signal);
+          if (!ok || clientAborted) {
+            throw error;
+          }
+          continue;
+        }
+        throw error;
+      }
     }
-    throw error;
   } finally {
     unregister();
     if (res && typeof res.removeListener === "function") {
@@ -476,6 +553,8 @@ module.exports = {
   tryHttpFailSafePassthrough,
   setRouterMonitor,
   getRouterMonitor,
+  setRouterBaseOverride,
+  getEffectiveRouterBaseUrl,
   pipeSSE,
   pipeTransformedSSE,
   pipeTransformedEventStream,

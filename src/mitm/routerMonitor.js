@@ -294,6 +294,11 @@ function createRouterMonitor({
     }
   }
 
+  function markHealthyNow() {
+    consecutiveFailures = 0;
+    routerHealthy = true;
+  }
+
   function isRouterHealthy() {
     return !isEnabledFn() || routerHealthy;
   }
@@ -312,6 +317,7 @@ function createRouterMonitor({
     registerInFlight,
     abortPreHeaderInFlight,
     reportTransportFailure,
+    markHealthyNow,
     tick,
     start,
     stop,

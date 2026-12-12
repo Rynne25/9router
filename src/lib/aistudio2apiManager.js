@@ -10,7 +10,7 @@ import { resolveInteractiveUserEnv, getChromiumBrowserCandidates } from "@/lib/c
 
 const execFileAsync = promisify(execFile);
 
-const GITHUB_REPO = "Mag1cFall/AIStudio2API";
+const GITHUB_REPO = String(process.env.AISTUDIO2API_GITHUB_REPO || "").trim() || "Rynne25/AIStudio2API";
 const GITHUB_WEB_BASE = `https://github.com/${GITHUB_REPO}`;
 const GITHUB_RELEASE_LATEST_WEB = `${GITHUB_WEB_BASE}/releases/latest`;
 const GITHUB_RELEASE_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
@@ -345,7 +345,8 @@ function buildDirectAssetCandidates(tag) {
 function parseExpandedAssetsHtml(html) {
   const assets = [];
   const seen = new Set();
-  const regex = /href="(\/Mag1cFall\/AIStudio2API\/releases\/download\/[^"]+)"/gi;
+  const escapedRepo = GITHUB_REPO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const regex = new RegExp(`href="(\\/${escapedRepo}\\/releases\\/download\\/[^"]+)"`, "gi");
   let match;
   while ((match = regex.exec(String(html || ""))) !== null) {
     const relPath = match[1];
@@ -399,7 +400,8 @@ export async function resolveAIStudio2ApiRelease(version = "latest", { githubTok
             tag = decodeURIComponent(finalMatch[1]);
           } else {
             const html = await res.text().catch(() => "");
-            const htmlMatch = html.match(/\/Mag1cFall\/AIStudio2API\/releases\/tag\/([^"'/?#\s]+)/i);
+            const escapedRepo = GITHUB_REPO.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const htmlMatch = html.match(new RegExp(`\\/${escapedRepo}\\/releases\\/tag\\/([^"'/?#\\s]+)`, "i"));
             if (htmlMatch?.[1]) tag = decodeURIComponent(htmlMatch[1]);
           }
         }

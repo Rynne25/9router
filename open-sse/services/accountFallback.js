@@ -178,8 +178,8 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
       };
     }
 
-    // 5. Model-wide 503/529 high-demand overload -> brief 15s model-scoped cooldown
-    // so other healthy models on the same AIStudio2API account remain immediately usable.
+    // 5. Model-wide 503/529 high-demand overload -> brief 2.5s model-scoped micro-cooldown
+    // so rotation picks another ready account immediately without locking the pool for 15s+.
     if (
       (status === 503 || status === 529) &&
       lowerError &&
@@ -189,7 +189,7 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
     ) {
       return {
         shouldFallback: true,
-        cooldownMs: 15000,
+        cooldownMs: 2500,
         newBackoffLevel: backoffLevel,
         modelScoped: true,
         classifiedAs: "overloaded",

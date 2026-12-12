@@ -3,6 +3,7 @@ import path from "path";
 import fs from "fs";
 import os from "os";
 import { GITHUB_CONFIG, UPDATER_CONFIG } from "@/shared/constants/config";
+import { getActiveStreamCount } from "@/lib/activeStreams";
 
 const KILL_TIMEOUT_MS = 5000;
 const PROCESS_WAIT_MS = 1500;
@@ -164,9 +165,10 @@ function resolveRelaunchCommand() {
   return { cmd: npx, args: [UPDATER_CONFIG.npmPackageName] };
 }
 
-// Spawn detached headless updater (Node process) then exit current server
+// Spawn detached headless updater (Node process) then gracefully drain & exit current server.
+// Intentionally preserves MITM (:443) running from runtime/mitm/ so MITM Hold-and-Retry
+// keeps external/aistudio2api requests alive across the ~8s update window.
 export function spawnUpdaterAndExit(packageName = GITHUB_CONFIG.latestReleaseTarballUrl) {
-  killMitmByPidFile();
   const updaterPath = ensureRuntimeUpdater(resolveBundledUpdaterPath());
   const isTray = process.env.TRAY_MODE === "1";
   const relaunch = resolveRelaunchCommand();
@@ -198,5 +200,14 @@ export function spawnUpdaterAndExit(packageName = GITHUB_CONFIG.latestReleaseTar
     },
   }).unref();
 
-  setTimeout(() => process.exit(0), UPDATER_CONFIG.exitDelayMs);
+  // Wait for active SSE streams to finish (up to 12s) before exiting so in-flight chats aren't cut
+  const drainDeadline = Date.now() + 12000;
+  const checkExit = () => {
+    if (getActiveStreamCount() <= 0 || Date.now() >= drainDeadline) {
+      process.exit(0);
+    } else {
+      setTimeout(checkExit, 350);
+    }
+  };
+  setTimeout(checkExit, UPDATER_CONFIG.exitDelayMs);
 }

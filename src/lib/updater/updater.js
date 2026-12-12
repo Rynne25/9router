@@ -114,11 +114,11 @@ function killPidForce(pid) {
   } catch { /* already dead or no permission */ }
 }
 
-// Force-stop any lingering 9router processes holding file locks on node_modules/9router
+// Force-stop any lingering 9router processes holding file locks on node_modules/9router.
+// Preserves MITM running from runtime/mitm/ so MITM Hold-and-Retry keeps clients alive.
 function killLingeringProcesses() {
   const dataDir = getDataDir();
   const launcherPidFile = path.join(dataDir, "launcher.pid");
-  const mitmPidFile = path.join(dataDir, "mitm", ".mitm.pid");
 
   try {
     if (fs.existsSync(launcherPidFile)) {
@@ -128,17 +128,9 @@ function killLingeringProcesses() {
     }
   } catch { /* ignore */ }
 
-  try {
-    if (fs.existsSync(mitmPidFile)) {
-      const pid = parseInt(fs.readFileSync(mitmPidFile, "utf8").trim(), 10);
-      if (pid) killPidForce(pid);
-      try { fs.unlinkSync(mitmPidFile); } catch { /* ignore */ }
-    }
-  } catch { /* ignore */ }
-
   if (process.platform === "win32") {
     try {
-      const psCmd = "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { ($_.CommandLine -like '*9router*') -and ($_.CommandLine -notlike '*updater.js*') } | Select-Object -ExpandProperty ProcessId";
+      const psCmd = "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { ($_.CommandLine -like '*9router*') -and ($_.CommandLine -notlike '*updater.js*') -and ($_.CommandLine -notlike '*runtime\\mitm*') } | Select-Object -ExpandProperty ProcessId";
       const out = execSync(`powershell -NonInteractive -NoProfile -WindowStyle Hidden -Command "${psCmd}"`, {
         encoding: "utf8",
         windowsHide: true,
@@ -149,13 +141,41 @@ function killLingeringProcesses() {
   }
 }
 
-// Wait for app process to fully exit before running npm (avoids Windows file-lock)
+async function queryActiveStreamCount() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1200);
+    const res = await fetch(`http://127.0.0.1:${appPort}/api/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return 0;
+    const data = await res.json().catch(() => null);
+    return Number(data?.activeStreams) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Wait for app process to drain active streams and exit cleanly before replacing files
 async function waitForAppExit() {
   setPhase("waitingForExit");
   pushLog(`[updater] waiting for app to exit (min ${Math.round(waitMinMs / 1000)}s)...`);
 
   // Hard minimum delay: OS needs time to release file handles
   await sleep(waitMinMs);
+
+  // Give active SSE streams up to 15s to finish cleanly before force-stopping
+  const drainDeadline = Date.now() + 15000;
+  while (Date.now() < drainDeadline) {
+    const busy = await isAppPortBusy();
+    if (!busy) {
+      pushLog(`[updater] app port :${appPort} is free, proceeding`);
+      return;
+    }
+    const activeStreams = await queryActiveStreamCount();
+    if (activeStreams <= 0) break;
+    pushLog(`[updater] waiting for ${activeStreams} active stream(s) to finish before restart...`);
+    await sleep(600);
+  }
 
   // Poll app port until free or max timeout; proactively kill lingering processes halfway
   const deadline = Date.now() + (waitMaxMs - waitMinMs);

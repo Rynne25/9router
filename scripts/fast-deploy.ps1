@@ -179,14 +179,176 @@ if (-not $SkipServiceRestart -and -not $isAdmin) {
     exit $elevatedProc.ExitCode
 }
 
-$swDowntime = [System.Diagnostics.Stopwatch]::StartNew()
-
 $mitmChanged = ($plan.buckets.mitm.Count -gt 0) -or [bool]$plan.rebuildMitm
 $shouldRestartMitm = $mitmChanged -or [bool]$ForceKillMitm
+$cliDir = Join-Path $repoRoot "cli"
+$cliAppDir = Join-Path $cliDir "app"
+$targetAppDir = Join-Path $TargetRoot "app"
+$mitmTokenFile = Join-Path $TargetAppData "9router\mitm\.mitm.token"
 
+function Invoke-MitmControlRequest {
+    param(
+        [string]$Path,
+        [hashtable]$Headers = @{},
+        [string]$Body = $null,
+        [int]$TimeoutSec = 3
+    )
+    if (-not (Test-Path $mitmTokenFile)) { return $false }
+    $mitmToken = (Get-Content $mitmTokenFile -Raw -ErrorAction SilentlyContinue).Trim()
+    if (-not $mitmToken) { return $false }
+    $reqHeaders = @{ "x-mitm-shutdown-token" = $mitmToken }
+    foreach ($k in $Headers.Keys) { $reqHeaders[$k] = $Headers[$k] }
+    $uri = "https://127.0.0.1:443$Path"
+    try {
+        if ($PSVersionTable.PSVersion.Major -ge 7) {
+            $params = @{
+                Uri                    = $uri
+                Method                 = "POST"
+                Headers                = $reqHeaders
+                TimeoutSec             = $TimeoutSec
+                SkipCertificateCheck   = $true
+                ErrorAction            = "Stop"
+            }
+            if ($null -ne $Body) {
+                $params["Body"] = $Body
+                $params["ContentType"] = "application/json"
+            }
+            $resp = Invoke-WebRequest @params
+            return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)
+        } else {
+            $prevCb = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
+            [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+            try {
+                $params = @{
+                    Uri             = $uri
+                    Method          = "POST"
+                    Headers         = $reqHeaders
+                    UseBasicParsing = $true
+                    TimeoutSec      = $TimeoutSec
+                    ErrorAction     = "Stop"
+                }
+                if ($null -ne $Body) {
+                    $params["Body"] = $Body
+                    $params["ContentType"] = "application/json"
+                }
+                $resp = Invoke-WebRequest @params
+                return ($resp.StatusCode -ge 200 -and $resp.StatusCode -lt 300)
+            } finally {
+                [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $prevCb
+            }
+        }
+    } catch {
+        return $false
+    }
+}
+
+function Wait-ActiveStreamsDrain {
+    param(
+        [int]$Port,
+        [int]$MaxWaitSec = 25
+    )
+    $drainStart = Get-Date
+    $logged = $false
+    while (((Get-Date) - $drainStart).TotalSeconds -lt $MaxWaitSec) {
+        try {
+            $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+            $data = $resp.Content | ConvertFrom-Json
+            $active = [int]($data.activeStreams)
+            if ($active -le 0) {
+                if ($logged) {
+                    Write-DeployLog "[OK] Da drain xong toan bo stream dang chay tren :$Port" "Green"
+                }
+                return
+            }
+            if (-not $logged) {
+                $logged = $true
+                Write-DeployLog "Dang cho $active stream dang chay tren :$Port hoan tat (toi da ${MaxWaitSec}s)..." "DarkCyan"
+            }
+        } catch {
+            return
+        }
+        Start-Sleep -Milliseconds 400
+    }
+    if ($logged) {
+        Write-DeployLog "[!] Het thoi gian cho drain (${MaxWaitSec}s) tren :$Port — tiep tuc chuyen doi" "Yellow"
+    }
+}
+
+$greenPort = 20138
+$greenProc = $null
+$greenPid = 0
+$blueGreenActive = $false
+
+# 6b. Blue/Green Standby Boot (when MITM :443 stays alive and standalone cli/app is ready)
+if (-not $SkipServiceRestart -and -not $shouldRestartMitm -and (Test-Path (Join-Path $cliAppDir "custom-server.js")) -and (Test-Path $mitmTokenFile)) {
+    $mitmUp = Get-NetTCPConnection -LocalPort 443 -State Listen -ErrorAction SilentlyContinue
+    if ($mitmUp) {
+        Write-DeployLog "[Blue/Green] Dang khoi dong ban moi (Green) tai :$greenPort song song voi :20128..." "Cyan"
+        try {
+            $nodeExe = (Get-Command node.exe -ErrorAction Stop).Source
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = $nodeExe
+            $psi.Arguments = "`"$(Join-Path $cliAppDir 'custom-server.js')`""
+            $psi.WorkingDirectory = $cliAppDir
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $psi.EnvironmentVariables["PORT"] = "$greenPort"
+            $psi.EnvironmentVariables["HOSTNAME"] = "127.0.0.1"
+            $psi.EnvironmentVariables["NODE_ENV"] = "production"
+            $psi.EnvironmentVariables["DATA_DIR"] = (Join-Path $TargetAppData "9router")
+            $psi.EnvironmentVariables["NEXT_TELEMETRY_DISABLED"] = "1"
+            $psi.EnvironmentVariables["NINEROUTER_BLUEGREEN_SLOT"] = "green"
+            $greenProc = [System.Diagnostics.Process]::Start($psi)
+            if ($greenProc -and $greenProc.Id -gt 0) {
+                $greenPid = [int]$greenProc.Id
+                $greenReady = $false
+                $bootWait = Get-Date
+                while (((Get-Date) - $bootWait).TotalSeconds -lt 35) {
+                    if ($greenProc.HasExited) { break }
+                    try {
+                        $h = Invoke-WebRequest -Uri "http://127.0.0.1:$greenPort/api/health" -UseBasicParsing -TimeoutSec 2 -ErrorAction Stop
+                        if ($h.StatusCode -eq 200) {
+                            $greenReady = $true
+                            break
+                        }
+                    } catch {}
+                    Start-Sleep -Milliseconds 300
+                }
+                if ($greenReady) {
+                    $switched = Invoke-MitmControlRequest -Path "/_mitm_switch_router" -Body "{`"routerBase`":`"http://127.0.0.1:$greenPort`"}"
+                    if ($switched) {
+                        $blueGreenActive = $true
+                        Write-DeployLog "[Blue/Green] Da chuyen luong MITM -> :$greenPort (0ms gian doan!)" "Green"
+                    } else {
+                        Write-DeployLog "[Blue/Green] MITM hien tai chua ho tro /_mitm_switch_router — dung Graceful Drain" "Yellow"
+                        try { Stop-Process -Id $greenPid -Force -ErrorAction SilentlyContinue } catch {}
+                        $greenPid = 0
+                    }
+                } else {
+                    Write-DeployLog "[Blue/Green] Green :$greenPort khong len trong 35s — fallback Graceful Drain" "Yellow"
+                    try { Stop-Process -Id $greenPid -Force -ErrorAction SilentlyContinue } catch {}
+                    $greenPid = 0
+                }
+            }
+        } catch {
+            Write-DeployLog "[Blue/Green] Bo qua standby Green ($($_.Exception.Message)) — fallback Graceful Drain" "Yellow"
+            if ($greenPid -gt 0) {
+                try { Stop-Process -Id $greenPid -Force -ErrorAction SilentlyContinue } catch {}
+                $greenPid = 0
+            }
+        }
+    }
+}
+
+$swDowntime = [System.Diagnostics.Stopwatch]::StartNew()
+
+try {
 # 7. Fast Service Stop (When not skipped)
 if (-not $SkipServiceRestart) {
-    Write-DeployLog "Dang dung 9Router service..." "Yellow"
+    # Always drain active in-flight SSE streams on :20128 before stopping it
+    Wait-ActiveStreamsDrain -Port 20128 -MaxWaitSec 25
+
+    Write-DeployLog "Dang dung 9Router service (:20128)..." "Yellow"
     $taskExists = $false
     $prevErr = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -204,16 +366,17 @@ if (-not $SkipServiceRestart) {
     $pidsToStop = New-Object System.Collections.Generic.HashSet[int]
     $portConns = Get-NetTCPConnection -LocalPort 20128 -State Listen -ErrorAction SilentlyContinue
     foreach ($conn in $portConns) {
-        if ($conn.OwningProcess -and $conn.OwningProcess -ne $PID) {
+        if ($conn.OwningProcess -and $conn.OwningProcess -ne $PID -and $conn.OwningProcess -ne $greenPid) {
             [void]$pidsToStop.Add([int]$conn.OwningProcess)
         }
     }
 
     $allProcs = Get-CimInstance Win32_Process -Filter "Name='node.exe' OR Name='powershell.exe' OR Name='pwsh.exe'" -ErrorAction SilentlyContinue
     foreach ($proc in $allProcs) {
-        if ($proc.ProcessId -eq $PID -or -not $proc.CommandLine) { continue }
+        if ($proc.ProcessId -eq $PID -or ($greenPid -gt 0 -and $proc.ProcessId -eq $greenPid) -or -not $proc.CommandLine) { continue }
         $cmd = $proc.CommandLine
         if (-not $shouldRestartMitm -and $cmd -like "*runtime\mitm*") { continue }
+        if ($blueGreenActive -and $cmd -like "*$cliAppDir*") { continue }
         if (
             ($proc.Name -eq "node.exe" -and ($cmd -like "*9router*" -or $cmd -like "*custom-server*")) -or
             ($cmd -like "*node_modules\9router*" -and $cmd -notlike "*fast-deploy*")
@@ -224,24 +387,8 @@ if (-not $SkipServiceRestart) {
 
     if ($shouldRestartMitm) {
         # Try graceful HTTP/2 GOAWAY shutdown first (preserves hosts & lets Antigravity auto-reconnect cleanly)
-        $tokenFile = Join-Path $TargetAppData "9router\mitm\.mitm.token"
-        if (Test-Path $tokenFile) {
-            try {
-                $mitmToken = (Get-Content $tokenFile -Raw -ErrorAction SilentlyContinue).Trim()
-                if ($mitmToken) {
-                    $prevCb = [System.Net.ServicePointManager]::ServerCertificateValidationCallback
-                    [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-                    try {
-                        $null = Invoke-WebRequest -Uri "https://127.0.0.1:443/_mitm_shutdown" -Method POST -Headers @{
-                            "x-mitm-shutdown-token" = $mitmToken
-                            "x-mitm-keep-hosts"     = "1"
-                        } -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue
-                        Start-Sleep -Milliseconds 350
-                    } catch {} finally {
-                        [System.Net.ServicePointManager]::ServerCertificateValidationCallback = $prevCb
-                    }
-                }
-            } catch {}
+        if (Invoke-MitmControlRequest -Path "/_mitm_shutdown" -Headers @{ "x-mitm-keep-hosts" = "1" } -TimeoutSec 2) {
+            Start-Sleep -Milliseconds 350
         }
         foreach ($mitmPidName in @(".mitm.pid", ".guardian.pid")) {
             $mitmPidFile = Join-Path $TargetAppData "9router\mitm\$mitmPidName"
@@ -293,10 +440,6 @@ if (-not $SkipServiceRestart) {
 # 8. Delta Sync Phase (robocopy /MT:16)
 $swSync = [System.Diagnostics.Stopwatch]::StartNew()
 Write-DeployLog "Dang dong bo thay doi vao $TargetRoot (Multi-threaded robocopy)..." "Cyan"
-
-$cliDir = Join-Path $repoRoot "cli"
-$cliAppDir = Join-Path $cliDir "app"
-$targetAppDir = Join-Path $TargetRoot "app"
 
 if ($resolvedMode -eq "Smart") {
     # 1. Top-level CLI files
@@ -433,7 +576,17 @@ if (-not $SkipServiceRestart) {
     $downtimeMs = $swDowntime.ElapsedMilliseconds
 
     if ($apiOk) {
-        Write-DeployLog ("[OK] Service truc tuyen tai :20128 (Downtime: {0:N1}s)" -f ($downtimeMs / 1000)) "Green"
+        if ($blueGreenActive) {
+            $null = Invoke-MitmControlRequest -Path "/_mitm_switch_router" -Body '{"routerBase":""}'
+            Write-DeployLog "[Blue/Green] Da chuyen luong MITM tro ve :20128 (0.0s downtime cho client!)" "Green"
+            Wait-ActiveStreamsDrain -Port $greenPort -MaxWaitSec 25
+            if ($greenPid -gt 0) {
+                try { Stop-Process -Id $greenPid -Force -ErrorAction SilentlyContinue } catch {}
+                $greenPid = 0
+            }
+            $blueGreenActive = $false
+        }
+        Write-DeployLog ("[OK] Service truc tuyen tai :20128 (Thoi gian chuyen doi: {0:N1}s)" -f ($downtimeMs / 1000)) "Green"
         try {
             $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/dashboard" -UseBasicParsing -TimeoutSec 5
             $null = Invoke-WebRequest -Uri "http://127.0.0.1:20128/api/cli-tools/antigravity-mitm" -UseBasicParsing -TimeoutSec 4
@@ -443,6 +596,16 @@ if (-not $SkipServiceRestart) {
         } catch {}
     } else {
         Write-DeployLog "[!] Canh bao: Health check chua phan hoi HTTP 200 sau 35s" "Yellow"
+    }
+}
+} finally {
+    if ($blueGreenActive) {
+        $null = Invoke-MitmControlRequest -Path "/_mitm_switch_router" -Body '{"routerBase":""}'
+        $blueGreenActive = $false
+    }
+    if ($greenPid -gt 0) {
+        try { Stop-Process -Id $greenPid -Force -ErrorAction SilentlyContinue } catch {}
+        $greenPid = 0
     }
 }
 

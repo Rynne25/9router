@@ -20,7 +20,6 @@ const {
   isAutoFailSafeEnabled,
   isFallbackOn429Enabled,
   isGlobalBypassEnabled,
-  getDynamicRouterBaseUrl,
   appendBridgeEvent,
 } = require("./dbReader");
 const { applyAntigravityIdeVersionOverride } = require("./antigravityIdeVersion");
@@ -33,7 +32,7 @@ const {
 } = require("./antigravityCatalog");
 const { isProcessAlive } = require("./portManager");
 const { createRouterMonitor } = require("./routerMonitor");
-const { setRouterMonitor } = require("./handlers/base");
+const { setRouterMonitor, setRouterBaseOverride, getEffectiveRouterBaseUrl } = require("./handlers/base");
 const LOCAL_PORT = parseInt(process.env.MITM_PORT || "443", 10) || 443;
 const IS_WIN = process.platform === "win32";
 const ENABLE_FILE_LOG = IS_DEV;
@@ -905,6 +904,33 @@ function isValidShutdownToken(headerValue) {
   return crypto.timingSafeEqual(expected, actual);
 }
 
+function isExternalMappedModel(tool, originalModel, mappedModel) {
+  if (originalModel && getCustomModelTarget(tool, originalModel)) {
+    return true;
+  }
+  const mappedStr = mappedModel ? String(mappedModel).trim() : "";
+  const slashIdx = mappedStr.indexOf("/");
+  if (slashIdx > 0) {
+    const prefix = mappedStr.slice(0, slashIdx).toLowerCase();
+    if (prefix !== "ag" && prefix !== "antigravity") {
+      return true;
+    }
+  }
+  return String(originalModel || "").startsWith("9r-");
+}
+
+function isValidLoopbackRouterBase(urlStr) {
+  if (!urlStr) return true; // empty resets override
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === "127.0.0.1" || host === "localhost" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
 const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, async (req, res) => {
   try {
     if (!req.headers.host && req.headers[":authority"]) {
@@ -918,11 +944,47 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
         pid: process.pid,
         parentPid: PARENT_PID,
         h2: true,
+        routerBase: getEffectiveRouterBaseUrl(),
         mode: isGlobalBypassEnabled() ? "bypass" : "intercept",
         bypass: isGlobalBypassEnabled(),
         fallbackOn429: isFallbackOn429Enabled(),
         ...(routerMonitor ? routerMonitor.getState() : { routerHealthy: true, autoFailSafe: isAutoFailSafeEnabled() }),
       }));
+      return;
+    }
+
+    if (req.url === "/_mitm_switch_router" && req.method === "POST") {
+      const remoteAddr = req.socket?.remoteAddress || "";
+      const tokenHeader = req.headers["x-mitm-shutdown-token"];
+      if (!isLoopbackAddr(remoteAddr) || !isValidShutdownToken(tokenHeader)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Forbidden" }));
+        return;
+      }
+      const rawBody = await collectBodyRaw(req);
+      let nextBase = "";
+      try {
+        const parsed = JSON.parse(rawBody.toString("utf8") || "{}");
+        nextBase = typeof parsed?.routerBase === "string" ? parsed.routerBase.trim() : "";
+      } catch {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "Invalid JSON body" }));
+        return;
+      }
+      if (!isValidLoopbackRouterBase(nextBase)) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "routerBase must be a loopback HTTP(S) URL" }));
+        return;
+      }
+      setRouterBaseOverride(nextBase || null);
+      if (routerMonitor && typeof routerMonitor.markHealthyNow === "function") {
+        routerMonitor.markHealthyNow();
+      }
+      const effective = getEffectiveRouterBaseUrl();
+      log(`🔀 [Blue/Green] MITM router target switched → ${effective}`);
+      appendBridgeEvent({ type: "router-switched", reason: `Switched to ${effective}` });
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, routerBase: effective }));
       return;
     }
 
@@ -985,11 +1047,6 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
       return passthroughStream(req, res);
     }
 
-    if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
-      log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
-      return passthroughStream(req, res);
-    }
-
     // Protects 100% of Antigravity Login/Auth/loadCodeAssist/onboardUser/gRPC calls
     if (!isChatRequest(tool, req)) return passthroughStream(req, res);
 
@@ -999,6 +1056,10 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     // Cursor uses binary proto — model extraction not possible at this layer.
     // Delegate directly to handler which decodes proto internally.
     if (tool === "cursor") {
+      if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
+        log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
+        return passthrough(req, res, bodyBuffer);
+      }
       return handlers[tool].intercept(req, res, bodyBuffer, null, passthrough);
     }
 
@@ -1013,6 +1074,20 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
 
     const mappedModel = getMappedModel(tool, model);
     if (!mappedModel) {
+      return passthrough(req, res, bodyBuffer);
+    }
+
+    // Only Fail-Safe passthrough native upstream models when 9Router is unhealthy.
+    // External / injected custom models (e.g. aistudio2api/...) cannot be served by Google
+    // upstream directly — route them into intercept() so MITM Hold-and-Retry waits cleanly
+    // for 9Router to recover or complete its Blue/Green port swap.
+    if (
+      isAutoFailSafeEnabled() &&
+      routerMonitor &&
+      !routerMonitor.isRouterHealthy() &&
+      !isExternalMappedModel(tool, model, mappedModel)
+    ) {
+      log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
       return passthrough(req, res, bodyBuffer);
     }
 
@@ -1108,7 +1183,7 @@ process.on("unhandledRejection", (reason) => {
 const { removeAllDNSEntriesSync } = require("./dns/dnsConfig");
 
 routerMonitor = createRouterMonitor({
-  routerBase: () => getDynamicRouterBaseUrl() || ROUTER_BASE,
+  routerBase: () => getEffectiveRouterBaseUrl(),
   parentPid: PARENT_PID,
   isEnabledFn: isAutoFailSafeEnabled,
   isProcessAliveFn: isProcessAlive,

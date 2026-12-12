@@ -37,20 +37,88 @@ import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
 import { getKeyAccessContext, enforceKeyAccess, filterAdapterModels } from "../services/keyAccess.js";
 import { resolveSmartChoice } from "../services/systemoneRouter.js";
 import { recordAccountLatency, unpinConnection, unpinConnectionById } from "../services/cacheAffinity.js";
+import { beginActiveStream, trackStreamingResponse } from "@/lib/activeStreams.js";
 
 // Cap consecutive 404/unsupported-model fallbacks per request so a globally
 // deprecated model ID never cascades through and locks an entire 20+ account pool.
 const MAX_MODEL_UNSUPPORTED_FALLBACKS = 3;
 
-// Cap consecutive 503/529 upstream overload fallbacks per request so a model-wide
-// Google AI Studio / upstream spike never stalls a single request for 30-60s across 14+ accounts.
+// Cap consecutive 503/529 upstream overload fallbacks for non-AIStudio2API providers.
 const MAX_CONSECUTIVE_OVERLOAD_FALLBACKS = 2;
+
+// Multi-tier backoff-retry budget for AIStudio2API transient 503/529 high-demand spikes
+// while strictly preserving the exact selected model (never switching models).
+const AISTUDIO_OVERLOAD_MAX_BUDGET_MS = 55 * 1000;
+const AISTUDIO_OVERLOAD_MAX_ROUNDS = 8;
+const AISTUDIO_OVERLOAD_BACKOFF_STEPS_MS = [1500, 3000, 5000, 7500, 10000];
 
 const ANTIGRAVITY_EARLY_THINKING_DELAY_MS = 1800;
 const ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS = 3000;
-const ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS = 50 * 1000;
+const ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS = 90 * 1000;
 const ANTIGRAVITY_INITIAL_THOUGHT_SSE =
   'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"\\u200b"}]}}]}}\n\n';
+
+function mapHttpStatusToGrpcStatus(status) {
+  switch (Number(status)) {
+    case 400:
+      return "INVALID_ARGUMENT";
+    case 401:
+      return "UNAUTHENTICATED";
+    case 403:
+      return "PERMISSION_DENIED";
+    case 404:
+      return "NOT_FOUND";
+    case 429:
+      return "RESOURCE_EXHAUSTED";
+    case 503:
+    case 529:
+      return "UNAVAILABLE";
+    case 504:
+      return "DEADLINE_EXCEEDED";
+    default:
+      return "INTERNAL";
+  }
+}
+
+function computeOverloadBackoffMs(retryIndex, remainingBudgetMs) {
+  const base = AISTUDIO_OVERLOAD_BACKOFF_STEPS_MS[
+    Math.min(Math.max(0, retryIndex), AISTUDIO_OVERLOAD_BACKOFF_STEPS_MS.length - 1)
+  ];
+  const jitter = Math.floor(Math.random() * Math.round(base * 0.25));
+  return Math.max(250, Math.min(base + jitter, remainingBudgetMs));
+}
+
+function sleepAbortable(ms, signal) {
+  if (!ms || ms <= 0) return Promise.resolve(!signal?.aborted);
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    let onAbort = null;
+    const finish = (ok) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (signal && onAbort) {
+        try { signal.removeEventListener("abort", onAbort); } catch {}
+      }
+      resolve(ok);
+    };
+    onAbort = () => finish(false);
+    timer = setTimeout(() => finish(true), ms);
+    if (signal) {
+      signal.addEventListener("abort", onAbort, { once: true });
+    }
+  });
+}
+
+function isTransientAIStudioOverload(provider, status, markResult) {
+  if (provider !== "aistudio2api") return false;
+  const code = Number(status);
+  if (code !== 503 && code !== 529) return false;
+  if (markResult?.accountMissing || markResult?.modelUnsupported) return false;
+  return true;
+}
 
 async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
   const isAntigravityStream =
@@ -87,10 +155,11 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
 
   if (settled) {
     if (fastError) throw fastError;
-    return fastResponse;
+    return trackStreamingResponse(fastResponse);
   }
 
   const encoder = new TextEncoder();
+  const releaseActiveStream = beginActiveStream();
   let keepAliveTimer = null;
   let upstreamReader = null;
 
@@ -116,41 +185,32 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
         const res = await tracked;
         if (!res) {
           clearKeepAlive();
+          releaseActiveStream();
           controller.close();
           return;
         }
         const ct = res.headers?.get("content-type") || "";
         if (!res.ok || !res.body || !ct.includes("text/event-stream")) {
+          clearKeepAlive();
           const errText = await res.text().catch(() => "");
           let errMsg = errText;
+          let errStatus = null;
           try {
             const parsed = JSON.parse(errText);
             errMsg = parsed?.error?.message || parsed?.message || errText;
+            errStatus = parsed?.error?.status || null;
           } catch {}
           const status = res.status || 500;
           const cleanErr = String(errMsg || `HTTP ${status}`);
-          const fallbackCandidate = JSON.stringify({
-            response: {
-              candidates: [
-                {
-                  content: {
-                    role: "model",
-                    parts: [{ text: `[9Router Upstream Error ${status}]: ${cleanErr}` }],
-                  },
-                  finishReason: "STOP",
-                  index: 0,
-                },
-              ],
-            },
-          });
           const sseErr = JSON.stringify({
             error: {
               code: status,
               message: cleanErr,
-              status: "INTERNAL",
+              status: errStatus || mapHttpStatusToGrpcStatus(status),
             },
           });
-          controller.enqueue(encoder.encode(`data: ${fallbackCandidate}\n\ndata: ${sseErr}\n\n`));
+          controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
+          releaseActiveStream();
           controller.close();
           return;
         }
@@ -164,7 +224,7 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
             let timeoutId;
             const timeoutPromise = new Promise((_, reject) => {
               timeoutId = setTimeout(
-                () => reject(new Error("Upstream model timeout (50s) waiting for response. Please retry or re-compact context.")),
+                () => reject(new Error("Upstream model timeout (90s) waiting for response. Please retry or re-compact context.")),
                 ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS
               );
             });
@@ -187,9 +247,11 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
             if (value) controller.enqueue(value);
           }
         }
+        releaseActiveStream();
         controller.close();
       } catch (err) {
         clearKeepAlive();
+        releaseActiveStream();
         try {
           const sseErr = JSON.stringify({
             error: {
@@ -205,6 +267,7 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
     },
     cancel() {
       clearKeepAlive();
+      releaseActiveStream();
       if (upstreamReader) {
         try {
           upstreamReader.cancel().catch(() => {});
@@ -479,6 +542,9 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   const excludeConnectionIds = new Set();
   let consecutiveModelUnsupportedCount = 0;
   let consecutiveOverloadCount = 0;
+  let overloadStartedAt = null;
+  let overloadRetryCount = 0;
+  let lastTransientOverload = false;
   let lastError = null;
   let lastStatus = null;
   let lastHeaders = null;
@@ -491,10 +557,37 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
     // All accounts unavailable
     if (!credentials || credentials.allRateLimited) {
+      if (
+        provider === "aistudio2api" &&
+        lastTransientOverload &&
+        overloadStartedAt !== null &&
+        overloadRetryCount < AISTUDIO_OVERLOAD_MAX_ROUNDS &&
+        !request?.signal?.aborted
+      ) {
+        const remainingMs = AISTUDIO_OVERLOAD_MAX_BUDGET_MS - (Date.now() - overloadStartedAt);
+        if (remainingMs > 300) {
+          const waitMs = Math.max(
+            credentials?.allRateLimited ? 2600 : 0,
+            computeOverloadBackoffMs(overloadRetryCount, remainingMs)
+          );
+          const boundedWaitMs = Math.min(waitMs, remainingMs);
+          overloadRetryCount += 1;
+          log.warn(
+            "FALLBACK",
+            `⏳ [${provider}/${model}] transient 503 overload — backoff ${Math.round(boundedWaitMs)}ms before retry ${overloadRetryCount}/${AISTUDIO_OVERLOAD_MAX_ROUNDS}`
+          );
+          const canContinue = await sleepAbortable(boundedWaitMs, request?.signal);
+          if (canContinue) {
+            excludeConnectionIds.clear();
+            continue;
+          }
+          return errorResponse(lastStatus || HTTP_STATUS.SERVICE_UNAVAILABLE, lastError || "Request aborted during overload backoff", lastHeaders);
+        }
+      }
       if (credentials?.allRateLimited) {
         const errorMsg = lastError || credentials.lastError || "Unavailable";
         // P1 (#5491 + #5806): preserve HTTP 429 and earliest Retry-After when all accounts are rate-limited
-        const status = HTTP_STATUS.RATE_LIMITED;
+        const status = lastTransientOverload ? (lastStatus || HTTP_STATUS.SERVICE_UNAVAILABLE) : HTTP_STATUS.RATE_LIMITED;
         log.warn("CHAT", `[${provider}/${model}] ${errorMsg} (${credentials.retryAfterHuman})`);
         return unavailableResponse(status, `[${provider}/${model}] ${errorMsg}`, credentials.retryAfter, credentials.retryAfterHuman, lastHeaders);
       }
@@ -646,13 +739,40 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       consecutiveModelUnsupportedCount = 0;
     }
 
-    if (shouldFallback && (Number(result.status) === 503 || Number(result.status) === 529)) {
+    const transientAIStudioOverload = isTransientAIStudioOverload(provider, result.status, markResult);
+    if (shouldFallback && transientAIStudioOverload) {
+      lastTransientOverload = true;
+      if (overloadStartedAt === null) {
+        overloadStartedAt = Date.now();
+      }
+      const remainingMs = AISTUDIO_OVERLOAD_MAX_BUDGET_MS - (Date.now() - overloadStartedAt);
+      if (overloadRetryCount >= AISTUDIO_OVERLOAD_MAX_ROUNDS || remainingMs <= 300) {
+        shouldFallback = false;
+        log.warn(
+          "FALLBACK",
+          `⛔ ${provider}/${model} still overloaded (${result.status}) after ${overloadRetryCount} retries (${Math.round((Date.now() - overloadStartedAt) / 1000)}s) — stopping`
+        );
+      } else {
+        const delayMs = computeOverloadBackoffMs(overloadRetryCount, remainingMs);
+        overloadRetryCount += 1;
+        log.warn(
+          "FALLBACK",
+          `⏳ ${provider}/${model} overloaded (${result.status}) — waiting ${Math.round(delayMs)}ms before retry ${overloadRetryCount}/${AISTUDIO_OVERLOAD_MAX_ROUNDS}`
+        );
+        const canContinue = await sleepAbortable(delayMs, request?.signal);
+        if (!canContinue) {
+          return result.response;
+        }
+      }
+    } else if (shouldFallback && (Number(result.status) === 503 || Number(result.status) === 529)) {
+      lastTransientOverload = false;
       consecutiveOverloadCount += 1;
       if (consecutiveOverloadCount >= MAX_CONSECUTIVE_OVERLOAD_FALLBACKS) {
         shouldFallback = false;
         log.warn("FALLBACK", `⛔ ${provider}/${model} overloaded (${result.status}) on ${consecutiveOverloadCount} accounts — stopping cascade`);
       }
     } else {
+      lastTransientOverload = false;
       consecutiveOverloadCount = 0;
     }
 

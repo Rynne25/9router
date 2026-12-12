@@ -81,15 +81,15 @@ describe("AIStudio2API Manager", () => {
     fetchMock.mockResolvedValueOnce(
       new Response("", {
         status: 302,
-        headers: { Location: "https://github.com/Mag1cFall/AIStudio2API/releases/tag/v0.3.17" },
+        headers: { Location: "https://github.com/Rynne25/AIStudio2API/releases/tag/v0.3.17" },
       })
     );
     // 2. HTML from /releases/expanded_assets/v0.3.17
     fetchMock.mockResolvedValueOnce(
       new Response(
-        `<a href="/Mag1cFall/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-windows-amd64.zip">win</a>
-         <a href="/Mag1cFall/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-darwin-arm64.tar.gz">mac</a>
-         <a href="/Mag1cFall/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-linux-amd64.tar.gz">linux</a>`,
+        `<a href="/Rynne25/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-windows-amd64.zip">win</a>
+         <a href="/Rynne25/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-darwin-arm64.tar.gz">mac</a>
+         <a href="/Rynne25/AIStudio2API/releases/download/v0.3.17/aistudio2api-v0.3.17-linux-amd64.tar.gz">linux</a>`,
         { status: 200, headers: { "Content-Type": "text/html" } }
       )
     );
@@ -97,9 +97,9 @@ describe("AIStudio2API Manager", () => {
     const resolved = await resolveAIStudio2ApiRelease("latest");
     expect(resolved.tag).toBe("v0.3.17");
     expect(resolved.source).toBe("github-web-expanded");
-    expect(resolved.asset.browser_download_url).toContain("https://github.com/Mag1cFall/AIStudio2API/releases/download/v0.3.17/");
+    expect(resolved.asset.browser_download_url).toContain("https://github.com/Rynne25/AIStudio2API/releases/download/v0.3.17/");
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("github.com/Mag1cFall/AIStudio2API/releases/latest");
+    expect(String(fetchMock.mock.calls[0][0])).toContain("github.com/Rynne25/AIStudio2API/releases/latest");
   });
 
   it("falls back to direct predicted asset URL if expanded_assets fails", async () => {
@@ -107,7 +107,7 @@ describe("AIStudio2API Manager", () => {
     fetchMock.mockResolvedValueOnce(
       new Response("", {
         status: 302,
-        headers: { Location: "https://github.com/Mag1cFall/AIStudio2API/releases/tag/v0.3.18" },
+        headers: { Location: "https://github.com/Rynne25/AIStudio2API/releases/tag/v0.3.18" },
       })
     );
     fetchMock.mockResolvedValueOnce(new Response("error", { status: 503 }));

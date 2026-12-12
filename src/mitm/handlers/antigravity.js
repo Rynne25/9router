@@ -95,7 +95,10 @@ async function intercept(req, res, bodyBuffer, mappedModel, passthrough) {
       }, EARLY_THINKING_FRAME_DELAY_MS);
     }
 
-    const routerRes = await fetchRouterWithFailSafe(body, "/v1/chat/completions", req.headers, res);
+    const routerRes = await fetchRouterWithFailSafe(body, "/v1/chat/completions", req.headers, res, {
+      holdOnDisconnect: isExternalProvider,
+      holdMaxMs: 60000,
+    });
     clearEarlyTimers();
 
     if (
