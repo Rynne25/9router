@@ -9,6 +9,7 @@ import {
   restartAIStudio2Api,
   startAIStudio2Api,
   stopAIStudio2Api,
+  upgradeAIStudio2Api,
 } from "@/lib/aistudio2apiManager";
 
 export const dynamic = "force-dynamic";
@@ -88,6 +89,17 @@ export async function POST(request) {
 
     if (action === "restart") {
       const res = await restartAIStudio2Api({ origin: targetOrigin });
+      const status = await getAIStudio2ApiManagerStatus(targetOrigin);
+      return NextResponse.json({ ...res, ...status });
+    }
+
+    if (action === "upgrade") {
+      if (body?.async) {
+        upgradeAIStudio2Api({ origin: targetOrigin, version: body?.version || "latest" }).catch(() => {});
+        const status = await getAIStudio2ApiManagerStatus(targetOrigin);
+        return NextResponse.json({ ok: true, started: true, ...status });
+      }
+      const res = await upgradeAIStudio2Api({ origin: targetOrigin, version: body?.version || "latest" });
       const status = await getAIStudio2ApiManagerStatus(targetOrigin);
       return NextResponse.json({ ...res, ...status });
     }

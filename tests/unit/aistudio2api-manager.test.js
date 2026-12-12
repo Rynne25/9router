@@ -12,6 +12,9 @@ import {
   getAIStudio2ApiManagerStatus,
   resolveAIStudio2ApiRelease,
   startAIStudio2Api,
+  compareSemver,
+  needsAIStudio2ApiUpgrade,
+  RECOMMENDED_MIN_VERSION,
 } from "../../src/lib/aistudio2apiManager.js";
 
 describe("AIStudio2API Manager", () => {
@@ -153,5 +156,42 @@ describe("AIStudio2API Manager", () => {
     expect(res.ok).toBe(true);
     expect(res.status?.state).toBe("RUNNING");
     expect(String(fetchMock.mock.calls[1][0])).toBe("http://127.0.0.1:2048/api/control/start");
+  });
+
+  it("compares semver strings and flags legacy Mag1cFall / pre-v0.4.1 installations for upgrade", () => {
+    expect(compareSemver("v0.4.0", "v0.4.1")).toBe(-1);
+    expect(compareSemver("v0.4.1", "v0.4.1")).toBe(0);
+    expect(compareSemver("v0.4.2", "v0.4.1")).toBe(1);
+    expect(compareSemver("manual", "v0.4.1")).toBeNull();
+
+    expect(
+      needsAIStudio2ApiUpgrade({ installedVersion: "v0.4.0", meta: null, managedInstalled: false })
+    ).toBe(true);
+    expect(
+      needsAIStudio2ApiUpgrade({
+        installedVersion: RECOMMENDED_MIN_VERSION,
+        meta: { version: RECOMMENDED_MIN_VERSION },
+        managedInstalled: true,
+      })
+    ).toBe(true);
+    expect(
+      needsAIStudio2ApiUpgrade({
+        installedVersion: "v0.4.1",
+        meta: { version: "v0.4.1", repo: "Mag1cFall/AIStudio2API" },
+        managedInstalled: true,
+        targetRepo: "Rynne25/AIStudio2API",
+      })
+    ).toBe(true);
+    expect(
+      needsAIStudio2ApiUpgrade({ installedVersion: "v0.4.1", meta: null, managedInstalled: false })
+    ).toBe(false);
+    expect(
+      needsAIStudio2ApiUpgrade({
+        installedVersion: "v0.4.1",
+        meta: { version: "v0.4.1", repo: "Rynne25/AIStudio2API" },
+        managedInstalled: true,
+        targetRepo: "Rynne25/AIStudio2API",
+      })
+    ).toBe(false);
   });
 });

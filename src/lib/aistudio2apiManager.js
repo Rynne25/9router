@@ -11,7 +11,42 @@ import { resolveInteractiveUserEnv, getChromiumBrowserCandidates } from "@/lib/c
 const execFileAsync = promisify(execFile);
 
 const GITHUB_REPO = String(process.env.AISTUDIO2API_GITHUB_REPO || "").trim() || "Rynne25/AIStudio2API";
+export const RECOMMENDED_MIN_VERSION = "v0.4.1";
 const GITHUB_WEB_BASE = `https://github.com/${GITHUB_REPO}`;
+
+function parseSemverParts(version) {
+  const match = String(version || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)/i);
+  if (!match) return null;
+  return [parseInt(match[1], 10), parseInt(match[2], 10), parseInt(match[3], 10)];
+}
+
+export function compareSemver(a, b) {
+  const pa = parseSemverParts(a);
+  const pb = parseSemverParts(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+  }
+  return 0;
+}
+
+export function needsAIStudio2ApiUpgrade({
+  installedVersion = null,
+  meta = null,
+  managedInstalled = false,
+  targetRepo = GITHUB_REPO,
+  minVersion = RECOMMENDED_MIN_VERSION,
+} = {}) {
+  const cmp = compareSemver(installedVersion, minVersion);
+  if (cmp !== null && cmp < 0) return true;
+  if (managedInstalled) {
+    const metaRepo = String(meta?.repo || "").trim();
+    if (!metaRepo || metaRepo.toLowerCase() !== String(targetRepo || "").trim().toLowerCase()) {
+      return true;
+    }
+  }
+  return false;
+}
 const GITHUB_RELEASE_LATEST_WEB = `${GITHUB_WEB_BASE}/releases/latest`;
 const GITHUB_RELEASE_LATEST_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const GITHUB_RELEASE_TAG_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/tags`;
@@ -631,12 +666,14 @@ async function downloadFileWithProgress(url, destPath, onProgress) {
   throw lastError || new Error("Tải tệp AIStudio2API thất bại.");
 }
 
-export async function installAIStudio2Api({ version = "latest", force = false } = {}) {
+export async function installAIStudio2Api({ version = "latest", force = false, targetBinPath = null } = {}) {
   if (g.installing && g.installPromise) {
     return g.installPromise;
   }
 
-  if (!force && fs.existsSync(MANAGED_BIN_PATH)) {
+  const destinationBinPath = String(targetBinPath || "").trim() || MANAGED_BIN_PATH;
+
+  if (!force && !targetBinPath && fs.existsSync(MANAGED_BIN_PATH)) {
     const meta = readInstallMeta();
     return {
       ok: true,
@@ -730,28 +767,52 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
         throw err;
       }
 
-      if (fs.existsSync(MANAGED_BIN_PATH)) {
+      ensureDir(path.dirname(destinationBinPath));
+      const backupPath = `${destinationBinPath}.bak-upgrade`;
+      let movedToBackup = false;
+      if (fs.existsSync(destinationBinPath)) {
         try {
-          fs.unlinkSync(MANAGED_BIN_PATH);
+          if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
+          fs.renameSync(destinationBinPath, backupPath);
+          movedToBackup = true;
         } catch (unlinkErr) {
-          throw new Error(`Không thể ghi đè ${BIN_NAME} (tệp đang được tiến trình khác sử dụng): ${unlinkErr.message}`);
+          throw new Error(`Không thể ghi đè ${path.basename(destinationBinPath)} (tệp đang được tiến trình khác sử dụng): ${unlinkErr.message}`);
         }
       }
-      fs.copyFileSync(foundBin, MANAGED_BIN_PATH);
-      if (process.platform !== "win32") {
-        fs.chmodSync(MANAGED_BIN_PATH, 0o755);
+      try {
+        fs.copyFileSync(foundBin, destinationBinPath);
+        if (process.platform !== "win32") {
+          fs.chmodSync(destinationBinPath, 0o755);
+        }
+        validateExecutableBinary(destinationBinPath);
+        if (movedToBackup && fs.existsSync(backupPath)) {
+          try {
+            fs.unlinkSync(backupPath);
+          } catch {
+            /* best effort */
+          }
+        }
+      } catch (replaceErr) {
+        if (movedToBackup && fs.existsSync(backupPath)) {
+          try {
+            if (fs.existsSync(destinationBinPath)) fs.unlinkSync(destinationBinPath);
+            fs.renameSync(backupPath, destinationBinPath);
+          } catch {
+            /* best effort rollback */
+          }
+        }
+        throw replaceErr;
       }
-
-      validateExecutableBinary(MANAGED_BIN_PATH);
 
       writeInstallMeta({
         version: tag,
+        repo: GITHUB_REPO,
         assetName: downloadedAsset.name,
         releaseSource: resolvedRelease.source,
         installedAt: new Date().toISOString(),
         platform: process.platform,
         arch: process.arch,
-        binPath: MANAGED_BIN_PATH,
+        binPath: destinationBinPath,
       });
 
       try {
@@ -770,7 +831,7 @@ export async function installAIStudio2Api({ version = "latest", force = false } 
       return {
         ok: true,
         alreadyInstalled: false,
-        binPath: MANAGED_BIN_PATH,
+        binPath: destinationBinPath,
         version: tag,
       };
     } catch (error) {
@@ -943,6 +1004,16 @@ export async function startAIStudio2Api({
     resolved = resolveAIStudio2ApiBinary(settings);
     if (!resolved.binPath) {
       throw new Error("Cài đặt xong nhưng không tìm thấy tệp thực thi AIStudio2API.");
+    }
+  } else if (resolved.source === "managed" && !g.autoUpgradeAttempted) {
+    const meta = readInstallMeta();
+    if (needsAIStudio2ApiUpgrade({ installedVersion: meta?.version, meta, managedInstalled: true })) {
+      g.autoUpgradeAttempted = true;
+      try {
+        await installAIStudio2Api({ version: "latest", force: true, targetBinPath: resolved.binPath });
+      } catch (upgradeErr) {
+        console.warn("[AIStudio2API] Auto-upgrade skipped (continuing with existing binary):", upgradeErr?.message || upgradeErr);
+      }
     }
   }
 
@@ -1190,6 +1261,35 @@ export async function restartAIStudio2Api({ origin = DEFAULT_ORIGIN } = {}) {
   return startAIStudio2Api({ origin, autoInstall: true, enableAutoStart: false });
 }
 
+export async function upgradeAIStudio2Api({ origin = DEFAULT_ORIGIN, version = "latest" } = {}) {
+  const settings = await getSettings().catch(() => ({}));
+  const addr = parseOriginListenAddr(origin || settings?.aistudio2apiOrigin || DEFAULT_ORIGIN);
+  if (!addr.isLoopback) {
+    throw new Error("Chỉ hỗ trợ cập nhật AIStudio2API trên địa chỉ nội bộ (127.0.0.1 / localhost).");
+  }
+  const resolved = resolveAIStudio2ApiBinary(settings);
+  const targetBinPath = resolved.binPath || MANAGED_BIN_PATH;
+
+  await stopAIStudio2Api({ origin: addr.origin, disableAutoStart: false });
+  await new Promise((r) => setTimeout(r, 700));
+
+  const installRes = await installAIStudio2Api({ version, force: true, targetBinPath });
+  const startRes = await startAIStudio2Api({
+    origin: addr.origin,
+    autoInstall: false,
+    enableAutoStart: false,
+  });
+
+  return {
+    ok: true,
+    upgraded: true,
+    version: installRes?.version || null,
+    binPath: installRes?.binPath || targetBinPath,
+    pid: startRes?.pid || null,
+    status: startRes?.status || null,
+  };
+}
+
 export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
   const settings = await getSettings().catch(() => ({}));
   const addr = parseOriginListenAddr(origin || settings?.aistudio2apiOrigin || DEFAULT_ORIGIN);
@@ -1197,6 +1297,15 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
   const managedPid = getManagedPid();
   const probe = await probeAIStudio2Api(addr.origin, 1800);
   const meta = readInstallMeta();
+  const managedInstalled = fs.existsSync(MANAGED_BIN_PATH);
+  const installedVersion = probe.status?.version || meta?.version || null;
+  const upgradeRecommended =
+    Boolean(resolved.binPath) &&
+    needsAIStudio2ApiUpgrade({
+      installedVersion,
+      meta,
+      managedInstalled: resolved.source === "managed" && managedInstalled,
+    });
 
   const userEnv = resolveInteractiveUserEnv(process.env);
   const chromeCandidate = getChromiumBrowserCandidates(userEnv).find((b) => b.id === "chrome");
@@ -1205,17 +1314,20 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
     origin: addr.origin,
     isLoopback: addr.isLoopback,
     installed: Boolean(resolved.binPath) || probe.reachable,
-    managedInstalled: fs.existsSync(MANAGED_BIN_PATH),
+    managedInstalled,
     binPath: resolved.binPath,
     binSource: resolved.source,
     aistudioDir: AISTUDIO_DIR,
+    githubRepo: GITHUB_REPO,
+    recommendedVersion: RECOMMENDED_MIN_VERSION,
+    upgradeRecommended,
     reachable: probe.reachable,
     running: probe.running,
     serviceState: probe.state,
     managedPid,
     isExternalRunning: Boolean((probe.running || probe.reachable) && !managedPid),
     autoStart: Boolean(settings?.aistudio2apiAutoStart),
-    installedVersion: probe.status?.version || meta?.version || null,
+    installedVersion,
     camoufoxReady: Boolean(probe.status?.camoufox?.ready),
     camoufoxPreparing: Boolean(probe.status?.camoufox?.preparing),
     serviceStatus: probe.status,

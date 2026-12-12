@@ -583,7 +583,7 @@ export default function AIStudio2ApiHangar({
                       variant="secondary"
                       icon="restart_alt"
                       onClick={() => handleServiceAction("restart")}
-                      disabled={serviceActionLoading !== null}
+                      disabled={isInstalling || serviceActionLoading !== null}
                       title="Khởi động lại AIStudio2API"
                     >
                       {serviceActionLoading === "restart" ? "Đang chạy lại..." : "Khởi động lại"}
@@ -593,12 +593,32 @@ export default function AIStudio2ApiHangar({
                       variant="danger"
                       icon="stop_circle"
                       onClick={() => handleServiceAction("stop", { disableAutoStart: false })}
-                      disabled={serviceActionLoading !== null}
+                      disabled={isInstalling || serviceActionLoading !== null}
                       title="Tắt AIStudio2API"
                     >
                       {serviceActionLoading === "stop" ? "Đang tắt..." : "Tắt"}
                     </Button>
                   </>
+                )}
+                {isInstalled && (
+                  <Button
+                    size="sm"
+                    variant={serviceInfo?.upgradeRecommended ? "primary" : "secondary"}
+                    icon={isInstalling ? "hourglass_top" : "system_update_alt"}
+                    onClick={() => handleServiceAction("upgrade", { async: true })}
+                    disabled={isInstalling || serviceActionLoading !== null}
+                    title={
+                      serviceInfo?.upgradeRecommended
+                        ? `Nâng cấp AIStudio2API lên bản fork tối ưu ${serviceInfo?.recommendedVersion || "v0.4.1"} (giữ nguyên toàn bộ tài khoản)`
+                        : `Kiểm tra & cập nhật lại AIStudio2API từ ${serviceInfo?.githubRepo || "Rynne25/AIStudio2API"}`
+                    }
+                  >
+                    {isInstalling
+                      ? "Đang cập nhật..."
+                      : serviceInfo?.upgradeRecommended
+                        ? `Cập nhật ${serviceInfo?.recommendedVersion || "v0.4.1"}`
+                        : "Cập nhật"}
+                  </Button>
                 )}
               </>
             )}
@@ -650,8 +670,8 @@ export default function AIStudio2ApiHangar({
           </div>
         )}
 
-        {/* First-time Onboarding / Auto-Install Progress Banner */}
-        {!isProbing && (!isInstalled || isInstalling) && !isConnected && (
+        {/* First-time Onboarding / Auto-Install & Upgrade Progress Banner */}
+        {!isProbing && ((!isInstalled && !isConnected) || isInstalling) && (
           <div className="mt-4 rounded-xl border border-indigo-400/22 bg-indigo-500/[0.08] p-4 flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="flex items-start gap-3">
