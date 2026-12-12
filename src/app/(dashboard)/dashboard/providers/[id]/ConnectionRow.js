@@ -326,7 +326,7 @@ function ConnectionRow({
   // Use useState + useEffect for impure Date.now() to avoid calling during render
   const [isCooldown, setIsCooldown] = useState(false);
 
-  // Get earliest model lock timestamp (useEffect handles the Date.now() comparison)
+  // Get earliest model lock timestamp (useEffect checks Date.now() and only starts 1s timer when active)
   const modelLockUntil =
     Object.entries(connection)
       .filter(([k]) => k.startsWith("modelLock_"))
@@ -335,6 +335,7 @@ function ConnectionRow({
       .sort()[0] || null;
 
   useEffect(() => {
+    let interval = null;
     const checkCooldown = () => {
       const until =
         Object.entries(connection)
@@ -342,12 +343,22 @@ function ConnectionRow({
           .map(([, v]) => v)
           .filter((v) => v && new Date(v).getTime() > Date.now())
           .sort()[0] || null;
-      setIsCooldown(!!until);
+      const active = !!until;
+      setIsCooldown(active);
+      if (!active && interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+      return active;
     };
 
-    checkCooldown();
-    const interval = modelLockUntil ? setInterval(checkCooldown, 1000) : null;
+    const raf = window.requestAnimationFrame(() => {
+      if (checkCooldown() && !interval) {
+        interval = setInterval(checkCooldown, 1000);
+      }
+    });
     return () => {
+      window.cancelAnimationFrame(raf);
       if (interval) clearInterval(interval);
     };
   }, [modelLockUntil, connection]);
@@ -416,8 +427,8 @@ function ConnectionRow({
           : undefined
       }
       className={cn(
-        "group relative transform-gpu isolate [touch-action:pan-y] flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-2.5 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between backdrop-blur-xl",
-        "hover:border-sky-300/40 hover:from-[rgba(28,33,48,0.66)] hover:to-[rgba(12,15,23,0.70)]",
+        "group relative transform-gpu isolate [touch-action:pan-y] flex min-w-0 flex-col gap-3 rounded-xl border border-white/[0.10] bg-gradient-to-b from-[rgba(22,26,38,0.78)] via-[rgba(13,16,25,0.76)] to-[rgba(8,10,16,0.84)] p-2.5 transition-colors duration-200 sm:flex-row sm:items-center sm:justify-between",
+        "hover:border-sky-300/40 hover:from-[rgba(28,33,48,0.86)] hover:to-[rgba(12,15,23,0.90)]",
         showProxyDropdown && "z-30",
         connection.isActive === false && "opacity-60"
       )}

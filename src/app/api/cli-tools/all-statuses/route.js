@@ -63,7 +63,7 @@ export async function GET(request) {
       );
       return JSON.stringify(Object.fromEntries(entries));
     },
-    { ttlMs: 3000, staleMs: 10000, force }
+    { ttlMs: 12000, staleMs: 90000, force }
   );
 
   return new NextResponse(jsonPayload, {

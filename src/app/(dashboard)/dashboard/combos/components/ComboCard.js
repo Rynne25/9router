@@ -116,6 +116,7 @@ function ComboCard({
 
   return (
     <article
+      style={{ contentVisibility: "auto", containIntrinsicSize: "auto 160px" }}
       onClick={() => {
         if (onSelectCircuit) {
           safePlayHudSound("click");
@@ -123,7 +124,7 @@ function ComboCard({
         }
       }}
       className={cn(
-        "group relative overflow-hidden transform-gpu isolate rounded-2xl border bg-gradient-to-b from-[rgba(22,26,38,0.56)] via-[rgba(13,16,25,0.54)] to-[rgba(8,10,16,0.62)] p-4 backdrop-blur-xl transition-colors duration-150 [touch-action:pan-y]",
+        "group relative overflow-hidden transform-gpu isolate rounded-2xl border bg-gradient-to-b from-[rgba(22,26,38,0.78)] via-[rgba(13,16,25,0.76)] to-[rgba(8,10,16,0.84)] p-4 transition-colors duration-150 [touch-action:pan-y]",
         onSelectCircuit && "cursor-pointer",
         isCircuitActive
           ? "border-sky-300/45 shadow-[0_12px_32px_-8px_rgba(56,189,248,0.28),inset_0_1px_0_rgba(186,230,253,0.22)]"

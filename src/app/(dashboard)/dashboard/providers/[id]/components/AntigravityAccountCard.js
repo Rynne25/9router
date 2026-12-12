@@ -239,7 +239,7 @@ function AntigravityAccountCard({
     return () => clearTimeout(timer);
   }, [actionToast]);
 
-  // Model lock cooldown calculation
+  // Model lock cooldown calculation (useEffect checks Date.now() and only starts 1s timer when active)
   const modelLockUntil =
     Object.entries(connection)
       .filter(([k]) => k.startsWith("modelLock_"))
@@ -248,6 +248,7 @@ function AntigravityAccountCard({
       .sort()[0] || null;
 
   useEffect(() => {
+    let interval = null;
     const checkCooldown = () => {
       const until =
         Object.entries(connection)
@@ -255,11 +256,20 @@ function AntigravityAccountCard({
           .map(([, v]) => v)
           .filter((v) => v && new Date(v).getTime() > Date.now())
           .sort()[0] || null;
-      setIsCooldown(Boolean(until));
+      const active = Boolean(until);
+      setIsCooldown(active);
+      if (!active && interval) {
+        clearInterval(interval);
+        interval = null;
+      }
+      return active;
     };
 
-    const raf = window.requestAnimationFrame(checkCooldown);
-    const interval = modelLockUntil ? setInterval(checkCooldown, 1000) : null;
+    const raf = window.requestAnimationFrame(() => {
+      if (checkCooldown() && !interval) {
+        interval = setInterval(checkCooldown, 1000);
+      }
+    });
     return () => {
       window.cancelAnimationFrame(raf);
       if (interval) clearInterval(interval);

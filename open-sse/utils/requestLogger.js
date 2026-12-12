@@ -39,8 +39,8 @@ async function createLogSession(sourceFormat, targetFormat, model) {
   if (!fs || !LOGS_DIR) return null;
   
   try {
-    if (!fs.existsSync(LOGS_DIR)) {
-      fs.mkdirSync(LOGS_DIR, { recursive: true });
+    if (!fs.existsSync(/* turbopackIgnore: true */ LOGS_DIR)) {
+      fs.mkdirSync(/* turbopackIgnore: true */ LOGS_DIR, { recursive: true });
     }
     
     const timestamp = formatTimestamp();
@@ -236,8 +236,8 @@ export function logError(provider, { error, url, model, requestBody }) {
   if (!fs || !LOGS_DIR) return;
   
   try {
-    if (!fs.existsSync(LOGS_DIR)) {
-      fs.mkdirSync(LOGS_DIR, { recursive: true });
+    if (!fs.existsSync(/* turbopackIgnore: true */ LOGS_DIR)) {
+      fs.mkdirSync(/* turbopackIgnore: true */ LOGS_DIR, { recursive: true });
     }
     
     const date = new Date().toISOString().split("T")[0];

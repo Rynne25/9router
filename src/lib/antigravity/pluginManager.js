@@ -585,7 +585,7 @@ async function installAgyDart(env, paths, options) {
   if (!fs.existsSync(installScript)) {
     installScript = findFileRecursive(paths.agyDartSrcDir, "install.mjs", 3);
   }
-  if (!installScript || !fs.existsSync(installScript)) {
+  if (!installScript || !fs.existsSync(/* turbopackIgnore: true */ installScript)) {
     throw new Error("agy-dart archive extracted but scripts/install.mjs was not found");
   }
 
