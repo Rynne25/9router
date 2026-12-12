@@ -57,6 +57,7 @@ export default function AutoUpdateModal({
   };
 
   const startUpdate = async () => {
+    let activePhase = "updating";
     setPhase("updating");
     setProgress(5);
     setStatusMessage("Đang bắt đầu quá trình cập nhật...");
@@ -96,8 +97,12 @@ export default function AutoUpdateModal({
             const data = JSON.parse(line.slice(6));
             if (data.progress !== undefined) setProgress(data.progress);
             if (data.message) setStatusMessage(data.message);
-            if (data.phase) setPhase(data.phase);
+            if (data.phase) {
+              activePhase = data.phase;
+              setPhase(data.phase);
+            }
             if (data.error) {
+              activePhase = "error";
               setPhase("error");
               setErrorMessage(data.error);
             }
@@ -106,10 +111,12 @@ export default function AutoUpdateModal({
       }
 
       // Stream ended normally, now wait for server to restart
-      beginReconnectPolling();
+      if (activePhase !== "error") {
+        beginReconnectPolling();
+      }
     } catch (err) {
       // If error occurred during fetch/stream
-      if (phase !== "restarting" && phase !== "success") {
+      if (activePhase !== "restarting" && activePhase !== "success") {
         setPhase("error");
         setErrorMessage(err.message || "Không thể hoàn thành cập nhật");
       } else {

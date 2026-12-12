@@ -741,63 +741,60 @@ function checkForUpdate() {
       });
     };
 
-    // 1. Check raw package.json from master branch
-    fetchJson(GITHUB_RAW_PKG, (remotePkg) => {
-      if (remotePkg?.version && compareVersions(remotePkg.version, pkg.version) > 0) {
-        done(remotePkg.version);
-        return;
-      }
-
-      // 2. Zero-rate-limit redirect check via github.com/.../releases/latest
-      const redirectReq = https.get(
-        `https://github.com/${GITHUB_REPO}/releases/latest`,
-        {
-          headers: { "User-Agent": `9router-cli/${pkg.version}` },
-          timeout: 3000,
-        },
-        (res) => {
-          res.resume();
-          const loc = res.headers?.location || "";
-          const match = loc.match(/\/releases\/tag\/v?([^/?#]+)/i);
-          if (match?.[1]) {
-            const v = match[1].replace(/^v/, "");
-            if (compareVersions(v, pkg.version) > 0) {
-              done(v);
-              return;
-            }
-            done(null);
-            return;
-          }
-
-          // 3. Final fallback to GitHub Releases API
-          fetchJson(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, (release) => {
-            if (release?.tag_name) {
-              const v = release.tag_name.replace(/^v/, "");
-              if (compareVersions(v, pkg.version) > 0) {
-                done(v);
-                return;
-              }
-            }
-            done(null);
-          });
+    // 1. Zero-rate-limit redirect check via github.com/.../releases/latest
+    const checkMasterFallback = () => {
+      fetchJson(GITHUB_RAW_PKG, (remotePkg) => {
+        if (remotePkg?.version && compareVersions(remotePkg.version, pkg.version) > 0) {
+          done(remotePkg.version);
+          return;
         }
-      );
-      redirectReq.on("error", () => {
-        fetchJson(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, (release) => {
-          if (release?.tag_name) {
-            const v = release.tag_name.replace(/^v/, "");
-            if (compareVersions(v, pkg.version) > 0) {
-              done(v);
-              return;
-            }
-          }
-          done(null);
-        });
-      });
-      redirectReq.on("timeout", () => {
-        redirectReq.destroy();
         done(null);
       });
+    };
+
+    const checkReleaseApiFallback = () => {
+      fetchJson(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, (release) => {
+        if (release?.tag_name) {
+          const v = release.tag_name.replace(/^v/, "");
+          if (compareVersions(v, pkg.version) > 0) {
+            done(v);
+            return;
+          }
+          done(null);
+          return;
+        }
+        checkMasterFallback();
+      });
+    };
+
+    const redirectReq = https.get(
+      `https://github.com/${GITHUB_REPO}/releases/latest`,
+      {
+        headers: { "User-Agent": `9router-cli/${pkg.version}` },
+        timeout: 3000,
+      },
+      (res) => {
+        res.resume();
+        const loc = res.headers?.location || "";
+        const match = loc.match(/\/releases\/tag\/v?([^/?#]+)/i);
+        if (match?.[1]) {
+          const v = match[1].replace(/^v/, "");
+          if (compareVersions(v, pkg.version) > 0) {
+            done(v);
+            return;
+          }
+          done(null);
+          return;
+        }
+        checkReleaseApiFallback();
+      }
+    );
+    redirectReq.on("error", () => {
+      checkReleaseApiFallback();
+    });
+    redirectReq.on("timeout", () => {
+      redirectReq.destroy();
+      checkReleaseApiFallback();
     });
   });
 }

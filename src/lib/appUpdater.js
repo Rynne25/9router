@@ -176,6 +176,7 @@ export function spawnUpdaterAndExit(packageName = GITHUB_CONFIG.latestReleaseTar
     : [...relaunch.args, "--skip-update"];
 
   spawn(process.execPath, [updaterPath], {
+    cwd: os.tmpdir(),
     detached: true,
     stdio: "ignore",
     windowsHide: true,

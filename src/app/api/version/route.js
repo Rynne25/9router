@@ -53,15 +53,40 @@ function compareVersions(a, b) {
   return 0;
 }
 
-// Fetch latest version from GitHub repository Rynne3825/9router
+// Check latest GitHub Release tag via zero-rate-limit 302 redirect from /releases/latest
+function fetchLatestReleaseRedirectVersion(timeoutMs = 3500) {
+  return new Promise((resolve) => {
+    const req = https.get(
+      `https://github.com/${GITHUB_REPO}/releases/latest`,
+      {
+        headers: {
+          "User-Agent": `9router/${pkg.version}`,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        res.resume();
+        const loc = res.headers?.location || "";
+        const match = loc.match(/\/releases\/tag\/v?([^/?#]+)/i);
+        resolve(match?.[1] ? match[1].replace(/^v/, "") : null);
+      }
+    );
+    req.on("error", () => resolve(null));
+    req.on("timeout", () => {
+      req.destroy();
+      resolve(null);
+    });
+  });
+}
+
+// Fetch latest version from GitHub repository Rynne25/9router
 async function fetchLatestVersion() {
-  // 1. Check raw package.json on master branch
-  const rawData = await fetchJson(GITHUB_RAW_PACKAGE);
-  if (rawData?.version) {
+  // 1. Zero-rate-limit redirect check via github.com/.../releases/latest
+  const redirectVersion = await fetchLatestReleaseRedirectVersion();
+  if (redirectVersion) {
     return {
-      version: rawData.version,
-      source: "github-master",
-      description: rawData.description,
+      version: redirectVersion,
+      source: "github-release-redirect",
     };
   }
 
@@ -73,6 +98,16 @@ async function fetchLatestVersion() {
       source: "github-release",
       name: releaseData.name,
       body: releaseData.body,
+    };
+  }
+
+  // 3. Final fallback to raw package.json on master branch
+  const rawData = await fetchJson(GITHUB_RAW_PACKAGE);
+  if (rawData?.version) {
+    return {
+      version: rawData.version,
+      source: "github-master",
+      description: rawData.description,
     };
   }
 

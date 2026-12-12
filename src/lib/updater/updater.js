@@ -107,7 +107,7 @@ function killPidForce(pid) {
   if (!pid || pid === process.pid) return;
   try {
     if (process.platform === "win32") {
-      execSync(`taskkill /F /T /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 });
+      execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 });
     } else {
       process.kill(pid, "SIGKILL");
     }
@@ -296,6 +296,18 @@ async function runInstall() {
       if (ok) {
         finalize(true, 0, null);
         return;
+      }
+      const latestTarballUrl = "https://github.com/Rynne25/9router/releases/latest/download/9router.tgz";
+      if (packageName !== latestTarballUrl) {
+        pushLog(`[updater] versioned tarball failed, falling back to latest release tarball: ${latestTarballUrl}`);
+        if (await tryDeltaPatchUpdate(latestTarballUrl, pkgDir)) {
+          finalize(true, 0, null);
+          return;
+        }
+        if (await tryFastTarballUpdate(latestTarballUrl, pkgDir)) {
+          finalize(true, 0, null);
+          return;
+        }
       }
     }
   }
