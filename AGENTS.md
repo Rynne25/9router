@@ -18,7 +18,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **Tests:** Run `npx vitest run --config tests/vitest.config.js --maxWorkers=2 tests/unit/<file>.test.js` (uses `tests/vitest.config.js` with `@/` and `open-sse/` aliases; avoid bare `npx vitest run` without `--config`).
 - **Lint:** Global `npm run lint` contains pre-existing upstream findings — run `npx eslint <changed-files>` on modified files.
 - **Anti-Regression Rules:** Read Section 5 of `9ROUTER_HANDBOOK.md` before modifying MITM (`src/mitm/`), Watchdog (`src/lib/watchdog/`), Packaging (`cli/scripts/build-cli.js`, `next.config.mjs`), or Updater (`scripts/install-9router.ps1`, `src/lib/updater/`).
-- **GitHub Releases (`pack:cli`):** `npm --prefix cli run pack:cli` builds `9router-<ver>.tgz` and `9router-patch.tgz` (delta update without `node_modules`); always upload `9router-<ver>.tgz`, `9router.tgz`, and `9router-patch.tgz` to GitHub Releases.
+- **GitHub Releases (`pack:cli`):** Build `9router-<ver>.tgz`, `9router.tgz`, and `9router-patch.tgz` (delta update without `node_modules`), upload all 3 to GitHub Releases (`--latest`), **immediately delete local `.tgz` files** (`Remove-Item d:\9router\*.tgz -Force`), and prune older GitHub Releases so at most **2 releases** (`Latest` + 1 rollback) remain.
+- **Repo Hygiene (MANDATORY):** Keep `d:\9router` lean and clean at all times:
+  - Never commit or leave `*.tgz`, `dist/`, `.next/` (default dev cache — Fast Deploy uses `.next-cli-build/`), `tests/node_modules/`, or bloated `node_modules/.vitest-cache/` on disk.
+  - Always remove merged git worktrees (`git worktree remove --force ... && git branch -D ...`) immediately after merging.
 - **Fast Deploy loop (`:20128`):**
   1. Edit code -> verify with targeted unit tests & `npx eslint <changed-files>`.
   2. Deploy immediately:
