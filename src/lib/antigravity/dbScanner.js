@@ -459,10 +459,10 @@ export function scanCliTokens() {
   const files = getCliTokenPaths();
 
   for (const item of files) {
-    if (!existsSync(item.path)) continue;
+    if (!existsSync(/* turbopackIgnore: true */ item.path)) continue;
 
     try {
-      const content = readFileSync(item.path, "utf8").trim();
+      const content = readFileSync(/* turbopackIgnore: true */ item.path, "utf8").trim();
       if (!content) continue;
 
       let refreshToken = null;

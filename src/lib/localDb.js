@@ -19,5 +19,6 @@ export {
   getMitmCustomModels, setMitmCustomModels,
   getMitmHiddenModels, setMitmHiddenModels,
   getPricing, getPricingForModel, updatePricing, resetPricing, resetAllPricing,
+  pruneUsageHistory,
   exportDb, importDb,
 } from "@/lib/db/index.js";

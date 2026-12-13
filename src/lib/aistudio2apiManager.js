@@ -192,7 +192,7 @@ export function resolveAIStudio2ApiBinary(settings = null) {
         ];
 
   for (const candidate of systemCandidates) {
-    if (candidate && fs.existsSync(candidate)) {
+    if (candidate && fs.existsSync(/* turbopackIgnore: true */ candidate)) {
       return { binPath: candidate, source: "system", workDir: path.dirname(candidate) };
     }
   }
@@ -770,10 +770,10 @@ export async function installAIStudio2Api({ version = "latest", force = false, t
       ensureDir(path.dirname(destinationBinPath));
       const backupPath = `${destinationBinPath}.bak-upgrade`;
       let movedToBackup = false;
-      if (fs.existsSync(destinationBinPath)) {
+      if (fs.existsSync(/* turbopackIgnore: true */ destinationBinPath)) {
         try {
-          if (fs.existsSync(backupPath)) fs.unlinkSync(backupPath);
-          fs.renameSync(destinationBinPath, backupPath);
+          if (fs.existsSync(/* turbopackIgnore: true */ backupPath)) fs.unlinkSync(/* turbopackIgnore: true */ backupPath);
+          fs.renameSync(/* turbopackIgnore: true */ destinationBinPath, backupPath);
           movedToBackup = true;
         } catch (unlinkErr) {
           throw new Error(`Không thể ghi đè ${path.basename(destinationBinPath)} (tệp đang được tiến trình khác sử dụng): ${unlinkErr.message}`);
@@ -782,21 +782,21 @@ export async function installAIStudio2Api({ version = "latest", force = false, t
       try {
         fs.copyFileSync(foundBin, destinationBinPath);
         if (process.platform !== "win32") {
-          fs.chmodSync(destinationBinPath, 0o755);
+          fs.chmodSync(/* turbopackIgnore: true */ destinationBinPath, 0o755);
         }
         validateExecutableBinary(destinationBinPath);
-        if (movedToBackup && fs.existsSync(backupPath)) {
+        if (movedToBackup && fs.existsSync(/* turbopackIgnore: true */ backupPath)) {
           try {
-            fs.unlinkSync(backupPath);
+            fs.unlinkSync(/* turbopackIgnore: true */ backupPath);
           } catch {
             /* best effort */
           }
         }
       } catch (replaceErr) {
-        if (movedToBackup && fs.existsSync(backupPath)) {
+        if (movedToBackup && fs.existsSync(/* turbopackIgnore: true */ backupPath)) {
           try {
-            if (fs.existsSync(destinationBinPath)) fs.unlinkSync(destinationBinPath);
-            fs.renameSync(backupPath, destinationBinPath);
+            if (fs.existsSync(/* turbopackIgnore: true */ destinationBinPath)) fs.unlinkSync(/* turbopackIgnore: true */ destinationBinPath);
+            fs.renameSync(/* turbopackIgnore: true */ backupPath, destinationBinPath);
           } catch {
             /* best effort rollback */
           }

@@ -59,8 +59,82 @@ function rowToConn(row) {
   };
 }
 
+function compactTierEntry(tier) {
+  if (!tier || typeof tier !== "object") return tier;
+  if (!("privacyNotice" in tier) && !("description" in tier)) return tier;
+  const { privacyNotice: _privacyNotice, description: _description, ...rest } = tier;
+  return rest;
+}
+
+function compactSubscriptionInfo(subInfo) {
+  if (!subInfo || typeof subInfo !== "object") return { value: subInfo, changed: false };
+  let changed = false;
+  const next = { ...subInfo };
+
+  if (next.currentTier && typeof next.currentTier === "object") {
+    const compacted = compactTierEntry(next.currentTier);
+    if (compacted !== next.currentTier) {
+      next.currentTier = compacted;
+      changed = true;
+    }
+  }
+  if (next.paidTier && typeof next.paidTier === "object") {
+    const compacted = compactTierEntry(next.paidTier);
+    if (compacted !== next.paidTier) {
+      next.paidTier = compacted;
+      changed = true;
+    }
+  }
+  if (Array.isArray(next.allowedTiers)) {
+    const mapped = next.allowedTiers.map((t) => {
+      const c = compactTierEntry(t);
+      if (c !== t) changed = true;
+      return c;
+    });
+    if (changed) next.allowedTiers = mapped;
+  }
+  if (Array.isArray(next.ineligibleTiers)) {
+    let tierChanged = false;
+    const mapped = next.ineligibleTiers.map((item) => {
+      if (item && typeof item === "object" && item.tier) {
+        const c = compactTierEntry(item.tier);
+        if (c !== item.tier) {
+          tierChanged = true;
+          return { ...item, tier: c };
+        }
+      }
+      return item;
+    });
+    if (tierChanged) {
+      next.ineligibleTiers = mapped;
+      changed = true;
+    }
+  }
+  return { value: changed ? next : subInfo, changed };
+}
+
 function connToRow(c) {
-  const { id, provider, authType, name, email, priority, isActive, createdAt, updatedAt, ...rest } = c;
+  const { id, provider, authType, name, email, priority, isActive, createdAt, updatedAt, ...rawRest } = c;
+  const nowMs = Date.now();
+  const rest = {};
+  for (const [k, v] of Object.entries(rawRest)) {
+    if (k.startsWith("modelLock_")) {
+      const lockMs = typeof v === "string" ? Date.parse(v) : Number(v);
+      if (!v || !Number.isFinite(lockMs) || lockMs <= nowMs) {
+        continue;
+      }
+    }
+    rest[k] = v;
+  }
+  if (rest.providerSpecificData?.subscriptionInfo && typeof rest.providerSpecificData.subscriptionInfo === "object") {
+    const { value, changed } = compactSubscriptionInfo(rest.providerSpecificData.subscriptionInfo);
+    if (changed) {
+      rest.providerSpecificData = {
+        ...rest.providerSpecificData,
+        subscriptionInfo: value,
+      };
+    }
+  }
   return {
     id,
     provider,
@@ -388,6 +462,28 @@ export async function cleanupProviderConnections() {
         delete conn.providerSpecificData;
         cleaned++;
         dirty = true;
+      }
+      const nowMs = Date.now();
+      for (const [k, v] of Object.entries(conn)) {
+        if (k.startsWith("modelLock_")) {
+          const lockMs = typeof v === "string" ? Date.parse(v) : Number(v);
+          if (!v || !Number.isFinite(lockMs) || lockMs <= nowMs) {
+            delete conn[k];
+            cleaned++;
+            dirty = true;
+          }
+        }
+      }
+      if (conn.providerSpecificData?.subscriptionInfo && typeof conn.providerSpecificData.subscriptionInfo === "object") {
+        const { value, changed } = compactSubscriptionInfo(conn.providerSpecificData.subscriptionInfo);
+        if (changed) {
+          conn.providerSpecificData = {
+            ...conn.providerSpecificData,
+            subscriptionInfo: value,
+          };
+          cleaned++;
+          dirty = true;
+        }
       }
       if (dirty) upsert(db, conn);
     }

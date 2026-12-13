@@ -84,7 +84,7 @@ function resolveBundledPath(entryName = "server.js") {
 function isRuntimeBundleFresh(entryName = "server.js") {
   try {
     const bundledPath = resolveBundledPath(entryName);
-    if (!bundledPath || !fs.existsSync(bundledPath)) return false;
+    if (!bundledPath || !fs.existsSync(/* turbopackIgnore: true */ bundledPath)) return false;
     if (!bundledPath.includes(`${path.sep}node_modules${path.sep}`)) return true;
     const runtimeFile = path.join(DATA_DIR, "runtime", "mitm", entryName);
     if (!fs.existsSync(runtimeFile)) return false;
@@ -101,7 +101,7 @@ function isRuntimeBundleFresh(entryName = "server.js") {
 function ensureRuntimeBundle(entryName = "server.js", explicitBundledPath = null) {
   const bundledPath = explicitBundledPath || resolveBundledPath(entryName);
   try {
-    if (!bundledPath || !fs.existsSync(bundledPath)) return bundledPath;
+    if (!bundledPath || !fs.existsSync(/* turbopackIgnore: true */ bundledPath)) return bundledPath;
 
     // Dev mode: source file has relative requires (./logger, ./config...),
     // only the bundled file inside node_modules is self-contained + safe to copy.
@@ -238,10 +238,10 @@ function ensureHostsGuardianRunning() {
   if (existingPid) return { running: true, pid: existingPid };
   try {
     const guardianPath = ensureRuntimeBundle("hostsGuardian.js");
-    if (!guardianPath || !fs.existsSync(guardianPath)) {
+    if (!guardianPath || !fs.existsSync(/* turbopackIgnore: true */ guardianPath)) {
       return { running: false, pid: null };
     }
-    const child = spawn(process.execPath, [guardianPath], {
+    const child = spawn(process.execPath, [/* turbopackIgnore: true */ guardianPath], {
       detached: true,
       windowsHide: true,
       cwd: os.tmpdir(),
@@ -679,7 +679,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   // Step 2: Spawn server (Root CA already installed in Step 1.5)
   // Always ensure runtime server.js & hostsGuardian.js match latest bundle SHA-256
   let effectiveServerPath = ensureRuntimeBundle("server.js");
-  if (!effectiveServerPath || !fs.existsSync(effectiveServerPath)) {
+  if (!effectiveServerPath || !fs.existsSync(/* turbopackIgnore: true */ effectiveServerPath)) {
     throw new Error(`MITM server.js not found at ${effectiveServerPath}. Reinstall 9router.`);
   }
   const shutdownToken = crypto.randomBytes(16).toString("hex");

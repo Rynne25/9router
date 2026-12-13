@@ -81,6 +81,7 @@ export {
   saveRequestUsage, flushUsageBuffer, setUsageFlushHook, getUsageBufferSize,
   getUsageHistory, getUsageStats, getChartData,
   appendRequestLog, getRecentLogs,
+  pruneUsageHistory, USAGE_HISTORY_MAX_AGE_DAYS, USAGE_HISTORY_MAX_ROWS,
 } from "./repos/usageRepo.js";
 
 // Request details

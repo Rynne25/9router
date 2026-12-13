@@ -362,6 +362,11 @@ export async function flushUsageBuffer() {
         if (usageFlushHook && insertedCount > 0) {
           try { usageFlushHook(insertedCount); } catch {}
         }
+        global._usageInsertsSincePrune = (global._usageInsertsSincePrune || 0) + insertedCount;
+        if (global._usageInsertsSincePrune >= 500) {
+          global._usageInsertsSincePrune = 0;
+          pruneUsageHistory({ vacuum: false }).catch(() => {});
+        }
       }
     } catch (e) {
       console.error("Failed to flush usage stats batch:", e);
@@ -913,4 +918,55 @@ export async function getRecentLogs(limit = 200) {
     console.error("[usageRepo] getRecentLogs failed:", e.message);
     return [];
   }
+}
+
+export const USAGE_HISTORY_MAX_AGE_DAYS = 30;
+export const USAGE_HISTORY_MAX_ROWS = 25000;
+
+export async function pruneUsageHistory({
+  maxAgeDays = USAGE_HISTORY_MAX_AGE_DAYS,
+  maxRows = USAGE_HISTORY_MAX_ROWS,
+  vacuum = false,
+} = {}) {
+  const db = await getAdapter();
+  let deleted = 0;
+
+  db.transaction(() => {
+    if (Number.isFinite(maxAgeDays) && maxAgeDays > 0) {
+      const cutoffIso = new Date(Date.now() - maxAgeDays * 86_400_000).toISOString();
+      const resAge = db.run(`DELETE FROM usageHistory WHERE timestamp < ?`, [cutoffIso]);
+      deleted += Number(resAge?.changes || 0);
+    }
+
+    if (Number.isFinite(maxRows) && maxRows > 0) {
+      const countRow = db.get(`SELECT COUNT(*) AS cnt FROM usageHistory`);
+      const currentRows = Number(countRow?.cnt || 0);
+      if (currentRows > maxRows) {
+        const boundary = db.get(
+          `SELECT id FROM usageHistory ORDER BY id DESC LIMIT 1 OFFSET ?`,
+          [maxRows]
+        );
+        if (boundary?.id) {
+          const resCap = db.run(`DELETE FROM usageHistory WHERE id <= ?`, [boundary.id]);
+          deleted += Number(resCap?.changes || 0);
+        }
+      }
+    }
+  });
+
+  try {
+    db.exec(`PRAGMA optimize`);
+  } catch {
+    /* best effort */
+  }
+
+  if (vacuum && deleted >= 1000) {
+    try {
+      db.exec(`VACUUM`);
+    } catch {
+      /* best effort */
+    }
+  }
+
+  return { deleted };
 }

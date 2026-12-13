@@ -109,14 +109,14 @@ export function appendTokenSaverEvent(event) {
       }
     }
 
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(/* turbopackIgnore: true */ dir)) {
+      fs.mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true });
     }
 
     try {
-      const stat = fs.statSync(eventsFile);
+      const stat = fs.statSync(/* turbopackIgnore: true */ eventsFile);
       if (stat.size >= MAX_FILE_BYTES) {
-        fs.renameSync(eventsFile, rotatedFile);
+        fs.renameSync(/* turbopackIgnore: true */ eventsFile, rotatedFile);
       }
     } catch { /* file does not exist yet */ }
 
@@ -529,7 +529,7 @@ export function updateTokenSaverEventUsage(eventOrPatch, legacyUsage) {
         }
       }
 
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      if (!fs.existsSync(/* turbopackIgnore: true */ dir)) fs.mkdirSync(/* turbopackIgnore: true */ dir, { recursive: true });
       const patchLine = JSON.stringify({
         op: "usagePatch",
         eventId,

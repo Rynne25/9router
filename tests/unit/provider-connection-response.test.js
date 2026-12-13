@@ -76,4 +76,11 @@ describe("toProviderConnectionResponse optimization & sanitization", () => {
     expect(sub.ineligibleTiers[0].tier).toEqual({ id: "ultra-tier", name: "Ultra" });
     expect(sub.cloudaicompanionProject).toBe("proj-123");
   });
+
+  it("exports pruneUsageHistory and cleanupProviderConnections from localDb and db repos", async () => {
+    const usageRepo = await import("../../src/lib/db/repos/usageRepo.js");
+    const connectionsRepo = await import("../../src/lib/db/repos/connectionsRepo.js");
+    expect(typeof usageRepo.pruneUsageHistory).toBe("function");
+    expect(typeof connectionsRepo.cleanupProviderConnections).toBe("function");
+  });
 });

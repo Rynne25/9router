@@ -582,7 +582,7 @@ async function installAgyDart(env, paths, options) {
   });
 
   let installScript = path.join(paths.agyDartSrcDir, "scripts", "install.mjs");
-  if (!fs.existsSync(installScript)) {
+  if (!fs.existsSync(/* turbopackIgnore: true */ installScript)) {
     installScript = findFileRecursive(paths.agyDartSrcDir, "install.mjs", 3);
   }
   if (!installScript || !fs.existsSync(/* turbopackIgnore: true */ installScript)) {

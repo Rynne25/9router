@@ -108,3 +108,6 @@ debug.log
 *.tgz
 .dev-data/
 cookie.txt
+
+# Release tarballs (never track in git)
+*.tgz
