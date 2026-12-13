@@ -70,6 +70,66 @@ export function stripContinuityFields(body) {
 
 const CLASSIFIER_TITLE_RE = /\b(title|headline|classify|classifier|categorize|isNewTopic|summarize|summary|intent|sentiment|warmup)\b/i;
 
+const ANTIGRAVITY_COMPACT_RE = /(Write a continuation summary|Wrap your response in <summary><\/summary> tags|<summary><\/summary>)/i;
+
+export function isAntigravityCompactRequest(sourceFormat, body) {
+  if (sourceFormat !== FORMATS.ANTIGRAVITY && body?.userAgent !== "antigravity") return false;
+  const contents = body?.request?.contents || body?.contents;
+  if (Array.isArray(contents) && contents.length > 0) {
+    for (let i = contents.length - 1; i >= 0; i--) {
+      const turn = contents[i];
+      if (turn?.role !== "user") continue;
+      const parts = Array.isArray(turn.parts) ? turn.parts : [];
+      const text = parts.map((p) => (typeof p?.text === "string" ? p.text : "")).join("\n");
+      return ANTIGRAVITY_COMPACT_RE.test(text);
+    }
+  }
+  if (Array.isArray(body?.messages) && body.messages.length > 0) {
+    for (let i = body.messages.length - 1; i >= 0; i--) {
+      const msg = body.messages[i];
+      if (msg?.role !== "user") continue;
+      const text = typeof msg.content === "string"
+        ? msg.content
+        : Array.isArray(msg.content)
+          ? msg.content.map((p) => (typeof p?.text === "string" ? p.text : "")).join("\n")
+          : "";
+      return ANTIGRAVITY_COMPACT_RE.test(text);
+    }
+  }
+  return false;
+}
+
+export function downgradeThinkingForCompact(translatedBody) {
+  if (!translatedBody || typeof translatedBody !== "object") return;
+  if (typeof translatedBody.reasoning_effort === "string") {
+    const cur = translatedBody.reasoning_effort.toLowerCase();
+    if (cur === "high" || cur === "xhigh" || cur === "max" || cur === "medium") {
+      translatedBody.reasoning_effort = "low";
+    }
+  }
+  if (translatedBody.reasoning && typeof translatedBody.reasoning === "object" && !Array.isArray(translatedBody.reasoning)) {
+    const cur = String(translatedBody.reasoning.effort || "").toLowerCase();
+    if (cur === "high" || cur === "xhigh" || cur === "max" || cur === "medium") {
+      translatedBody.reasoning = { ...translatedBody.reasoning, effort: "low" };
+    }
+  }
+  const gc = translatedBody.request?.generationConfig || translatedBody.generationConfig;
+  if (gc?.thinkingConfig && typeof gc.thinkingConfig === "object") {
+    const tl = String(gc.thinkingConfig.thinkingLevel || "").toLowerCase();
+    if (tl === "high" || tl === "xhigh" || tl === "max" || tl === "medium") {
+      gc.thinkingConfig.thinkingLevel = gc.thinkingConfig.thinkingLevel === gc.thinkingConfig.thinkingLevel.toUpperCase() ? "LOW" : "low";
+    }
+    if (typeof gc.thinkingConfig.thinkingBudget === "number" && gc.thinkingConfig.thinkingBudget > 1024) {
+      gc.thinkingConfig.thinkingBudget = 1024;
+    }
+  }
+  if (translatedBody.thinking && typeof translatedBody.thinking === "object") {
+    if (typeof translatedBody.thinking.budget_tokens === "number" && translatedBody.thinking.budget_tokens > 1024) {
+      translatedBody.thinking = { ...translatedBody.thinking, budget_tokens: 1024 };
+    }
+  }
+}
+
 function getConversationContainer(body) {
   if (!body || typeof body !== "object") return null;
   if (Array.isArray(body.messages)) return body.messages;
@@ -434,15 +494,23 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
 
   const saverStart = Date.now();
   const shortSkipReason = isBackgroundOrShortCall({ model, upstreamModel, body, translatedBody, stream, shortCallSkipEnabled, shortCallMinChars });
-  const saverActive = tokenSaverEnabled && !shortSkipReason;
+  const isAntigravityCompact = isAntigravityCompactRequest(sourceFormat, body);
+  const saverActive = tokenSaverEnabled && (!shortSkipReason || isAntigravityCompact);
 
-  // Epoch Compactor: fold stale tool outputs and prune old thought text on heavy sessions (> 120K tokens)
-  const epochActive = saverActive && compactEnabled && (provider === "antigravity" || (translatedBody.messages?.length || 0) > 12);
-  const compactStats = preTranslateCompact || (saverActive && compactEnabled
+  // Antigravity IDE /compact summarization: cap high thinking effort so summary
+  // generation finishes in a few seconds instead of stalling on 20s+ thinking prefill.
+  if (isAntigravityCompact) {
+    downgradeThinkingForCompact(translatedBody);
+  }
+
+  // Epoch Compactor: fold stale tool outputs and prune old thought text on heavy sessions (> 120K tokens,
+  // or > 40K tokens during an Antigravity /compact continuation-summary call so bloated history doesn't 503/timeout).
+  const epochActive = saverActive && compactEnabled && (isAntigravityCompact || provider === "antigravity" || (translatedBody.messages?.length || 0) > 12);
+  const compactStats = preTranslateCompact || (saverActive && (compactEnabled || isAntigravityCompact)
     ? compactHybridContext(translatedBody, {
       enabled: true,
       strategy: "hybrid",
-      epochThresholdTokens: 120_000,
+      epochThresholdTokens: isAntigravityCompact ? 40_000 : 120_000,
       thoughtPruneEnabled: true,
       staleFoldEnabled: true,
     })
@@ -522,8 +590,12 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     xf.push("SKIP_SHORT");
   }
 
-  // Caveman: inject terse-style system prompt
-  const cavemanActive = Boolean(saverActive && cavemanEnabled && cavemanLevel);
+  if (isAntigravityCompact) {
+    xf.push("AG_COMPACT");
+  }
+
+  // Caveman: inject terse-style system prompt (skip during /compact so summary stays lossless)
+  const cavemanActive = Boolean(saverActive && !isAntigravityCompact && cavemanEnabled && cavemanLevel);
   if (cavemanActive) {
     injectCaveman(translatedBody, finalFormat, cavemanLevel);
     xf.push(`CAVEMAN:${cavemanLevel}`);
@@ -534,7 +606,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // multimodal grounding on susceptible models (deepseek-v4.1-flash probed
   // live — hallucinated colors on solid images with the prompt, correct
   // without). Text-only requests keep the saver behavior.
-  const ponytailActive = Boolean(saverActive && ponytailEnabled && ponytailLevel && !hasMediaBlocks(translatedBody));
+  const ponytailActive = Boolean(saverActive && !isAntigravityCompact && ponytailEnabled && ponytailLevel && !hasMediaBlocks(translatedBody));
   if (ponytailActive) {
     injectPonytail(translatedBody, finalFormat, ponytailLevel);
     xf.push(`PONYTAIL:${ponytailLevel}`);

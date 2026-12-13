@@ -37,7 +37,7 @@ import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
 import { getKeyAccessContext, enforceKeyAccess, filterAdapterModels } from "../services/keyAccess.js";
 import { resolveSmartChoice } from "../services/systemoneRouter.js";
 import { recordAccountLatency, unpinConnection, unpinConnectionById } from "../services/cacheAffinity.js";
-import { beginActiveStream, trackStreamingResponse } from "@/lib/activeStreams.js";
+import { beginActiveStream } from "@/lib/activeStreams.js";
 
 // Cap consecutive 404/unsupported-model fallbacks per request so a globally
 // deprecated model ID never cascades through and locks an entire 20+ account pool.
@@ -52,33 +52,8 @@ const AISTUDIO_OVERLOAD_MAX_BUDGET_MS = 55 * 1000;
 const AISTUDIO_OVERLOAD_MAX_ROUNDS = 8;
 const AISTUDIO_OVERLOAD_BACKOFF_STEPS_MS = [1500, 3000, 5000, 7500, 10000];
 
-const ANTIGRAVITY_EARLY_THINKING_DELAY_MS = 1800;
-const ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS = 3000;
+const ANTIGRAVITY_STREAM_KEEPALIVE_MS = 3000;
 const ANTIGRAVITY_FIRST_CHUNK_TIMEOUT_MS = 90 * 1000;
-const ANTIGRAVITY_INITIAL_THOUGHT_SSE =
-  'data: {"response":{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"\\u200b"}]}}]}}\n\n';
-
-function mapHttpStatusToGrpcStatus(status) {
-  switch (Number(status)) {
-    case 400:
-      return "INVALID_ARGUMENT";
-    case 401:
-      return "UNAUTHENTICATED";
-    case 403:
-      return "PERMISSION_DENIED";
-    case 404:
-      return "NOT_FOUND";
-    case 429:
-      return "RESOURCE_EXHAUSTED";
-    case 503:
-    case 529:
-      return "UNAVAILABLE";
-    case 504:
-      return "DEADLINE_EXCEEDED";
-    default:
-      return "INTERNAL";
-  }
-}
 
 function computeOverloadBackoffMs(retryIndex, remainingBudgetMs) {
   const base = AISTUDIO_OVERLOAD_BACKOFF_STEPS_MS[
@@ -131,31 +106,16 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
     return responsePromise;
   }
 
-  let settled = false;
-  let fastResponse = null;
-  let fastError = null;
+  // Always wait for upstream response headers/status BEFORE committing HTTP 200.
+  // Emitting a premature HTTP 200 + synthetic thought ("\u200b") frame before
+  // upstream succeeds causes Antigravity IDE to treat subsequent 429/503/400
+  // failures as completed empty turns ("..." stall or empty-output error).
+  const res = await responsePromise;
+  if (!res) return res;
 
-  const tracked = Promise.resolve(responsePromise).then(
-    (res) => {
-      settled = true;
-      fastResponse = res;
-      return res;
-    },
-    (err) => {
-      settled = true;
-      fastError = err;
-      throw err;
-    }
-  );
-
-  await Promise.race([
-    tracked.catch(() => {}),
-    new Promise((resolve) => setTimeout(resolve, ANTIGRAVITY_EARLY_THINKING_DELAY_MS)),
-  ]);
-
-  if (settled) {
-    if (fastError) throw fastError;
-    return trackStreamingResponse(fastResponse);
+  const ct = res.headers?.get("content-type") || "";
+  if (!res.ok || !res.body || !ct.includes("text/event-stream")) {
+    return res;
   }
 
   const encoder = new TextEncoder();
@@ -172,54 +132,23 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
 
   const stream = new ReadableStream({
     async start(controller) {
-      controller.enqueue(encoder.encode(ANTIGRAVITY_INITIAL_THOUGHT_SSE));
+      // Send SSE comment heartbeats (never synthetic candidates[0] JSON) while
+      // waiting for the first upstream chunk so long prefills stay alive without
+      // poisoning empty-turn validation if upstream drops.
       keepAliveTimer = setInterval(() => {
         try {
           controller.enqueue(encoder.encode(": keep-alive\n\n"));
         } catch {
           clearKeepAlive();
         }
-      }, ANTIGRAVITY_EARLY_THINKING_KEEPALIVE_MS);
+      }, ANTIGRAVITY_STREAM_KEEPALIVE_MS);
 
       try {
-        const res = await tracked;
-        if (!res) {
-          clearKeepAlive();
-          releaseActiveStream();
-          controller.close();
-          return;
-        }
-        const ct = res.headers?.get("content-type") || "";
-        if (!res.ok || !res.body || !ct.includes("text/event-stream")) {
-          clearKeepAlive();
-          const errText = await res.text().catch(() => "");
-          let errMsg = errText;
-          let errStatus = null;
-          try {
-            const parsed = JSON.parse(errText);
-            errMsg = parsed?.error?.message || parsed?.message || errText;
-            errStatus = parsed?.error?.status || null;
-          } catch {}
-          const status = res.status || 500;
-          const cleanErr = String(errMsg || `HTTP ${status}`);
-          const sseErr = JSON.stringify({
-            error: {
-              code: status,
-              message: cleanErr,
-              status: errStatus || mapHttpStatusToGrpcStatus(status),
-            },
-          });
-          controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
-          releaseActiveStream();
-          controller.close();
-          return;
-        }
-
         upstreamReader = res.body.getReader();
         let firstChunkReceived = false;
 
         while (true) {
-          let readPromise = upstreamReader.read();
+          const readPromise = upstreamReader.read();
           if (!firstChunkReceived) {
             let timeoutId;
             const timeoutPromise = new Promise((_, reject) => {
@@ -247,6 +176,7 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
             if (value) controller.enqueue(value);
           }
         }
+        clearKeepAlive();
         releaseActiveStream();
         controller.close();
       } catch (err) {
@@ -255,9 +185,9 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
         try {
           const sseErr = JSON.stringify({
             error: {
-              code: 500,
+              code: 504,
               message: String(err?.message || "Stream error"),
-              status: "INTERNAL",
+              status: "DEADLINE_EXCEEDED",
             },
           });
           controller.enqueue(encoder.encode(`data: ${sseErr}\n\n`));
@@ -276,14 +206,15 @@ async function withAntigravityEarlyThinkingFrame(body, responsePromise) {
     },
   });
 
+  const headers = new Headers(res.headers);
+  headers.set("Content-Type", "text/event-stream");
+  headers.set("Cache-Control", "no-cache");
+  headers.set("Connection", "keep-alive");
+  headers.set("X-Accel-Buffering", "no");
+
   return new Response(stream, {
-    status: 200,
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-    },
+    status: res.status || 200,
+    headers,
   });
 }
 
