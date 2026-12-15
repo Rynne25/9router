@@ -41,8 +41,8 @@ function getEffectiveRouterBaseUrl() {
 
 // Headers that must not be forwarded to 9Router
 const STRIP_HEADERS = new Set([
-  "host", "content-length", "connection", "keep-alive", "transfer-encoding",
-  "upgrade", "proxy-connection", "te", "content-type", "authorization"
+  "host", "content-length", "content-encoding", "connection", "keep-alive",
+  "transfer-encoding", "upgrade", "proxy-connection", "te", "content-type", "authorization"
 ]);
 
 const HTTP1_HOP_BY_HOP_HEADERS = new Set([

@@ -138,6 +138,10 @@ describe("Antigravity 2.0 custom model catalog injection", () => {
 
     expect(result.modified).toBe(true);
     expect(result.injectedIds).toEqual(["9r-gpt-5-4", "9r-claude-opus"]);
+    expect(result.placeholderToModelId).toEqual({
+      MODEL_PLACEHOLDER_M900: "9r-gpt-5-4",
+      MODEL_PLACEHOLDER_M901: "9r-claude-opus",
+    });
 
     // Original upstream entry untouched
     expect(result.catalog.models["gemini-4-neon-high"].displayName).toBe("Gemini 4 Neon (High)");

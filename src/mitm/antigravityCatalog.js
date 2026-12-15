@@ -337,6 +337,7 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
 
   const injectedIds = [];
   const mappings = {};
+  const placeholderToModelId = {};
   let placeholderIdx = 0;
 
   // 2. Inject enabled custom models (supporting both multi-effort Thinking submenu and single fixed entry)
@@ -407,6 +408,7 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
         };
         injectedIds.push(variantId);
         mappings[variantId] = `${baseTarget}(${spec.routerEffort})`;
+        placeholderToModelId[placeholder] = variantId;
       }
       const defaultSpec = activeSpecs.find((s) => s.suffix === "high") || activeSpecs[0];
       mappings[item.id] = `${baseTarget}(${defaultSpec.routerEffort})`;
@@ -437,12 +439,13 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
       };
       injectedIds.push(item.id);
       mappings[item.id] = item.targetModel;
+      placeholderToModelId[placeholder] = item.id;
       modified = true;
     }
   }
 
   if (!modified) {
-    return { modified: false, catalog: catalogObj, injectedIds: [], mappings: {} };
+    return { modified: false, catalog: catalogObj, injectedIds: [], mappings: {}, placeholderToModelId: {} };
   }
 
   let nextSorts = Array.isArray(catalogObj.agentModelSorts)
@@ -520,6 +523,7 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
     catalog: nextCatalog,
     injectedIds,
     mappings,
+    placeholderToModelId,
   };
 }
 

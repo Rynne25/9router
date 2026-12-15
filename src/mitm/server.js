@@ -6,6 +6,7 @@ const http2 = require("http2");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const zlib = require("zlib");
 const { execSync } = require("child_process");
 const { log, err, dumpRequest, createResponseDumper, clearDumpDir } = require("./logger");
 const { IS_DEV, LSOF_BIN, TARGET_HOSTS, MODEL_SYNONYMS, MODEL_PATTERNS, MODEL_NO_MAP, getToolForHost, isChatRequest, extractModel } = require("./config");
@@ -163,10 +164,66 @@ function collectBodyRaw(req) {
   });
 }
 
+const MAX_RECENT_REQUESTS = 20;
+const recentRequests = [];
+const antigravityPlaceholderMap = new Map();
+
+function recordRecentRequest(entry) {
+  recentRequests.unshift({
+    ts: new Date().toISOString(),
+    ...entry,
+  });
+  if (recentRequests.length > MAX_RECENT_REQUESTS) {
+    recentRequests.length = MAX_RECENT_REQUESTS;
+  }
+}
+
+function decodeIncomingBody(buffer, contentEncoding) {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+    return { buffer, decoded: false, encoding: "" };
+  }
+  const enc = String(contentEncoding || "").trim().toLowerCase();
+  const looksGzip = buffer.length >= 2 && buffer[0] === 0x1f && buffer[1] === 0x8b;
+  if (!enc && !looksGzip) {
+    return { buffer, decoded: false, encoding: "" };
+  }
+  try {
+    if (enc.includes("gzip") || (!enc && looksGzip)) {
+      return { buffer: zlib.gunzipSync(buffer), decoded: true, encoding: enc || "gzip" };
+    }
+    if (enc.includes("br")) {
+      return { buffer: zlib.brotliDecompressSync(buffer), decoded: true, encoding: enc };
+    }
+    if (enc.includes("zstd") && typeof zlib.zstdDecompressSync === "function") {
+      return { buffer: zlib.zstdDecompressSync(buffer), decoded: true, encoding: enc };
+    }
+    if (enc.includes("deflate")) {
+      return { buffer: zlib.inflateSync(buffer), decoded: true, encoding: enc };
+    }
+  } catch (decodeErr) {
+    err(`[mitm] Request decode (${enc || "gzip-sniff"}) failed: ${decodeErr.message}`);
+  }
+  return { buffer, decoded: false, encoding: enc };
+}
+
+function stripContentEncodingHeaders(headers, bodyBuffer) {
+  if (!headers || typeof headers !== "object") return;
+  delete headers["content-encoding"];
+  delete headers["Content-Encoding"];
+  if (Buffer.isBuffer(bodyBuffer)) {
+    headers["content-length"] = String(bodyBuffer.length);
+    delete headers["Content-Length"];
+  }
+}
+
 function getMappedModel(tool, model) {
   if (!model) return null;
   try {
-    const normalizedModel = String(model).replace(/^models\//, "");
+    const rawNormalized = String(model).replace(/^models\//, "");
+    const normalizedModel =
+      tool === "antigravity" && antigravityPlaceholderMap.has(rawNormalized)
+        ? antigravityPlaceholderMap.get(rawNormalized)
+        : rawNormalized;
     // Direct match for user-injected custom catalog models (works even when built-in aliases are empty)
     const customTarget = getCustomModelTarget(tool, normalizedModel);
     if (customTarget) return customTarget;
@@ -637,6 +694,11 @@ async function interceptAntigravityCatalog(req, res, customModels, hiddenModels 
         const plainBuf = decompressResponseBody(upstream.body, encodingHeader);
         const parsed = JSON.parse(plainBuf.toString("utf8"));
         const result = injectCustomModelsIntoCatalog(parsed, customModels, { hiddenModels });
+        if (result.placeholderToModelId && typeof result.placeholderToModelId === "object") {
+          for (const [ph, id] of Object.entries(result.placeholderToModelId)) {
+            antigravityPlaceholderMap.set(ph, id);
+          }
+        }
         if (result.modified) {
           responseBuf = Buffer.from(JSON.stringify(result.catalog), "utf8");
           injectedIds = result.injectedIds;
@@ -948,6 +1010,7 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
         mode: isGlobalBypassEnabled() ? "bypass" : "intercept",
         bypass: isGlobalBypassEnabled(),
         fallbackOn429: isFallbackOn429Enabled(),
+        recentRequests,
         ...(routerMonitor ? routerMonitor.getState() : { routerHealthy: true, autoFailSafe: isAutoFailSafeEnabled() }),
       }));
       return;
@@ -1040,9 +1103,23 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     if (isCountTokensRequest(tool, req)) {
       const customModels = getMitmCustomModels(tool).filter((m) => m && m.enabled !== false);
       if (customModels.length > 0) {
-        const bodyBuffer = await collectBodyRaw(req);
-        const rewritten = rewriteCountTokensBodyForCustomModel(bodyBuffer, (id) => getCustomModelTarget(tool, id));
-        return passthrough(req, res, rewritten || bodyBuffer);
+        const rawBodyBuffer = await collectBodyRaw(req);
+        const { buffer: decodedBody, decoded } = decodeIncomingBody(
+          rawBodyBuffer,
+          req.headers["content-encoding"] || req.headers["Content-Encoding"]
+        );
+        const rewritten = rewriteCountTokensBodyForCustomModel(
+          decodedBody,
+          (id) => {
+            const resolvedId = antigravityPlaceholderMap.get(id) || id;
+            return getCustomModelTarget(tool, resolvedId);
+          }
+        );
+        if (rewritten) {
+          if (decoded) stripContentEncodingHeaders(req.headers, rewritten);
+          return passthrough(req, res, rewritten);
+        }
+        return passthrough(req, res, rawBodyBuffer);
       }
       return passthroughStream(req, res);
     }
@@ -1050,7 +1127,12 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     // Protects 100% of Antigravity Login/Auth/loadCodeAssist/onboardUser/gRPC calls
     if (!isChatRequest(tool, req)) return passthroughStream(req, res);
 
-    const bodyBuffer = await collectBodyRaw(req);
+    const rawBodyBuffer = await collectBodyRaw(req);
+    const reqEncoding = req.headers["content-encoding"] || req.headers["Content-Encoding"] || "";
+    const { buffer: bodyBuffer, decoded: bodyDecoded } =
+      tool === "cursor"
+        ? { buffer: rawBodyBuffer, decoded: false }
+        : decodeIncomingBody(rawBodyBuffer, reqEncoding);
     if (ENABLE_FILE_LOG) dumpRequest(req, bodyBuffer, "raw");
 
     // Cursor uses binary proto — model extraction not possible at this layer.
@@ -1058,9 +1140,9 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     if (tool === "cursor") {
       if (isAutoFailSafeEnabled() && routerMonitor && !routerMonitor.isRouterHealthy()) {
         log(`⚡ [Fail-Safe] 9Router unhealthy — instant passthrough (${tool} ${req.url})`);
-        return passthrough(req, res, bodyBuffer);
+        return passthrough(req, res, rawBodyBuffer);
       }
-      return handlers[tool].intercept(req, res, bodyBuffer, null, passthrough);
+      return handlers[tool].intercept(req, res, rawBodyBuffer, null, passthrough);
     }
 
     const model = extractModel(req.url, bodyBuffer);
@@ -1069,12 +1151,24 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     // tab-autocomplete) so latency-critical inline completion stays native. Silent — this
     // is by design, not a leak, and fires per keystroke. See MODEL_NO_MAP in config.js.
     if (model && (MODEL_NO_MAP[tool] || []).some((re) => re.test(model))) {
-      return passthrough(req, res, bodyBuffer);
+      return passthrough(req, res, rawBodyBuffer);
     }
 
     const mappedModel = getMappedModel(tool, model);
+    recordRecentRequest({
+      tool,
+      method: req.method,
+      url: req.url,
+      enc: reqEncoding || (bodyDecoded ? "gzip-sniff" : ""),
+      model: model || null,
+      mappedModel: mappedModel || null,
+    });
     if (!mappedModel) {
-      return passthrough(req, res, bodyBuffer);
+      return passthrough(req, res, rawBodyBuffer);
+    }
+
+    if (bodyDecoded) {
+      stripContentEncodingHeaders(req.headers, bodyBuffer);
     }
 
     // Only Fail-Safe passthrough native upstream models when 9Router is unhealthy.
