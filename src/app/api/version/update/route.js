@@ -1,4 +1,4 @@
-import { executeAutoUpdate } from "@/lib/updater/autoUpdateService";
+import { executeAutoUpdate, validateTrustedUpdateTarget } from "@/lib/updater/autoUpdateService";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +10,15 @@ export async function POST(request) {
   let downloadUrl = null;
   try {
     const body = await request.json().catch(() => ({}));
-    if (body?.downloadUrl) downloadUrl = body.downloadUrl;
-  } catch {}
+    if (body?.downloadUrl) {
+      downloadUrl = validateTrustedUpdateTarget(body.downloadUrl);
+    }
+  } catch (err) {
+    return Response.json(
+      { error: err?.message || "Invalid downloadUrl" },
+      { status: 400 }
+    );
+  }
 
   const encoder = new TextEncoder();
 

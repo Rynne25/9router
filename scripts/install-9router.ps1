@@ -18,6 +18,7 @@ $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 function Write-Step([string]$Msg) { Write-Host "`n[9Router] $Msg" -ForegroundColor Cyan }
+function Write-Info([string]$Msg) { Write-Host "  [i] $Msg" -ForegroundColor Gray }
 function Write-Ok([string]$Msg)   { Write-Host "  [OK] $Msg" -ForegroundColor Green }
 function Write-Warn([string]$Msg) { Write-Host "  [!] $Msg" -ForegroundColor Yellow }
 function Write-Err([string]$Msg)  { Write-Host "  [X] $Msg" -ForegroundColor Red }

@@ -47,10 +47,22 @@ const PID_FILE = path.join(MITM_DIR, ".mitm.pid");
 const GUARDIAN_PID_FILE = path.join(MITM_DIR, ".guardian.pid");
 const LOCK_FILE = path.join(MITM_DIR, ".mitm.lock");
 const TOKEN_FILE = path.join(MITM_DIR, ".mitm.token");
+const RESTARTING_FILE = path.join(MITM_DIR, ".mitm.restarting");
 
 const MITM_MAX_RESTARTS = 5;
-const MITM_RESTART_DELAYS_MS = [5000, 10000, 20000, 30000, 60000];
+const MITM_RESTART_DELAYS_MS = [1000, 3000, 8000, 15000, 30000];
 const MITM_RESTART_RESET_MS = 60000;
+
+function markMitmRestarting() {
+  try {
+    fs.mkdirSync(MITM_DIR, { recursive: true });
+    fs.writeFileSync(RESTARTING_FILE, String(Date.now()), "utf8");
+  } catch { /* best effort */ }
+}
+
+function clearMitmRestarting() {
+  try { fs.unlinkSync(RESTARTING_FILE); } catch { /* ignore */ }
+}
 
 let mitmRestartCount = 0;
 let mitmLastStartTime = 0;
@@ -483,6 +495,7 @@ async function scheduleMitmRestart(apiKey) {
 
   if (mitmRestartCount >= MITM_MAX_RESTARTS) {
     err("Max restart attempts reached. Giving up.");
+    clearMitmRestarting();
     mitmIsRestarting = false;
     return;
   }
@@ -491,6 +504,8 @@ async function scheduleMitmRestart(apiKey) {
   const delay = MITM_RESTART_DELAYS_MS[Math.min(attempt, MITM_RESTART_DELAYS_MS.length - 1)];
   mitmRestartCount++;
 
+  // Signal hostsGuardian not to strip hosts while controlled restart is underway.
+  markMitmRestarting();
   log(`Restarting in ${delay / 1000}s... (${mitmRestartCount}/${MITM_MAX_RESTARTS})`);
   await new Promise((r) => setTimeout(r, delay));
 
@@ -498,22 +513,26 @@ async function scheduleMitmRestart(apiKey) {
     const settings = _getSettings ? await _getSettings() : null;
     if (settings && !settings.mitmEnabled) {
       log("MITM disabled, skipping restart");
+      clearMitmRestarting();
       mitmIsRestarting = false;
       return;
     }
     const password = getCachedPassword() || await loadEncryptedPassword();
     if (!password && !IS_WIN) {
       err("No cached password, cannot auto-restart");
+      clearMitmRestarting();
       mitmIsRestarting = false;
       return;
     }
     await startServer(apiKey, password, true);
     await restoreToolDNS(password).catch((e) => err(`DNS restore failed: ${e.message}`));
+    clearMitmRestarting();
     log("🔄 Restarted successfully");
     mitmRestartCount = 0;
     mitmIsRestarting = false;
   } catch (e) {
     err(`Restart attempt ${mitmRestartCount}/${MITM_MAX_RESTARTS} failed: ${e.message}`);
+    clearMitmRestarting();
     mitmIsRestarting = false;
     // Schedule next retry
     scheduleMitmRestart(apiKey);
@@ -583,6 +602,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
           return { running: true, pid: activePid };
         }
         log(`♻️ Existing MITM process (PID: ${activePid}) needs upgrade/restart (h2=${Boolean(existingHealth?.h2)}, fresh=${bundleFresh}) → restarting`);
+        markMitmRestarting();
         replacedOldParent = true;
         orphanedMitmPid = activePid;
         await requestGracefulMitmShutdown(800, { keepHosts: true });
@@ -852,8 +872,9 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   if (sudoPassword) setCachedPassword(sudoPassword);
   await restoreToolDNS(sudoPassword).catch((e) => err(`DNS restore failed: ${e.message}`));
 
-  // Server is healthy — remove lock file (PID file persists as the marker)
+  // Server is healthy — remove lock and restarting markers (PID file persists as the marker)
   try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
+  clearMitmRestarting();
   ensureHostsGuardianRunning();
   startMitmWatchdog(apiKey);
 
@@ -861,6 +882,7 @@ async function startServer(apiKey, sudoPassword, forceKillPort443 = false) {
   } catch (e) {
     // Clean up lock on any failure
     try { fs.unlinkSync(LOCK_FILE); } catch { /* ignore */ }
+    clearMitmRestarting();
     throw e;
   }
 }

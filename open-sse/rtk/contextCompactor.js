@@ -3,8 +3,11 @@ import { collectToolResultTextRefs } from "./toon.js";
 import { stripAntigravityToolEnvelope } from "./stripEnvelope.js";
 
 export const DEFAULT_EPOCH_THRESHOLD_TOKENS = 120_000;
+export const DEFAULT_MEDIA_INLINE_LIMIT_BYTES = 5_500_000;
+export const DEFAULT_MEDIA_TARGET_BYTES = 4_000_000;
 const DEFAULT_KEEP_THOUGHT_TURNS = 2;
 const DEFAULT_KEEP_RECENT_TOOL_TURNS = 4;
+const DEFAULT_KEEP_RECENT_MEDIA_TURNS = 2;
 const MIN_FOLD_TOOL_CHARS = 2000;
 const MIN_FOLD_NET_SAVINGS = 400;
 const FOLD_HEAD_LINES = 14;
@@ -193,11 +196,186 @@ function buildContainerToTurnIndex(conv) {
   return map;
 }
 
+function formatCompactMediaSize(rawBytes) {
+  if (rawBytes >= 1024 * 1024) return `${(rawBytes / (1024 * 1024)).toFixed(2)} MiB`;
+  if (rawBytes >= 1024) return `${Math.round(rawBytes / 1024)} KiB`;
+  return `${rawBytes} B`;
+}
+
+function estimateBase64DecodedBytes(b64) {
+  if (typeof b64 !== "string" || !b64.length) return 0;
+  let pad = 0;
+  if (b64.endsWith("==")) pad = 2;
+  else if (b64.endsWith("=")) pad = 1;
+  return Math.max(0, Math.floor((b64.length * 3) / 4) - pad);
+}
+
+function collectMediaPartRefs(conv) {
+  const refs = [];
+  const pushRef = (turnIdx, container, key, mime, b64Data, replaceFn) => {
+    if (typeof b64Data !== "string" || !b64Data.length) return;
+    refs.push({
+      turnIdx,
+      container,
+      key,
+      mime: mime || "application/octet-stream",
+      rawBytes: estimateBase64DecodedBytes(b64Data),
+      b64Len: b64Data.length,
+      replaceFn,
+    });
+  };
+
+  conv.items.forEach((turn, turnIdx) => {
+    if (!turn || typeof turn !== "object") return;
+    if (conv.kind === "gemini" && Array.isArray(turn.parts)) {
+      turn.parts.forEach((part, idx) => {
+        const inline = part?.inlineData || part?.inline_data;
+        if (!inline || typeof inline.data !== "string") return;
+        const mime = inline.mimeType || inline.mime_type || "application/octet-stream";
+        pushRef(turnIdx, turn.parts, idx, mime, inline.data, (placeholder) => {
+          turn.parts[idx] = { text: placeholder };
+        });
+      });
+      return;
+    }
+
+    if (conv.kind === "messages" && Array.isArray(turn.content)) {
+      turn.content.forEach((block, idx) => {
+        if (!block || typeof block !== "object") return;
+        if (block.type === "input_audio" && typeof block.input_audio?.data === "string") {
+          const mime = `audio/${block.input_audio.format || "wav"}`;
+          pushRef(turnIdx, turn.content, idx, mime, block.input_audio.data, (placeholder) => {
+            turn.content[idx] = { type: "text", text: placeholder };
+          });
+        } else if (block.type === "image_url" && typeof block.image_url?.url === "string" && block.image_url.url.startsWith("data:")) {
+          const comma = block.image_url.url.indexOf(",");
+          if (comma > 0) {
+            const meta = block.image_url.url.slice(5, comma);
+            const mime = meta.split(";")[0] || "image/png";
+            const b64 = block.image_url.url.slice(comma + 1);
+            pushRef(turnIdx, turn.content, idx, mime, b64, (placeholder) => {
+              turn.content[idx] = { type: "text", text: placeholder };
+            });
+          }
+        } else if ((block.type === "image" || block.type === "document") && block.source?.type === "base64" && typeof block.source?.data === "string") {
+          const mime = block.source.media_type || (block.type === "image" ? "image/png" : "application/octet-stream");
+          pushRef(turnIdx, turn.content, idx, mime, block.source.data, (placeholder) => {
+            turn.content[idx] = { type: "text", text: placeholder };
+          });
+        }
+      });
+      return;
+    }
+
+    if (conv.kind === "responses") {
+      if (turn.type === "input_audio" && typeof turn.data === "string") {
+        const mime = `audio/${turn.format || "wav"}`;
+        pushRef(turnIdx, conv.items, turnIdx, mime, turn.data, (placeholder) => {
+          conv.items[turnIdx] = { type: "input_text", text: placeholder };
+        });
+      } else if (Array.isArray(turn.content)) {
+        turn.content.forEach((block, idx) => {
+          if (!block || typeof block !== "object") return;
+          if (block.type === "input_image" && typeof block.image_url === "string" && block.image_url.startsWith("data:")) {
+            const comma = block.image_url.indexOf(",");
+            if (comma > 0) {
+              const mime = block.image_url.slice(5, comma).split(";")[0] || "image/png";
+              const b64 = block.image_url.slice(comma + 1);
+              pushRef(turnIdx, turn.content, idx, mime, b64, (placeholder) => {
+                turn.content[idx] = { type: "input_text", text: placeholder };
+              });
+            }
+          } else if (block.type === "input_audio" && typeof block.input_audio?.data === "string") {
+            const mime = `audio/${block.input_audio.format || "wav"}`;
+            pushRef(turnIdx, turn.content, idx, mime, block.input_audio.data, (placeholder) => {
+              turn.content[idx] = { type: "input_text", text: placeholder };
+            });
+          }
+        });
+      }
+    }
+  });
+
+  return refs;
+}
+
+/**
+ * Prune inline media attachments (audio/images/files) from older turns when total
+ * decoded inline payload approaches gateway limits (e.g., 8 MiB on AIStudio2API).
+ * Leaves payloads below `mediaInlineLimitBytes` untouched to preserve prompt cache.
+ */
+export function pruneOldInlineMedia(
+  body,
+  {
+    enabled = true,
+    mediaInlineLimitBytes = DEFAULT_MEDIA_INLINE_LIMIT_BYTES,
+    mediaTargetBytes = DEFAULT_MEDIA_TARGET_BYTES,
+    keepRecentMediaTurns = DEFAULT_KEEP_RECENT_MEDIA_TURNS,
+    forceMediaCompact = false,
+  } = {}
+) {
+  const empty = { prunedMedia: 0, bytesSaved: 0, rawBytesBefore: 0, rawBytesAfter: 0 };
+  if (!enabled || !body || typeof body !== "object") return empty;
+  const conv = getConversationArray(body);
+  if (!conv || conv.items.length === 0) return empty;
+
+  const refs = collectMediaPartRefs(conv);
+  if (refs.length === 0) return empty;
+
+  let totalRawBytes = refs.reduce((sum, r) => sum + r.rawBytes, 0);
+  const rawBytesBefore = totalRawBytes;
+  if (!forceMediaCompact && totalRawBytes <= mediaInlineLimitBytes) {
+    return { ...empty, rawBytesBefore, rawBytesAfter: rawBytesBefore };
+  }
+
+  const targetBytes = forceMediaCompact ? Math.min(mediaTargetBytes, mediaInlineLimitBytes) : mediaTargetBytes;
+  const cutoffIdx = Math.max(0, conv.items.length - Math.max(1, keepRecentMediaTurns));
+  let prunedMedia = 0;
+  let bytesSaved = 0;
+
+  // Pass 1: prune oldest media strictly before recent-turn window until <= targetBytes
+  // (or prune all pre-window media when forceMediaCompact is true, e.g., during /compact).
+  for (const ref of refs) {
+    if (!forceMediaCompact && totalRawBytes <= targetBytes) break;
+    if (ref.turnIdx >= cutoffIdx) continue;
+    const placeholder = `[9router-media-compact: ${ref.mime} (${formatCompactMediaSize(ref.rawBytes)}) pruned from earlier turn]`;
+    ref.replaceFn(placeholder);
+    totalRawBytes -= ref.rawBytes;
+    prunedMedia += 1;
+    bytesSaved += Math.max(0, ref.b64Len - placeholder.length);
+  }
+
+  // Pass 2: if still above hard inline limit (e.g. giant single/recent turns), prune oldest
+  // remaining turns up to the final turn so the request does not hit HTTP 413/400.
+  const hardCeiling = mediaInlineLimitBytes;
+  if (totalRawBytes > hardCeiling) {
+    const lastTurnIdx = conv.items.length - 1;
+    for (const ref of refs) {
+      if (totalRawBytes <= targetBytes) break;
+      if (ref.turnIdx < cutoffIdx || ref.turnIdx >= lastTurnIdx) continue;
+      const placeholder = `[9router-media-compact: ${ref.mime} (${formatCompactMediaSize(ref.rawBytes)}) pruned from earlier turn]`;
+      ref.replaceFn(placeholder);
+      totalRawBytes -= ref.rawBytes;
+      prunedMedia += 1;
+      bytesSaved += Math.max(0, ref.b64Len - placeholder.length);
+    }
+  }
+
+  return {
+    prunedMedia,
+    bytesSaved,
+    rawBytesBefore,
+    rawBytesAfter: Math.max(0, totalRawBytes),
+  };
+}
+
 /**
  * Hybrid Smart context compaction:
  * - Below `epochThresholdTokens` (120K default): zero mutation to cached history prefix.
  * - Above `epochThresholdTokens` (or forceEpoch): prunes old `thought` text safely and
  *   idempotently folds bulky tool outputs strictly older than `keepRecentTurns` turns.
+ * - Above `mediaInlineLimitBytes` (5.5 MiB decoded default): prunes old inline media
+ *   attachments so multi-turn voice/screenshot sessions stay below upstream 8 MiB caps.
  */
 export function compactHybridContext(
   body,
@@ -210,6 +388,11 @@ export function compactHybridContext(
     thoughtPruneEnabled = true,
     staleFoldEnabled = true,
     forceEpoch = false,
+    mediaCompactEnabled = true,
+    mediaInlineLimitBytes = DEFAULT_MEDIA_INLINE_LIMIT_BYTES,
+    mediaTargetBytes = DEFAULT_MEDIA_TARGET_BYTES,
+    keepRecentMediaTurns = DEFAULT_KEEP_RECENT_MEDIA_TURNS,
+    forceMediaCompact = false,
   } = {}
 ) {
   const emptyResult = {
@@ -218,13 +401,14 @@ export function compactHybridContext(
     estTokensBefore: 0,
     thoughtPruned: 0,
     foldedTurns: 0,
+    prunedMedia: 0,
     bytesSaved: 0,
     tokensSaved: 0,
   };
   if (!enabled || !body || typeof body !== "object") {
     return { ...emptyResult, skippedReason: "disabled" };
   }
-  if (strategy === "cache-only" && !forceEpoch) {
+  if (strategy === "cache-only" && !forceEpoch && !forceMediaCompact) {
     return { ...emptyResult, skippedReason: "cache-only-mode" };
   }
 
@@ -235,8 +419,25 @@ export function compactHybridContext(
 
   try {
     const estTokensBefore = estimateBodyTokens(body);
+    let bytesSaved = 0;
+    let thoughtPruned = 0;
+    let foldedTurns = 0;
+    let prunedMedia = 0;
+
+    if (mediaCompactEnabled) {
+      const mediaStats = pruneOldInlineMedia(body, {
+        enabled: true,
+        mediaInlineLimitBytes,
+        mediaTargetBytes,
+        keepRecentMediaTurns,
+        forceMediaCompact,
+      });
+      prunedMedia = mediaStats.prunedMedia;
+      bytesSaved += mediaStats.bytesSaved;
+    }
+
     const shouldCompact = forceEpoch || strategy === "aggressive" || estTokensBefore >= epochThresholdTokens;
-    if (!shouldCompact) {
+    if (!shouldCompact && prunedMedia === 0) {
       return {
         ...emptyResult,
         estTokensBefore,
@@ -244,18 +445,21 @@ export function compactHybridContext(
       };
     }
 
-    let bytesSaved = 0;
-    let thoughtPruned = 0;
-    let foldedTurns = 0;
-
-    if (thoughtPruneEnabled) {
+    if (shouldCompact && thoughtPruneEnabled) {
       const thStats = pruneOldThoughtBlocks(body, conv, keepThoughtTurns);
       thoughtPruned = thStats.prunedParts;
       bytesSaved += thStats.bytesSaved;
     }
 
-    if (staleFoldEnabled && conv.items.length > keepRecentTurns) {
-      const activeWindowStart = Math.max(0, conv.items.length - keepRecentTurns);
+    if (shouldCompact && staleFoldEnabled && conv.items.length > keepRecentTurns) {
+      const rawWindowStart = Math.max(0, conv.items.length - keepRecentTurns);
+      // Quantize cutoff to fixed 10-turn epoch boundaries on normal sessions so the
+      // cached prompt prefix stays frozen across turns instead of sliding every turn.
+      const EPOCH_STRIDE_TURNS = 10;
+      const activeWindowStart =
+        forceEpoch || strategy === "aggressive" || rawWindowStart < EPOCH_STRIDE_TURNS
+          ? rawWindowStart
+          : Math.floor(rawWindowStart / EPOCH_STRIDE_TURNS) * EPOCH_STRIDE_TURNS;
       const containerTurnMap = buildContainerToTurnIndex(conv);
       const refs = collectToolResultTextRefs(body);
 
@@ -272,12 +476,14 @@ export function compactHybridContext(
       }
     }
 
+    const triggered = thoughtPruned > 0 || foldedTurns > 0 || prunedMedia > 0;
     return {
-      triggered: thoughtPruned > 0 || foldedTurns > 0,
-      skippedReason: thoughtPruned > 0 || foldedTurns > 0 ? null : "no-eligible-history",
+      triggered,
+      skippedReason: triggered ? null : "no-eligible-history",
       estTokensBefore,
       thoughtPruned,
       foldedTurns,
+      prunedMedia,
       bytesSaved,
       tokensSaved: Math.round(bytesSaved / 4),
     };
@@ -292,5 +498,6 @@ export function formatCompactContextLog(stats) {
   const parts = [];
   if (stats.thoughtPruned > 0) parts.push(`thoughts=${stats.thoughtPruned}`);
   if (stats.foldedTurns > 0) parts.push(`folded=${stats.foldedTurns}`);
+  if (stats.prunedMedia > 0) parts.push(`media=${stats.prunedMedia}`);
   return `[COMPACT] saved ~${stats.tokensSaved}tok (${stats.bytesSaved}B) [${parts.join(", ")}]`;
 }

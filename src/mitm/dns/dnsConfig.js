@@ -4,7 +4,7 @@ const path = require("path");
 const os = require("os");
 const { log, err } = require("../logger");
 const { TOOL_HOSTS } = require("../../shared/constants/mitmToolHosts.js");
-const { runElevatedPowerShell, isAdmin } = require("../winElevated.js");
+const { runElevatedPowerShell, isAdmin, quotePs } = require("../winElevated.js");
 
 /**
  * Atomic-ish write for Windows hosts file with rollback on failure.
@@ -28,6 +28,35 @@ function atomicWriteHostsWin(target, originalContent, newContent) {
     try { fs.unlinkSync(tmpBak); } catch { /* best effort */ }
   } finally {
     try { fs.unlinkSync(tmpNew); } catch { /* already moved or never created */ }
+  }
+}
+
+async function writeHostsWinWithElevationFallback(target, originalContent, newContent) {
+  try {
+    atomicWriteHostsWin(target, originalContent, newContent);
+    return;
+  } catch (e) {
+    const isPermErr =
+      e?.code === "EPERM" ||
+      e?.code === "EACCES" ||
+      /permission|access is denied/i.test(String(e?.message || ""));
+    if (!isPermErr || isAdmin()) throw e;
+
+    const tmpStage = path.join(os.tmpdir(), `9router-hosts-${process.pid}-${Date.now()}.tmp`);
+    try {
+      fs.writeFileSync(tmpStage, newContent, "utf8");
+      const psTarget = quotePs(target);
+      const psStage = quotePs(tmpStage);
+      const script = [
+        `$target = ${psTarget}`,
+        `$stage = ${psStage}`,
+        `$content = [System.IO.File]::ReadAllText($stage, [System.Text.Encoding]::UTF8)`,
+        `[System.IO.File]::WriteAllText($target, $content, (New-Object System.Text.UTF8Encoding($false)))`,
+      ].join("; ");
+      await runElevatedPowerShell(script);
+    } finally {
+      try { fs.unlinkSync(tmpStage); } catch { /* ignore */ }
+    }
   }
 }
 
@@ -206,11 +235,11 @@ async function addDNSEntry(tool, sudoPassword) {
     }
 
     if (IS_WIN) {
-      // Read → trim → append → atomic write (Node-side, no CLI size limit)
+      // Read → trim → append → atomic write (Node-side, with UAC fallback if non-Admin)
       const trimmed = current.replace(/[\r\n\s]+$/g, "");
       const toAppend = missingLines.join("\r\n");
       const next = `${trimmed}\r\n${toAppend}\r\n`;
-      atomicWriteHostsWin(HOSTS_FILE, current, next);
+      await writeHostsWinWithElevationFallback(HOSTS_FILE, current, next);
       flushDNSWinBackground();
     } else {
       const trimmed = current.replace(/[\r\n\s]+$/g, "");
@@ -251,7 +280,7 @@ async function removeDNSEntry(tool, sudoPassword) {
     if (IS_WIN) {
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\r\n");
       const next = filtered.replace(/[\r\n\s]+$/g, "") + "\r\n";
-      atomicWriteHostsWin(HOSTS_FILE, current, next);
+      await writeHostsWinWithElevationFallback(HOSTS_FILE, current, next);
       flushDNSWinBackground();
     } else {
       const filtered = current.split(/\r?\n/).filter(l => !entriesToRemove.some(h => l.includes(h))).join("\n");

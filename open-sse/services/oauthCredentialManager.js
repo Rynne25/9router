@@ -8,7 +8,8 @@ import { PROVIDER_OAUTH } from "../providers/index.js";
 // Single source: codex.oauth.maxRefreshAgeMs (8 days) — proactive refresh window
 export const CODEX_MAX_REFRESH_AGE_MS = PROVIDER_OAUTH["codex"]?.maxRefreshAgeMs;
 
-const refreshLocks = new Map();
+// Anchor single-flight OAuth refresh locks on globalThis so Next.js route chunks share one lock map.
+const refreshLocks = globalThis.__9routerOauthRefreshLocks || (globalThis.__9routerOauthRefreshLocks = new Map());
 
 function parseTimeMs(value) {
   if (value === undefined || value === null || value === "") return null;

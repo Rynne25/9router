@@ -1,10 +1,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { spawn, execFileSync } from "node:child_process";
+import { spawn, execFile, execFileSync } from "node:child_process";
+import { promisify } from "node:util";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { DATA_DIR } from "../dataDir.js";
+import { rotateLogIfNeeded, readTailLines } from "../logFileUtils.js";
+
+const execFileAsync = promisify(execFile);
+const ENV_CACHE_TTL_MS = 60 * 1000;
+const MCPTOON_CACHE_TTL_MS = 60 * 1000;
+const envCacheState = globalThis.__9routerPluginEnvCache || (globalThis.__9routerPluginEnvCache = {
+  env: null,
+  envTs: 0,
+  mcptoon: null,
+  mcptoonTs: 0,
+});
 import {
   ANTIGRAVITY_PLUGIN_CATALOG,
   assertValidPluginId,
@@ -31,11 +43,12 @@ const PYTHON_CANDIDATES = IS_WIN
 // Reject shell metacharacters on any argument passed to a Windows cmd-wrapped binary.
 const UNSAFE_ARG_PATTERN = /[&|><^`!\r\n\0]/;
 
-let installQueue = Promise.resolve();
-const activeState = {
+const installState = globalThis.__9routerPluginInstallState || (globalThis.__9routerPluginInstallState = {
+  queue: Promise.resolve(),
   installing: false,
   currentPluginId: null,
-};
+});
+const activeState = installState;
 
 export function getHomeDir(overrideHome) {
   if (overrideHome) return overrideHome;
@@ -126,6 +139,7 @@ export function buildExtendedPath(options = {}) {
 function appendLog(logPath, line) {
   try {
     fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    rotateLogIfNeeded(logPath);
     fs.appendFileSync(logPath, `[${new Date().toISOString()}] ${line}\n`, "utf8");
   } catch {
     // Non-fatal logging failure
@@ -134,13 +148,7 @@ function appendLog(logPath, line) {
 
 export function getInstallLogTail(maxLines = 200, options = {}) {
   const { installLogPath } = getPaths(options);
-  try {
-    if (!fs.existsSync(installLogPath)) return "";
-    const lines = fs.readFileSync(installLogPath, "utf8").split(/\r?\n/).filter(Boolean);
-    return lines.slice(-maxLines).join("\n");
-  } catch {
-    return "";
-  }
+  return readTailLines(installLogPath, maxLines, 65536, { filterEmpty: true });
 }
 
 function validateSafeArgs(args) {
@@ -245,16 +253,7 @@ function ensureAntigravityMcpEntry(serverName, entry, paths) {
   return preferredPath;
 }
 
-export function detectEnvironment(options = {}) {
-  const paths = getPaths(options);
-  const extendedPath = buildExtendedPath(options);
-  const nodeVersion = options.nodeVersion || process.version;
-  const [nodeMajor, nodeMinor] = parseNodeTuple(nodeVersion);
-  const npmPath = options.npmPath !== undefined ? options.npmPath : findBinary("npm", extendedPath);
-  const tarPath = options.tarPath !== undefined ? options.tarPath : findBinary("tar", extendedPath);
-  const python = options.python || detectPython(extendedPath);
-  const antigravityDetected = fs.existsSync(paths.geminiConfigDir) || fs.existsSync(paths.geminiLegacyDir);
-
+function buildEnvResult({ paths, nodeVersion, nodeMajor, nodeMinor, npmPath, tarPath, python, antigravityDetected }) {
   return {
     nodeVersion,
     nodeMajor,
@@ -275,6 +274,97 @@ export function detectEnvironment(options = {}) {
       ? paths.unifiedMcpConfigPath
       : paths.legacyMcpConfigPath,
   };
+}
+
+function hasEnvOverrides(options) {
+  return Boolean(
+    options.homeDir ||
+    options.dataDir ||
+    options.nodeVersion ||
+    options.npmPath !== undefined ||
+    options.tarPath !== undefined ||
+    options.python ||
+    options.forceRefresh
+  );
+}
+
+export function detectEnvironment(options = {}) {
+  const overridden = hasEnvOverrides(options);
+  if (!overridden && envCacheState.env && (Date.now() - envCacheState.envTs) < ENV_CACHE_TTL_MS) {
+    return envCacheState.env;
+  }
+  const paths = getPaths(options);
+  const extendedPath = buildExtendedPath(options);
+  const nodeVersion = options.nodeVersion || process.version;
+  const [nodeMajor, nodeMinor] = parseNodeTuple(nodeVersion);
+  const npmPath = options.npmPath !== undefined ? options.npmPath : findBinary("npm", extendedPath);
+  const tarPath = options.tarPath !== undefined ? options.tarPath : findBinary("tar", extendedPath);
+  const python = options.python || detectPython(extendedPath);
+  const antigravityDetected = fs.existsSync(paths.geminiConfigDir) || fs.existsSync(paths.geminiLegacyDir);
+
+  const result = buildEnvResult({ paths, nodeVersion, nodeMajor, nodeMinor, npmPath, tarPath, python, antigravityDetected });
+  if (!overridden) {
+    envCacheState.env = result;
+    envCacheState.envTs = Date.now();
+  }
+  return result;
+}
+
+async function findBinaryAsync(name, extendedPath) {
+  if (!/^[a-zA-Z0-9._-]+$/.test(name)) return null;
+  try {
+    const cmd = IS_WIN ? "where" : "which";
+    const { stdout } = await execFileAsync(cmd, [name], {
+      windowsHide: true,
+      timeout: 3000,
+      env: { ...process.env, PATH: extendedPath },
+    });
+    const first = String(stdout || "").split(/\r?\n/).map((s) => s.trim()).find(Boolean);
+    return first || null;
+  } catch {
+    return null;
+  }
+}
+
+async function detectPythonAsync(extendedPath) {
+  for (const candidate of PYTHON_CANDIDATES) {
+    try {
+      const { stdout, stderr } = await execFileAsync(candidate, ["--version"], {
+        windowsHide: true,
+        timeout: 3000,
+        env: { ...process.env, PATH: extendedPath },
+      });
+      const out = `${stdout || ""}${stderr || ""}`.trim();
+      const m = out.match(/Python\s+(\d+\.\d+\.\d+)/i);
+      if (m) return { available: true, command: candidate, version: m[1] };
+    } catch {
+      /* try next */
+    }
+  }
+  return { available: false, command: null, version: null };
+}
+
+export async function detectEnvironmentAsync(options = {}) {
+  const overridden = hasEnvOverrides(options);
+  if (!overridden && envCacheState.env && (Date.now() - envCacheState.envTs) < ENV_CACHE_TTL_MS) {
+    return envCacheState.env;
+  }
+  const paths = getPaths(options);
+  const extendedPath = buildExtendedPath(options);
+  const nodeVersion = options.nodeVersion || process.version;
+  const [nodeMajor, nodeMinor] = parseNodeTuple(nodeVersion);
+  const [npmPath, tarPath, python] = await Promise.all([
+    options.npmPath !== undefined ? Promise.resolve(options.npmPath) : findBinaryAsync("npm", extendedPath),
+    options.tarPath !== undefined ? Promise.resolve(options.tarPath) : findBinaryAsync("tar", extendedPath),
+    options.python ? Promise.resolve(options.python) : detectPythonAsync(extendedPath),
+  ]);
+  const antigravityDetected = fs.existsSync(paths.geminiConfigDir) || fs.existsSync(paths.geminiLegacyDir);
+  const result = buildEnvResult({ paths, nodeVersion, nodeMajor, nodeMinor, npmPath, tarPath, python, antigravityDetected });
+  if (!overridden) {
+    envCacheState.env = result;
+    envCacheState.envTs = Date.now();
+  }
+  return result;
 }
 
 /**
@@ -476,12 +566,56 @@ export function detectPluginState(plugin, env, options = {}) {
 }
 
 export async function getAntigravityPluginsStatus(options = {}) {
-  const env = detectEnvironment(options);
+  const env = await detectEnvironmentAsync(options);
   const smartPackIds = resolveSmartPack(env);
   const smartPackNote = getSmartPackNote(env);
   const smartSet = new Set(smartPackIds);
 
-  const detected = ANTIGRAVITY_PLUGIN_CATALOG.map((p) => detectPluginState(p, env, options));
+  const extendedPath = buildExtendedPath(options);
+  const skipBinLookup = Boolean(options.skipBinLookup);
+  let mcptoonInfo = null;
+  if (!skipBinLookup) {
+    if (!options.forceRefresh && envCacheState.mcptoon && (Date.now() - envCacheState.mcptoonTs) < MCPTOON_CACHE_TTL_MS) {
+      mcptoonInfo = envCacheState.mcptoon;
+    } else {
+      const bin = await findBinaryAsync("mcptoon", extendedPath);
+      if (bin) {
+        mcptoonInfo = { installed: true, binaryInstalled: true, installPath: bin, version: null };
+      } else if (env.pythonAvailable && env.pythonCommand) {
+        try {
+          const { stdout } = await execFileAsync(env.pythonCommand, ["-m", "pip", "show", "mcptoon"], {
+            windowsHide: true,
+            timeout: 3000,
+            env: { ...process.env, PATH: extendedPath },
+          });
+          const verMatch = String(stdout || "").match(/^Version:\s*(.+)$/im);
+          mcptoonInfo = verMatch
+            ? { installed: true, binaryInstalled: true, installPath: null, version: verMatch[1].trim() }
+            : { installed: false, binaryInstalled: false, installPath: null, version: null };
+        } catch {
+          mcptoonInfo = { installed: false, binaryInstalled: false, installPath: null, version: null };
+        }
+      } else {
+        mcptoonInfo = { installed: false, binaryInstalled: false, installPath: null, version: null };
+      }
+      envCacheState.mcptoon = mcptoonInfo;
+      envCacheState.mcptoonTs = Date.now();
+    }
+  }
+
+  const detected = ANTIGRAVITY_PLUGIN_CATALOG.map((p) => {
+    if (p.id === "mcptoon" && mcptoonInfo) {
+      const base = detectPluginState(p, env, { ...options, skipBinLookup: true });
+      return {
+        ...base,
+        installed: mcptoonInfo.installed || base.installed,
+        binaryInstalled: mcptoonInfo.binaryInstalled || base.binaryInstalled,
+        installPath: mcptoonInfo.installPath ?? base.installPath,
+        version: mcptoonInfo.version ?? base.version,
+      };
+    }
+    return detectPluginState(p, env, options);
+  });
   const installedIds = detected.filter((p) => p.installed).map((p) => p.id);
 
   const plugins = detected.map((p) => ({
@@ -987,7 +1121,7 @@ async function installSinglePlugin(pluginId, { autoResolveConflicts = true, ...o
 }
 
 function withInstallMutex(label, fn) {
-  const run = installQueue.then(async () => {
+  const run = installState.queue.then(async () => {
     activeState.installing = true;
     activeState.currentPluginId = label;
     try {
@@ -995,9 +1129,11 @@ function withInstallMutex(label, fn) {
     } finally {
       activeState.installing = false;
       activeState.currentPluginId = null;
+      envCacheState.envTs = 0;
+      envCacheState.mcptoonTs = 0;
     }
   });
-  installQueue = run.catch(() => {});
+  installState.queue = run.catch(() => {});
   return run;
 }
 

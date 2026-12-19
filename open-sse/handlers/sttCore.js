@@ -38,7 +38,23 @@ function resolveAudioContentType(file) {
   if (t.startsWith("audio/")) return t;
   const name = typeof file.name === "string" ? file.name.toLowerCase() : "";
   const ext = name.includes(".") ? name.split(".").pop() : "";
-  const map = { mp3: "audio/mpeg", mp4: "audio/mp4", m4a: "audio/mp4", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac", webm: "audio/webm", aac: "audio/aac", opus: "audio/opus" };
+  const map = {
+    mp3: "audio/mpeg",
+    mp4: "audio/mp4",
+    m4a: "audio/mp4",
+    wav: "audio/wav",
+    ogg: "audio/ogg",
+    oga: "audio/ogg",
+    flac: "audio/flac",
+    webm: "audio/webm",
+    aac: "audio/aac",
+    opus: "audio/opus",
+    aif: "audio/aiff",
+    aiff: "audio/aiff",
+    mpg: "audio/mpeg",
+    pcm: "audio/L16",
+    l16: "audio/L16",
+  };
   return map[ext] || "application/octet-stream";
 }
 
@@ -241,13 +257,25 @@ async function transcribeHuggingFace(cfg, file, model, token) {
 }
 
 // Default: OpenAI/Groq/Whisper-compatible multipart
-async function transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders = {}) {
+async function transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders = {}, { isAIStudio2Api = false } = {}) {
   const fd = new FormData();
   fd.append("file", file, file.name || "audio.wav");
   fd.append("model", model);
-  for (const k of ["language", "prompt", "response_format", "temperature"]) {
+  const scalarFields = isAIStudio2Api
+    ? ["language", "prompt", "response_format", "temperature", "source_text", "keywords", "chunking_strategy"]
+    : ["language", "prompt", "response_format", "temperature"];
+  for (const k of scalarFields) {
     const v = formData.get(k);
     if (v !== null && v !== undefined && v !== "") fd.append(k, v);
+  }
+  const arrayFields = isAIStudio2Api
+    ? ["languages[]", "languages", "keywords[]", "timestamp_granularities[]", "timestamp_granularities"]
+    : ["timestamp_granularities[]"];
+  for (const k of arrayFields) {
+    const values = typeof formData.getAll === "function" ? formData.getAll(k) : [];
+    for (const v of values) {
+      if (v !== null && v !== undefined && v !== "") fd.append(k, v);
+    }
   }
   const res = await fetch(cfg.baseUrl, { method: "POST", headers: { ...buildAuthHeaders(cfg, token), ...extraHeaders }, body: fd });
   if (!res.ok) return upstreamError(res);
@@ -349,7 +377,7 @@ export async function handleSttCore({ provider, model, formData, credentials, st
       case "huggingface-asr": return await transcribeHuggingFace(cfg, file, model, token);
       case "gemini-stt":      return await transcribeGemini(cfg, file, model, token, formData);
       case "elevenlabs-stt":  return await transcribeElevenLabs(cfg, file, model, token, formData);
-      default:                return await transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders);
+      default:                return await transcribeOpenAICompatible(cfg, file, model, token, formData, extraHeaders, { isAIStudio2Api });
     }
   } catch (err) {
     return createErrorResult(err.status || HTTP_STATUS.BAD_GATEWAY, err.message || "STT request failed");

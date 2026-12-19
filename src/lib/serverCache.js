@@ -5,9 +5,22 @@
  * Survives Next.js hot reloads via globalThis.
  */
 
+const MAX_CACHE_ENTRIES = 512;
+const MAX_GENERATION_KEYS = 1024;
+
 const store = (globalThis.__9routerServerCache ??= new Map());
 const inFlight = (globalThis.__9routerServerCacheInFlight ??= new Map());
 const generations = (globalThis.__9routerServerCacheGen ??= new Map());
+
+function setCacheEntry(key, value) {
+  if (store.has(key)) store.delete(key);
+  store.set(key, { value, updatedAt: Date.now() });
+  while (store.size > MAX_CACHE_ENTRIES) {
+    const oldestKey = store.keys().next().value;
+    if (oldestKey === undefined) break;
+    store.delete(oldestKey);
+  }
+}
 
 function getGen(key) {
   return generations.get(key) || 0;
@@ -15,7 +28,16 @@ function getGen(key) {
 
 function bumpGen(key) {
   const next = getGen(key) + 1;
+  if (generations.has(key)) generations.delete(key);
   generations.set(key, next);
+  if (generations.size > MAX_GENERATION_KEYS) {
+    for (const k of generations.keys()) {
+      if (generations.size <= MAX_GENERATION_KEYS) break;
+      if (!store.has(k) && !inFlight.has(k) && k !== key) {
+        generations.delete(k);
+      }
+    }
+  }
   return next;
 }
 
@@ -42,6 +64,8 @@ export async function getOrSetServerCache(key, loader, { ttlMs = 15000, staleMs 
   if (!force && entry) {
     const age = now - entry.updatedAt;
     if (age < ttlMs) {
+      store.delete(key);
+      store.set(key, entry);
       return entry.value;
     }
     if (staleMs > 0 && age < ttlMs + staleMs) {
@@ -51,7 +75,7 @@ export async function getOrSetServerCache(key, loader, { ttlMs = 15000, staleMs 
           .then(loader)
           .then((val) => {
             if (getGen(key) === capturedGen) {
-              store.set(key, { value: val, updatedAt: Date.now() });
+              setCacheEntry(key, val);
             }
             return val;
           })
@@ -76,7 +100,7 @@ export async function getOrSetServerCache(key, loader, { ttlMs = 15000, staleMs 
     .then(loader)
     .then((val) => {
       if (getGen(key) === capturedGen) {
-        store.set(key, { value: val, updatedAt: Date.now() });
+        setCacheEntry(key, val);
       }
       return val;
     })

@@ -18,12 +18,27 @@ const DEFAULT_PORT = parseInt(process.env.MITM_PORT || "443", 10) || 443;
 const DEFAULT_LOCK_FILE = path.join(MITM_DIR, ".mitm.lock");
 const DEFAULT_PID_FILE = path.join(MITM_DIR, ".mitm.pid");
 const DEFAULT_GUARDIAN_PID_FILE = path.join(MITM_DIR, ".guardian.pid");
+const DEFAULT_RESTARTING_FILE = path.join(MITM_DIR, ".mitm.restarting");
 const DEFAULT_BRIDGE_EVENTS_FILE = path.join(MITM_DIR, "bridge-events.json");
 const ALL_TOOL_HOSTS = Object.values(TOOL_HOSTS).flat();
 const GUARDIAN_INTERVAL_MS = 1500;
 const PORT_PROBE_TIMEOUT_MS = 800;
 const MAX_DEAD_TICKS = 2;
+const RESTARTING_GRACE_MS = 15000;
 const MAX_BRIDGE_EVENTS = 50;
+
+function isRestartingMarkerFresh(restartingFile, now = Date.now()) {
+  try {
+    if (!restartingFile || !fs.existsSync(restartingFile)) return false;
+    const raw = fs.readFileSync(restartingFile, "utf8").trim();
+    const ts = Number(raw);
+    if (!Number.isFinite(ts) || ts <= 0) return false;
+    const age = now - ts;
+    return age >= -5000 && age < RESTARTING_GRACE_MS;
+  } catch {
+    return false;
+  }
+}
 
 function readPidFile(filePath) {
   try {
@@ -168,8 +183,10 @@ async function runGuardianTick({
   lockFile = DEFAULT_LOCK_FILE,
   pidFile = DEFAULT_PID_FILE,
   guardianPidFile = DEFAULT_GUARDIAN_PID_FILE,
+  restartingFile = DEFAULT_RESTARTING_FILE,
   bridgeEventsFile = DEFAULT_BRIDGE_EVENTS_FILE,
   consecutiveDeadCount = 0,
+  now = Date.now(),
   probePortFn = probeLocalPort,
   isPidAliveFn = isProcessAlive,
   removeHostsFn = stripToolHostsAtomic,
@@ -192,6 +209,10 @@ async function runGuardianTick({
   const lockHeld = Boolean(lockPid && isPidAliveFn(lockPid));
   if (lockHeld) {
     return { action: "locked", consecutiveDeadCount: 0, cleaned: false };
+  }
+
+  if (isRestartingMarkerFresh(restartingFile, now)) {
+    return { action: "restarting", consecutiveDeadCount: 0, cleaned: false };
   }
 
   const nextDeadCount = (Number(consecutiveDeadCount) || 0) + 1;
@@ -252,6 +273,7 @@ function startStandaloneGuardian() {
         lockFile: DEFAULT_LOCK_FILE,
         pidFile: DEFAULT_PID_FILE,
         guardianPidFile: DEFAULT_GUARDIAN_PID_FILE,
+        restartingFile: DEFAULT_RESTARTING_FILE,
         bridgeEventsFile: DEFAULT_BRIDGE_EVENTS_FILE,
         consecutiveDeadCount,
       });
@@ -281,6 +303,8 @@ module.exports = {
   GUARDIAN_INTERVAL_MS,
   PORT_PROBE_TIMEOUT_MS,
   MAX_DEAD_TICKS,
+  RESTARTING_GRACE_MS,
+  isRestartingMarkerFresh,
   hostsHasToolEntries,
   probeLocalPort,
   stripToolHostsAtomic,

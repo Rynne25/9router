@@ -75,20 +75,34 @@ const TELEMETRY_SQL_RE = /^\s*(?:INSERT|UPDATE|DELETE)\s+(?:OR\s+\w+\s+)?(?:INTO
 
 function withNullByteSafeParams(adapter) {
   const clean = (params) => (Array.isArray(params) ? params.map(stripNullBytes) : params);
+  let txDepth = 0;
+  let txDirtyConfig = false;
   const wrapped = {
     ...adapter,
     _configEpoch: 0,
     run: (sql, params = []) => {
       const res = adapter.run(sql, clean(params));
       if (!TELEMETRY_SQL_RE.test(String(sql || ""))) {
-        wrapped._configEpoch++;
+        if (txDepth > 0) txDirtyConfig = true;
+        else wrapped._configEpoch++;
       }
       return res;
     },
     transaction: (fn) => {
-      const res = adapter.transaction(fn);
-      wrapped._configEpoch++;
-      return res;
+      const isOuter = txDepth === 0;
+      if (isOuter) txDirtyConfig = false;
+      txDepth++;
+      try {
+        const res = adapter.transaction(fn);
+        if (isOuter && txDirtyConfig) {
+          wrapped._configEpoch++;
+          txDirtyConfig = false;
+        }
+        return res;
+      } finally {
+        txDepth--;
+        if (txDepth === 0) txDirtyConfig = false;
+      }
     },
     get: (sql, params = []) => adapter.get(sql, clean(params)),
     all: (sql, params = []) => adapter.all(sql, clean(params)),
@@ -116,6 +130,9 @@ async function initAdapter() {
 
   const { runMigrationOnce } = await import("./migrate.js");
   await runMigrationOnce(adapter);
+  globalThis.__9routerCloseDb = () => {
+    try { state.instance?.close?.(); } catch {}
+  };
   return adapter;
 }
 

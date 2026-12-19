@@ -240,7 +240,7 @@ const APP_NAME = pkg.name; // Use from package.json
 const INSTALL_CMD_LATEST = `npm install -g https://github.com/Rynne25/9router/releases/latest/download/9router.tgz`;
 
 const DEFAULT_PORT = 20128;
-const DEFAULT_HOST = "0.0.0.0";
+const DEFAULT_HOST = process.env.HOST || "127.0.0.1";
 
 // First non-internal IPv4 — the address remote peers actually reach when bound to 0.0.0.0.
 function getLanIp() {
@@ -262,7 +262,7 @@ let trayMode = false;
 
 // Local URL stays "localhost"; warn separately when bound to all interfaces (network-exposed).
 function getDisplayHost() {
-  return host === DEFAULT_HOST ? "localhost" : host;
+  return host === "0.0.0.0" || host === "::" || host === "127.0.0.1" ? "localhost" : host;
 }
 const MAX_PORT_ATTEMPTS = 10;
 // Upper bounds for waiting on killed processes / a released port. Both waits
@@ -841,9 +841,13 @@ const launcherPidFile = getPidFilePath(getAppDataDir());
 async function stopPreviousInstance(appPort) {
   // MITM + tunnel run on separate ports/processes — killing them doesn't free the
   // app port, so keep them off the critical path.
-  // Server-side MITM manager has stale-lock recovery and starts deferred (~3s).
+  // Keep healthy MITM alive across normal restarts so hosts entries stay intact and
+  // server-side MITM manager reuses or upgrades it seamlessly (keepHosts: true).
+  const forceKillMitm = process.env.NINEROUTER_KILL_MITM === "1" || process.argv.includes("--kill-mitm");
   setImmediate(() => {
-    try { killProxyByPidFile(); } catch {}
+    if (forceKillMitm) {
+      try { killProxyByPidFile(); } catch {}
+    }
     try { killTunnelByPidFile(); } catch {}
     try { killCloudflaredByAppPort(appPort); } catch {}
   });
@@ -920,10 +924,10 @@ function startServer(updatePromise) {
   const latestVersionPromise = Promise.resolve(updatePromise);
   const displayHost = getDisplayHost();
   const url = `http://${displayHost}:${port}/dashboard`;
-  // Surface real network exposure when bound to all interfaces (default 0.0.0.0).
-  if (host === DEFAULT_HOST) {
+  // Surface real network exposure when explicitly bound to all interfaces (0.0.0.0 / ::).
+  if (host === "0.0.0.0" || host === "::") {
     const lanIp = getLanIp();
-    if (lanIp) console.log(`\x1b[33m⚠ Network-exposed: reachable at http://${lanIp}:${port} (bound 0.0.0.0). Use --host 127.0.0.1 for local-only.\x1b[0m`);
+    if (lanIp) console.log(`\x1b[33m⚠ Network-exposed: reachable at http://${lanIp}:${port} (bound ${host}). Use --host 127.0.0.1 for local-only.\x1b[0m`);
   }
 
   let restartCount = 0;

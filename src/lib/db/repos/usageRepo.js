@@ -430,7 +430,12 @@ export async function getUsageHistory(filter = {}) {
   if (filter.endDate) { conds.push("timestamp <= ?"); params.push(new Date(filter.endDate).toISOString()); }
 
   const where = conds.length ? `WHERE ${conds.join(" AND ")}` : "";
-  const rows = db.all(`SELECT timestamp, provider, model, connectionId, apiKey, endpoint, cost, status, tokens FROM usageHistory ${where} ORDER BY id ASC`, params);
+  const rawLimit = Number(filter.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(Math.floor(rawLimit), 50000) : 5000;
+  const rows = db.all(
+    `SELECT timestamp, provider, model, connectionId, apiKey, endpoint, cost, status, tokens FROM usageHistory ${where} ORDER BY id DESC LIMIT ?`,
+    [...params, limit]
+  ).reverse();
 
   return rows.map((r) => ({
     timestamp: r.timestamp, provider: r.provider, model: r.model,
@@ -962,7 +967,7 @@ export async function pruneUsageHistory({
 
   if (vacuum && deleted >= 1000) {
     try {
-      db.exec(`VACUUM`);
+      db.exec(`PRAGMA incremental_vacuum(2000)`);
     } catch {
       /* best effort */
     }

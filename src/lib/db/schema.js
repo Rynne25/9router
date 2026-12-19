@@ -3,7 +3,7 @@
 // pre-change safety backup in migrate.js: when the stored version is lower,
 // one lightweight DB backup is taken before applying schema changes. Forgetting
 // to bump only skips that backup — it does NOT break the additive auto-sync.
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const PRAGMA_SQL = `
 PRAGMA journal_mode = WAL;
@@ -11,6 +11,7 @@ PRAGMA synchronous = NORMAL;
 PRAGMA temp_store = MEMORY;
 PRAGMA mmap_size = 30000000;
 PRAGMA cache_size = -64000;
+PRAGMA journal_size_limit = 33554432;
 PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;
 `;
@@ -128,9 +129,9 @@ export const TABLES = {
     },
     indexes: [
       "CREATE INDEX IF NOT EXISTS idx_uh_ts ON usageHistory(timestamp DESC)",
-      "CREATE INDEX IF NOT EXISTS idx_uh_provider ON usageHistory(provider)",
-      "CREATE INDEX IF NOT EXISTS idx_uh_model ON usageHistory(model)",
-      "CREATE INDEX IF NOT EXISTS idx_uh_conn ON usageHistory(connectionId)",
+      "CREATE INDEX IF NOT EXISTS idx_uh_provider_ts ON usageHistory(provider, timestamp DESC)",
+      "CREATE INDEX IF NOT EXISTS idx_uh_model_ts ON usageHistory(model, timestamp DESC)",
+      "CREATE INDEX IF NOT EXISTS idx_uh_conn_ts ON usageHistory(connectionId, timestamp DESC)",
     ],
   },
   usageDaily: {
@@ -151,9 +152,9 @@ export const TABLES = {
     },
     indexes: [
       "CREATE INDEX IF NOT EXISTS idx_rd_ts ON requestDetails(timestamp DESC)",
-      "CREATE INDEX IF NOT EXISTS idx_rd_provider ON requestDetails(provider)",
+      "CREATE INDEX IF NOT EXISTS idx_rd_provider_ts ON requestDetails(provider, timestamp DESC)",
       "CREATE INDEX IF NOT EXISTS idx_rd_model ON requestDetails(model)",
-      "CREATE INDEX IF NOT EXISTS idx_rd_conn ON requestDetails(connectionId)",
+      "CREATE INDEX IF NOT EXISTS idx_rd_conn_ts ON requestDetails(connectionId, timestamp DESC)",
     ],
   },
   // Upstream failures (4xx/5xx) are otherwise invisible: usageHistory only
@@ -186,9 +187,11 @@ export const TABLES = {
     indexes: [
       "CREATE INDEX IF NOT EXISTS idx_ee_ts ON errorEvents(timestamp DESC)",
       "CREATE INDEX IF NOT EXISTS idx_ee_provider ON errorEvents(provider)",
+      "CREATE INDEX IF NOT EXISTS idx_ee_provider_ts ON errorEvents(provider, timestamp DESC)",
       "CREATE INDEX IF NOT EXISTS idx_ee_model ON errorEvents(model)",
       "CREATE INDEX IF NOT EXISTS idx_ee_reason ON errorEvents(reason)",
       "CREATE INDEX IF NOT EXISTS idx_ee_class ON errorEvents(classifiedAs)",
+      "CREATE INDEX IF NOT EXISTS idx_ee_class_ts ON errorEvents(classifiedAs, timestamp DESC)",
     ],
   },
   // AI System Watchdog reports (Hybrid anomaly + periodic + manual scans)

@@ -70,7 +70,16 @@ export async function handleImageGenerationCore({
         if (b64) {
           const buf = Buffer.from(b64, "base64");
           const fmt = (body.output_format || "png").toLowerCase();
-          const mime = fmt === "jpeg" || fmt === "jpg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
+          const mime =
+            fmt === "jpeg" || fmt === "jpg"
+              ? "image/jpeg"
+              : fmt === "webp"
+                ? "image/webp"
+                : fmt === "gif"
+                  ? "image/gif"
+                  : fmt === "svg"
+                    ? "image/svg+xml"
+                    : "image/png";
           return {
             success: true,
             response: new Response(buf, {
@@ -229,7 +238,16 @@ export async function handleImageGenerationCore({
     if (b64) {
       const buf = Buffer.from(b64, "base64");
       const fmt = (body.output_format || "png").toLowerCase();
-      const mime = fmt === "jpeg" || fmt === "jpg" ? "image/jpeg" : fmt === "webp" ? "image/webp" : "image/png";
+      const mime =
+        fmt === "jpeg" || fmt === "jpg"
+          ? "image/jpeg"
+          : fmt === "webp"
+            ? "image/webp"
+            : fmt === "gif"
+              ? "image/gif"
+              : fmt === "svg"
+                ? "image/svg+xml"
+                : "image/png";
       return {
         success: true,
         response: new Response(buf, {

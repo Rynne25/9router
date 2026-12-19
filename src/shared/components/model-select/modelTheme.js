@@ -108,11 +108,11 @@ const MODEL_THEME_RULES = [
     }),
   },
   {
-    match: (str) => str.includes("gemini-4"),
-    theme: () => ({
+    match: (str) => str.includes("gemini-4") || str.includes("gemini-helium"),
+    theme: (str) => ({
       icon: "auto_awesome",
       iconColor: "text-[#85a6ff]",
-      badgeText: "Gemini 4",
+      badgeText: str.includes("gemini-helium") ? "Helium" : "Gemini 4",
       badge: "bg-[#6c93ff]/15 text-[#b8cdff] border border-[#6c93ff]/30 font-medium",
       card: "glass-surface glass-surface-interactive hover:border-[#6c93ff]/40",
       selectedRing: "border-[#6c93ff]/60 bg-[#6c93ff]/[0.12] shadow-[inset_0_1px_0_rgba(191,219,254,0.22)]",
@@ -242,6 +242,7 @@ export function getAntigravitySubGroups(models) {
 }
 
 const AISTUDIO2API_FLAGSHIP_ORDER = [
+  "gemini-helium",
   "gemini-3.8-flash",
   "gemini-4-neon",
   "gemini-4-argon",
@@ -262,7 +263,7 @@ export function getAIStudio2ApiSubGroups(models) {
 
   const flagshipSet = new Set(flagship.map((m) => m.id));
   const flagshipSearch = baseModels.filter(
-    (m) => /^gemini-(?:3\.8-flash|4-(?:neon|argon|hydrogen))-search$/i.test(String(m?.id || ""))
+    (m) => /^gemini-(?:helium|3\.8-flash|4-(?:neon|argon|hydrogen))-search$/i.test(String(m?.id || ""))
   );
   const searchSet = new Set(flagshipSearch.map((m) => m.id));
 
@@ -276,7 +277,7 @@ export function getAIStudio2ApiSubGroups(models) {
   return [
     {
       key: "as2a-flagship",
-      label: "Dòng chủ lực AIStudio2API (3.8 Flash · Neon · Argon · Hydrogen)",
+      label: "Dòng chủ lực AIStudio2API (Helium · 3.8 Flash · Neon · Argon · Hydrogen)",
       dotColor: "bg-sky-400",
       models: flagship,
     },

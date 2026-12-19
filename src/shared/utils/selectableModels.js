@@ -159,6 +159,27 @@ export function buildModelGroups({
     }
 
     if (providerInfo.passthroughModels) {
+      const providerLiveModels = asArray(live[providerId]);
+      const liveById = new Map(providerLiveModels.map((m) => [m.id, m]));
+      const mapCatalogEntry = (m) => {
+        const liveMeta = liveById.get(m.id);
+        const thinkingLevels =
+          Array.isArray(m.thinkingLevels) && m.thinkingLevels.length > 0
+            ? m.thinkingLevels
+            : Array.isArray(liveMeta?.thinkingLevels) && liveMeta.thinkingLevels.length > 0
+              ? liveMeta.thinkingLevels
+              : null;
+        const capabilities = m.capabilities || liveMeta?.capabilities || null;
+        return {
+          id: m.id,
+          name: m.name || m.id,
+          value: `${alias}/${m.id}`,
+          kind: getModelKind(m),
+          ...(thinkingLevels ? { thinkingLevels } : {}),
+          ...(capabilities ? { capabilities } : {}),
+        };
+      };
+
       const aliasModels = Object.entries(modelAliasesSafe)
         .filter(([, fullModel]) => fullModel.startsWith(`${alias}/`))
         .map(([aliasName, fullModel]) => ({
@@ -176,31 +197,59 @@ export function buildModelGroups({
           isCustom: true,
         }));
 
-      // For typed kinds, only include hardcoded typed models (aliases are typically LLM-only and lack type info)
+      // For typed kinds, merge hardcoded and live typed models (aliases are typically LLM-only and lack type info)
       let combined = aliasModels;
       if (kindFilter && TYPED_KINDS.has(kindFilter)) {
         const registeredTyped = customRegisteredModels.filter((m) => getModelKind(m) === kindFilter);
-        combined = [
-          ...registeredTyped,
-          ...getModelsByProviderId(providerId)
+        const seen = new Set(registeredTyped.map((m) => m.value));
+        const hardcodedTyped = getModelsByProviderId(providerId)
           .filter((m) => getModelKind(m) === kindFilter)
-          .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
-          .filter((m) => !registeredTyped.some((registered) => registered.value === m.value)),
-        ];
+          .map(mapCatalogEntry)
+          .filter((m) => {
+            if (seen.has(m.value)) return false;
+            seen.add(m.value);
+            return true;
+          });
+        const liveTyped = providerLiveModels
+          .filter((m) => getModelKind(m) === kindFilter)
+          .map(mapCatalogEntry)
+          .filter((m) => {
+            if (seen.has(m.value)) return false;
+            seen.add(m.value);
+            return true;
+          });
+        combined = [...registeredTyped, ...hardcodedTyped, ...liveTyped];
         // Fallback: provider-as-model when no hardcoded models match (tts/image/webFetch only)
         if (combined.length === 0 && ALLOW_PROVIDER_FALLBACK_KINDS.has(kindFilter)) {
           const supports = (providerInfo.serviceKinds || ["llm"]).includes(kindFilter);
           if (supports) combined = [{ id: providerId, name: providerInfo.name, value: alias }];
         }
       } else {
-        // LLM/null kind: merge hardcoded models (e.g. mimo-free → mimo-auto) with user-added models
+        // LLM/null kind: merge user-added models, curated hardcoded models, and live catalog models
         const registeredLlms = customRegisteredModels.filter((m) => !getModelKind(m) || getModelKind(m) === "llm");
         const seen = new Set([...aliasModels, ...registeredLlms].map((m) => m.value));
         const hardcoded = getModelsByProviderId(providerId)
           .filter((m) => !getModelKind(m) || getModelKind(m) === "llm")
-          .map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) }))
-          .filter((m) => !seen.has(m.value));
-        combined = [...registeredLlms, ...aliasModels.filter((m) => !registeredLlms.some((registered) => registered.value === m.value)), ...hardcoded];
+          .map(mapCatalogEntry)
+          .filter((m) => {
+            if (seen.has(m.value)) return false;
+            seen.add(m.value);
+            return true;
+          });
+        const liveLlms = providerLiveModels
+          .filter((m) => !getModelKind(m) || getModelKind(m) === "llm")
+          .map(mapCatalogEntry)
+          .filter((m) => {
+            if (seen.has(m.value)) return false;
+            seen.add(m.value);
+            return true;
+          });
+        combined = [
+          ...registeredLlms,
+          ...aliasModels.filter((m) => !registeredLlms.some((registered) => registered.value === m.value)),
+          ...hardcoded,
+          ...liveLlms,
+        ];
       }
 
       if (combined.length > 0) {
@@ -292,7 +341,14 @@ export function buildModelGroups({
         .map((m) => ({ id: m.id, name: m.name || m.id, value: `${alias}/${m.id}`, isCustom: true }));
 
       const merged = [
-        ...applyQoderModelNames(hardcodedModels, customModelsSafe, alias).map((m) => ({ id: m.id, name: m.name, value: `${alias}/${m.id}`, kind: getModelKind(m) })),
+        ...applyQoderModelNames(hardcodedModels, customModelsSafe, alias).map((m) => ({
+          id: m.id,
+          name: m.name,
+          value: `${alias}/${m.id}`,
+          kind: getModelKind(m),
+          ...(Array.isArray(m.thinkingLevels) && m.thinkingLevels.length > 0 ? { thinkingLevels: m.thinkingLevels } : {}),
+          ...(m.capabilities ? { capabilities: m.capabilities } : {}),
+        })),
         ...customAliasModels,
         ...customRegisteredModels,
       ];

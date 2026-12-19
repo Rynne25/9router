@@ -719,7 +719,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
         accountRef: accountRefOf(credentials.connectionName || credentials.connectionId),
         status: result.status,
         upstreamStatus: result.upstreamStatus || null,
-        reason: qm.reason || (noQuotaMetadata ? "DETAIL_FREE" : null),
+        reason: qm.reason || result.reason || (noQuotaMetadata ? "DETAIL_FREE" : null),
         quotaResetDelay: qm.quotaResetDelay || null,
         quotaResetTimeStamp: qm.quotaResetTimeStamp || null,
         retryDelay: qm.quotaResetTimeStamp ? null : (qm.quotaResetDelay || null),

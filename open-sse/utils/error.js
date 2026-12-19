@@ -64,21 +64,51 @@ export async function parseUpstreamError(response, executor = null) {
     bodyText = "";
   }
 
-  // Let executor-specific parser extract provider-specific fields (e.g. codex resetsAtMs)
+  // Let executor-specific parser extract provider-specific fields (e.g. codex resetsAtMs, antigravity quotaMeta)
   if (executor && typeof executor.parseError === "function") {
     try {
       const parsed = executor.parseError(response, bodyText);
       if (parsed && typeof parsed === "object") {
         const msg = parsed.message || DEFAULT_ERROR_MESSAGES[response.status] || `Upstream error: ${response.status}`;
-        return { statusCode: parsed.status || response.status, message: msg, resetsAtMs: parsed.resetsAtMs };
+        return {
+          statusCode: parsed.status || response.status,
+          message: msg,
+          resetsAtMs: parsed.resetsAtMs,
+          quotaMeta: parsed.quotaMeta || null,
+          upstreamStatus: parsed.upstreamStatus || null,
+          reason: parsed.reason || parsed.quotaMeta?.reason || null,
+          ...(parsed.noQuotaMetadata ? { noQuotaMetadata: true } : {}),
+        };
       }
     } catch { /* fall through to default parsing */ }
   }
 
   let message = "";
+  let upstreamStatus = null;
+  let reason = null;
+  let quotaMeta = null;
   try {
     const json = JSON.parse(bodyText);
-    message = json.error?.message || json.message || json.error || bodyText;
+    const err = json?.error;
+    message = err?.message || json?.message || err || bodyText;
+    if (err && typeof err === "object") {
+      if (typeof err.status === "string" && err.status) upstreamStatus = err.status;
+      const details = Array.isArray(err.details) ? err.details : [];
+      let detailReason = null;
+      let retryDelay = null;
+      let quotaResetDelay = null;
+      let quotaResetTimeStamp = null;
+      for (const d of details) {
+        if (d?.reason && !detailReason) detailReason = d.reason;
+        if (d?.metadata?.quotaResetDelay) quotaResetDelay = d.metadata.quotaResetDelay;
+        if (d?.metadata?.quotaResetTimeStamp) quotaResetTimeStamp = d.metadata.quotaResetTimeStamp;
+        if (d?.retryDelay) retryDelay = d.retryDelay;
+      }
+      reason = detailReason || (typeof err.code === "string" ? err.code : null) || (typeof err.type === "string" ? err.type : null) || upstreamStatus || null;
+      if (detailReason || retryDelay || quotaResetDelay || quotaResetTimeStamp) {
+        quotaMeta = { reason: detailReason || reason, quotaResetDelay, quotaResetTimeStamp, retryDelay };
+      }
+    }
   } catch {
     message = bodyText;
   }
@@ -86,7 +116,7 @@ export async function parseUpstreamError(response, executor = null) {
   const messageStr = typeof message === "string" ? message : JSON.stringify(message);
   const finalMessage = messageStr || DEFAULT_ERROR_MESSAGES[response.status] || `Upstream error: ${response.status}`;
 
-  return { statusCode: response.status, message: finalMessage };
+  return { statusCode: response.status, message: finalMessage, upstreamStatus, reason, quotaMeta };
 }
 
 /**
@@ -94,14 +124,20 @@ export async function parseUpstreamError(response, executor = null) {
  * @param {number} statusCode - HTTP status code
  * @param {string} message - Error message
  * @param {number} [resetsAtMs] - Optional precise cooldown expiry (ms epoch) for provider-specific quota errors
- * @returns {{ success: false, status: number, error: string, response: Response, resetsAtMs?: number }}
+ * @param {object} [extraHeaders] - Optional extra response headers
+ * @param {object} [meta] - Optional upstream telemetry metadata ({ quotaMeta, upstreamStatus, reason })
+ * @returns {{ success: false, status: number, error: string, response: Response, resetsAtMs?: number, quotaMeta?: object, upstreamStatus?: string, reason?: string }}
  */
-export function createErrorResult(statusCode, message, resetsAtMs, extraHeaders = null) {
+export function createErrorResult(statusCode, message, resetsAtMs, extraHeaders = null, meta = null) {
   return {
     success: false,
     status: statusCode,
     error: message,
     resetsAtMs,
+    ...(meta?.quotaMeta ? { quotaMeta: meta.quotaMeta } : {}),
+    ...(meta?.upstreamStatus ? { upstreamStatus: meta.upstreamStatus } : {}),
+    ...(meta?.reason ? { reason: meta.reason } : {}),
+    ...(meta?.noQuotaMetadata ? { noQuotaMetadata: true } : {}),
     response: errorResponse(statusCode, message, extraHeaders)
   };
 }

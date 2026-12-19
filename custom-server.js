@@ -155,6 +155,16 @@ function scheduleBootWarmup(server) {
 };
 
 if (require.main === module) {
+  let shutdownInProgress = false;
+  const handleGracefulShutdown = () => {
+    if (shutdownInProgress) return;
+    shutdownInProgress = true;
+    try { globalThis.__9routerCloseDb?.(); } catch {}
+    process.exit(0);
+  };
+  process.once("SIGINT", handleGracefulShutdown);
+  process.once("SIGTERM", handleGracefulShutdown);
+
   const standalone = path.join(__dirname, "server.js");
   if (fs.existsSync(standalone)) {
     require(standalone);

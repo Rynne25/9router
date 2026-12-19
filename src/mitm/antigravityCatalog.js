@@ -25,6 +25,19 @@ const VALID_THINKING_SUFFIXES = new Set(THINKING_EFFORT_SPECS.map((s) => s.suffi
 
 const DEFAULT_ANTIGRAVITY_9ROUTER_MODELS = [
   {
+    id: "9r-gemini-helium",
+    displayName: "Gemini Helium",
+    targetModel: "aistudio2api/gemini-helium",
+    tagTitle: "9Router",
+    enabled: true,
+    supportsImages: true,
+    supportsThinking: true,
+    thinkingLevels: ["low", "medium", "high", "xhigh"],
+    thinkingBudget: 24576,
+    maxTokens: 1048576,
+    maxOutputTokens: 65535,
+  },
+  {
     id: "9r-gemini-4-neon",
     displayName: "Gemini 4 Neon",
     targetModel: "aistudio2api/gemini-4-neon",
@@ -527,13 +540,15 @@ function injectCustomModelsIntoCatalog(catalogObj, customModels, options = {}) {
   };
 }
 
+const MAX_DECOMPRESS_OUTPUT_BYTES = 64 * 1024 * 1024;
+
 function decompressResponseBody(buf, contentEncoding) {
   if (!Buffer.isBuffer(buf) || buf.length === 0) return Buffer.alloc(0);
   const enc = String(contentEncoding || "").toLowerCase();
   try {
-    if (enc.includes("gzip")) return zlib.gunzipSync(buf);
-    if (enc.includes("br")) return zlib.brotliDecompressSync(buf);
-    if (enc.includes("deflate")) return zlib.inflateSync(buf);
+    if (enc.includes("gzip")) return zlib.gunzipSync(buf, { maxOutputLength: MAX_DECOMPRESS_OUTPUT_BYTES });
+    if (enc.includes("br")) return zlib.brotliDecompressSync(buf, { maxOutputLength: MAX_DECOMPRESS_OUTPUT_BYTES });
+    if (enc.includes("deflate")) return zlib.inflateSync(buf, { maxOutputLength: MAX_DECOMPRESS_OUTPUT_BYTES });
   } catch {
     // Fall through if upstream already sent plain JSON despite header
   }

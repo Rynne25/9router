@@ -50,12 +50,15 @@ export async function fetchAIStudio2Api(path, options = {}, request = null) {
   const controller = new AbortController();
   const timeoutMs = options.timeoutMs || 10000;
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const mergedSignal = options.signal
+    ? (typeof AbortSignal.any === "function" ? AbortSignal.any([options.signal, controller.signal]) : options.signal)
+    : controller.signal;
 
   try {
     const res = await fetch(url, {
       ...options,
       headers,
-      signal: options.signal || controller.signal,
+      signal: mergedSignal,
       cache: "no-store",
     });
     return res;

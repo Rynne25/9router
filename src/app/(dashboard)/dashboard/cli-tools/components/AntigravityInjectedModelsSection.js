@@ -13,6 +13,16 @@ const THINKING_PILLS = [
 
 const FLAGSHIP_9ROUTER_PRESETS = [
   {
+    id: "9r-gemini-helium",
+    displayName: "Gemini Helium",
+    targetModel: "aistudio2api/gemini-helium",
+    tagTitle: "9Router",
+    enabled: true,
+    supportsImages: true,
+    supportsThinking: true,
+    thinkingLevels: ["low", "medium", "high", "xhigh"],
+  },
+  {
     id: "9r-gemini-4-neon",
     displayName: "Gemini 4 Neon",
     targetModel: "aistudio2api/gemini-4-neon",
@@ -23,14 +33,14 @@ const FLAGSHIP_9ROUTER_PRESETS = [
     thinkingLevels: ["low", "medium", "high", "xhigh"],
   },
   {
-    id: "9r-gemini-4-argon",
-    displayName: "Gemini 4 Argon",
-    targetModel: "aistudio2api/gemini-4-argon",
+    id: "9r-gemini-4-carbon",
+    displayName: "Gemini 4 Carbon",
+    targetModel: "aistudio2api/gemini-4-carbon",
     tagTitle: "9Router",
     enabled: true,
     supportsImages: true,
     supportsThinking: true,
-    thinkingLevels: ["low", "medium", "high", "xhigh"],
+    thinkingLevels: ["low", "medium", "high"],
   },
   {
     id: "9r-gemini-4-hydrogen",

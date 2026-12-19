@@ -36,7 +36,7 @@ const imageAdapter = {
     return headers;
   },
   buildBody: async (model, body) => {
-    const cleanModel = String(model || "gemini-nano-banana-2.1").replace(/^models\//, "");
+    const cleanModel = String(model || "gemini-nano-banana-3").replace(/^models\//, "");
     if (hasEditImageInput(body)) {
       const fd = new FormData();
       fd.append("model", cleanModel);
@@ -45,7 +45,15 @@ const imageAdapter = {
       if (body.size) fd.append("size", body.size);
       if (body.quality) fd.append("quality", body.quality);
       if (body.output_format) fd.append("output_format", body.output_format);
+      if (body.output_compression !== undefined) fd.append("output_compression", String(body.output_compression));
       if (body.response_format) fd.append("response_format", body.response_format);
+      if (body.background) fd.append("background", body.background);
+      if (body.complexity) fd.append("complexity", body.complexity);
+      if (body.frame_count !== undefined) fd.append("frame_count", String(body.frame_count));
+      if (body.mask) {
+        const maskBlob = dataUriToBlob(body.mask);
+        if (maskBlob) fd.append("mask", maskBlob, "mask.png");
+      }
       const inputs = [];
       if (body.image) inputs.push(body.image);
       if (Array.isArray(body.images)) inputs.push(...body.images);
@@ -60,11 +68,16 @@ const imageAdapter = {
       model: cleanModel,
       prompt: body.prompt,
       n: body.n ?? 1,
-      size: body.size || "1024x1024",
     };
+    if (body.size) payload.size = body.size;
+    else if (String(body.output_format || "").toLowerCase() !== "gif") payload.size = "1024x1024";
     if (body.quality) payload.quality = body.quality;
     if (body.output_format) payload.output_format = body.output_format;
+    if (body.output_compression !== undefined) payload.output_compression = body.output_compression;
     if (body.response_format) payload.response_format = body.response_format;
+    if (body.background) payload.background = body.background;
+    if (body.complexity) payload.complexity = body.complexity;
+    if (body.frame_count !== undefined) payload.frame_count = body.frame_count;
     return payload;
   },
   normalize: (responseBody) => responseBody,

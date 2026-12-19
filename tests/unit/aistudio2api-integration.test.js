@@ -539,4 +539,92 @@ describe("AIStudio2API Dedicated Flagship Thinking Variants", () => {
     expect(getModelUpstreamId("ag", "gemini-4-neon-extra")).toBe("gemini-4-neon-extra(extra)");
     expect(getModelUpstreamId("ag", "gemini-4-hydrogen-extra")).toBe("gemini-4-hydrogen-xhigh(extra)");
   });
+
+  it("registers v0.4.0+ models (Nano Banana 3, Transcribe 1, Decision 2, Deep Research, Gemma 4 26B) and passes Nano Banana 3 params", async () => {
+    const modelIds = aistudio2apiRegistry.models.map((m) => m.id);
+    expect(modelIds).toContain("gemini-nano-banana-3");
+    expect(modelIds).toContain("gemini-nano-banana-3-search");
+    expect(modelIds).toContain("gemini-transcribe-1");
+    expect(modelIds).toContain("gemini-decision-2");
+    expect(modelIds).toContain("deep-research-preview-04-2026");
+    expect(modelIds).toContain("deep-research-max-preview-04-2026");
+    expect(modelIds).toContain("gemma-4-26b-a4b-it");
+    expect(modelIds).toContain("gemini-2.5-pro-preview-tts");
+    expect(modelIds).toContain("gemini-2.5-flash-preview-tts");
+
+    expect(getThinkingLevels("aistudio2api", "gemini-nano-banana-3")).toEqual(["minimal", "medium", "high"]);
+    expect(getThinkingLevels("aistudio2api", "gemma-4-31b-it")).toEqual(["none", "minimal", "high"]);
+    expect(getCapabilitiesForModel("aistudio2api", "gemini-transcribe-1").contextWindow).toBe(1048576);
+    expect(getCapabilitiesForModel("aistudio2api", "gemini-decision-2").maxOutput).toBe(1);
+
+    const imgAdapter = getImageAdapter("aistudio2api");
+    const gifBody = await imgAdapter.buildBody("gemini-nano-banana-3", {
+      prompt: "animated cat",
+      output_format: "gif",
+      frame_count: 8,
+      background: "transparent",
+      complexity: "high",
+      output_compression: 85,
+    });
+    expect(gifBody.size).toBeUndefined();
+    expect(gifBody.output_format).toBe("gif");
+    expect(gifBody.frame_count).toBe(8);
+    expect(gifBody.background).toBe("transparent");
+    expect(gifBody.complexity).toBe("high");
+    expect(gifBody.output_compression).toBe(85);
+  });
+
+  it("registers Gemini Helium, filters build-search models, and merges live AIStudio2API models in buildModelGroups", async () => {
+    const { getModelUpstreamId } = await import("open-sse/config/providerModels.js");
+    const { isBuildChannelModelId } = await import("open-sse/services/aistudio2apiModels.js");
+    const { buildModelGroups } = await import("@/shared/utils/selectableModels.js");
+    const { getAIStudio2ApiSubGroups } = await import("@/shared/components/model-select/modelTheme.js");
+
+    const modelIds = aistudio2apiRegistry.models.map((m) => m.id);
+    expect(modelIds).toContain("gemini-helium");
+    expect(modelIds).toContain("gemini-helium-search");
+    expect(getModelUpstreamId("aistudio2api", "gemini-helium-minimal")).toBe("gemini-helium(minimal)");
+    expect(getModelUpstreamId("aistudio2api", "gemini-helium-extra")).toBe("gemini-helium(extra)");
+    expect(getThinkingLevels("aistudio2api", "gemini-helium")).toEqual(["minimal", "low", "medium", "high", "extra"]);
+    expect(getCapabilitiesForModel("aistudio2api", "gemini-helium")).toMatchObject({
+      vision: true,
+      reasoning: true,
+      contextWindow: 1048576,
+      maxOutput: 65536,
+    });
+
+    expect(isBuildChannelModelId("gemini-helium-build")).toBe(true);
+    expect(isBuildChannelModelId("gemini-helium-build-search")).toBe(true);
+    expect(isBuildChannelModelId("gemini-helium-search")).toBe(false);
+
+    const groups = buildModelGroups({
+      connections: [{ id: "as2a-1", provider: "aistudio2api", isActive: true }],
+      liveModels: {
+        aistudio2api: [
+          {
+            id: "gemini-future-lithium",
+            name: "Gemini Future Lithium",
+            kind: "llm",
+            thinkingLevels: ["low", "medium", "high", "extra"],
+            capabilities: { vision: true, reasoning: true },
+          },
+        ],
+      },
+    });
+
+    const as2aModels = groups.aistudio2api?.models || [];
+    expect(as2aModels.some((m) => m.id === "gemini-helium")).toBe(true);
+    const liveOnly = as2aModels.find((m) => m.id === "gemini-future-lithium");
+    expect(liveOnly).toMatchObject({
+      id: "gemini-future-lithium",
+      value: "aistudio2api/gemini-future-lithium",
+      thinkingLevels: ["low", "medium", "high", "extra"],
+    });
+
+    const subGroups = getAIStudio2ApiSubGroups(as2aModels);
+    const flagship = subGroups.find((sg) => sg.key === "as2a-flagship");
+    const flagshipSearch = subGroups.find((sg) => sg.key === "as2a-flagship-search");
+    expect(flagship?.models[0]?.id).toBe("gemini-helium");
+    expect(flagshipSearch?.models.some((m) => m.id === "gemini-helium-search")).toBe(true);
+  });
 });

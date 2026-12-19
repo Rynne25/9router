@@ -106,6 +106,47 @@ function findPlugin(name) {
   return LOCAL_STDIO_PLUGINS.find((p) => p.name === name) || null;
 }
 
+const MAX_STDOUT_BUFFER_BYTES = 2 * 1024 * 1024;
+const SAFE_BRIDGE_ENV_KEYS = [
+  "PATH",
+  "Path",
+  "HOME",
+  "USERPROFILE",
+  "HOMEDRIVE",
+  "HOMEPATH",
+  "APPDATA",
+  "LOCALAPPDATA",
+  "TEMP",
+  "TMP",
+  "SystemRoot",
+  "ComSpec",
+  "PATHEXT",
+  "NODE_ENV",
+  "LANG",
+  "LC_ALL",
+  "USER",
+  "USERNAME",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "NO_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "no_proxy",
+];
+
+function buildSanitizedBridgeEnv(extraEnv = null) {
+  const env = {};
+  for (const key of SAFE_BRIDGE_ENV_KEYS) {
+    if (process.env[key] !== undefined) env[key] = process.env[key];
+  }
+  if (extraEnv && typeof extraEnv === "object") {
+    for (const [k, v] of Object.entries(extraEnv)) {
+      if (v !== undefined) env[k] = String(v);
+    }
+  }
+  return env;
+}
+
 function getOrSpawn(name) {
   const store = getStore();
   let entry = store.get(name);
@@ -114,13 +155,26 @@ function getOrSpawn(name) {
   const plugin = findPlugin(name);
   if (!plugin) throw new Error(`Unknown local plugin: ${name}`);
 
-  const proc = spawn(plugin.command, plugin.args, { stdio: ["pipe", "pipe", "pipe"], env: process.env });
+  const proc = spawn(plugin.command, plugin.args, {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: buildSanitizedBridgeEnv(plugin.env),
+  });
   entry = { proc, sessions: new Map(), buffer: "" };
   store.set(name, entry);
+
+  proc.on("error", (err) => {
+    console.error(`[mcp:${name}] spawn error:`, err?.message || err);
+    store.delete(name);
+  });
 
   // Parse newline-delimited JSON-RPC from child stdout, broadcast to all sessions.
   proc.stdout.on("data", (chunk) => {
     entry.buffer += chunk.toString("utf8");
+    if (entry.buffer.length > MAX_STDOUT_BUFFER_BYTES) {
+      console.warn(`[mcp:${name}] stdout buffer exceeded 2MB without newline — dropping oversized chunk`);
+      entry.buffer = "";
+      return;
+    }
     let idx;
     while ((idx = entry.buffer.indexOf("\n")) >= 0) {
       const raw = entry.buffer.slice(0, idx).trim();

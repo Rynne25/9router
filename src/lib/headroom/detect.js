@@ -1,5 +1,5 @@
 import { execFileSync, execSync } from "child_process";
-import { realpathSync } from "fs";
+import { existsSync, realpathSync } from "fs";
 import path from "path";
 
 // Extras that improve headroom compression quality. `proxy` is the base;
@@ -100,8 +100,9 @@ export function findHeadroomBinary() {
 function pythonCandidates() {
   const list = [];
   const seen = new Set();
-  const addCandidate = (candidate) => {
+  const addCandidate = (candidate, checkExists = false) => {
     if (!candidate || seen.has(candidate)) return;
+    if (checkExists && path.isAbsolute(candidate) && !existsSync(candidate)) return;
     seen.add(candidate);
     list.push(candidate);
   };
@@ -121,8 +122,8 @@ function pythonCandidates() {
     }
   }
   for (const dir of EXTRA_BINS) {
-    if (!dir) continue;
-    for (const n of PYTHON_CANDIDATES) addCandidate(path.join(dir, IS_WIN ? `${n}.exe` : n));
+    if (!dir || !existsSync(dir)) continue;
+    for (const n of PYTHON_CANDIDATES) addCandidate(path.join(dir, IS_WIN ? `${n}.exe` : n), true);
   }
   for (const n of PYTHON_CANDIDATES) addCandidate(n);
   return list;
@@ -135,6 +136,7 @@ export function findPython310() {
       const ver = execFileSync(candidate, ["--version"], {
         stdio: ["ignore", "pipe", "ignore"],
         windowsHide: true,
+        timeout: 2000,
         env: { ...process.env, PATH: EXTENDED_PATH },
       }).toString().trim();
       const match = ver.match(/(\d+)\.(\d+)/);

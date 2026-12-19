@@ -42,6 +42,7 @@ const CLAUDE_NO_XHIGH = ["none", "low", "medium", "high", "max"];
 // Model-name pattern overrides (glob, first match wins) — more precise than format default.
 const PATTERN_THINKING = [
   // AIStudio2API live model thinking levels (exact per-model tiers from /v1beta/models).
+  { provider: "aistudio2api", pattern: "*gemini-helium*", levels: ["minimal", "low", "medium", "high", "extra"] },
   { provider: "aistudio2api", pattern: "*gemini-4-hydrogen*", levels: ["low", "medium", "high", "extra"] },
   { provider: "aistudio2api", pattern: "*gemini-4-neon*", levels: ["low", "medium", "high", "extra"] },
   { provider: "aistudio2api", pattern: "*gemini-4-argon*", levels: ["low", "medium", "high"] },
@@ -56,8 +57,11 @@ const PATTERN_THINKING = [
   { provider: "aistudio2api", pattern: "*gemini-3-flash*", levels: ["minimal", "low", "medium", "high"] },
   { provider: "aistudio2api", pattern: "*gemini-flash-lite-latest*", levels: ["minimal", "low", "medium", "high"] },
   { provider: "aistudio2api", pattern: "*gemini-robotics-er-2*", levels: ["minimal", "low", "medium", "high"] },
-  { provider: "aistudio2api", pattern: "*gemma-4*", levels: ["none", "low", "medium", "high"] },
+  { provider: "aistudio2api", pattern: "*gemini-nano-banana-3*", levels: ["minimal", "medium", "high"] },
+  { provider: "aistudio2api", pattern: "*gemma-4*", levels: ["none", "minimal", "high"] },
   { provider: "aistudio2api", pattern: "*gemini-2.5*", levels: ["none", "low", "medium", "high"] },
+  // Gemini Helium supports MINIMAL/LOW/MEDIUM/HIGH/EXTRA thinking levels; cannot disable thinking.
+  { pattern: "*gemini-helium*", levels: ["minimal", "low", "medium", "high", "extra"] },
   // Gemini 4 series (Neon, Argon, Hydrogen) supports LOW/MEDIUM/HIGH/EXTRA thinking levels; cannot disable thinking.
   { pattern: "*gemini-4*", levels: ["low", "medium", "high", "extra"] },
   // Tiered Gemini 3.8/3.7/3.6 flash serve low|medium|high only — "minimal" 400s

@@ -1,7 +1,7 @@
 import { resolveAIStudio2ApiBaseUrl } from "../config/providers.js";
 
 const REQUEST_TIMEOUT_MS = 8000;
-const BUILD_MODEL_RE = /-build(?:\([^)]*\))?$/i;
+const BUILD_MODEL_RE = /-build(?:-search)?(?:\([^)]*\))?$/i;
 const REST_METHODS = new Set([
   "generateContent",
   "countTokens",

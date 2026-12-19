@@ -96,7 +96,15 @@ const aistudio2api = {
     path: "/v1beta/decisions",
   },
   models: [
-    // AIStudio2API Flagship Series (3.8 Flash, Neon, Argon, Hydrogen + dedicated thinking variants)
+    // AIStudio2API Flagship Series (Helium, 3.8 Flash, Neon, Argon, Hydrogen + dedicated thinking variants)
+    { id: "gemini-helium", name: "Gemini Helium" },
+    { id: "gemini-helium-minimal", name: "Gemini Helium (Minimal)", upstreamModelId: "gemini-helium(minimal)", thinkingLevels: ["minimal", "low", "medium", "high", "extra"] },
+    { id: "gemini-helium-low", name: "Gemini Helium (Low)", upstreamModelId: "gemini-helium(low)", thinkingLevels: ["minimal", "low", "medium", "high", "extra"] },
+    { id: "gemini-helium-medium", name: "Gemini Helium (Medium)", upstreamModelId: "gemini-helium(medium)", thinkingLevels: ["minimal", "low", "medium", "high", "extra"] },
+    { id: "gemini-helium-high", name: "Gemini Helium (High)", upstreamModelId: "gemini-helium(high)", thinkingLevels: ["minimal", "low", "medium", "high", "extra"] },
+    { id: "gemini-helium-extra", name: "Gemini Helium (Extra)", upstreamModelId: "gemini-helium(extra)", thinkingLevels: ["minimal", "low", "medium", "high", "extra"] },
+    { id: "gemini-helium-search", name: "Gemini Helium (Search)" },
+
     { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash" },
     { id: "gemini-3.8-flash-low", name: "Gemini 3.8 Flash (Low)", upstreamModelId: "gemini-3.8-flash(low)", thinkingLevels: ["low", "medium", "high"] },
     { id: "gemini-3.8-flash-medium", name: "Gemini 3.8 Flash (Medium)", upstreamModelId: "gemini-3.8-flash(medium)", thinkingLevels: ["low", "medium", "high"] },
@@ -149,11 +157,21 @@ const aistudio2api = {
     { id: "gemini-robotics-er-2-preview", name: "Gemini Robotics-ER 2 Preview" },
     { id: "gemini-robotics-er-2-preview-search", name: "Gemini Robotics-ER 2 Preview (Search)" },
     { id: "gemma-4-31b-it", name: "Gemma 4 31B IT" },
+    { id: "gemma-4-31b-it-search", name: "Gemma 4 31B IT (Search)" },
+    { id: "gemma-4-26b-a4b-it", name: "Gemma 4 26B A4B IT" },
+    { id: "gemma-4-26b-a4b-it-search", name: "Gemma 4 26B A4B IT (Search)" },
+    { id: "deep-research-preview-04-2026", name: "Deep Research Preview 04-2026" },
+    { id: "deep-research-preview-04-2026-search", name: "Deep Research Preview 04-2026 (Search)" },
+    { id: "deep-research-max-preview-04-2026", name: "Deep Research Max Preview 04-2026" },
+    { id: "deep-research-max-preview-04-2026-search", name: "Deep Research Max Preview 04-2026 (Search)" },
     { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro" },
     { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash" },
 
     // Image Generation (Nano Banana)
+    { id: "gemini-nano-banana-3", name: "Nano Banana 3", kind: "image", params: ["n", "size", "quality", "output_format", "output_compression", "background", "complexity", "frame_count"] },
+    { id: "gemini-nano-banana-3-search", name: "Nano Banana 3 (Search)", kind: "image", params: ["n", "size", "quality", "output_format", "output_compression", "background", "complexity", "frame_count"] },
     { id: "gemini-nano-banana-2.1", name: "Nano Banana 2.1", kind: "image", params: ["n", "size", "quality", "output_format"] },
+    { id: "gemini-nano-banana-2.1-search", name: "Nano Banana 2.1 (Search)", kind: "image", params: ["n", "size", "quality", "output_format"] },
     { id: "gemini-3.1-flash-lite-image", name: "Nano Banana 2 Lite", kind: "image", params: ["n", "size", "quality", "output_format"] },
     { id: "gemini-3.1-flash-image", name: "Nano Banana 2", kind: "image", params: ["n", "size", "quality", "output_format"] },
     { id: "gemini-3-pro-image", name: "Nano Banana Pro", kind: "image", params: ["n", "size", "quality", "output_format"] },
@@ -163,14 +181,18 @@ const aistudio2api = {
     { id: "gemini-3.8-flash-tts", name: "Gemini 3.8 Flash TTS", kind: "tts", params: ["voice", "response_format"] },
     { id: "gemini-3.8-flash-lite-tts", name: "Gemini 3.8 Flash Lite TTS", kind: "tts", params: ["voice", "response_format"] },
     { id: "gemini-3.1-flash-tts-preview", name: "Gemini 3.1 Flash TTS Preview", kind: "tts", params: ["voice", "response_format"] },
+    { id: "gemini-2.5-pro-preview-tts", name: "Gemini 2.5 Pro Preview TTS", kind: "tts", params: ["voice", "response_format"] },
+    { id: "gemini-2.5-flash-preview-tts", name: "Gemini 2.5 Flash Preview TTS", kind: "tts", params: ["voice", "response_format"] },
 
     // Speech-to-Text (Transcribe)
-    { id: "gemini-3.5-transcribe", name: "Gemini 3.5 Transcribe", kind: "stt", params: ["language", "prompt", "response_format"] },
+    { id: "gemini-transcribe-1", name: "Gemini Transcribe 1", kind: "stt", params: ["language", "languages", "source_text", "keywords", "prompt", "response_format", "timestamp_granularities"] },
+    { id: "gemini-3.5-transcribe", name: "Gemini 3.5 Transcribe", kind: "stt", params: ["language", "languages", "source_text", "keywords", "prompt", "response_format", "timestamp_granularities"] },
 
     // Video (Omni)
     { id: "gemini-omni-1.2-flash", name: "Gemini Omni 1.2 Flash", kind: "video", params: ["seconds", "size"] },
 
     // Decision (System One)
+    { id: "gemini-decision-2", name: "Gemini Decision 2", kind: "systemone" },
     { id: "gemini-decision-1", name: "Gemini Decision 1", kind: "systemone" },
   ],
   passthroughModels: true,

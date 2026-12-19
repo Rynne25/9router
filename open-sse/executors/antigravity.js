@@ -287,7 +287,13 @@ export class AntigravityExecutor extends BaseExecutor {
           }
         }
         if (resetsAtMs) {
-          return { status: response.status, message: err?.message || bodyText, resetsAtMs, quotaMeta };
+          return {
+            status: response.status,
+            message: err?.message || bodyText,
+            resetsAtMs,
+            quotaMeta,
+            upstreamStatus: err?.status ?? null,
+          };
         }
         // A 429/409 that carried NO usable reset metadata is a request-shape /
         // identity-bucketing rejection (Google returns detail-free

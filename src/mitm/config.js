@@ -53,6 +53,13 @@ const MODEL_SYNONYMS = {
   antigravity: {
     "gemini-default": "gemini-4-hydrogen-medium",
     "gemini-3.5-flash-lite": "gemini-3.5-flash-lite",
+    "gemini-helium": "gemini-helium",
+    "gemini-helium-extra": "gemini-helium-extra",
+    "gemini-helium-xhigh": "gemini-helium-xhigh",
+    "gemini-helium-high": "gemini-helium-high",
+    "gemini-helium-medium": "gemini-helium-medium",
+    "gemini-helium-low": "gemini-helium-low",
+    "gemini-helium-minimal": "gemini-helium-minimal",
     "gemini-4-neon": "gemini-4-neon",
     "gemini-4-neon-extra": "gemini-4-neon-extra",
     "gemini-4-neon-xhigh": "gemini-4-neon-xhigh",
@@ -135,6 +142,13 @@ const MODEL_PATTERNS = {
     { match: /carbon.*medium|medium.*carbon/i,                     alias: "gemini-4-carbon-medium" },
     { match: /carbon.*low|low.*carbon/i,                           alias: "gemini-4-carbon-low" },
     { match: /carbon/i,                                            alias: "gemini-4-carbon" },
+    { match: /helium.*extra|extra.*helium/i,                       alias: "gemini-helium-extra" },
+    { match: /helium.*xhigh|xhigh.*helium/i,                       alias: "gemini-helium-xhigh" },
+    { match: /helium.*high|high.*helium/i,                         alias: "gemini-helium-high" },
+    { match: /helium.*medium|medium.*helium/i,                     alias: "gemini-helium-medium" },
+    { match: /helium.*low|low.*helium/i,                           alias: "gemini-helium-low" },
+    { match: /helium.*minimal|minimal.*helium/i,                   alias: "gemini-helium-minimal" },
+    { match: /helium/i,                                            alias: "gemini-helium" },
     { match: /neon.*extra|extra.*neon/i,                           alias: "gemini-4-neon-extra" },
     { match: /neon.*xhigh|xhigh.*neon/i,                           alias: "gemini-4-neon-xhigh" },
     { match: /neon.*high|high.*neon/i,                             alias: "gemini-4-neon-high" },
@@ -248,9 +262,9 @@ function extractModel(url, body) {
       let suffix = "";
       if (lowerLevel === "low" || lowerLevel === "minimal" || lowerLevel === "1") {
         suffix = "low";
-      } else if (lowerLevel === "medium") {
+      } else if (lowerLevel === "medium" || lowerLevel === "2") {
         suffix = "medium";
-      } else if (lowerLevel === "high") {
+      } else if (lowerLevel === "high" || lowerLevel === "3") {
         suffix = "high";
       } else if (lowerLevel === "xhigh" || lowerLevel === "extra" || lowerLevel === "max" || lowerLevel === "100") {
         suffix = lowerLevel === "extra" ? "extra" : "xhigh";

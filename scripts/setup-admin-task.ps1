@@ -9,7 +9,8 @@ if (-not $nodePath) {
 
 $cliPath = "$env:APPDATA\npm\node_modules\9router\cli.js"
 $dataDir = "$env:APPDATA\9router"
-$vbsLauncherPath = Join-Path $dataDir "launch-tray.vbs"
+$launcherDir = Join-Path $env:ProgramData "9router"
+$vbsLauncherPath = Join-Path $launcherDir "launch-tray.vbs"
 
 # Check if elevated
 $isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -29,10 +30,17 @@ if (Test-Path $legacyStartupVbs) {
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "9router" -ErrorAction SilentlyContinue
 Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "9Router" -ErrorAction SilentlyContinue
 
-# 2. Write hidden VBS launcher (SW_HIDE = 0, waitOnReturn = True so Task Scheduler tracks Running state & MultipleInstances=IgnoreNew works)
-New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+# 2. Write hidden VBS launcher into admin-protected ProgramData directory (SW_HIDE = 0, waitOnReturn = True)
+New-Item -ItemType Directory -Force -Path $launcherDir | Out-Null
 $vbsContent = "Set WshShell = CreateObject(`"WScript.Shell`")`r`nWshShell.Run `"`"`"$nodePath`"`" `"`"$cliPath`"`" --tray --skip-update`", 0, True`r`n"
 [System.IO.File]::WriteAllText($vbsLauncherPath, $vbsContent, [System.Text.Encoding]::ASCII)
+# Lock ACL on elevated VBS launcher so non-admin user processes cannot tamper with RunLevel Highest task
+& icacls $vbsLauncherPath /inheritance:r /grant:r "SYSTEM:(F)" "Administrators:(F)" "Users:(RX)" | Out-Null
+# Clean up legacy user-writable launcher if present
+$legacyUserVbs = Join-Path $dataDir "launch-tray.vbs"
+if (Test-Path $legacyUserVbs) {
+    Remove-Item $legacyUserVbs -Force -ErrorAction SilentlyContinue
+}
 
 $wscriptPath = "$env:SystemRoot\System32\wscript.exe"
 $action = New-ScheduledTaskAction -Execute $wscriptPath -Argument "//B //Nologo `"$vbsLauncherPath`""

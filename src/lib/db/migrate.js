@@ -4,7 +4,7 @@ import { LEGACY_FILES, DB_DIR } from "./paths.js";
 import { TABLES, buildCreateTableSql, SCHEMA_VERSION } from "./schema.js";
 import { MIGRATIONS, latestVersion } from "./migrations/index.js";
 import { getMetaSync, setMetaSync } from "./helpers/metaStore.js";
-import { makeBackupDir, backupFile, backupDbLite, pruneOldBackups } from "./backup.js";
+import { makeBackupDir, backupFile, backupDbLite, pruneOldBackups, hasBackupWithPrefix } from "./backup.js";
 import { getAppVersion } from "./version.js";
 import { stringifyJson } from "./helpers/jsonCol.js";
 
@@ -258,13 +258,16 @@ export async function runMigrationOnce(adapter) {
   const storedSchemaVer = parseInt(getMetaSync(adapter, "backupSchemaVersion", "0"), 10) || 0;
   const schemaChanging = !fresh && storedSchemaVer < SCHEMA_VERSION;
   if (schemaChanging) {
-    try {
-      const backupDir = makeBackupDir(`schema-${storedSchemaVer}-to-${SCHEMA_VERSION}`);
-      backupDbLite(adapter, backupDir);
-      pruneOldBackups();
-      console.log(`[DB][migrate] pre-schema backup ${storedSchemaVer} → ${SCHEMA_VERSION}: ${backupDir}`);
-    } catch (e) {
-      console.warn(`[DB][migrate] pre-schema backup failed (continuing): ${e.message}`);
+    const schemaLabel = `schema-${storedSchemaVer}-to-${SCHEMA_VERSION}`;
+    if (!hasBackupWithPrefix(`${schemaLabel}-`)) {
+      try {
+        const backupDir = makeBackupDir(schemaLabel);
+        backupDbLite(adapter, backupDir);
+        pruneOldBackups();
+        console.log(`[DB][migrate] pre-schema backup ${storedSchemaVer} → ${SCHEMA_VERSION}: ${backupDir}`);
+      } catch (e) {
+        console.warn(`[DB][migrate] pre-schema backup failed (continuing): ${e.message}`);
+      }
     }
   }
 
@@ -277,41 +280,42 @@ export async function runMigrationOnce(adapter) {
   // Stamp the schema version we just reached so future boots skip re-backup.
   setMetaSync(adapter, "backupSchemaVersion", SCHEMA_VERSION);
 
-  // 3. One-time legacy JSON import (only if DB was fresh on entry)
+  // 3. One-time legacy JSON import (only if DB was fresh on entry — never parse 47MB+ JSON on warm boot)
   const alreadyImported = fs.existsSync(MIGRATED_MARKER);
-  const legacyMain = readJsonSafe(LEGACY_FILES.main);
-  const legacyUsage = readJsonSafe(LEGACY_FILES.usage);
-  const legacyDisabled = readJsonSafe(LEGACY_FILES.disabled);
-  const legacyDetails = readJsonSafe(LEGACY_FILES.details);
-  const hasLegacy = !!(legacyMain || legacyUsage || legacyDisabled || legacyDetails);
+  if (fresh && !alreadyImported) {
+    const legacyMain = readJsonSafe(LEGACY_FILES.main);
+    const legacyUsage = readJsonSafe(LEGACY_FILES.usage);
+    const legacyDisabled = readJsonSafe(LEGACY_FILES.disabled);
+    const legacyDetails = readJsonSafe(LEGACY_FILES.details);
+    const hasLegacy = !!(legacyMain || legacyUsage || legacyDisabled || legacyDetails);
+    if (hasLegacy) {
+      const t0 = Date.now();
+      const backupDir = makeBackupDir("migrate-from-json");
+      for (const f of Object.values(LEGACY_FILES)) backupFile(f, backupDir);
 
-  if (fresh && hasLegacy && !alreadyImported) {
-    const t0 = Date.now();
-    const backupDir = makeBackupDir("migrate-from-json");
-    for (const f of Object.values(LEGACY_FILES)) backupFile(f, backupDir);
-
-    try {
-      adapter.transaction(() => {
-        importLegacyMain(adapter, legacyMain);
-        importLegacyUsage(adapter, legacyUsage);
-        importLegacyDisabled(adapter, legacyDisabled);
-        importLegacyDetails(adapter, legacyDetails);
-        setMetaSync(adapter, "appVersion", getAppVersion());
-        setMetaSync(adapter, "backupSchemaVersion", SCHEMA_VERSION);
-        setMetaSync(adapter, "migratedAt", new Date().toISOString());
-      });
-    } catch (err) {
-      if (err instanceof MigrationAborted) {
-        console.error(`[DB][migrate] aborted: ${err.message} | legacy JSON kept | backup: ${backupDir}`);
-        return;
+      try {
+        adapter.transaction(() => {
+          importLegacyMain(adapter, legacyMain);
+          importLegacyUsage(adapter, legacyUsage);
+          importLegacyDisabled(adapter, legacyDisabled);
+          importLegacyDetails(adapter, legacyDetails);
+          setMetaSync(adapter, "appVersion", getAppVersion());
+          setMetaSync(adapter, "backupSchemaVersion", SCHEMA_VERSION);
+          setMetaSync(adapter, "migratedAt", new Date().toISOString());
+        });
+      } catch (err) {
+        if (err instanceof MigrationAborted) {
+          console.error(`[DB][migrate] aborted: ${err.message} | legacy JSON kept | backup: ${backupDir}`);
+          return;
+        }
+        throw err;
       }
-      throw err;
-    }
 
-    try { fs.writeFileSync(MIGRATED_MARKER, new Date().toISOString()); } catch {}
-    pruneOldBackups();
-    console.log(`[DB][migrate] JSON → SQLite in ${Date.now() - t0}ms | legacy JSON kept at DATA_DIR | backup: ${backupDir}`);
-    return;
+      try { fs.writeFileSync(MIGRATED_MARKER, new Date().toISOString()); } catch {}
+      pruneOldBackups();
+      console.log(`[DB][migrate] JSON → SQLite in ${Date.now() - t0}ms | legacy JSON kept at DATA_DIR | backup: ${backupDir}`);
+      return;
+    }
   }
 
   // Track app version for informational purposes only. App version bumps no

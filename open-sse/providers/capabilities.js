@@ -500,6 +500,13 @@ const AS2A_IMAGE = { vision: true, imageOutput: true, search: true, tools: false
 const AS2A_TTS = { audioOutput: true, tools: false, contextWindow: 8192, maxOutput: 16384 };
 
 PROVIDER_CAPABILITIES["aistudio2api"] = {
+  "gemini-helium": AS2A_GEMINI_4_PRO,
+  "gemini-helium-minimal": AS2A_GEMINI_4_PRO,
+  "gemini-helium-low": AS2A_GEMINI_4_PRO,
+  "gemini-helium-medium": AS2A_GEMINI_4_PRO,
+  "gemini-helium-high": AS2A_GEMINI_4_PRO,
+  "gemini-helium-extra": AS2A_GEMINI_4_PRO,
+  "gemini-helium-search": AS2A_GEMINI_4_PRO,
   "gemini-4-neon": AS2A_GEMINI_4_PRO,
   "gemini-4-neon-low": AS2A_GEMINI_4_PRO,
   "gemini-4-neon-medium": AS2A_GEMINI_4_PRO,
@@ -543,8 +550,17 @@ PROVIDER_CAPABILITIES["aistudio2api"] = {
   "gemini-robotics-er-2-preview": { ...AS2A_GEMINI_3_STD, contextWindow: 131072 },
   "gemini-robotics-er-2-preview-search": { ...AS2A_GEMINI_3_STD, contextWindow: 131072 },
   "gemma-4-31b-it": { vision: true, reasoning: true, thinkingFormat: "gemini-level", thinkingCanDisable: true, contextWindow: 262144, maxOutput: 32768 },
+  "gemma-4-31b-it-search": { vision: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: true, contextWindow: 262144, maxOutput: 32768 },
+  "gemma-4-26b-a4b-it": { vision: true, reasoning: true, thinkingFormat: "gemini-level", thinkingCanDisable: true, contextWindow: 262144, maxOutput: 32768 },
+  "gemma-4-26b-a4b-it-search": { vision: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: true, contextWindow: 262144, maxOutput: 32768 },
+  "deep-research-preview-04-2026": { vision: true, pdf: true, audioInput: true, videoInput: true, search: true, contextWindow: 1048576, maxOutput: 65536 },
+  "deep-research-preview-04-2026-search": { vision: true, pdf: true, audioInput: true, videoInput: true, search: true, contextWindow: 1048576, maxOutput: 65536 },
+  "deep-research-max-preview-04-2026": { vision: true, pdf: true, audioInput: true, videoInput: true, search: true, contextWindow: 1048576, maxOutput: 65536 },
+  "deep-research-max-preview-04-2026-search": { vision: true, pdf: true, audioInput: true, videoInput: true, search: true, contextWindow: 1048576, maxOutput: 65536 },
   "gemini-2.5-pro": AS2A_GEMINI_25,
   "gemini-2.5-flash": AS2A_GEMINI_25,
+  "gemini-nano-banana-3": { ...AS2A_IMAGE, reasoning: true, thinkingFormat: "gemini-level", contextWindow: 131072, maxOutput: 65536 },
+  "gemini-nano-banana-3-search": { ...AS2A_IMAGE, reasoning: true, thinkingFormat: "gemini-level", contextWindow: 131072, maxOutput: 65536 },
   "gemini-nano-banana-2.1": AS2A_IMAGE,
   "gemini-3.1-flash-lite-image": AS2A_IMAGE,
   "gemini-3.1-flash-image": AS2A_IMAGE,
@@ -553,8 +569,12 @@ PROVIDER_CAPABILITIES["aistudio2api"] = {
   "gemini-3.8-flash-tts": AS2A_TTS,
   "gemini-3.8-flash-lite-tts": AS2A_TTS,
   "gemini-3.1-flash-tts-preview": AS2A_TTS,
+  "gemini-2.5-pro-preview-tts": AS2A_TTS,
+  "gemini-2.5-flash-preview-tts": AS2A_TTS,
+  "gemini-transcribe-1": { audioInput: true, tools: false, contextWindow: 1048576, maxOutput: 262144 },
   "gemini-3.5-transcribe": { audioInput: true, tools: false, contextWindow: 98304, maxOutput: 32768 },
   "gemini-omni-1.2-flash": { vision: true, audioInput: true, videoInput: true, tools: true, contextWindow: 131072, maxOutput: 65536 },
+  "gemini-decision-2": { vision: true, pdf: true, audioInput: true, videoInput: true, tools: false, contextWindow: 262144, maxOutput: 1 },
   "gemini-decision-1": { vision: true, pdf: true, audioInput: true, videoInput: true, tools: false, contextWindow: 262144, maxOutput: 1 },
 };
 PROVIDER_CAPABILITIES["as2a"] = PROVIDER_CAPABILITIES["aistudio2api"];
@@ -595,6 +615,7 @@ export const PATTERN_CAPABILITIES = [
   // Gemini 4 Hydrogen: text/image/video/audio/PDF in, 1M unified window, 64K per request
   // longDecode: a max_tokens above 64K runs CONTINUATION hops up to 1M (utils/geminiLongDecode.js).
   { pattern: "*gemini-4-hydrogen*", caps: { vision: true, pdf: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536, longDecode: true } },
+  { pattern: "*gemini-helium*",   caps: { vision: true, pdf: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536 } },
   // Gemini 4 (Carbon/Argon/Neon): no "minimal" tier (400) and no thinkingBudget — LOW/MEDIUM/HIGH only, cannot disable.
   { pattern: "*gemini-4*",      caps: { vision: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536 } },
   { pattern: "*gemini-3.8*",    caps: { vision: true, audioInput: true, videoInput: true, reasoning: true, search: true, thinkingFormat: "gemini-level", thinkingCanDisable: false, contextWindow: 1048576, maxOutput: 65536 } },

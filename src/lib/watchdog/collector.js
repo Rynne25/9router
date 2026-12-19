@@ -121,6 +121,17 @@ export function normalizeRequestLogEntry(rawEntry) {
   return null;
 }
 
+const BENIGN_RECOVERED_FAILOVER_PATTERNS = [
+  /\[(RETRY|FAILOVER|FALLBACK)\].*(succeed|recover|next account|switching|rotat)/i,
+  /\b(trying next account|switching to next account|fallback succeeded|failover recovered|rotat(?:ed|ing) to next account)\b/i,
+  /\b(request aborted by client|client disconnected cleanly|ERR_STREAM_PREMATURE_CLOSE)\b/i,
+];
+
+export function isBenignRecoveredFailoverLog(message) {
+  if (!message || typeof message !== "string") return false;
+  return BENIGN_RECOVERED_FAILOVER_PATTERNS.some((re) => re.test(message));
+}
+
 function collectConsoleLayer(nowMs) {
   initConsoleLogCapture();
   const structuredEntries =
@@ -140,6 +151,8 @@ function collectConsoleLayer(nowMs) {
     const msg = String(entry.message || "");
     // Never inspect Watchdog's own log lines to eliminate self-triggering feedback loops.
     if (msg.includes("[Watchdog]")) continue;
+    // Ignore benign recovered failover / client-abort notices so normal rotation doesn't spike CONSOLE_ERROR_SPIKE.
+    if (isBenignRecoveredFailoverLog(msg)) continue;
     const ts = parseTimestampMs(entry.timestamp);
     if (ts && ts < sinceMs) continue;
 
@@ -423,9 +436,12 @@ async function probeMitmSafe() {
 
 async function collectSidecarsLayer(settings) {
   const headroomUrl = settings?.headroomUrl || DEFAULT_HEADROOM_URL;
+  const headroomEnabled = Boolean(settings?.headroomEnabled);
   const [mitm, headroom, tunnel, tailscale, as2aCfg] = await Promise.all([
     probeMitmSafe(),
-    getHeadroomStatus(headroomUrl).catch((e) => ({ running: false, error: truncateText(e?.message, 120) })),
+    headroomEnabled
+      ? getHeadroomStatus(headroomUrl).catch((e) => ({ running: false, error: truncateText(e?.message, 120) }))
+      : Promise.resolve({ enabled: false, running: false, installed: null }),
     settings?.tunnelEnabled
       ? getTunnelStatus().catch((e) => ({ running: false, error: truncateText(e?.message, 120) }))
       : Promise.resolve({ enabled: false, running: false }),

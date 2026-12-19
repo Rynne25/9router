@@ -162,7 +162,8 @@ export function createSSEStream(options = {}) {
     if (onStreamComplete) {
       onStreamComplete({
         content: accumulatedContent,
-        thinking: accumulatedThinking
+        thinking: accumulatedThinking,
+        hasToolCall: hasEmittedToolCall
       }, finalUsage, ttftAt, abortMeta);
     }
   };
@@ -622,39 +623,34 @@ export function createSSEStream(options = {}) {
           }
         }
 
-        // Guard against Antigravity/Gemini error:
-        // "model output error: model output must contain either output text or tool calls, these cannot both be empty"
-        // If an upstream stream emitted only thought parts (and no non-whitespace text or functionCall),
-        // emit a minimal non-whitespace text part before closing.
+        // Guard against silent empty / thought-only streams on Antigravity/Gemini clients.
+        // Never fabricate a fake "..." STOP response (which tricks IDE agents into stopping).
+        // Emit a standard retriable SSE error frame and mark the stream aborted instead.
         const isGeminiLikeClient =
           sourceFormat === FORMATS.ANTIGRAVITY ||
           sourceFormat === FORMATS.GEMINI ||
           sourceFormat === FORMATS.GEMINI_CLI ||
           sourceFormat === FORMATS.VERTEX;
+        let emptyOutputAbort = null;
         if (
           isGeminiLikeClient &&
           sseEmittedCount > 0 &&
           !hasEmittedToolCall &&
           accumulatedContent.trim().length === 0
         ) {
-          const innerCandidate = {
-            candidates: [
-              {
-                content: {
-                  role: "model",
-                  parts: [{ text: "..." }],
-                },
-                finishReason: "STOP",
-                index: 0,
-              },
-            ],
+          const emptyMsg = "Upstream stream ended without output text or tool calls";
+          const errPayload = {
+            error: {
+              code: 502,
+              message: emptyMsg,
+              status: "UNAVAILABLE",
+            },
           };
-          const fallbackPayload =
-            sourceFormat === FORMATS.ANTIGRAVITY ? { response: innerCandidate } : innerCandidate;
-          const fallbackOutput = formatSSE(fallbackPayload, sourceFormat);
-          reqLogger?.appendConvertedChunk?.(fallbackOutput);
-          controller.enqueue(sharedEncoder.encode(fallbackOutput));
+          const errOutput = formatSSE(errPayload, sourceFormat);
+          reqLogger?.appendConvertedChunk?.(errOutput);
+          controller.enqueue(sharedEncoder.encode(errOutput));
           sseEmittedCount++;
+          emptyOutputAbort = { status: "aborted", error: emptyMsg };
         }
 
         // Synthesize response.failed if a Responses passthrough stream never reached a terminal event
@@ -674,7 +670,7 @@ export function createSSEStream(options = {}) {
           streamDoneSent = true;
         }
 
-        finalizeStream();
+        finalizeStream(emptyOutputAbort);
       } catch (error) {
         console.log("Error in flush:", error);
         finalizeStream();

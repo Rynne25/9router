@@ -127,7 +127,7 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
       };
     }
 
-    // 2. Stale/missing/disabled account (returned as HTTP 400 or 503 by AIStudio2API) must NEVER abort failover
+    // 2. Stale/missing/disabled account vs sidecar pool-wide unavailable
     if (
       (status === 400 || status === 503) &&
       lowerError &&
@@ -144,11 +144,21 @@ export function checkFallbackError(status, errorText, backoffLevel = 0, provider
         lowerError.includes("is disabled") ||
         lowerError.includes("账户不存在") ||
         lowerError.includes("账户已禁用");
+      if (accountMissing) {
+        return {
+          shouldFallback: true,
+          cooldownMs: 3600000,
+          newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
+          accountMissing: true,
+        };
+      }
+      // Sidecar pool-wide exhaustion/cooldown: fail over quickly without locking healthy accounts for 1h
       return {
         shouldFallback: true,
-        cooldownMs: 3600000,
-        newBackoffLevel: Math.min(backoffLevel + 1, BACKOFF_CONFIG.maxLevel),
-        accountMissing,
+        cooldownMs: 15000,
+        newBackoffLevel: backoffLevel,
+        accountMissing: false,
+        classifiedAs: "sidecarNoEligibleAccounts",
       };
     }
 

@@ -3,24 +3,61 @@
  * and Blue/Green Graceful Drain during fast-deploy or 1-Click Update.
  */
 
+const STALE_STREAM_TTL_MS = 30 * 60 * 1000;
+const REAPER_INTERVAL_MS = 5 * 60 * 1000;
+
 const state = (globalThis.__ninerouterActiveStreams ??= {
-  count: 0,
+  active: new Map(),
+  nextId: 1,
   totalStarted: 0,
+  reaped: 0,
+  reaperTimer: null,
 });
 
-export function beginActiveStream() {
-  state.count += 1;
-  state.totalStarted += 1;
+if (!(state.active instanceof Map)) {
+  state.active = new Map();
+  state.nextId = state.nextId || 1;
+  state.reaped = state.reaped || 0;
+}
+
+export function reapStaleStreams(now = Date.now(), ttlMs = STALE_STREAM_TTL_MS) {
+  let reaped = 0;
+  for (const [id, startedAt] of state.active.entries()) {
+    if (now - startedAt >= ttlMs) {
+      state.active.delete(id);
+      reaped += 1;
+    }
+  }
+  if (reaped > 0) {
+    state.reaped = (state.reaped || 0) + reaped;
+  }
+  return reaped;
+}
+
+function ensureReaperTimer() {
+  if (state.reaperTimer) return;
+  state.reaperTimer = setInterval(() => {
+    reapStaleStreams();
+  }, REAPER_INTERVAL_MS);
+  state.reaperTimer?.unref?.();
+}
+
+export function beginActiveStream(startedAt = Date.now()) {
+  ensureReaperTimer();
+  const id = state.nextId++;
+  state.active.set(id, startedAt);
+  state.totalStarted = (state.totalStarted || 0) + 1;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    state.count = Math.max(0, state.count - 1);
+    state.active.delete(id);
   };
 }
 
 export function getActiveStreamCount() {
-  return Math.max(0, state.count);
+  reapStaleStreams();
+  return state.active.size;
 }
 
 /**

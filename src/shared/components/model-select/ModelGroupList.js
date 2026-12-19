@@ -72,9 +72,12 @@ export default function ModelGroupList({
 
     const renderModelCard = (model) => {
       const baseLevels = model.isPlaceholder ? [] : getThinkingLevels(providerId, model.id);
+      const liveLevels = !model.isPlaceholder && (!baseLevels || baseLevels.length === 0) && Array.isArray(model.thinkingLevels)
+        ? model.thinkingLevels
+        : [];
       const mergedLevels = model.isPlaceholder
         ? []
-        : sortThinkingLevels([...(baseLevels || []), ...(model.variantLevels || [])]);
+        : sortThinkingLevels([...(baseLevels || []), ...liveLevels, ...(model.variantLevels || [])]);
       const baseLevelSet = new Set((baseLevels || []).map((l) => String(l).toLowerCase()));
 
       const selectedLevel = resolveSelectedLevel(model, selectedModel);
@@ -213,7 +216,14 @@ export default function ModelGroupList({
             </span>
             {!model.isPlaceholder && (
               <div className="shrink-0 flex items-center">
-                <CapacityBadges caps={getCaps(model.value)} size="xs" />
+                <CapacityBadges
+                  caps={
+                    model.capabilities
+                      ? { ...(getCaps(model.value) || {}), ...model.capabilities }
+                      : getCaps(model.value)
+                  }
+                  size="xs"
+                />
               </div>
             )}
           </div>

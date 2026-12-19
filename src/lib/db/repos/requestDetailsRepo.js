@@ -222,6 +222,7 @@ export async function saveRequestDetail(detail) {
       flushTimer = null;
       flushToDatabase().catch(() => {});
     }, config.flushIntervalMs);
+    if (typeof flushTimer.unref === "function") flushTimer.unref();
   }
 }
 

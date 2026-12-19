@@ -7,6 +7,7 @@ class Http2SessionPool {
   constructor() {
     this.sessions = new Map(); // host -> entry
     this.pingIntervalMs = 30000;
+    this.connectTimeoutMs = 10000;
   }
 
   async getSession(targetHost, targetIP) {
@@ -38,10 +39,19 @@ class Http2SessionPool {
       client: null,
       targetIP,
       connectingPromise,
+      rejectConnecting: rejectSession,
+      connectTimer: null,
       lastUsed: Date.now(),
       pingTimer: null,
     };
     this.sessions.set(targetHost, entry);
+
+    const clearConnectTimer = () => {
+      if (entry.connectTimer) {
+        clearTimeout(entry.connectTimer);
+        entry.connectTimer = null;
+      }
+    };
 
     try {
       const client = http2.connect(`https://${targetHost}`, {
@@ -53,8 +63,10 @@ class Http2SessionPool {
           rejectUnauthorized: REJECT_UNAUTHORIZED,
         }),
       });
+      entry.client = client;
 
-      const cleanup = () => {
+      const detachFromPool = () => {
+        clearConnectTimer();
         if (entry.pingTimer) {
           clearInterval(entry.pingTimer);
           entry.pingTimer = null;
@@ -62,12 +74,28 @@ class Http2SessionPool {
         if (this.sessions.get(targetHost) === entry) {
           this.sessions.delete(targetHost);
         }
+      };
+
+      const cleanup = () => {
+        detachFromPool();
         try { if (!client.destroyed) client.destroy(); } catch {}
       };
 
+      entry.connectTimer = setTimeout(() => {
+        if (!entry.connectingPromise) return;
+        const timeoutErr = new Error(`HTTP/2 connect timeout (${targetHost})`);
+        entry.connectingPromise = null;
+        entry.rejectConnecting = null;
+        cleanup();
+        rejectSession(timeoutErr);
+      }, this.connectTimeoutMs);
+      if (entry.connectTimer.unref) entry.connectTimer.unref();
+
       client.once("connect", () => {
+        clearConnectTimer();
         entry.client = client;
         entry.connectingPromise = null;
+        entry.rejectConnecting = null;
         log(`🔗 [mitm] HTTP/2 session pooled for ${targetHost}`);
 
         entry.pingTimer = setInterval(() => {
@@ -103,19 +131,43 @@ class Http2SessionPool {
 
       client.once("error", (e) => {
         err(`[mitm] HTTP/2 session error (${targetHost}): ${e.message}`);
+        const pendingReject = entry.connectingPromise ? entry.rejectConnecting : null;
+        entry.connectingPromise = null;
+        entry.rejectConnecting = null;
         cleanup();
-        if (entry.connectingPromise) rejectSession(e);
+        if (pendingReject) pendingReject(e);
       });
 
       client.once("goaway", () => {
-        log(`[mitm] HTTP/2 session received GOAWAY (${targetHost})`);
-        cleanup();
+        log(`[mitm] HTTP/2 session received GOAWAY (${targetHost}) — draining in-flight streams`);
+        const pendingReject = entry.connectingPromise ? entry.rejectConnecting : null;
+        entry.connectingPromise = null;
+        entry.rejectConnecting = null;
+        detachFromPool();
+        if (pendingReject) pendingReject(new Error(`HTTP/2 session received GOAWAY (${targetHost})`));
+        // Gracefully close so in-flight streams complete; new callers open a fresh session.
+        try {
+          if (!client.closed && !client.destroyed) {
+            client.close();
+            const drainGuard = setTimeout(() => {
+              try { if (!client.destroyed) client.destroy(); } catch {}
+            }, 15000);
+            if (drainGuard.unref) drainGuard.unref();
+          }
+        } catch {}
       });
 
       client.once("close", () => {
+        const pendingReject = entry.connectingPromise ? entry.rejectConnecting : null;
+        entry.connectingPromise = null;
+        entry.rejectConnecting = null;
         cleanup();
+        if (pendingReject) pendingReject(new Error(`HTTP/2 session closed before connect (${targetHost})`));
       });
     } catch (e) {
+      clearConnectTimer();
+      entry.connectingPromise = null;
+      entry.rejectConnecting = null;
       this.sessions.delete(targetHost);
       rejectSession(e);
     }
@@ -126,9 +178,14 @@ class Http2SessionPool {
   evict(targetHost) {
     const entry = this.sessions.get(targetHost);
     if (entry) {
+      if (entry.connectTimer) clearTimeout(entry.connectTimer);
       if (entry.pingTimer) clearInterval(entry.pingTimer);
-      try { if (entry.client && !entry.client.destroyed) entry.client.destroy(); } catch {}
+      const pendingReject = entry.connectingPromise ? entry.rejectConnecting : null;
+      entry.connectingPromise = null;
+      entry.rejectConnecting = null;
       this.sessions.delete(targetHost);
+      try { if (entry.client && !entry.client.destroyed) entry.client.destroy(); } catch {}
+      if (pendingReject) pendingReject(new Error(`HTTP/2 session evicted (${targetHost})`));
     }
   }
 

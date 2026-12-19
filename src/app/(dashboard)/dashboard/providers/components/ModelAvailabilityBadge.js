@@ -18,21 +18,46 @@ const STATUS_CONFIG = {
   unknown: { icon: "help", color: "#6b7280", label: "Unknown" },
 };
 
+const AVAILABILITY_CACHE_TTL_MS = 15000;
+let sharedAvailabilityData = null;
+let sharedAvailabilityAt = 0;
+let sharedAvailabilityInFlight = null;
+
+async function fetchSharedAvailability(force = false) {
+  const now = Date.now();
+  if (!force && sharedAvailabilityData && (now - sharedAvailabilityAt) < AVAILABILITY_CACHE_TTL_MS) {
+    return sharedAvailabilityData;
+  }
+  if (!force && sharedAvailabilityInFlight) {
+    return sharedAvailabilityInFlight;
+  }
+  const req = fetch("/api/models/availability")
+    .then(async (res) => {
+      if (!res.ok) return sharedAvailabilityData;
+      const json = await res.json();
+      sharedAvailabilityData = json;
+      sharedAvailabilityAt = Date.now();
+      return json;
+    })
+    .finally(() => {
+      if (sharedAvailabilityInFlight === req) sharedAvailabilityInFlight = null;
+    });
+  sharedAvailabilityInFlight = req;
+  return req;
+}
+
 export default function ModelAvailabilityBadge() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(sharedAvailabilityData);
+  const [loading, setLoading] = useState(!sharedAvailabilityData);
   const [expanded, setExpanded] = useState(false);
   const [clearing, setClearing] = useState(null);
   const ref = useRef(null);
   const notify = useNotificationStore();
 
-  const fetchStatus = useCallback(async () => {
+  const fetchStatus = useCallback(async (force = false) => {
     try {
-      const res = await fetch("/api/models/availability");
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
-      }
+      const json = await fetchSharedAvailability(force);
+      if (json) setData(json);
     } catch {
       // silent fail — will retry
     } finally {
@@ -42,13 +67,25 @@ export default function ModelAvailabilityBadge() {
 
   useEffect(() => {
     let active = true;
-    (async () => {
-      await fetchStatus();
-    })();
-    const interval = setInterval(fetchStatus, 30000);
+    const run = (force = false) => {
+      if (!active) return;
+      if (typeof document !== "undefined" && document.hidden && !force) return;
+      fetchStatus(force);
+    };
+    run(false);
+    const interval = setInterval(() => run(false), 30000);
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden) run(false);
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     return () => {
       active = false;
       clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
     };
   }, [fetchStatus]);
 
@@ -71,7 +108,7 @@ export default function ModelAvailabilityBadge() {
       });
       if (res.ok) {
         notify.success(`Cooldown cleared for ${model}`);
-        await fetchStatus();
+        await fetchStatus(true);
       } else {
         notify.error("Failed to clear cooldown");
       }

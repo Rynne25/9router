@@ -7,7 +7,7 @@ import { gitDiff } from "./filters/gitDiff.js";
 import { gitStatus } from "./filters/gitStatus.js";
 import { gitLog } from "./filters/gitLog.js";
 import { buildOutput } from "./filters/buildOutput.js";
-import { grep } from "./filters/grep.js";
+import { grep, parseGrepLine } from "./filters/grep.js";
 import { find } from "./filters/find.js";
 import { dedupLog } from "./filters/dedupLog.js";
 import { ls } from "./filters/ls.js";
@@ -122,13 +122,7 @@ export function autoDetectFilter(text) {
 }
 
 function isGrepLine(line) {
-  // Rust: splitn(3, ':') → parts.len()==3 && parts[1].parse::<usize>().is_ok()
-  const first = line.indexOf(":");
-  if (first === -1) return false;
-  const second = line.indexOf(":", first + 1);
-  if (second === -1) return false;
-  const lineno = line.slice(first + 1, second);
-  return /^\d+$/.test(lineno);
+  return parseGrepLine(line) !== null;
 }
 
 function isPathLike(line) {

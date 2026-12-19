@@ -6,7 +6,6 @@ import crypto from "node:crypto";
 import { DATA_DIR } from "@/lib/dataDir";
 import { getSettings } from "@/lib/localDb";
 
-const DEFAULT_PASSWORD = "123456";
 const SESSION_MAX_AGE_SEC = 24 * 60 * 60;
 
 function loadJwtSecret() {
@@ -79,6 +78,9 @@ export async function verifyDashboardPassword(password) {
   const settings = await getSettings();
   const storedHash = settings?.password;
   if (storedHash) return bcrypt.compare(password, storedHash);
-  const initialPassword = process.env.INITIAL_PASSWORD || DEFAULT_PASSWORD;
-  return password === initialPassword;
+  const initialPassword = process.env.INITIAL_PASSWORD;
+  if (typeof initialPassword !== "string" || !initialPassword) return false;
+  const providedDigest = crypto.createHash("sha256").update(password).digest();
+  const expectedDigest = crypto.createHash("sha256").update(initialPassword).digest();
+  return crypto.timingSafeEqual(providedDigest, expectedDigest);
 }

@@ -4,9 +4,12 @@ import { getSettings, updateSettings } from "@/lib/db/repos/settingsRepo.js";
 import { getOrCreateSyncToken, executePullSync } from "./syncService.js";
 import { getConsistentMachineId, isMasterReceiverMachine } from "@/shared/utils/machineId";
 
-let _discoveryInterval = null;
-let _cachedPeers = [];
-let _isScanning = false;
+const discoveryState = (globalThis.__9routerPeerDiscoveryState ??= {
+  interval: null,
+  bootTimer: null,
+  cachedPeers: [],
+  isScanning: false,
+});
 
 /**
  * Check if an IP address belongs to a private / local network.
@@ -123,8 +126,8 @@ async function probePeer(ip, port = 20128, timeoutMs = 1200) {
  * Discover all other 9Router instances currently active on the local network.
  */
 export async function discoverLanPeers(port = 20128) {
-  if (_isScanning) return _cachedPeers;
-  _isScanning = true;
+  if (discoveryState.isScanning) return discoveryState.cachedPeers;
+  discoveryState.isScanning = true;
 
   try {
     const ownIps = new Set([...getLocalInterfaceIps(), "127.0.0.1", "localhost"]);
@@ -162,13 +165,13 @@ export async function discoverLanPeers(port = 20128) {
       }
     }
 
-    _cachedPeers = peers;
+    discoveryState.cachedPeers = peers;
     return peers;
   } catch (err) {
     console.error("[PeerDiscovery] Scan failed:", err.message);
-    return _cachedPeers;
+    return discoveryState.cachedPeers;
   } finally {
-    _isScanning = false;
+    discoveryState.isScanning = false;
   }
 }
 
@@ -235,10 +238,7 @@ export async function autoSyncFromDiscoveredPeers() {
  * Start the autonomous LAN discovery daemon worker.
  */
 export async function startLanDiscoveryWorker() {
-  if (_discoveryInterval) {
-    clearInterval(_discoveryInterval);
-    _discoveryInterval = null;
-  }
+  stopLanDiscoveryWorker();
 
   const isReceiver = await isMasterReceiverMachine();
   if (!isReceiver) {
@@ -246,25 +246,32 @@ export async function startLanDiscoveryWorker() {
   }
 
   // Run initial discovery 3 seconds after boot
-  setTimeout(() => {
+  discoveryState.bootTimer = setTimeout(() => {
+    discoveryState.bootTimer = null;
     autoSyncFromDiscoveredPeers().catch(() => {});
   }, 3000);
+  discoveryState.bootTimer?.unref?.();
 
   // Periodically check every 60 seconds
-  _discoveryInterval = setInterval(() => {
+  discoveryState.interval = setInterval(() => {
     autoSyncFromDiscoveredPeers().catch(() => {});
   }, 60 * 1000);
+  discoveryState.interval?.unref?.();
 
   console.log("[PeerDiscovery] Autonomous LAN Discovery & Sync worker started (every 60s)");
 }
 
 export function stopLanDiscoveryWorker() {
-  if (_discoveryInterval) {
-    clearInterval(_discoveryInterval);
-    _discoveryInterval = null;
+  if (discoveryState.bootTimer) {
+    clearTimeout(discoveryState.bootTimer);
+    discoveryState.bootTimer = null;
+  }
+  if (discoveryState.interval) {
+    clearInterval(discoveryState.interval);
+    discoveryState.interval = null;
   }
 }
 
 export function getCachedDiscoveredPeers() {
-  return _cachedPeers;
+  return discoveryState.cachedPeers;
 }

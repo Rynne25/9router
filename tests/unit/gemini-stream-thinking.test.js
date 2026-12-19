@@ -99,7 +99,7 @@ describe("Gemini stream thinking & error handling in v1beta", () => {
     expect(text).toContain('RESOURCE_EXHAUSTED');
   });
 
-  it("provides fallback content chunk when model only emitted thought parts to prevent empty-output crash", async () => {
+  it("emits a retriable SSE error frame instead of fake ellipsis when model only emitted thought parts", async () => {
     mocks.handleChat.mockResolvedValueOnce(
       createSSEStreamResponse([
         `data: {"choices":[{"delta":{"reasoning_content":"Thinking deeply about this..."},"finish_reason":null}]}\n\n`,
@@ -114,8 +114,10 @@ describe("Gemini stream thinking & error handling in v1beta", () => {
     // Must contain the reasoning text as thought: true
     expect(text).toContain('"thought":true');
     expect(text).toContain('Thinking deeply about this...');
-    // And must have a non-empty non-whitespace text fallback chunk so Antigravity doesn't error with 'both cannot be empty'
-    expect(text).toContain('{"text":"..."}');
+    // Must emit a retriable SSE error frame rather than fabricating fake "..." STOP text
+    expect(text).not.toContain('{"text":"..."}');
+    expect(text).toContain('"status":"UNAVAILABLE"');
+    expect(text).toContain('Upstream stream ended without output text or tool calls');
   });
 
   it("emits early zero-width thought frame after 150ms when upstream TTFT is slow", async () => {

@@ -10,30 +10,40 @@ export async function createBunSqliteAdapter(filePath) {
   const db = new Database(filePath, { create: true });
   db.exec(PRAGMA_SQL);
 
+  const MAX_STMT_CACHE = 256;
   const stmtCache = new Map();
   function prepare(sql) {
     let stmt = stmtCache.get(sql);
-    if (!stmt) {
-      stmt = db.prepare(sql);
+    if (stmt) {
+      stmtCache.delete(sql);
       stmtCache.set(sql, stmt);
+      return stmt;
     }
+    stmt = db.prepare(sql);
+    if (stmtCache.size >= MAX_STMT_CACHE) {
+      const oldestKey = stmtCache.keys().next().value;
+      if (oldestKey !== undefined) stmtCache.delete(oldestKey);
+    }
+    stmtCache.set(sql, stmt);
     return stmt;
   }
 
   const checkpointTimer = setInterval(() => {
-    try { db.exec("PRAGMA wal_checkpoint(TRUNCATE)"); } catch {}
+    try { db.exec("PRAGMA wal_checkpoint(PASSIVE)"); } catch {}
   }, CHECKPOINT_INTERVAL_MS);
   if (typeof checkpointTimer.unref === "function") checkpointTimer.unref();
 
+  let closed = false;
   function gracefulClose() {
+    if (closed) return;
+    closed = true;
+    clearInterval(checkpointTimer);
     try { db.exec("PRAGMA wal_checkpoint(TRUNCATE)"); } catch {}
     try { stmtCache.clear(); } catch {}
     try { db.close(); } catch {}
   }
-  const onShutdown = () => gracefulClose();
-  process.once("beforeExit", onShutdown);
-  process.once("SIGINT", () => { onShutdown(); process.exit(0); });
-  process.once("SIGTERM", () => { onShutdown(); process.exit(0); });
+  process.once("beforeExit", gracefulClose);
+  process.once("exit", gracefulClose);
 
   return {
     driver: "bun:sqlite",

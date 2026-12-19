@@ -2,14 +2,65 @@
 // Spawns `npm i -g <pkg>@latest`, exposes progress via tiny HTTP server.
 // Survives after parent Next server exits (detached + unref by spawner).
 
-const { spawn, execSync } = require("child_process");
+const { spawn, execFileSync } = require("child_process");
 const http = require("http");
 const net = require("net");
 const path = require("path");
 const fs = require("fs");
 const os = require("os");
 
-const packageName = process.env.UPDATER_PKG_NAME || "9router";
+const TRUSTED_RELEASE_TARBALL_RE = /^https:\/\/github\.com\/Rynne25\/9router\/releases\/(latest\/download|download\/v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)\/(9router(?:-[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)?|9router-patch)\.tgz$/;
+const TRUSTED_NPM_SPEC_RE = /^9router(?:@[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)?$/;
+const ALLOWED_DOWNLOAD_HOSTS = new Set([
+  "github.com",
+  "objects.githubusercontent.com",
+  "release-assets.githubusercontent.com",
+  "github-releases.githubusercontent.com",
+]);
+
+function assertTrustedPackageTarget(target) {
+  const trimmed = typeof target === "string" ? target.trim() : "";
+  if (!TRUSTED_RELEASE_TARBALL_RE.test(trimmed) && !TRUSTED_NPM_SPEC_RE.test(trimmed)) {
+    throw new Error(`Untrusted update target rejected: ${trimmed.slice(0, 120)}`);
+  }
+  return trimmed;
+}
+
+function assertSafeArchiveEntries(tarFile) {
+  const listing = execFileSync("tar", ["-tzf", tarFile], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 20000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  for (const rawLine of listing.split(/\r?\n/)) {
+    const entry = rawLine.trim();
+    if (!entry) continue;
+    if (
+      entry.startsWith("/") ||
+      entry.startsWith("\\") ||
+      /^[A-Za-z]:/.test(entry) ||
+      /(^|[\\/])\.\.([\\/]|$)/.test(entry)
+    ) {
+      throw new Error(`Unsafe archive entry rejected (path traversal): ${entry}`);
+    }
+  }
+}
+
+async function fetchTrustedTarball(url) {
+  assertTrustedPackageTarget(url);
+  const res = await fetch(url, { redirect: "follow" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (res.url) {
+    const finalHost = new URL(res.url).hostname.toLowerCase();
+    if (!ALLOWED_DOWNLOAD_HOSTS.has(finalHost)) {
+      throw new Error(`Unexpected redirect host rejected: ${finalHost}`);
+    }
+  }
+  return Buffer.from(await res.arrayBuffer());
+}
+
+const packageName = assertTrustedPackageTarget(process.env.UPDATER_PKG_NAME || "9router");
 const port = parseInt(process.env.UPDATER_PORT || "20129", 10);
 const tailLines = parseInt(process.env.UPDATER_TAIL_LINES || "8", 10);
 const maxRetries = parseInt(process.env.UPDATER_RETRIES || "3", 10);
@@ -107,7 +158,7 @@ function killPidForce(pid) {
   if (!pid || pid === process.pid) return;
   try {
     if (process.platform === "win32") {
-      execSync(`taskkill /F /PID ${pid}`, { stdio: "ignore", windowsHide: true, timeout: 3000 });
+      execFileSync("taskkill", ["/F", "/PID", String(Number(pid))], { stdio: "ignore", windowsHide: true, timeout: 3000 });
     } else {
       process.kill(pid, "SIGKILL");
     }
@@ -131,7 +182,7 @@ function killLingeringProcesses() {
   if (process.platform === "win32") {
     try {
       const psCmd = "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | Where-Object { ($_.CommandLine -like '*9router*') -and ($_.CommandLine -notlike '*updater.js*') -and ($_.CommandLine -notlike '*runtime\\mitm*') } | Select-Object -ExpandProperty ProcessId";
-      const out = execSync(`powershell -NonInteractive -NoProfile -WindowStyle Hidden -Command "${psCmd}"`, {
+      const out = execFileSync("powershell", ["-NonInteractive", "-NoProfile", "-WindowStyle", "Hidden", "-Command", psCmd], {
         encoding: "utf8",
         windowsHide: true,
         timeout: 4000,
@@ -206,7 +257,7 @@ function resolveGlobalPkgDir() {
   try {
     const isWin = process.platform === "win32";
     const npmCmd = isWin ? "npm.cmd" : "npm";
-    const root = execSync(`${npmCmd} root -g`, { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
+    const root = execFileSync(npmCmd, ["root", "-g"], { encoding: "utf8", windowsHide: true, timeout: 5000, shell: isWin }).trim();
     if (!root) return null;
     const pkgDir = path.join(root, "9router");
     if (fs.existsSync(path.join(pkgDir, "node_modules")) && fs.existsSync(path.join(pkgDir, "cli.js"))) {
@@ -239,12 +290,11 @@ async function tryDeltaPatchUpdate(tarballUrl, pkgDir) {
   const tmpFile = path.join(os.tmpdir(), `9router-patch-${Date.now()}.tgz`);
   try {
     pushLog(`[updater] checking delta patch: ${patchUrl}`);
-    const res = await fetch(patchUrl, { redirect: "follow" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = await fetchTrustedTarball(patchUrl);
     fs.writeFileSync(tmpFile, buf);
+    assertSafeArchiveEntries(tmpFile);
 
-    const newDepsHash = execSync(`tar -xOzf "${tmpFile}" package/app/.fast-build-deps.sha256`, {
+    const newDepsHash = execFileSync("tar", ["-xOzf", tmpFile, "package/app/.fast-build-deps.sha256"], {
       encoding: "utf8",
       windowsHide: true,
       timeout: 15000,
@@ -257,13 +307,13 @@ async function tryDeltaPatchUpdate(tarballUrl, pkgDir) {
 
     pushLog(`[updater] delta patch extracting (${(buf.length / 1048576).toFixed(1)} MB) via tar...`);
     cleanStaleNextBuild(pkgDir);
-    execSync(`tar -xzf "${tmpFile}" -C "${pkgDir}" --strip-components=1`, {
+    execFileSync("tar", ["-xzf", tmpFile, "-C", pkgDir, "--strip-components=1"], {
       windowsHide: true,
       timeout: 60000,
     });
     const postInstall = path.join(pkgDir, "hooks", "postinstall.js");
     if (fs.existsSync(postInstall)) {
-      execSync(`node "${postInstall}"`, { cwd: pkgDir, windowsHide: true, timeout: 30000 });
+      execFileSync(process.execPath, [postInstall], { cwd: pkgDir, windowsHide: true, timeout: 30000 });
     }
     return true;
   } catch (e) {
@@ -278,19 +328,18 @@ async function tryFastTarballUpdate(tarballUrl, pkgDir) {
   const tmpFile = path.join(os.tmpdir(), `9router-update-${Date.now()}.tgz`);
   try {
     pushLog(`[updater] fast-path downloading ${tarballUrl}`);
-    const res = await fetch(tarballUrl, { redirect: "follow" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+    const buf = await fetchTrustedTarball(tarballUrl);
     fs.writeFileSync(tmpFile, buf);
+    assertSafeArchiveEntries(tmpFile);
     pushLog(`[updater] fast-path extracting (${(buf.length / 1048576).toFixed(1)} MB) via tar...`);
     cleanStaleNextBuild(pkgDir);
-    execSync(`tar -xzf "${tmpFile}" -C "${pkgDir}" --strip-components=1`, {
+    execFileSync("tar", ["-xzf", tmpFile, "-C", pkgDir, "--strip-components=1"], {
       windowsHide: true,
       timeout: 60000,
     });
     const postInstall = path.join(pkgDir, "hooks", "postinstall.js");
     if (fs.existsSync(postInstall)) {
-      execSync(`node "${postInstall}"`, { cwd: pkgDir, windowsHide: true, timeout: 30000 });
+      execFileSync(process.execPath, [postInstall], { cwd: pkgDir, windowsHide: true, timeout: 30000 });
     }
     return true;
   } catch (e) {

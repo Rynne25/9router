@@ -3,6 +3,7 @@ import net from "net";
 import path from "path";
 import { execFileSync, spawn } from "child_process";
 import { DATA_DIR } from "@/lib/dataDir.js";
+import { rotateLogIfNeeded, readTailLines } from "@/lib/logFileUtils.js";
 import { findHeadroomBinary, findPython310, HEADROOM_COMPRESSION_EXTRAS, EXTRA_MARKERS, getInstalledHeadroomExtras, invalidateHeadroomEnvCache, probeProxyRunning, EXTENDED_PATH } from "./detect.js";
 
 const HEADROOM_DIR = path.join(DATA_DIR, "headroom");
@@ -188,6 +189,7 @@ async function startProxy({ url, port = DEFAULT_PORT, ...options }, command) {
   }
 
   ensureDir();
+  rotateLogIfNeeded(LOG_FILE);
   // spawn stdio requires fd numbers, not WriteStream objects.
   const outFd = fs.openSync(LOG_FILE, "a");
 
@@ -306,12 +308,7 @@ export async function restartHeadroomProxy(opts = {}) {
 }
 
 export function getHeadroomLogTail(maxLines = 200) {
-  try {
-    if (!fs.existsSync(LOG_FILE)) return "";
-    const content = fs.readFileSync(LOG_FILE, "utf8");
-    const lines = content.split(/\r?\n/).filter(Boolean);
-    return lines.slice(-maxLines).join("\n");
-  } catch { return ""; }
+  return readTailLines(LOG_FILE, maxLines, 65536, { filterEmpty: true });
 }
 
 // Install (or upgrade) headroom-ai with the requested compression extras.
@@ -410,9 +407,5 @@ export async function uninstallHeadroomExtras(extras = []) {
 
 // Read the tail of the install/uninstall log for live progress in the UI.
 export function getInstallLogTail(maxLines = 15) {
-  try {
-    if (!fs.existsSync(INSTALL_LOG_FILE)) return "";
-    const lines = fs.readFileSync(INSTALL_LOG_FILE, "utf8").split(/\r?\n/).filter(Boolean);
-    return lines.slice(-maxLines).join("\n");
-  } catch { return ""; }
+  return readTailLines(INSTALL_LOG_FILE, maxLines, 65536, { filterEmpty: true });
 }

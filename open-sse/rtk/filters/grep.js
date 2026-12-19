@@ -2,24 +2,43 @@
 // Input format: "file:lineno:content" — splitn(3, ':') in Rust
 import { GREP_PER_FILE_MAX } from "../constants.js";
 
+const ISO_OR_CLOCK_PREFIX_RE = /(?:^|[\s"'{(\[])(?:\d{4}-\d{2}-\d{2}[T ]\d{2}|\d{1,2})$/;
+
+export function parseGrepLine(line) {
+  if (typeof line !== "string" || line.length === 0) return null;
+  // Support optional Windows drive prefix like "C:\dir\file.js:12:text"
+  const scanFrom = /^[A-Za-z]:[\\/]/.test(line) ? 2 : 0;
+  const first = line.indexOf(":", scanFrom);
+  if (first <= 0) return null;
+  const second = line.indexOf(":", first + 1);
+  if (second === -1) return null;
+
+  const file = line.slice(0, first);
+  const lineNumStr = line.slice(first + 1, second);
+  const content = line.slice(second + 1);
+
+  // Reject non-positive or zero-padded clock minutes/seconds (e.g. 12:08:59 -> "08")
+  if (!/^[1-9]\d*$/.test(lineNumStr)) return null;
+  if (file.length > 260) return null;
+  if (/^https?$/i.test(file)) return null;
+  if (/[\s"'`{}[\](),;<>]/.test(file)) return null;
+  if (ISO_OR_CLOCK_PREFIX_RE.test(file)) return null;
+  if (/^\d+$/.test(file)) return null;
+  if (!(/[./\\]/.test(file) || /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(file))) return null;
+
+  return { file, lineNumStr, content };
+}
+
 export function grep(input) {
   const byFile = new Map();
   let total = 0;
 
   for (const line of input.split("\n")) {
-    // splitn(3, ':') — only split on first 2 colons
-    const first = line.indexOf(":");
-    if (first === -1) continue;
-    const second = line.indexOf(":", first + 1);
-    if (second === -1) continue;
-    const file = line.slice(0, first);
-    const lineNumStr = line.slice(first + 1, second);
-    const content = line.slice(second + 1);
-    // Rust: parts[1].parse::<usize>().is_ok()
-    if (!/^\d+$/.test(lineNumStr)) continue;
+    const parsed = parseGrepLine(line);
+    if (!parsed) continue;
     total++;
-    if (!byFile.has(file)) byFile.set(file, []);
-    byFile.get(file).push([lineNumStr, content]);
+    if (!byFile.has(parsed.file)) byFile.set(parsed.file, []);
+    byFile.get(parsed.file).push([parsed.lineNumStr, parsed.content]);
   }
 
   if (total === 0) return input;

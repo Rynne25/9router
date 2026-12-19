@@ -225,8 +225,23 @@ export default function AIStudio2ApiHangar({
 
   useEffect(() => {
     fetchAIStudioData();
-    const interval = setInterval(fetchAIStudioData, serviceInfo?.installing ? 900 : 10000);
-    return () => clearInterval(interval);
+    const isInstalling = Boolean(serviceInfo?.installing);
+    const interval = setInterval(() => {
+      if (!isInstalling && typeof document !== "undefined" && document.hidden) return;
+      fetchAIStudioData();
+    }, isInstalling ? 900 : 10000);
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden) fetchAIStudioData();
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
+    };
   }, [fetchAIStudioData, serviceInfo?.installing]);
 
   const handleServiceAction = async (action, extraBody = {}) => {

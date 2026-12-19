@@ -141,32 +141,86 @@ function sanitizeTrailers(trailers) {
   return out;
 }
 
+const MAX_BODY_BYTES = 64 * 1024 * 1024;
+const MAX_DECOMPRESS_BYTES = 64 * 1024 * 1024;
+
 function isBinaryBuffer(buffer) {
   if (!buffer || buffer.length === 0) return false;
-  const len = Math.min(100, buffer.length);
+  const len = Math.min(256, buffer.length);
   let nonPrintable = 0;
   for (let i = 0; i < len; i++) {
     const byte = buffer[i];
-    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0A && byte !== 0x0D) {
+    // Only count ASCII control characters (and DEL 0x7F); allow UTF-8 multibyte bytes (>= 0x80)
+    if ((byte < 0x20 && byte !== 0x09 && byte !== 0x0A && byte !== 0x0D) || byte === 0x7F) {
       nonPrintable++;
     }
-    if (byte > 0x7E) nonPrintable++;
   }
   return (nonPrintable / len) > 0.3;
 }
 
-function collectBodyRaw(req) {
+function collectBodyRaw(req, maxBytes = MAX_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", chunk => chunks.push(chunk));
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
+    let totalBytes = 0;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+    req.on("data", (chunk) => {
+      if (settled) return;
+      totalBytes += chunk.length;
+      if (totalBytes > maxBytes) {
+        const limitErr = Object.assign(
+          new Error(`Request body exceeds ${Math.round(maxBytes / (1024 * 1024))}MB limit`),
+          { statusCode: 413 }
+        );
+        try { req.pause(); } catch {}
+        fail(limitErr);
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks));
+    });
+    req.on("error", fail);
   });
 }
 
 const MAX_RECENT_REQUESTS = 20;
 const recentRequests = [];
+const PLACEHOLDER_MAP_FILE = path.join(MITM_DIR, "placeholder-map.json");
 const antigravityPlaceholderMap = new Map();
+
+function hydratePlaceholderMap() {
+  try {
+    if (!fs.existsSync(PLACEHOLDER_MAP_FILE)) return;
+    const raw = fs.readFileSync(PLACEHOLDER_MAP_FILE, "utf8");
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      for (const [ph, id] of Object.entries(parsed)) {
+        if (typeof ph === "string" && typeof id === "string" && ph && id) {
+          antigravityPlaceholderMap.set(ph, id);
+        }
+      }
+    }
+  } catch { /* fail-open on corrupt cache */ }
+}
+
+function persistPlaceholderMap() {
+  try {
+    fs.mkdirSync(MITM_DIR, { recursive: true });
+    const tmpFile = `${PLACEHOLDER_MAP_FILE}.${process.pid}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(Object.fromEntries(antigravityPlaceholderMap)), "utf8");
+    fs.renameSync(tmpFile, PLACEHOLDER_MAP_FILE);
+  } catch { /* best effort */ }
+}
+
+hydratePlaceholderMap();
 
 function recordRecentRequest(entry) {
   recentRequests.unshift({
@@ -189,16 +243,16 @@ function decodeIncomingBody(buffer, contentEncoding) {
   }
   try {
     if (enc.includes("gzip") || (!enc && looksGzip)) {
-      return { buffer: zlib.gunzipSync(buffer), decoded: true, encoding: enc || "gzip" };
+      return { buffer: zlib.gunzipSync(buffer, { maxOutputLength: MAX_DECOMPRESS_BYTES }), decoded: true, encoding: enc || "gzip" };
     }
     if (enc.includes("br")) {
-      return { buffer: zlib.brotliDecompressSync(buffer), decoded: true, encoding: enc };
+      return { buffer: zlib.brotliDecompressSync(buffer, { maxOutputLength: MAX_DECOMPRESS_BYTES }), decoded: true, encoding: enc };
     }
     if (enc.includes("zstd") && typeof zlib.zstdDecompressSync === "function") {
-      return { buffer: zlib.zstdDecompressSync(buffer), decoded: true, encoding: enc };
+      return { buffer: zlib.zstdDecompressSync(buffer, { maxOutputLength: MAX_DECOMPRESS_BYTES }), decoded: true, encoding: enc };
     }
     if (enc.includes("deflate")) {
-      return { buffer: zlib.inflateSync(buffer), decoded: true, encoding: enc };
+      return { buffer: zlib.inflateSync(buffer, { maxOutputLength: MAX_DECOMPRESS_BYTES }), decoded: true, encoding: enc };
     }
   } catch (decodeErr) {
     err(`[mitm] Request decode (${enc || "gzip-sniff"}) failed: ${decodeErr.message}`);
@@ -695,9 +749,14 @@ async function interceptAntigravityCatalog(req, res, customModels, hiddenModels 
         const parsed = JSON.parse(plainBuf.toString("utf8"));
         const result = injectCustomModelsIntoCatalog(parsed, customModels, { hiddenModels });
         if (result.placeholderToModelId && typeof result.placeholderToModelId === "object") {
+          let mapChanged = false;
           for (const [ph, id] of Object.entries(result.placeholderToModelId)) {
-            antigravityPlaceholderMap.set(ph, id);
+            if (antigravityPlaceholderMap.get(ph) !== id) {
+              antigravityPlaceholderMap.set(ph, id);
+              mapChanged = true;
+            }
           }
+          if (mapChanged) persistPlaceholderMap();
         }
         if (result.modified) {
           responseBuf = Buffer.from(JSON.stringify(result.catalog), "utf8");
@@ -993,7 +1052,7 @@ function isValidLoopbackRouterBase(urlStr) {
   }
 }
 
-const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, async (req, res) => {
+const handleMitmRequest = async (req, res) => {
   try {
     if (!req.headers.host && req.headers[":authority"]) {
       req.headers.host = req.headers[":authority"];
@@ -1188,13 +1247,17 @@ const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, asy
     log(`intercepted tool=${tool} model=${mappedModel} originalModel=${model || "auto"} ${req.method} ${req.url}`);
     return handlers[tool].intercept(req, res, bodyBuffer, mappedModel, passthrough);
   } catch (e) {
+    const statusCode = Number(e?.statusCode) || 500;
     err(`Unhandled error: ${e.message}`);
-    if (!res.headersSent) res.writeHead(500, { "Content-Type": "application/json" });
+    if (!res.headersSent) res.writeHead(statusCode, { "Content-Type": "application/json" });
     if (!res.writableEnded && !res.destroyed) {
-      res.end(JSON.stringify({ error: { message: e.message, type: "mitm_error" } }));
+      res.end(JSON.stringify({ error: { message: e.message, type: statusCode === 413 ? "payload_too_large" : "mitm_error" } }));
     }
   }
-});
+};
+
+const server = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, handleMitmRequest);
+const serverV6 = http2.createSecureServer({ ...sslOptions, allowHTTP1: true }, handleMitmRequest);
 
 // Kill only processes LISTENING on LOCAL_PORT (not outbound connections)
 function killPort(port) {
@@ -1253,18 +1316,21 @@ function handleSocketOrTlsError(e, socket) {
 }
 
 const activeClientSessions = new Set();
-server.on("session", (session) => {
-  activeClientSessions.add(session);
-  session.once("close", () => activeClientSessions.delete(session));
-});
-
-server.on("clientError", handleSocketOrTlsError);
-server.on("tlsClientError", handleSocketOrTlsError);
-server.on("sessionError", (e) => {
-  const msg = String(e?.message || "");
-  if (e?.code === "ECONNRESET" || e?.code === "EPIPE") return;
-  err(`HTTP/2 session error: ${msg || e}`);
-});
+function attachServerListeners(srv) {
+  srv.on("session", (session) => {
+    activeClientSessions.add(session);
+    session.once("close", () => activeClientSessions.delete(session));
+  });
+  srv.on("clientError", handleSocketOrTlsError);
+  srv.on("tlsClientError", handleSocketOrTlsError);
+  srv.on("sessionError", (e) => {
+    const msg = String(e?.message || "");
+    if (e?.code === "ECONNRESET" || e?.code === "EPIPE") return;
+    err(`HTTP/2 session error: ${msg || e}`);
+  });
+}
+attachServerListeners(server);
+attachServerListeners(serverV6);
 
 process.on("uncaughtException", (e) => {
   err(`Uncaught exception (kept alive): ${e?.stack || e?.message || e}`);
@@ -1293,10 +1359,25 @@ routerMonitor = createRouterMonitor({
 });
 setRouterMonitor(routerMonitor);
 
-server.listen(LOCAL_PORT, () => {
-  log(`🚀 Server ready on :${LOCAL_PORT}`);
+server.listen(LOCAL_PORT, "127.0.0.1", () => {
+  log(`🚀 Server ready on 127.0.0.1:${LOCAL_PORT}`);
   routerMonitor.start();
 });
+
+serverV6.on("error", (e) => {
+  if (["EAFNOSUPPORT", "EADDRNOTAVAIL", "EADDRINUSE", "EACCES", "ENETUNREACH"].includes(e?.code)) {
+    log(`ℹ️ IPv6 loopback [::1]:${LOCAL_PORT} skipped (${e.code})`);
+    return;
+  }
+  err(`IPv6 loopback error: ${e.message}`);
+});
+try {
+  serverV6.listen({ port: LOCAL_PORT, host: "::1", ipv6Only: true }, () => {
+    log(`🚀 IPv6 loopback ready on [::1]:${LOCAL_PORT}`);
+  });
+} catch (e) {
+  log(`ℹ️ IPv6 loopback [::1]:${LOCAL_PORT} skipped (${e.message})`);
+}
 
 server.on("error", (e) => {
   if (e.code === "EADDRINUSE") err(`Port ${LOCAL_PORT} already in use`);
@@ -1336,6 +1417,25 @@ shutdown = (reason = "signal", { drainPassthrough = false, keepHosts = false } =
     process.exit(0);
   };
 
+  const closeListeningServers = (cb) => {
+    let remaining = 2;
+    const done = () => {
+      remaining--;
+      if (remaining === 0 && typeof cb === "function") cb();
+    };
+    try {
+      server.close(done);
+    } catch {
+      done();
+    }
+    try {
+      if (serverV6.listening) serverV6.close(done);
+      else done();
+    } catch {
+      done();
+    }
+  };
+
   const beginShutdownDrain = () => {
     closeClientSessionsGracefully();
     if (drainPassthrough && activePassthroughCount > 0) {
@@ -1345,7 +1445,7 @@ shutdown = (reason = "signal", { drainPassthrough = false, keepHosts = false } =
         clearTimeout(drainCap);
         finalizeExit();
       };
-      server.close(() => {
+      closeListeningServers(() => {
         maybeFinishDrain();
       });
       return;
@@ -1353,7 +1453,7 @@ shutdown = (reason = "signal", { drainPassthrough = false, keepHosts = false } =
 
     try { h2Pool.closeAll(); } catch {}
     const forceExit = setTimeout(finalizeExit, 1500);
-    server.close(() => { clearTimeout(forceExit); finalizeExit(); });
+    closeListeningServers(() => { clearTimeout(forceExit); finalizeExit(); });
   };
 
   // Allow aborted pre-header handlers one short turn to enter passthrough() before checking activePassthroughCount.

@@ -14,7 +14,22 @@ import { timestampSlug, getAppVersion } from "./version.js";
 const KEEP_BACKUPS = 3;
 
 // Tables excluded from safety backups (large, non-critical, reproducible).
-const BACKUP_EXCLUDE_TABLES = ["requestDetails"];
+const BACKUP_EXCLUDE_TABLES = [
+  "requestDetails",
+  "usageHistory",
+  "errorEvents",
+  "watchdogReports",
+];
+
+export function hasBackupWithPrefix(prefix) {
+  try {
+    if (!fs.existsSync(BACKUPS_DIR)) return false;
+    return fs.readdirSync(BACKUPS_DIR, { withFileTypes: true })
+      .some((e) => e.isDirectory() && e.name.startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
 
 export function makeBackupDir(label) {
   ensureDirs();

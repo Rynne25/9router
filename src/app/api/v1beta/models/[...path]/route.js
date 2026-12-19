@@ -702,24 +702,19 @@ async function transformOpenAISSEToGeminiSSE(upstreamResponse, model) {
         }
       }
 
-      // 2. Critical guard against Antigravity error:
-      // "model output error: model output must contain either output text or tool calls, these cannot both be empty"
-      // If the stream emitted only thoughts (or empty output), we must provide a minimal non-empty text part.
+      // 2. Guard against silent empty / thought-only streams:
+      // Never fabricate a fake "..." STOP response (which tricks IDE agents into stopping).
+      // Emit a standard retriable Gemini SSE error frame instead.
       if (!hasEmittedContent && !hasEmittedToolCall) {
-        const fallbackChunk = {
-          candidates: [
-            {
-              content: {
-                role: "model",
-                parts: [{ text: "..." }],
-              },
-              finishReason: "STOP",
-              index: 0,
-            },
-          ],
+        const errorChunk = {
+          error: {
+            code: 502,
+            message: "Upstream stream ended without output text or tool calls",
+            status: "UNAVAILABLE",
+          },
         };
         try {
-          controller.enqueue(encoder.encode("data: " + JSON.stringify(fallbackChunk) + "\r\n\r\n"));
+          controller.enqueue(encoder.encode("data: " + JSON.stringify(errorChunk) + "\r\n\r\n"));
         } catch {}
       }
     },

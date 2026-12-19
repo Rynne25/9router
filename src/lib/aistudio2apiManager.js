@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { DATA_DIR } from "@/lib/dataDir.js";
 import { getSettings, updateSettings } from "@/lib/localDb";
 import { resolveInteractiveUserEnv, getChromiumBrowserCandidates } from "@/lib/chromeProfileScanner.js";
+import { rotateLogIfNeeded, readTailLines } from "@/lib/logFileUtils.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -1037,6 +1038,7 @@ export async function startAIStudio2Api({
     AISTUDIO_AUTH_STATES: authDir,
     AUTO_START: "true",
   };
+  rotateLogIfNeeded(LOG_FILE);
   const outFd = fs.openSync(LOG_FILE, "a");
   let child;
   try {
@@ -1341,12 +1343,5 @@ export async function getAIStudio2ApiManagerStatus(origin = DEFAULT_ORIGIN) {
 }
 
 export function readAIStudio2ApiLogs(lines = 80) {
-  try {
-    if (!fs.existsSync(LOG_FILE)) return "";
-    const content = fs.readFileSync(LOG_FILE, "utf8");
-    const arr = content.split(/\r?\n/);
-    return arr.slice(-Math.max(10, lines)).join("\n");
-  } catch {
-    return "";
-  }
+  return readTailLines(LOG_FILE, Math.max(10, lines));
 }

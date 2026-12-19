@@ -82,6 +82,11 @@ const PROTECTED_API_PATHS = [
 
 // Routes that spawn child processes or read host secrets — restrict to localhost.
 const LOCAL_ONLY_PATHS = [
+  "/api/shutdown",
+  "/api/version/shutdown",
+  "/api/version/update",
+  "/api/antigravity/plugins",
+  "/api/aistudio2api",
   "/api/cli-tools/cowork-settings",
   "/api/cli-tools/antigravity-mitm",
   "/api/mcp/",

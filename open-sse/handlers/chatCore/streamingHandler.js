@@ -178,7 +178,9 @@ export function buildOnStreamComplete({ provider, model, connectionId, apiKey, r
       ttftMs,
       streamMs,
     };
-    const safeContent = contentObj?.content || (isAborted ? `[Stream aborted: ${abortMeta?.error || "disconnected"}]` : "[Empty streaming response]");
+    const safeContent = contentObj?.content
+      || (contentObj?.hasToolCall ? "[Tool call response]" : null)
+      || (isAborted ? `[Stream aborted: ${abortMeta?.error || "disconnected"}]` : "[Empty streaming response]");
     const safeThinking = contentObj?.thinking || null;
     const status = isAborted ? "aborted" : "success";
 

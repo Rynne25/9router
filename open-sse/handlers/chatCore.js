@@ -503,9 +503,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     downgradeThinkingForCompact(translatedBody);
   }
 
-  // Epoch Compactor: fold stale tool outputs and prune old thought text on heavy sessions (> 120K tokens,
-  // or > 40K tokens during an Antigravity /compact continuation-summary call so bloated history doesn't 503/timeout).
-  const epochActive = saverActive && compactEnabled && (isAntigravityCompact || provider === "antigravity" || (translatedBody.messages?.length || 0) > 12);
+  // Epoch Compactor: fold stale tool outputs, prune old thought text (> 120K tokens,
+  // or > 40K during /compact), and prune old inline media (> 5.5 MiB or during /compact).
   const compactStats = preTranslateCompact || (saverActive && (compactEnabled || isAntigravityCompact)
     ? compactHybridContext(translatedBody, {
       enabled: true,
@@ -513,6 +512,8 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       epochThresholdTokens: isAntigravityCompact ? 40_000 : 120_000,
       thoughtPruneEnabled: true,
       staleFoldEnabled: true,
+      mediaCompactEnabled: true,
+      forceMediaCompact: isAntigravityCompact,
     })
     : null);
 
@@ -533,11 +534,12 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   const toonStats = preTranslateToon || compressToonInMessages(translatedBody, { enabled: tokenSaverEnabled && toonEnabled });
 
   // ToolDedup: collapse identical repeated tool results across turns & superseded file reads.
+  // Only mutate earlier file reads when an actual compaction epoch triggered (preserve prompt cache prefix).
   const dedupStats = preTranslateDedup || dedupeToolResultsInMessages(translatedBody, {
     enabled: tokenSaverEnabled && toolDedupEnabled,
     mode: toolDedupMode,
     fileDedupEnabled: compactEnabled || toolDedupEnabled,
-    epochActive: compactStats?.triggered || epochActive,
+    epochActive: Boolean(compactStats?.triggered),
   });
 
   // Headroom: optional external proxy compression with smart gate for heavy payloads
@@ -660,8 +662,28 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
         : Math.round(headroomBytesSaved / 4);
       const pxpipeTokensSaved = pxpipeSummary?.applied ? Math.max(0, pxpipeSummary.tokensSavedEst || 0) : 0;
 
-      let rawBodyBytesAfter = 0;
-      try { rawBodyBytesAfter = JSON.stringify(translatedBody)?.length || 0; } catch { rawBodyBytesAfter = 0; }
+      const estimateJsonBytesFast = (val, depth = 0) => {
+        if (val == null) return 4;
+        const t = typeof val;
+        if (t === "string") return val.length + 2;
+        if (t === "number") return 8;
+        if (t === "boolean") return 5;
+        if (depth > 12) return 32;
+        if (Array.isArray(val)) {
+          let sum = 2;
+          for (let i = 0; i < val.length; i++) sum += estimateJsonBytesFast(val[i], depth + 1) + 1;
+          return sum;
+        }
+        if (t === "object") {
+          let sum = 2;
+          for (const k of Object.keys(val)) sum += k.length + 4 + estimateJsonBytesFast(val[k], depth + 1);
+          return sum;
+        }
+        return 0;
+      };
+      const rawBodyBytesAfter =
+        headroomDiagnostics?.after?.bodyBytes ||
+        estimateJsonBytesFast(translatedBody);
       const bytesAfter = pxpipeSummary?.applied
         ? (pxpipeSummary.originalChars || rawBodyBytesAfter)
         : (headroomDiagnostics?.after?.bodyBytes || rawBodyBytesAfter);
@@ -712,9 +734,10 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
         compressMs,
         layers,
         compact: {
-          hits: (compactStats?.thoughtPruned || 0) + (compactStats?.foldedTurns || 0),
+          hits: (compactStats?.thoughtPruned || 0) + (compactStats?.foldedTurns || 0) + (compactStats?.prunedMedia || 0),
           thoughtPruned: compactStats?.thoughtPruned || 0,
           foldedTurns: compactStats?.foldedTurns || 0,
+          prunedMedia: compactStats?.prunedMedia || 0,
           tokensSaved: compactTokensSaved,
           bytesSaved: compactBytesSaved,
         },
@@ -974,7 +997,7 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
   // Provider returned error
   if (!providerResponse.ok) {
     trackPendingRequest(model, provider, connectionId, false, true);
-    const { statusCode, message, resetsAtMs } = await parseUpstreamError(providerResponse, executor);
+    const { statusCode, message, resetsAtMs, quotaMeta, upstreamStatus, reason, noQuotaMetadata } = await parseUpstreamError(providerResponse, executor);
     appendRequestLog({ model, provider, connectionId, status: `FAILED ${statusCode}` }).catch(() => { });
     saveRequestDetail(buildRequestDetail({
       provider, model, connectionId,
@@ -993,7 +1016,13 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
       log.errorLine(reqTag, "✗", `ERROR ${statusCode} · ${provider}/${model} · ${Date.now() - requestStartTime}ms${urlStr}\n    ${errMsg}`);
     }
     reqLogger.logError(new Error(message), finalBody || translatedBody);
-    return createErrorResult(statusCode, errMsg, resetsAtMs, upstreamResponseHeaders(providerResponse.headers, routerMeta));
+    return createErrorResult(
+      statusCode,
+      errMsg,
+      resetsAtMs,
+      upstreamResponseHeaders(providerResponse.headers, routerMeta),
+      { quotaMeta, upstreamStatus, reason, noQuotaMetadata }
+    );
   }
 
   const recordTokenSaverUsage = (usage) => {

@@ -1,4 +1,5 @@
 import { spawn, execSync } from "child_process";
+import crypto from "crypto";
 import path from "path";
 import fs from "fs";
 import os from "os";
@@ -45,17 +46,13 @@ function collectAppPids() {
 
   if (platform === "win32") {
     try {
-      const psCmd = `powershell -NonInteractive -WindowStyle Hidden -Command "Get-WmiObject Win32_Process -Filter 'Name=\\"node.exe\\"' | Select-Object ProcessId,CommandLine | ConvertTo-Csv -NoTypeInformation"`;
+      const psCmd = `powershell -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process -Filter 'Name=\\"node.exe\\"' | Select-Object ProcessId,CommandLine | ConvertTo-Csv -NoTypeInformation"`;
       const output = execSync(psCmd, { encoding: "utf8", windowsHide: true, timeout: KILL_TIMEOUT_MS });
       const lines = output.split("\n").slice(1).filter(l => l.trim());
       lines.forEach(line => {
         const lower = line.toLowerCase();
-        // Match anything running from 9router install dir or wrapper cli.js
-        const isAppProcess = lower.includes("9router") ||
-          lower.includes("next-server") ||
-          lower.includes("\\bin\\app\\") ||
-          lower.includes("/bin/app/") ||
-          lower.includes("cli.js");
+        // Match strictly 9router processes so unrelated Node/MCP servers are never terminated
+        const isAppProcess = lower.includes("9router");
         if (isAppProcess) {
           const match = line.match(/^"(\d+)"/);
           if (match && match[1] && match[1] !== process.pid.toString()) pids.push(match[1]);
@@ -118,6 +115,10 @@ function resolveBundledUpdaterPath() {
   return fromCwd;
 }
 
+function fileSha256(filePath) {
+  return crypto.createHash("sha256").update(fs.readFileSync(filePath)).digest("hex");
+}
+
 function ensureRuntimeUpdater(bundledPath) {
   try {
     if (!bundledPath || !fs.existsSync(bundledPath)) return bundledPath;
@@ -125,7 +126,7 @@ function ensureRuntimeUpdater(bundledPath) {
     const runtimePath = path.join(runtimeDir, "updater.js");
     if (fs.existsSync(runtimePath)) {
       try {
-        if (fs.statSync(bundledPath).size === fs.statSync(runtimePath).size) return runtimePath;
+        if (fileSha256(bundledPath) === fileSha256(runtimePath)) return runtimePath;
       } catch { /* recopy */ }
     }
     fs.mkdirSync(runtimeDir, { recursive: true });

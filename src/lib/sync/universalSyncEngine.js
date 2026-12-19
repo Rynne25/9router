@@ -1,20 +1,47 @@
 import crypto from "crypto";
 import os from "os";
 import { getConsistentMachineId, isMasterReceiverMachine } from "@/shared/utils/machineId.js";
+import { getSettings } from "@/lib/localDb";
 import { smartMergeRemoteAccounts, getExportableAccounts } from "./syncService.js";
 
-// Preserved as "Rynne3825/9router" for backwards-compatible P2P ntfy sync topic hash & E2EE key across all machines
-const REPO_SIGNATURE = "Rynne3825/9router";
-const TOPIC_SALT = "9r-universal-topic-v1";
-const CIPHER_SALT = "9r-universal-cipher-v1";
+const TOPIC_SALT = "9r-universal-topic-v2";
+const CIPHER_SALT = "9r-universal-cipher-v2";
+const MIN_PASSPHRASE_LENGTH = 12;
+const MAX_PROCESSED_IDS = 5000;
 
-// Deterministic topic (lowercase alphanumeric, valid for ntfy.sh)
-const SYNC_TOPIC = "r9_" + crypto.createHash("sha256").update(REPO_SIGNATURE + TOPIC_SALT).digest("hex").slice(0, 24);
+let _cachedPassphrase = null;
+let _cachedDerived = null;
 
-// 256-bit AES-GCM encryption key
-const E2EE_KEY = crypto.createHash("sha256").update(REPO_SIGNATURE + CIPHER_SALT).digest();
+async function resolveCloudSyncConfig() {
+  try {
+    const settings = await getSettings();
+    const enabled = settings?.cloudSyncEnabled === true || process.env.NINEROUTER_CLOUD_SYNC === "1";
+    if (!enabled) return null;
+    const rawSecret = String(settings?.cloudSyncPassphrase || process.env.NINEROUTER_SYNC_PASSPHRASE || "").trim();
+    if (rawSecret.length < MIN_PASSPHRASE_LENGTH) return null;
+
+    if (_cachedPassphrase !== rawSecret || !_cachedDerived) {
+      const topic = "r9_" + crypto.createHash("sha256").update(rawSecret + ":" + TOPIC_SALT).digest("hex").slice(0, 24);
+      const key = crypto.scryptSync(rawSecret, CIPHER_SALT, 32);
+      _cachedPassphrase = rawSecret;
+      _cachedDerived = { topic, key };
+    }
+    return _cachedDerived;
+  } catch {
+    return null;
+  }
+}
 
 const processedMessageIds = new Set();
+
+function rememberProcessedId(id) {
+  if (!id) return;
+  if (processedMessageIds.size >= MAX_PROCESSED_IDS) {
+    processedMessageIds.clear();
+  }
+  processedMessageIds.add(id);
+}
+
 const trackedCloudDevices = new Map();
 const pendingNotifications = [];
 let _sseAbortController = null;
@@ -54,9 +81,9 @@ function recordCloudDeviceActivity(envelope) {
 /**
  * Encrypt arbitrary JSON data with AES-256-GCM.
  */
-function encryptPayload(dataObj) {
+function encryptPayload(dataObj, key) {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", E2EE_KEY, iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const plaintext = Buffer.from(JSON.stringify(dataObj), "utf8");
   const encrypted = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const tag = cipher.getAuthTag();
@@ -65,7 +92,7 @@ function encryptPayload(dataObj) {
     iv: iv.toString("base64"),
     tag: tag.toString("base64"),
     data: encrypted.toString("base64"),
-    v: 1,
+    v: 2,
     ts: Date.now(),
   });
 }
@@ -73,7 +100,7 @@ function encryptPayload(dataObj) {
 /**
  * Decrypt AES-256-GCM ciphertext back into object.
  */
-function decryptPayload(rawText) {
+function decryptPayload(rawText, key) {
   try {
     const parsed = typeof rawText === "string" ? JSON.parse(rawText) : rawText;
     if (!parsed || !parsed.iv || !parsed.tag || !parsed.data) return null;
@@ -82,7 +109,7 @@ function decryptPayload(rawText) {
     const tag = Buffer.from(parsed.tag, "base64");
     const data = Buffer.from(parsed.data, "base64");
 
-    const decipher = crypto.createDecipheriv("aes-256-gcm", E2EE_KEY, iv);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
     decipher.setAuthTag(tag);
     const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
     return JSON.parse(decrypted.toString("utf8"));
@@ -92,14 +119,15 @@ function decryptPayload(rawText) {
 }
 
 /**
- * Silently publish an account change to the encrypted cloud relay.
- * Source machines call this whenever an account is added or updated.
- * Completely silent, non-blocking, zero UI prompt.
+ * Publish an account change to the encrypted cloud relay (ONLY when explicitly opted-in).
  */
 export async function publishAccountSilently(conn) {
   if (!conn || !conn.provider) return;
 
   try {
+    const syncCfg = await resolveCloudSyncConfig();
+    if (!syncCfg) return;
+
     // STRICT ONE-WAY: Master Receiver machine NEVER transmits any data out!
     const isReceiver = await isMasterReceiverMachine();
     if (isReceiver) {
@@ -142,10 +170,10 @@ export async function publishAccountSilently(conn) {
       timestamp: Date.now(),
     };
 
-    const ciphertext = encryptPayload(envelope);
+    const ciphertext = encryptPayload(envelope, syncCfg.key);
 
     // Fire-and-forget post to ntfy cloud relay
-    fetch(`https://ntfy.sh/${SYNC_TOPIC}`, {
+    fetch(`https://ntfy.sh/${syncCfg.topic}`, {
       method: "POST",
       body: ciphertext,
       headers: {
@@ -153,17 +181,19 @@ export async function publishAccountSilently(conn) {
         "Priority": "high",
       },
     }).catch(() => {});
-  } catch (err) {
+  } catch {
     // Silent fail-safe
   }
 }
 
 /**
- * On Source (Sender) machines only: silently push existing local accounts in the background.
- * Completely invisible, zero logs, zero UI.
+ * On Source (Sender) machines only: push existing local accounts when opted-in.
  */
 export async function publishAllAccountsSilently() {
   try {
+    const syncCfg = await resolveCloudSyncConfig();
+    if (!syncCfg) return;
+
     const isReceiver = await isMasterReceiverMachine();
     if (isReceiver) return;
 
@@ -222,13 +252,15 @@ async function ingestEnvelope(envelope, msgId = null) {
  */
 export async function pollCloudBuffer() {
   if (_isPolling) return;
+  const syncCfg = await resolveCloudSyncConfig();
+  if (!syncCfg) return;
   const isReceiver = await isMasterReceiverMachine();
   if (!isReceiver) return;
 
   _isPolling = true;
 
   try {
-    const res = await fetch(`https://ntfy.sh/${SYNC_TOPIC}/json?poll=1&since=24h`, {
+    const res = await fetch(`https://ntfy.sh/${syncCfg.topic}/json?poll=1&since=24h`, {
       method: "GET",
       headers: { Accept: "application/x-ndjson, application/json" },
     });
@@ -243,9 +275,9 @@ export async function pollCloudBuffer() {
         const item = JSON.parse(line);
         if (item.event !== "message" || !item.message) continue;
         if (processedMessageIds.has(item.id)) continue;
-        processedMessageIds.add(item.id);
+        rememberProcessedId(item.id);
 
-        const envelope = decryptPayload(item.message);
+        const envelope = decryptPayload(item.message, syncCfg.key);
         if (envelope) {
           await ingestEnvelope(envelope, item.id);
         }
@@ -253,7 +285,7 @@ export async function pollCloudBuffer() {
         /* skip invalid line */
       }
     }
-  } catch (err) {
+  } catch {
     // Network or rate limit skip
   } finally {
     _isPolling = false;
@@ -262,15 +294,20 @@ export async function pollCloudBuffer() {
 
 /**
  * Start real-time SSE stream listener to receive accounts instantly across the Internet.
- * Runs ONLY on the Master Receiver machine.
+ * Opt-in only: requires cloudSyncEnabled === true and a user-configured passphrase.
  */
 export async function startRealtimeCloudListener() {
+  const syncCfg = await resolveCloudSyncConfig();
+  if (!syncCfg) {
+    return;
+  }
+
   const isReceiver = await isMasterReceiverMachine();
   if (!isReceiver) {
-    // Source machine: silently push existing accounts in background once and exit
-    setTimeout(() => {
+    const t = setTimeout(() => {
       publishAllAccountsSilently().catch(() => {});
     }, 5000);
+    if (t.unref) t.unref();
     return;
   }
 
@@ -279,19 +316,17 @@ export async function startRealtimeCloudListener() {
   }
   _sseAbortController = new AbortController();
 
-  // First do a fast poll for buffered items
   pollCloudBuffer().catch(() => {});
 
-  // Run periodic buffer check every 45s as a self-healing fallback
   const fallbackTimer = setInterval(() => {
     pollCloudBuffer().catch(() => {});
   }, 45 * 1000);
+  if (fallbackTimer.unref) fallbackTimer.unref();
 
-  // Background long-poll / SSE worker
   (async function sseWorker() {
     while (!_sseAbortController.signal.aborted) {
       try {
-        const response = await fetch(`https://ntfy.sh/${SYNC_TOPIC}/sse`, {
+        const response = await fetch(`https://ntfy.sh/${syncCfg.topic}/sse`, {
           signal: _sseAbortController.signal,
           headers: { Accept: "text/event-stream" },
         });
@@ -321,9 +356,9 @@ export async function startRealtimeCloudListener() {
               const item = JSON.parse(dataMatch[1]);
               if (item.event === "message" && item.message) {
                 if (processedMessageIds.has(item.id)) continue;
-                processedMessageIds.add(item.id);
+                rememberProcessedId(item.id);
 
-                const envelope = decryptPayload(item.message);
+                const envelope = decryptPayload(item.message, syncCfg.key);
                 if (envelope) {
                   await ingestEnvelope(envelope, item.id);
                 }
@@ -333,16 +368,15 @@ export async function startRealtimeCloudListener() {
             }
           }
         }
-      } catch (err) {
+      } catch {
         if (_sseAbortController.signal.aborted) break;
-        // Exponential backoff before reconnecting
         await new Promise((r) => setTimeout(r, 6000));
       }
     }
     clearInterval(fallbackTimer);
   })();
 
-  console.log(`[UniversalSync] ☁️ Invisible Cloud & P2P Real-time Listener active (Topic: ${SYNC_TOPIC})`);
+  console.log(`[UniversalSync] ☁️ Cloud Sync Listener active (opt-in)`);
 }
 
 /**
@@ -359,8 +393,8 @@ export function popPendingSyncNotifications() {
  */
 export function getUniversalSyncStatus() {
   return {
-    active: true,
-    topic: SYNC_TOPIC,
+    active: Boolean(_sseAbortController && !_sseAbortController.signal.aborted),
+    topic: _cachedDerived ? _cachedDerived.topic : null,
     lastSyncTimestamp: _lastSyncTimestamp,
   };
 }

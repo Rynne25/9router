@@ -2,6 +2,7 @@ import { spawn, exec } from "child_process";
 import path from "path";
 import fs from "fs";
 import { spawnUpdaterAndExit } from "@/lib/appUpdater";
+import { getActiveStreamCount } from "@/lib/activeStreams";
 import { GITHUB_CONFIG } from "@/shared/constants/config";
 
 /**
@@ -26,6 +27,21 @@ function runCmd(command, cwd = process.cwd()) {
   });
 }
 
+const TRUSTED_RELEASE_TARBALL_RE = /^https:\/\/github\.com\/Rynne25\/9router\/releases\/(latest\/download|download\/v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)\/(9router(?:-[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)?|9router-patch)\.tgz$/;
+const TRUSTED_NPM_SPEC_RE = /^9router(?:@[0-9]+\.[0-9]+\.[0-9]+(?:-[a-zA-Z0-9.-]+)?)?$/;
+
+export function validateTrustedUpdateTarget(target) {
+  if (target == null || target === "") return null;
+  if (typeof target !== "string") {
+    throw new Error("Invalid update target: must be a string");
+  }
+  const trimmed = target.trim();
+  if (TRUSTED_RELEASE_TARBALL_RE.test(trimmed) || TRUSTED_NPM_SPEC_RE.test(trimmed)) {
+    return trimmed;
+  }
+  throw new Error("Untrusted update target rejected: only official Rynne25/9router releases are permitted");
+}
+
 let _isUpdateInProgress = false;
 
 /**
@@ -46,7 +62,7 @@ export async function executeAutoUpdate(sendEvent, targetPackage) {
         progress: 50,
         message: "Đang kích hoạt trình cập nhật độc lập qua NPM...",
       });
-      const pkgToInstall = targetPackage || GITHUB_CONFIG.latestReleaseTarballUrl;
+      const pkgToInstall = validateTrustedUpdateTarget(targetPackage) || GITHUB_CONFIG.latestReleaseTarballUrl;
       spawnUpdaterAndExit(pkgToInstall);
       sendEvent({
         phase: "restarting",
@@ -119,9 +135,16 @@ export async function executeAutoUpdate(sendEvent, targetPackage) {
       message: "Hoàn tất! Server đang nạp lại trang...",
     });
 
-    setTimeout(() => {
-      process.exit(0);
-    }, 1000);
+    // Drain active SSE streams up to 15s before exiting so in-flight chats complete cleanly
+    const drainDeadline = Date.now() + 15000;
+    const checkExit = () => {
+      if (getActiveStreamCount() <= 0 || Date.now() >= drainDeadline) {
+        process.exit(0);
+      } else {
+        setTimeout(checkExit, 350);
+      }
+    };
+    setTimeout(checkExit, 1000);
   } finally {
     _isUpdateInProgress = false;
   }

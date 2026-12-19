@@ -221,7 +221,7 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
       await updateProviderConnection(existing.id, {
         name: acc.label || acc.id,
         email: acc.id,
-        isActive: isReady,
+        isActive: isEligible,
         testStatus,
         lastError,
         lastErrorType: isVerif ? "verification_required" : isReady ? null : existing.lastErrorType,
@@ -238,7 +238,7 @@ export async function syncAccountsArrayToLocalDb(accounts, origin, apiKey) {
         authType: "apikey",
         apiKey: apiKey || "",
         priority: 1,
-        isActive: isReady,
+        isActive: isEligible,
         testStatus,
         lastError,
         lastErrorType: isVerif ? "verification_required" : null,

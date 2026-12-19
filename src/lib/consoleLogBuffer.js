@@ -5,7 +5,7 @@ const consoleLevels = ["log", "info", "warn", "error", "debug"];
 
 if (!global._consoleLogBufferState) {
   global._consoleLogBufferState = {
-    logs: [],
+    entries: [],
     patched: false,
     originals: {},
     emitter: new EventEmitter(),
@@ -53,27 +53,30 @@ function stripAnsi(str) {
   return str.replace(ANSI_RE, "");
 }
 
+const MAX_ARG_CHARS = 2048;
+
+function truncateArg(str) {
+  if (str.length <= MAX_ARG_CHARS) return str;
+  return `${str.slice(0, MAX_ARG_CHARS)}... [truncated]`;
+}
+
 function formatArg(arg) {
-  if (typeof arg === "string") return stripAnsi(arg);
-  if (arg instanceof Error) return stripAnsi(arg.stack || arg.message || String(arg));
+  if (typeof arg === "string") return truncateArg(stripAnsi(arg));
+  if (arg instanceof Error) return truncateArg(stripAnsi(arg.stack || arg.message || String(arg)));
   try {
-    return stripAnsi(JSON.stringify(arg));
+    return truncateArg(stripAnsi(JSON.stringify(arg)));
   } catch {
-    return stripAnsi(String(arg));
+    return truncateArg(stripAnsi(String(arg)));
   }
 }
 
 function appendLine(line, level = "log") {
-  state.logs.push(line);
   state.entries.push({
     timestamp: new Date().toISOString(),
     level: String(level || "log").toLowerCase(),
     message: line,
   });
   const maxLines = CONSOLE_LOG_CONFIG.maxLines;
-  if (state.logs.length > maxLines) {
-    state.logs = state.logs.slice(-maxLines);
-  }
   if (state.entries.length > maxLines) {
     state.entries = state.entries.slice(-maxLines);
   }
@@ -104,7 +107,7 @@ export function initConsoleLogCapture() {
 }
 
 export function getConsoleLogs() {
-  return state.logs;
+  return state.entries.map((entry) => entry.message);
 }
 
 export function getConsoleLogEntries() {
@@ -112,8 +115,8 @@ export function getConsoleLogEntries() {
 }
 
 export function clearConsoleLogs() {
-  state.logs = [];
   state.entries = [];
+  if (state.logs) state.logs = [];
   state.emitter.emit("clear");
 }
 
